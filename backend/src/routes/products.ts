@@ -4,16 +4,12 @@ import { deleteProduct, editProduct, postProduct } from "../controllers/products
 const route = Router();
 
 route.get("/", (req, res) => {
-  res.render("products/index");
-});
-
-route.get("/create", (req, res) => {
-  res.render("products/create");
+  //Vai mandar a lista de produtos
 });
 
 route.get("/edit/:id", (req, res) => {
   const { id } = req.params;
-  res.render("products/edit", { id });
+  //Vai mandar os dados da pagina de editar do produto com base no id
 });
 
 

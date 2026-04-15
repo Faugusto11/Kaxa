@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { getNFe } from "../services/sefaz.js";
 
 export const postProduct = async (req: Request, res: Response) => {
     try {
