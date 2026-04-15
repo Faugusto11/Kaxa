@@ -1,5 +1,6 @@
 node_modules/
 .env
+*.md
 *.log
 package-lock.json
 tailwind-compiled.css

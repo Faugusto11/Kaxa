@@ -2,6 +2,11 @@ import fs from 'fs';
 import https from 'https';
 import { buildSoap } from '../utils/xml.js';
 import axios from 'axios';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+console.log("CNPJ:", process.env.CNPJ);
 
 // Acesso do certificado A1
 const agent = new https.Agent({
