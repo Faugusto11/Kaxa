@@ -3,7 +3,9 @@ import { getNFe } from "../services/sefaz.js";
 
 export const postProduct = async (req: Request, res: Response) => {
     try {
-        // Lógica para criar um produto
+        const NFeCode = req.body.NFeCode;
+        const nfeData = await getNFe(NFeCode);
+        res.json(nfeData);
     } catch (error) {
         console.error(error);
     }

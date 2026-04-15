@@ -18,12 +18,21 @@ create table notas_fiscais_entrada (
 );
 
 -- ==========================================
+-- tabela: familia (Criada antes para ser referenciada)
+-- ==========================================
+create table familia (
+    id_familia int auto_increment primary key,
+    nome_da_familia varchar(255) not null
+);
+
+-- ==========================================
 -- tabela: itens_nota_fiscal_entrada
 -- ==========================================
 create table itens_nota_fiscal_entrada (
     id_infe int auto_increment primary key,
     id_item int not null unique,
     id_nfe int not null,
+    id_familia int default null, -- Chave Estrangeira Anulável
     nome varchar(255) not null,
     quantidade int not null,
     valor decimal(10,2) not null,
@@ -33,26 +42,18 @@ create table itens_nota_fiscal_entrada (
 
     index idx_id_item (id_item),
     index idx_ean (ean),
+    index idx_id_familia (id_familia),
 
     constraint fk_item_nfe
         foreign key (id_nfe)
         references notas_fiscais_entrada(id_nfe)
         on delete cascade
-        on update cascade
-);
+        on update cascade,
 
--- ==========================================
--- tabela: familia
--- ==========================================
-create table familia (
-    id_familia int auto_increment primary key,
-    id_item int not null,
-    nome_da_familia varchar(255) not null,
-
-    constraint fk_familia_item
-        foreign key (id_item)
-        references itens_nota_fiscal_entrada(id_item)
-        on delete cascade
+    constraint fk_item_familia
+        foreign key (id_familia)
+        references familia(id_familia)
+        on delete set null
         on update cascade
 );
 
@@ -103,9 +104,19 @@ insert into notas_fiscais_entrada (
 ('12345678901234567890123456789012345678901234', 'fornecedor alpha ltda', 'compra de eletrônicos', '2026-03-01'),
 ('98765432109876543210987654321098765432109876', 'fornecedor beta me', 'compra de acessórios', '2026-03-05');
 
+-- Inserindo famílias primeiro
+insert into familia (
+    nome_da_familia
+) values
+('linha mouse gamer'),
+('linha teclado mecânico'),
+('linha fones bluetooth');
+
+-- Inserindo itens já vinculados às famílias (simulando a 'adoção')
 insert into itens_nota_fiscal_entrada (
     id_item,
     id_nfe,
+    id_familia,
     nome,
     quantidade,
     valor,
@@ -113,17 +124,9 @@ insert into itens_nota_fiscal_entrada (
     ncm,
     cest
 ) values
-(1001, 1, 'mouse gamer rgb', 10, 89.90, '7891234567890', '84716053', '1234567'),
-(1002, 1, 'teclado mecânico', 5, 249.90, '7891234567891', '84716052', '1234568'),
-(1003, 2, 'fone bluetooth', 8, 159.90, '7891234567892', '85183000', '1234569');
-
-insert into familia (
-    id_item,
-    nome_da_familia
-) values
-(1001, 'linha mouse gamer'),
-(1002, 'linha teclado mecânico'),
-(1003, 'linha fones bluetooth');
+(1001, 1, 1, 'mouse gamer rgb', 10, 89.90, '7891234567890', '84716053', '1234567'),
+(1002, 1, 2, 'teclado mecânico', 5, 249.90, '7891234567891', '84716052', '1234568'),
+(1003, 2, 3, 'fone bluetooth', 8, 159.90, '7891234567892', '85183000', '1234569');
 
 insert into anuncios (
     id_familia,
