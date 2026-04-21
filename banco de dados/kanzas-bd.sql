@@ -8,7 +8,7 @@ use kanzas_bd;
 -- Catalogo
 -- ==========================================
 
--- Familia agrupa produtos equivalentes que podem ser anunciados juntos.
+-- Familia agrupa produtos equivalentes no cadastro interno.
 create table familia (
     id_familia int auto_increment primary key,
     nome_familia varchar(255) not null,
@@ -39,7 +39,6 @@ create table produto (
     cest_produto varchar(7),
 
     unique key uk_produto_sku (sku_produto),
-    unique key uk_produto_familia (id_produto, id_familia),
     key idx_produto_familia (id_familia),
     key idx_produto_categoria (id_categoria),
     key idx_produto_gtin (gtin_produto),
@@ -181,53 +180,54 @@ create table produto_atributo_opcao (
 -- Anuncios no Mercado Livre
 -- ==========================================
 
--- Anuncio representa a publicação geral no Mercado Livre, ligada a uma família.
+-- Anuncio representa a publicação geral no Mercado Livre.
+-- Pode ser importado sem vínculo com uma família interna.
 create table anuncio (
     id_anuncio int auto_increment primary key,
-    id_familia int not null,
+    id_familia int null,
     codigo_anuncio varchar(80) not null,
+    titulo_anuncio varchar(255) not null,
     tipo_anuncio enum('classico', 'premium') not null,
-    descricao_anuncio text not null,
+    descricao_anuncio text null,
     status_anuncio enum('rascunho', 'ativo', 'pausado', 'encerrado') not null default 'rascunho',
+    permalink_anuncio varchar(500) null,
 
     unique key uk_anuncio_codigo (codigo_anuncio),
-    unique key uk_anuncio_familia (id_anuncio, id_familia),
     key idx_anuncio_familia (id_familia),
 
     constraint fk_anuncio_familia
         foreign key (id_familia)
         references familia(id_familia)
-        on delete restrict
+        on delete set null
         on update cascade
 );
 
--- Anuncio_item representa cada produto/SKU publicado dentro de um anúncio.
--- Aqui ficam o código da variação, preço, estoque anunciado e status do item.
+-- Anuncio_item representa cada variação publicada dentro de um anúncio.
+-- Pode existir sem produto interno, como ocorre em anúncios importados do Mercado Livre.
 create table anuncio_item (
     id_anuncio_item int auto_increment primary key,
     id_anuncio int not null,
-    id_familia int not null,
-    id_produto int not null,
+    id_produto int null,
     codigo_anuncio_item varchar(80) not null,
+    nome_anuncio_item varchar(255) null,
     valor_venda_anuncio_item decimal(10,2) not null,
     quantidade_anuncio_item int not null default 0,
     status_anuncio_item enum('ativo', 'pausado', 'encerrado') not null default 'ativo',
+    atributos_anuncio_item json null,
 
-    unique key uk_anuncio_item_codigo (codigo_anuncio_item),
-    unique key uk_anuncio_item_produto (id_anuncio, id_produto),
-    key idx_anuncio_item_familia (id_familia),
+    unique key uk_anuncio_item_codigo (id_anuncio, codigo_anuncio_item),
     key idx_anuncio_item_produto (id_produto),
 
     constraint fk_anuncio_item_anuncio
-        foreign key (id_anuncio, id_familia)
-        references anuncio(id_anuncio, id_familia)
+        foreign key (id_anuncio)
+        references anuncio(id_anuncio)
         on delete cascade
         on update cascade,
 
     constraint fk_anuncio_item_produto
-        foreign key (id_produto, id_familia)
-        references produto(id_produto, id_familia)
-        on delete restrict
+        foreign key (id_produto)
+        references produto(id_produto)
+        on delete set null
         on update cascade,
 
     constraint chk_anuncio_item_valor
@@ -336,7 +336,7 @@ create table venda_item (
     id_anuncio_item int not null,
     quantidade_venda_item int not null,
     valor_venda_item decimal(10,2) not null,
-    custo_venda_item decimal(10,2) not null,
+    custo_venda_item decimal(10,2) null,
 
     key idx_venda_item_venda (id_venda),
     key idx_venda_item_anuncio_item (id_anuncio_item),
@@ -360,7 +360,7 @@ create table venda_item (
         check (valor_venda_item >= 0),
 
     constraint chk_venda_item_custo
-        check (custo_venda_item >= 0)
+        check (custo_venda_item is null or custo_venda_item >= 0)
 );
 
 -- ==========================================

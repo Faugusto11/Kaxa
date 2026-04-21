@@ -12,9 +12,9 @@ Este diretório contém a modelagem e o script SQL do banco de dados do sistema 
 O banco separa três coisas que parecem parecidas, mas têm papéis diferentes:
 
 ```text
-produto = item individual do estoque
-familia = agrupamento de produtos parecidos
-anuncio = publicação feita no Mercado Livre
+produto = item individual do estoque interno
+familia = agrupamento de produtos internos parecidos
+anuncio = publicação importada ou criada no Mercado Livre
 ```
 
 Exemplo:
@@ -26,7 +26,9 @@ Produto: Nike Air Force azul 42
 Produto: Nike Air Force branco 40
 ```
 
-Cada produto é uma variação real com estoque, custo, SKU e dados fiscais próprios. A família serve para agrupar essas variações e permitir que elas sejam anunciadas juntas.
+Cada produto é uma variação real com estoque, custo, SKU e dados fiscais próprios. A família serve para agrupar essas variações no cadastro interno.
+
+O anúncio é separado desse cadastro interno porque ele pode vir pronto da API do Mercado Livre. Nesse caso, ele não precisa ter produto, família ou entrada de estoque cadastrados no sistema.
 
 ## Produto e família
 
@@ -36,14 +38,14 @@ A relação principal é:
 familia -> produto
 ```
 
-Uma família pode ter vários produtos. Um produto pode ficar temporariamente sem família enquanto ainda está sendo organizado, mas para ser anunciado ele deve pertencer a uma família.
+Uma família pode ter vários produtos. Um produto pode ficar temporariamente sem família enquanto ainda está sendo organizado.
 
 Na prática:
 
 ```text
 produto existe no estoque
 familia agrupa produtos
-anuncio nasce a partir de uma familia
+anuncio pode existir sem produto e sem familia
 ```
 
 ## Categoria, atributos e valores
@@ -137,26 +139,32 @@ anuncio_item -> imagem
 
 Essa decisão separa o cadastro interno do produto do conteúdo publicado no Mercado Livre. O produto guarda dados de estoque e identificação; a imagem fica no contexto da variação anunciada.
 
-Como a imagem está ligada ao `anuncio_item`, cada produto publicado pode ter suas próprias imagens dentro do anúncio.
+Como a imagem está ligada ao `anuncio_item`, cada variação publicada pode ter suas próprias imagens dentro do anúncio, mesmo que ela não exista como produto interno.
 
 ## Anúncios
 
 O anúncio representa a publicação no Mercado Livre.
 
 ```text
+anuncio
+```
+
+Ele pode ser importado diretamente da API e existir sozinho no sistema.
+
+Por isso, a ligação com `familia` é opcional:
+
+```text
 familia -> anuncio
 ```
 
-Uma família pode ter vários anúncios ao longo do tempo, como rascunhos, anúncios ativos, pausados ou encerrados.
-
-O anúncio não aponta diretamente para um produto específico porque ele pode representar uma família com várias variações.
+Quando o anúncio foi criado a partir do cadastro interno, ele pode apontar para uma família. Quando ele foi apenas importado do Mercado Livre e não será conciliado com estoque local, ele fica sem família.
 
 ## Itens de anúncio
 
-O `anuncio_item` representa cada produto publicado dentro de um anúncio.
+O `anuncio_item` representa cada variação publicada dentro de um anúncio.
 
 ```text
-anuncio -> anuncio_item -> produto
+anuncio -> anuncio_item
 ```
 
 Exemplo:
@@ -171,13 +179,23 @@ Anuncio item: Nike Air Force azul 42
 
 ```text
 codigo_anuncio_item
+nome_anuncio_item
 valor_venda_anuncio_item
 quantidade_anuncio_item
 status_anuncio_item
+atributos_anuncio_item
 imagem
 ```
 
-Esse formato evita confusão: o anúncio é o conjunto publicado, e o item do anúncio é o produto específico dentro desse conjunto.
+Esse formato evita confusão: o anúncio é o conjunto publicado, e o item do anúncio é a variação publicada dentro desse conjunto.
+
+A ligação com `produto` é opcional:
+
+```text
+anuncio_item -> produto
+```
+
+Ela só é preenchida quando aquele item anunciado também existe no estoque interno. Para anúncios importados do Mercado Livre que não terão produto cadastrado, o `anuncio_item` guarda os próprios dados importados, como preço, quantidade, nome e atributos da variação.
 
 ## Vendas
 
@@ -206,10 +224,20 @@ venda_item -> anuncio_item
 Com isso, é possível sair de uma venda e descobrir:
 
 ```text
+venda -> venda_item -> anuncio_item -> anuncio
+```
+
+Esse caminho permite analisar quais anúncios e quais itens de anúncio venderam mais.
+
+Quando o item vendido também estiver ligado a um produto interno, o caminho pode continuar:
+
+```text
 venda -> venda_item -> anuncio_item -> produto -> familia
 ```
 
-Esse caminho permite analisar quais produtos venderam mais, quais famílias geraram mais vendas e quais anúncios tiveram melhor desempenho.
+Quando o item vendido veio apenas do Mercado Livre, a análise continua funcionando pelo próprio `anuncio_item`, sem depender de produto ou família.
+
+Nesses casos, o custo pode ficar vazio porque não existe entrada de estoque interna para aquele item. A venda ainda pode ser analisada por anúncio, item anunciado, preço, quantidade, cidade, estado e data.
 
 ## Entrada de estoque
 
@@ -266,9 +294,11 @@ O DER pode ser entendido por estes caminhos:
 familia -> produto
 categoria -> atributo -> atributo_opcao
 produto -> produto_atributo_opcao
-familia -> anuncio -> anuncio_item -> produto
+anuncio -> anuncio_item
+anuncio_item -> produto
+familia -> anuncio
 anuncio_item -> imagem
-venda -> venda_item -> anuncio_item -> produto
+venda -> venda_item -> anuncio_item
 entrada_estoque -> entrada_estoque_item -> produto
 ```
 
@@ -276,13 +306,13 @@ Em resumo:
 
 ```text
 produto é o centro do estoque
-familia agrupa produtos para anúncio
+familia agrupa produtos internos
 categoria define atributos permitidos
-anuncio publica uma família
-anuncio_item representa o produto anunciado
+anuncio representa a publicação no Mercado Livre
+anuncio_item representa a variação anunciada
 imagem pertence ao item anunciado
 venda registra o pedido
-venda_item registra o produto vendido
+venda_item registra o item anunciado que foi vendido
 entrada_estoque registra a origem da entrada
 entrada_estoque_item registra o produto que entrou
 ```
