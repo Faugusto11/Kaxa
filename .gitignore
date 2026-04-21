@@ -5,3 +5,4 @@ node_modules/
 *.chc
 package-lock.json
 tailwind-compiled.css
+.codex
