@@ -1,0 +1,142 @@
+import React, { useState } from 'react'
+import { useProductContext } from '../../../Context/ProductContext';
+import { IconArrowLeft, IconArrowRight, IconCheck, IconRefresh } from '../../Icons/Icons';
+import { fmtBrl } from '../../../utils/formatR$';
+
+function EditableTable() {
+
+  const {nf, NOTA} = useProductContext()
+
+  const inputBase = "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] bg-transparent outline-none transition-all hover:border-[#E5E7EB] hover:bg-[#F4F6F8] focus:border-blue-500 focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
+  
+  const [itensNota, setItensNota] = useState(NOTA.produtos);
+  
+  function handleItemNameChange(index: number, value: string) {
+    const novosItens = [...itensNota];
+    novosItens[index].nome = value;
+    setItensNota(novosItens);
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className="bg-[#F4F6F8]">
+            {["#", "Nome do Produto", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total"].map((h, i) => (
+              <th key={h} className={`px-3.5 py-2.5 text-xs font-bold text-[#6A7282] tracking-[0.4px] uppercase whitespace-nowrap border-b border-[#E5E7EB] ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {NOTA.produtos.map((item, idx) => (
+            <tr key={idx} className="border-b border-[#E5E7EB] last:border-b-0 hover:bg-[#FAFBFC]">
+              <td className="px-3.5 py-0"><div className="py-2.5 text-[12px] font-semibold text-[#99A1AF]">{idx + 1}</div></td>
+              <td>
+                <div className="px-3.5 py-2 flex items-center min-w-[200px]">
+                  <input className={inputBase} value={itensNota[idx].nome}
+                    onChange={(e) => handleItemNameChange(idx, e.target.value)} />
+                  <div className="w-[5px] h-[5px] rounded-full bg-amber-400 ml-1.5 flex-shrink-0 opacity-0" />
+                </div>
+              </td>
+              <td>
+                <div className="py-2 flex items-center justify-end">
+                  <input className={`${inputBase} text-right max-w-[72px]`} type="number" defaultValue={item.qty} />
+                </div>
+              </td>
+              <td>
+                <div className="px-3.5 py-2 flex items-center justify-end">
+                  <input className={`${inputBase} text-right max-w-[90px]`} type="number" defaultValue={item.unit.toFixed(2)} />
+                  <div className="w-[5px] h-[5px] rounded-full bg-amber-400 ml-1.5 flex-shrink-0 opacity-0" />
+                </div>
+              </td>
+              {(["ean", "ncm", "cest"] as const).map((field) => (
+                <td key={field}>
+                  <div className="px-3.5 py-2 flex items-center">
+                    <input className={`${inputBase} font-mono text-sm min-w-[100px]`} defaultValue={item[field]} />
+                    <div className="w-[5px] h-[5px] rounded-full bg-amber-400 ml-1.5 flex-shrink-0 opacity-0" />
+                  </div>
+                </td>
+              ))}
+              <td>
+                <div className="pr-5 py-2.5 text-sm font-bold text-[#101828] whitespace-nowrap text-right">
+                  {fmtBrl(item.qty * item.unit)}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Step2() {
+
+  const {nf, NOTA} = useProductContext()
+
+  return (
+    <div>
+      <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mb-5">
+        <div className="text-lg flex-shrink-0 mt-0.5">✏️</div>
+        <div>
+          <div className="text-sm font-bold mb-0.5">Revise antes de confirmar</div>
+          <div className="text-sm opacity-85 leading-relaxed">Todos os campos dos itens são editáveis. Clique em qualquer célula para corrigir dados da nota antes de cadastrar no estoque.</div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
+        <div className="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
+          <div>
+            <div className="text-base font-bold text-[#101828]">📄 Informações da Nota</div>
+            <div className="text-sm text-[#6A7282] mt-0.5">Chave: {nf}</div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-700 rounded-full px-2.5 py-1 text-xs font-bold">
+            <IconCheck size={12} /> Nota Válida · Sefaz
+          </span>
+        </div>
+        <div className="p-6">
+          <div className="grid grid-cols-3 gap-3.5">
+            {[
+              { label: "Razão Social do Fornecedor", val: NOTA.razao },
+              { label: "CNPJ Emissor", val: NOTA.cnpj, mono: true },
+              { label: "Data de Emissão", val: NOTA.data },
+              { label: "Número da Nota", val: NOTA.numero, mono: true },
+              { label: "Valor Total", val: NOTA.valor, green: true },
+              { label: "Qtd. de Itens", val: `${NOTA.produtos.length} itens` },
+            ].map(({ label, val, mono, green }) => (
+              <div key={label} className="bg-[#F4F6F8] rounded-[10px] px-4 py-3.5">
+                <div className="text-xs text-[#6A7282] font-medium uppercase tracking-[0.4px] mb-1">{label}</div>
+                <div className={`text-sm font-bold leading-snug ${green ? "text-[#00A63E]" : "text-[#101828]"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}>{val}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
+        <div className="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
+          <div>
+            <div className="text-base font-bold text-[#101828]">📦 Itens da Nota</div>
+            <div className="text-sm text-[#6A7282] mt-0.5">Edite diretamente na tabela para corrigir inconsistências</div>
+          </div>
+          <button className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-[#E5E7EB] bg-white rounded-[9px] text-sm font-semibold text-[#6A7282] hover:border-[#101828] hover:text-[#101828]">
+            <IconRefresh /> Restaurar Original
+          </button>
+        </div>
+        <EditableTable />
+      </div>
+
+      <div className="flex gap-2.5 mb-5">
+        <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-red-500 border-[1.5px] border-red-200 rounded-[10px] text-sm font-semibold hover:bg-red-50 hover:border-red-500">
+          <IconArrowLeft /> Cancelar e Reconsultar
+        </button>
+        <button onClick={() => console.log(NOTA.produtos[1].nome)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
+          Prosseguir para Confirmação <IconArrowRight />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+
+export default Step2
