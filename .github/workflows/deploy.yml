@@ -1,6 +1,8 @@
 name: Deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -15,6 +17,8 @@ jobs:
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
             set -e
+            MODAMYM_DEV_STATUS=$(pm2 jlist | node -e "let data=''; process.stdin.on('data', c => data += c); process.stdin.on('end', () => { const apps = JSON.parse(data || '[]'); const app = apps.find(item => item.name === 'modamym-dev'); console.log(app?.pm2_env?.status || 'missing'); });")
+
             pm2 stop tailwind-dev
             cd /home/user1/projeto-tcc-dev
             rm frontend/src/css/tailwind-compiled.css
@@ -23,4 +27,9 @@ jobs:
             cd /home/user1/projeto-tcc-dev/backend
             npm i
             npx tsc
-            pm2 restart modamym-dev
+
+            if [ "$MODAMYM_DEV_STATUS" = "online" ]; then
+              pm2 restart modamym-dev
+            else
+              echo "modamym-dev was $MODAMYM_DEV_STATUS before deploy; leaving it stopped."
+            fi
