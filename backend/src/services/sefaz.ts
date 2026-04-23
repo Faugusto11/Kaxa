@@ -6,19 +6,19 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-// Configuração do certificado A1
-const pfxPath = process.env.A1_CERTIFICATE_PATH || "";
-let agent: https.Agent;
+const createSefazAgent = () => {
+    const pfxPath = process.env.A1_CERTIFICATE_PATH;
 
-try {
+    if (!pfxPath) {
+        throw new Error("A1_CERTIFICATE_PATH não configurado");
+    }
+
     const pfxBuffer = fs.readFileSync(pfxPath);
-    agent = new https.Agent({
+
+    return new https.Agent({
         pfx: pfxBuffer,
         passphrase: process.env.A1_CERTIFICATE_PASSWORD || "",
     });
-} catch (err: any) {
-    console.error("Falha ao carregar o certificado:", err.message);
-    throw err;
 }
 
 // Função para consultar a NFe utilizando a chave
@@ -32,7 +32,7 @@ const getNFe = async (NFeCode: string) => {
             "https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
             soapBody,
             {
-                httpsAgent: agent,
+                httpsAgent: createSefazAgent(),
                 headers: {
                 "Content-Type": "text/xml;charset=UTF-8",
                 SOAPAction:

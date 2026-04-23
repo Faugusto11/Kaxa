@@ -4,22 +4,18 @@ import { deleteFamily, editFamily, postFamily } from "../controllers/family.js";
 const route = Router();
 
 route.get("/", (req, res) => {
-  res.render("family/index");
+  res.json({ message: "Listagem de famílias" });
 });
 
-route.get("/create", (req, res) => {
-  res.render("family/create");
-});
-
-route.get("/edit/:id", (req, res) => {
+route.get("/:id", (req, res) => {
   const { id } = req.params;
-  res.render("family/edit", { id });
+  res.json({ id, message: "Dados da família" });
 });
 
-route.post("/api/create", postFamily);
+route.post("/", postFamily);
 
-route.post("/api/edit/:id", editFamily);
+route.put("/:id", editFamily);
 
-route.post("/api/delete/:id", deleteFamily);
+route.delete("/:id", deleteFamily);
 
 export default route;
