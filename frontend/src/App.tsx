@@ -12,7 +12,7 @@ import Families from "./pages/Families/Families";
 
 function App() {
   return (
-    <div className="font-dm bg-slate-50 flex min-h-screen">
+    <div className="bg-background text-foreground flex min-h-screen">
       <Sidebar />
 
       <main className="md:ml-64 flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden">
