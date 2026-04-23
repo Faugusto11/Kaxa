@@ -1,3 +1,4 @@
+import { AppWindow, Boxes, DollarSign, LayoutDashboard, Plus } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 const Sidebar = () => {
@@ -23,12 +24,7 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Geral</div>
                     <a href="/" className={`${navItemClass('/')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                            <rect x="3" y="3" width="7" height="7" rx="1" />
-                            <rect x="14" y="3" width="7" height="7" rx="1" />
-                            <rect x="3" y="14" width="7" height="7" rx="1" />
-                            <rect x="14" y="14" width="7" height="7" rx="1" />
-                        </svg>
+                        <LayoutDashboard size={18}/>
                         Dashboard
                     </a>
                 </div>
@@ -36,15 +32,11 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Anúncios</div>
                     <a href="/ads" className={`${navItemClass('/ads')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                            <path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10" />
-                        </svg>
+                        <AppWindow size={18}/>
                         Gestão de Anúncios
                     </a>
                     <a href="/ads/create" className={`${navItemClass('/ads/create')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                            <path d="M12 5v14m-7-7h14" />
-                        </svg>
+                        <Plus size={18}/>
                         Criar Anúncios
                     </a>
                 </div>
@@ -52,17 +44,11 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Produtos</div>
                     <a href="/products" className={`${navItemClass('/products')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-                            <line x1="3" x2="21" y1="6" y2="6" />
-                            <path d="M16 10a4 4 0 0 1-8 0" />
-                        </svg>
+                        <Boxes size={18}/>
                         Produtos
                     </a>
                     <a href="/products/create" className={`${navItemClass('/products/create')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                            <path d="M12 5v14m-7-7h14" />
-                        </svg>
+                        <Plus size={18}/>
                         Criar Produtos
                     </a>
                 </div>
@@ -70,10 +56,7 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Finanças</div>
                     <a href="/finances" className={`${navItemClass('/finances')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                            <line x1="12" x2="12" y1="1" y2="23" />
-                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                        </svg>
+                        <DollarSign size={18}/>
                         Faturamento e Lucros
                     </a>
                 </div>
