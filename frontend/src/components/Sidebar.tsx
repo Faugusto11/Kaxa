@@ -1,5 +1,6 @@
 import { AppWindow, Boxes, DollarSign, LayoutDashboard, Plus } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { Settings } from 'lucide-react'
 
 const Sidebar = () => {
     const { pathname } = useLocation()
@@ -78,6 +79,14 @@ const Sidebar = () => {
                             <line x1="15.5" y1="7.75" x2="15.5" y2="10.75" />
                         </svg>
                         Famílias
+                    </a>
+                </div>
+                
+                <div className="mb-6">
+                    <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Configurações</div>
+                    <a href="/config" className={`${navItemClass('/config')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                        <Settings size={18}/>
+                        Configurações 
                     </a>
                 </div>
             </nav>
