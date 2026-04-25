@@ -1,14 +1,25 @@
-import Home from "./pages/Home/Home";
 import { Routes, Route } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
+
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
+
+import Home from "./pages/Home/Home";
+
 import Products from "./pages/Products/Products";
-import ProductsCreate from "./pages/Products/ProductsCreate";
-import { Toaster } from "react-hot-toast";
+import EditProducts from "./pages/Products/EditProducts";
+import CreateProducts from "./pages/Products/CreateProducts";
+
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
+
 import Finances from "./pages/Finances/Finances";
+
 import Families from "./pages/Families/Families";
+
+import Config from "./pages/Config/Config";
+
+
 
 function App() {
   return (
@@ -23,7 +34,8 @@ function App() {
           
           {/* rotas dos produtos */}
           <Route path="/products" element={<Products />} />
-          <Route path="/products/create" element={<ProductsCreate />} />
+          <Route path="/products/create" element={<CreateProducts />} />
+          <Route path="/products/edit" element={<EditProducts />} />
 
           {/* rotas dos anúncios */}
           <Route path="/ads" element={<Ads />} />
@@ -34,6 +46,9 @@ function App() {
 
           {/* rotas de famílias */}
           <Route path="/families" element={<Families />} />
+
+          {/* rota de configuração */}
+          <Route path="/config" element={<Config />} />
         </Routes>
       </main>
       <Toaster />

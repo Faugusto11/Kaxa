@@ -7,7 +7,7 @@ function Step1() {
   const { nf, setNf } = useProductContext();
 
   return (
-    <div>
+    <>
       <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
           <div>
@@ -58,7 +58,7 @@ function Step1() {
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

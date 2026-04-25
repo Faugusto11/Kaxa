@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import EditProduct from "../../components/Products/EditProduct";
 import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
+import { PencilLine } from "lucide-react";
 
 const Products = () => {
 
@@ -17,7 +18,6 @@ const Products = () => {
   }
 
   return (
-    <>
       <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
         <header className="mb-6 md:mb-8">
           <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
@@ -27,7 +27,7 @@ const Products = () => {
             Gerencie seu catálogo centralizado de produtos e estoque.
           </p>
         </header>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
           <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 shrink-0 hover:bg-slate-50 transition-colors">
             <p className="text-xs text-slate-500 font-medium">Total de Itens</p>
             <p className="text-xl md:text-2xl font-bold text-slate-900 mt-2">
@@ -39,18 +39,6 @@ const Products = () => {
               Produtos Sem Estoque
             </p>
             <p className="text-xl md:text-2xl font-bold text-red-500 mt-2">14</p>
-          </div>
-          <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 shrink-0 hover:bg-slate-50 transition-colors">
-            <p className="text-xs text-slate-500 font-medium">Valor em Estoque</p>
-            <p className="text-xl md:text-2xl font-bold text-slate-900 mt-2">
-              R$ 145K
-            </p>
-          </div>
-          <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 shrink-0 hover:bg-slate-50 transition-colors">
-            <p className="text-xs text-slate-500 font-medium">Ativos no ML</p>
-            <p className="text-xl md:text-2xl font-bold text-slate-900 mt-2">
-              91%
-            </p>
           </div>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">
@@ -183,21 +171,9 @@ const Products = () => {
                       </span>
                     </td>
                     <td className="px-4 py-4 text-right">
-                      <button onClick={() => handleEditProduct(product)} className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-all">
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                          />
-                        </svg>
-                      </button>
+                      <Link to={"edit"}  onClick={() => handleEditProduct(product)} className="inline-block mr-3 text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-all">
+                        <PencilLine size={18}/>
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -221,12 +197,6 @@ const Products = () => {
           </div>
         </div>
       </div>
-
-      {isEditingProduct && <>
-        <div onClick={() => setIsEditingProduct(false)} className="fixed inset-0 bg-black opacity-15 z-50"/>
-        <EditProduct />
-      </>}
-    </>
   );
 };
 

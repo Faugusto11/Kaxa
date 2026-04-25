@@ -83,12 +83,11 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-const ProductsCreate = () => {
+const CreateProducts = () => {
   const [currentStep, setCurrentStep] = useState(1);
 
   return (
-    <div className="bg-slate-50 text-slate-900 min-h-screen">
-      <main className="flex-1 flex flex-col min-h-screen w-full overflow-hidden">
+    <div className="bg-slate-50 min-h-screen">
         <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
           <header className="mb-8">
             <h1 className="text-3xl font-bold text-slate-900">
@@ -103,9 +102,8 @@ const ProductsCreate = () => {
           {currentStep === 3 && <Step3 />}
           {currentStep === 4 && <Step4 />}
         </div>
-      </main>
     </div>
   );
 };
 
-export default ProductsCreate;
+export default CreateProducts;
