@@ -49,7 +49,7 @@ function Connector({ active }: { active: boolean }) {
   );
 }
 
-const STEPS = ["Consulta da Nota", "Auditoria e Revisão", "Confirmação"];
+const STEPS = ["Consulta ou Cadastro", "Auditoria e Revisão", "Confirmação"];
 
 function Stepper({ step }: { step: number }) {
   function getState(n: number): StepState {

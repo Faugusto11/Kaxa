@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import EditProduct from "../../components/Products/EditProduct";
 import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
-import { PencilLine } from "lucide-react";
+import { PencilLine, Plus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const Products = () => {
 
@@ -45,29 +46,17 @@ const Products = () => {
           <div className="flex flex-col md:flex-row gap-y-4 gap-x-4 justify-between items-center">
             <div className="relative w-full md:max-w-md">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg
-                  className="h-5 w-5 text-slate-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
+                <Search className="h-5 w-5 text-slate-400"/>
               </div>
               <input
                 type="text"
                 placeholder="Buscar produto..."
-                className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
             </div>
             <div className="flex flex-col md:flex-row w-full md:w-auto gap-y-4 gap-x-3 items-stretch md:items-center">
               <div className="relative w-full md:w-48">
-                <select className="appearance-none w-full pl-3 pr-10 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all">
+                <select className="appearance-none w-full pl-3 pr-10 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm focus:outline-none focus:ring-1 focus:ring-ring transition-all">
                   <option>Categorias</option>
                   <option>Calçados</option>
                   <option>Bolsas</option>
@@ -88,21 +77,11 @@ const Products = () => {
                   </svg>
                 </div>
               </div>
-              <Link to={"/products/create"} className="flex items-center justify-center gap-2 bg-slate-900 px-5 py-2.5 rounded-lg font-semibold text-sm text-white hover:bg-slate-800 transition-all shadow-sm w-full md:w-auto">
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
-                Adicionar Produto
+              <Link to={"/products/create"}>
+                <Button className="rounded-xl py-5">
+                  <Plus size={18}/>
+                  Adicionar Produto
+                </Button>
               </Link>
             </div>
           </div>
