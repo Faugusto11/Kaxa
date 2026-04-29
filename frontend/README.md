@@ -6,6 +6,4 @@
 
 ## Presets do shadcn:
 
-###--preset b7ClNoFmi
-
 ###--preset b2D2iyQkS
