@@ -4,6 +4,7 @@ import productRouter from "./routes/products.js";
 import familyRouter from "./routes/family.js";
 import adsRouter from "./routes/ads.js";
 import financeRouter from "./routes/finances.js";
+import configRouter from "./routes/config.js";
 
 const createApp = () => {
     const app = express();
@@ -17,6 +18,7 @@ const createApp = () => {
     app.use("/api/families", familyRouter);
     app.use("/api/ads", adsRouter);
     app.use("/api/finances", financeRouter);
+    app.use("/api/config", configRouter);
 
     // Status Check
     app.get("/api/status", (req, res) => {
