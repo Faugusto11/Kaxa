@@ -2,7 +2,7 @@
 ### https://excalidraw.com/#json=1M6CKPXT7XUJ4RyCgWZmW,XGtAcFu6xaJr2mCkrmey2g
 
 ## link do design mais atual
-### https://excalidraw.com/#json=wrKFHKiav_plU5fmN-BQi,RUEDU826zL2D_9klMmbUzA
+### https://excalidraw.com/#json=w8L2D65c56RTm5BfUd6E8,TVT6j3PJwoBNPuJZMuwCLQ
 
 ## Presets do shadcn:
 
