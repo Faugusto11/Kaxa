@@ -18,8 +18,14 @@ export const saveEnvKeys = async (req: Request, res: Response) => {
 
     console.log(lines);
 
-    lines.map((line) => {
-      fs.appendFile(".env", `\n${line}`, {flag: 'w'} ,(err) => {
+    fs.appendFile(".env", `${lines[0]}`, {flag: 'w'} ,(err) => {
+        if (err) {
+          return res.status(500).json({ error: "Erro ao salvar" });
+        }
+      });
+
+    lines.slice(1).map((line) => {
+      fs.appendFile(".env", `\n${line}` ,(err) => {
         if (err) {
           return res.status(500).json({ error: "Erro ao salvar" });
         }
