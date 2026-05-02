@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useProductContext } from "../../Context/ProductContext";
 
-import Step1 from "../../components/Products/ProducsCreate/Step1";
+import Step1 from "../../components/Products/ProducsCreate/Step1/Step1";
 import Step2 from "../../components/Products/ProducsCreate/Step2";
 import Step3 from "../../components/Products/ProducsCreate/Step3";
 import Step4 from "../../components/Products/ProducsCreate/Step4";
-import { IconCheck } from "../../components/Icons/Icons";
+import { Check } from "lucide-react";
 
 /* ── STEPPER ── */
 type StepState = "done" | "active" | "pending";
@@ -16,7 +16,7 @@ function StepBubble({ n, state }: { n: number; state: StepState }) {
   if (state === "done")
     return (
       <div className={`${base} bg-[#00A63E] text-white`}>
-        <IconCheck />
+        <Check />
       </div>
     );
   if (state === "active")

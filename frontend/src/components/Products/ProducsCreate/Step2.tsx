@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useProductContext } from '../../../Context/ProductContext';
-import { IconArrowLeft, IconArrowRight, IconCheck, IconRefresh } from '../../Icons/Icons';
 import { fmtBrl } from '../../../utils/formatR$';
+import { ArrowLeft, ArrowRight, Check, RefreshCcw } from 'lucide-react';
 
 function EditableTable() {
 
@@ -91,7 +91,7 @@ function Step2() {
             <div className="text-sm text-[#6A7282] mt-0.5">Chave: {nf}</div>
           </div>
           <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-700 rounded-full px-2.5 py-1 text-xs font-bold">
-            <IconCheck size={12} /> Nota Válida · Sefaz
+            <Check size={12} /> Nota Válida · Sefaz
           </span>
         </div>
         <div className="p-6">
@@ -120,7 +120,7 @@ function Step2() {
             <div className="text-sm text-[#6A7282] mt-0.5">Edite diretamente na tabela para corrigir inconsistências</div>
           </div>
           <button className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-[#E5E7EB] bg-white rounded-[9px] text-sm font-semibold text-[#6A7282] hover:border-[#101828] hover:text-[#101828]">
-            <IconRefresh /> Restaurar Original
+            <RefreshCcw /> Restaurar Original
           </button>
         </div>
         <EditableTable />
@@ -128,10 +128,10 @@ function Step2() {
 
       <div className="flex gap-2.5 mb-5">
         <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-red-500 border-[1.5px] border-red-200 rounded-[10px] text-sm font-semibold hover:bg-red-50 hover:border-red-500">
-          <IconArrowLeft /> Cancelar e Reconsultar
+          <ArrowLeft /> Cancelar e Reconsultar
         </button>
         <button onClick={() => console.log(NOTA.produtos[1].nome)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
-          Prosseguir para Confirmação <IconArrowRight />
+          Prosseguir para Confirmação <ArrowRight />
         </button>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import React from "react";
 import { useProductContext } from "../../../Context/ProductContext";
-import { IconArrowRight, IconPlus } from "../../Icons/Icons";
 import { fmtBrl } from "../../../utils/formatR$";
+import { ArrowRight, Plus } from "lucide-react";
 
 function Step4() {
   const { NOTA } = useProductContext();
@@ -25,10 +25,10 @@ function Step4() {
         </div>
         <div className="flex gap-2.5 justify-center">
           <button className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
-            <IconPlus /> Cadastrar Nova Nota
+            <Plus /> Cadastrar Nova Nota
           </button>
           <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828]">
-            Ver Estoque <IconArrowRight />
+            Ver Estoque <ArrowRight />
           </button>
         </div>
       </div>

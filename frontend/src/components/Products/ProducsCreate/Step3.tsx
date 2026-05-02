@@ -1,7 +1,7 @@
 import React from "react";
 import { useProductContext } from "../../../Context/ProductContext";
 import { fmtBrl } from "../../../utils/formatR$";
-import { IconArrowLeft, IconUpload } from "../../Icons/Icons";
+import { ArrowLeft, Upload } from "lucide-react";
 
 function ReadonlyTable() {
   const { NOTA } = useProductContext();
@@ -150,10 +150,10 @@ function Step3() {
 
       <div className="flex gap-2.5 items-center mb-5">
         <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828]">
-          <IconArrowLeft /> Voltar e Editar
+          <ArrowLeft /> Voltar e Editar
         </button>
         <button className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435]">
-          <IconUpload /> Cadastrar no Estoque
+          <Upload /> Cadastrar no Estoque
         </button>
       </div>
     </div>

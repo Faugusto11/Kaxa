@@ -1,4 +1,4 @@
-import { IconCheck } from "../../components/Icons/Icons";
+import { Check } from "lucide-react";
 import Step1 from "../../components/AdsCreate/Step1";
 import Step2 from "../../components/AdsCreate/Step2";
 import Step3 from "../../components/AdsCreate/Step3";
@@ -143,7 +143,7 @@ function StepBubble({ n, state }: { n: number; state: StepState }) {
   if (state === "done")
     return (
       <div className={`${base} bg-[#00A63E] text-white`}>
-        <IconCheck />
+        <Check />
       </div>
     );
   if (state === "active")
