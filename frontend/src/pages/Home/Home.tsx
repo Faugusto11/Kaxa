@@ -36,7 +36,7 @@ function Home() {
       </h1>
 
       <div>
-        <Link to="/products">
+        <Link to="/produtos">
             <Card size="sm" className="max-w-1/5">
               <CardHeader>
                   <CardTitle>Produtos</CardTitle>

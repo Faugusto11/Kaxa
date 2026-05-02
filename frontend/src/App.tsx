@@ -33,9 +33,9 @@ function App() {
           <Route path="/" element={<Home />} />
           
           {/* rotas dos produtos */}
-          <Route path="/products" element={<Products />} />
-          <Route path="/products/create" element={<CreateProducts />} />
-          <Route path="/products/edit" element={<EditProducts />} />
+          <Route path="/produtos" element={<Products />} />
+          <Route path="/produtos/criar" element={<CreateProducts />} />
+          <Route path="/produtos/editar" element={<EditProducts />} />
 
           {/* rotas dos anúncios */}
           <Route path="/ads" element={<Ads />} />

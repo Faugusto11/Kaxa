@@ -1,25 +1,62 @@
+// shadcn imports
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  EllipsisVertical,
+  PencilIcon,
+  ShareIcon,
+  TrashIcon,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { seedProdutos, useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
 import { PencilLine, Plus, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+
+const categorias = [
+  { id: 1, nome: "Vestido" },
+  { id: 2, nome: "Blusa" },
+
+  { id: 3, nome: "Calça" },
+  { id: 4, nome: "Saia" },
+];
 
 const Products = () => {
-  const { setAllProducts, actualProduct, setActualProduct, allProducts } =
-    useProductContext();
+  const { allProducts, setActualProduct } = useProductContext();
 
-  const [isEditingProduct, setIsEditingProduct] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [produtosPorPagina, setProdutosPorPagina] = useState("5");
+
+  const offset = currentPage * parseInt(produtosPorPagina);
+  const limit = offset + parseInt(produtosPorPagina);
+
   const [produtosPesquisados, setProdutosPesquisados] =
     useState<ProductModel[]>(allProducts);
-
-  const categorias = [
-    { id: 1, nome: "Vestido" },
-    { id: 2, nome: "Blusa" },
-
-    { id: 3, nome: "Calça" },
-    { id: 4, nome: "Saia" },
-  ];
 
   function getAllProducts() {
     setProdutosPesquisados(seedProdutos);
@@ -36,9 +73,20 @@ const Products = () => {
     }
   }
 
-  function handleEditProduct(product: ProductModel) {
-    setIsEditingProduct(true);
-    setActualProduct(product);
+  function handleSearchProductByCategory(value: string) {
+    if (value === "todos") {
+      setProdutosPesquisados(allProducts);
+      return;
+    }
+
+    const categoria = categorias.find(
+      (c) => c.nome.toLocaleLowerCase() === value.toLocaleLowerCase(),
+    );
+
+    const novosProdutos = allProducts.filter(
+      (p) => p.id_categoria === categoria?.id,
+    );
+    setProdutosPesquisados(novosProdutos);
   }
 
   return (
@@ -79,31 +127,24 @@ const Products = () => {
             />
           </div>
           <div className="flex flex-col md:flex-row w-full md:w-auto gap-y-4 gap-x-3 items-stretch md:items-center">
-            <div className="relative w-full md:w-48">
-              <select className="appearance-none w-full pl-3 pr-10 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm focus:outline-none focus:ring-1 focus:ring-ring transition-all">
-                <option value="" disabled selected>
-                  Categorias
-                </option>
-                <option value="calcados">Calçados</option>
-                <option value="bolsas">Bolsas</option>
-              </select>
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <svg
-                  className="h-4 w-4 text-slate-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </div>
-            </div>
-            <Link to={"/products/create"}>
+            <Select
+              onValueChange={(value) => handleSearchProductByCategory(value)}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Selecione uma categoria"></SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start">
+                <SelectGroup>
+                  <SelectLabel>Categorias</SelectLabel>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="vestido">Vestido</SelectItem>
+                  <SelectItem value="blusa">Blusa</SelectItem>
+                  <SelectItem value="calça">Calça</SelectItem>
+                  <SelectItem value="saia">Saia</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Link to={"/produtos/criar"}>
               <Button className="rounded-xl py-5">
                 <Plus size={18} />
                 Adicionar Produto
@@ -139,17 +180,10 @@ const Products = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {produtosPesquisados.map((product) => (
+              {produtosPesquisados.slice(offset, limit).map((product) => (
                 <tr className="hover:bg-slate-50/50 transition-colors">
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-lg bg-slate-100 flex-shrink-0 overflow-hidden border border-slate-100">
-                        <img
-                          src="https://www.figma.com/api/mcp/asset/87d18b6e-693f-47e4-9a06-ec827ae73103"
-                          alt="Produto"
-                          className="h-full w-full object-cover mix-blend-multiply"
-                        />
-                      </div>
                       <div className="min-w-0">
                         <h3 className="text-[13px] md:text-sm font-semibold text-slate-900 truncate max-w-[120px] md:max-w-[200px]">
                           {product.nome_produto}
@@ -163,11 +197,14 @@ const Products = () => {
                     </span>
                   </td>
                   <td className="px-4 py-4 hidden lg:table-cell">
-                    {categorias.map((c) => product.id_categoria === c.id && (
-                      <span className="text-[12px] text-slate-500">
-                        {c.nome}
-                      </span>
-                    ))}
+                    {categorias.map(
+                      (c) =>
+                        product.id_categoria === c.id && (
+                          <span className="text-[12px] text-slate-500">
+                            {c.nome}
+                          </span>
+                        ),
+                    )}
                   </td>
                   <td className="px-4 py-4 text-right">
                     <span className="text-[13px] md:text-sm font-bold text-slate-900">
@@ -179,33 +216,82 @@ const Products = () => {
                       {product.quantidade_produto}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-right">
-                    <Link
-                      to={"edit"}
-                      onClick={() => handleEditProduct(product)}
-                      className="inline-block mr-3 text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-all"
-                    >
-                      <PencilLine size={18} />
-                    </Link>
+                  <td className="text-right pr-7">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild className="inline-block">
+                        <EllipsisVertical />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuGroup>
+                          <Link onClick={() => setActualProduct(product)} to={`editar`}>
+                            <DropdownMenuItem className="hover:bg-secondary! text-foreground!">
+                              <PencilIcon color="black" />
+                              Edit
+                            </DropdownMenuItem>
+                          </Link>
+                          <DropdownMenuItem variant="destructive">
+                            <TrashIcon />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div className="px-4 md:px-6 py-4 border-t border-slate-100 flex items-center justify-between text-sm bg-slate-50/50">
-          <span className="text-slate-500 hidden sm:block">
-            Mostrando <span className="font-bold text-slate-900">2</span> de{" "}
-            <span className="font-bold text-slate-900">1.842</span>
-          </span>
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            <button className="px-3 py-1.5 border border-slate-200 text-slate-400 bg-slate-50 rounded-lg">
-              Anterior
-            </button>
-            <span className="text-xs font-bold sm:hidden">Pág 1/92</span>
-            <button className="px-3 py-1.5 border border-slate-200 text-slate-600 bg-white rounded-lg shadow-sm">
-              Próxima
-            </button>
+        <div className="px-4 md:px-6 py-4 border-t border-slate-100 flex items-center text-sm bg-sidebar">
+          <div className="flex items-center justify-between gap-4 w-full">
+            <Field orientation="horizontal" className="w-fit">
+              <FieldLabel htmlFor="select-rows-per-page">
+                Produtos por página
+              </FieldLabel>
+              <Select
+                value={produtosPorPagina}
+                onValueChange={(value) => {
+                  setProdutosPorPagina(value);
+                  setCurrentPage(0);
+                }}
+              >
+                <SelectTrigger className="w-20" id="select-rows-per-page">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectGroup>
+                    <SelectItem value="5">5</SelectItem>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Pagination className="mx-0 w-auto">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    className={`${offset === 0 && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                    onClick={() => {
+                      if (currentPage > 0) {
+                        setCurrentPage((prev) => prev - 1);
+                      }
+                    }}
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationNext
+                    className={`${limit >= allProducts.length && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                    onClick={() => {
+                      if (limit < produtosPesquisados.length) {
+                        setCurrentPage((prev) => prev + 1);
+                      }
+                    }}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
           </div>
         </div>
       </div>

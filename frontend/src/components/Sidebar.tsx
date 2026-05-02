@@ -44,11 +44,11 @@ const Sidebar = () => {
 
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Produtos</div>
-                    <a href="/products" className={`${navItemClass('/products')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/produtos" className={`${navItemClass('/produtos')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <Boxes size={18}/>
                         Produtos
                     </a>
-                    <a href="/products/create" className={`${navItemClass('/products/create')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/produtos/criar" className={`${navItemClass('/produtos/criar')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <Plus size={18}/>
                         Criar Produtos
                     </a>
