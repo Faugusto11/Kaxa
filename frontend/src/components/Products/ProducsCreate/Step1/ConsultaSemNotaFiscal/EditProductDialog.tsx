@@ -1,0 +1,221 @@
+import React from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Package } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useProductContext } from "@/Context/ProductContext";
+import type { ProductModel } from "@/model/productModel";
+
+interface ProductDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const inputBase =
+  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
+
+const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
+  const { produtoEmEdicao, setProdutoEmEdicao } = useProductContext();
+
+  function fechaDialogoEdicao() {
+    setProdutoEmEdicao(null);
+    onClose();
+  }
+
+  function handleProductInputChange<key extends keyof ProductModel>(
+    value: string,
+    field: key,
+  ) {
+    setProdutoEmEdicao((prev) => {
+      if (!prev) return prev;
+
+      return {
+        ...prev,
+        [field]: value,
+      };
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={fechaDialogoEdicao}>
+      <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
+        {/* Dialog header */}
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-[#E5E7EB]">
+          <div className="flex items-center gap-2.5">
+            <div className="rounded-lg bg-primary/10 p-1.5">
+              <Package className="size-4 text-primary" />
+            </div>
+            <DialogTitle className="text-base font-semibold text-[#101828]">
+              Editar Produto
+            </DialogTitle>
+          </div>
+        </DialogHeader>
+
+        {/* Form body */}
+        <div className="px-6 py-5 space-y-4">
+          {/* Row 1: Nome + SKU */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+                Nome do Produto <span className="text-red-400">*</span>
+              </Label>
+              <input
+                className={inputBase}
+                placeholder="Ex: Camiseta Básica Branca"
+                value={produtoEmEdicao?.nome_produto}
+                onChange={(e) =>
+                  handleProductInputChange(e.target.value, "nome_produto")
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+                SKU <span className="text-red-400">*</span>
+              </Label>
+              <input
+                className={inputBase}
+                placeholder="Ex: CAM-BRN-M"
+                value={produtoEmEdicao?.sku_produto}
+                onChange={(e) =>
+                  handleProductInputChange(e.target.value, "sku_produto")
+                }
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Qtd + Custo */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+                Quantidade <span className="text-red-400">*</span>
+              </Label>
+              <input
+                className={`${inputBase} text-right`}
+                type="number"
+                placeholder="0"
+                value={produtoEmEdicao?.quantidade_produto}
+                onChange={(e) =>
+                  handleProductInputChange(e.target.value, "quantidade_produto")
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+                Custo Unitário <span className="text-red-400">*</span>
+              </Label>
+              <div className="relative">
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#6A7282]">
+                  R$
+                </span>
+                <input
+                  className={`${inputBase} pl-8 text-right`}
+                  type="number"
+                  placeholder="0,00"
+                  value={produtoEmEdicao?.custo_produto}
+                  onChange={(e) =>
+                    handleProductInputChange(e.target.value, "custo_produto")
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3: GTIN / EAN + NCM + CEST */}
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+                GTIN / EAN
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                >
+                  opcional
+                </Badge>
+              </Label>
+              <input
+                className={`${inputBase} font-mono`}
+                placeholder="0000000000000"
+                maxLength={14}
+                value={produtoEmEdicao?.gtin_produto}
+                onChange={(e) =>
+                  handleProductInputChange(e.target.value, "gtin_produto")
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+                NCM
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                >
+                  opcional
+                </Badge>
+              </Label>
+              <input
+                className={`${inputBase} font-mono`}
+                placeholder="0000.00.00"
+                maxLength={10}
+                value={produtoEmEdicao?.ncm_produto}
+                onChange={(e) =>
+                  handleProductInputChange(e.target.value, "ncm_produto")
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+                CEST
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                >
+                  opcional
+                </Badge>
+              </Label>
+              <input
+                className={`${inputBase} font-mono`}
+                placeholder="00.000.00"
+                maxLength={9}
+                value={produtoEmEdicao?.cest_produto}
+                onChange={(e) =>
+                  handleProductInputChange(e.target.value, "cest_produto")
+                }
+              />
+            </div>
+          </div>
+
+          {/* Info note */}
+          <p className="text-xs text-[#99A1AF] leading-relaxed bg-[#F9FAFB] rounded-lg px-3 py-2.5 border border-[#E5E7EB]">
+            Os campos de família e categoria serão vinculados na etapa seguinte.
+          </p>
+        </div>
+
+        {/* Footer */}
+        <DialogFooter className="px-6 py-4 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-between sm:justify-between gap-2">
+          <Button
+            variant="ghost"
+            onClick={fechaDialogoEdicao}
+            className="text-[#6A7282] hover:text-[#101828] hover:bg-[#F3F4F6]"
+          >
+            Cancelar
+          </Button>
+          <Button
+            onClick={onClose}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
+          >
+            Salvar produto
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default EditProductDialog;

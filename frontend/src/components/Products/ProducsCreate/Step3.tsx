@@ -40,25 +40,25 @@ function ReadonlyTable() {
                 {idx + 1}
               </td>
               <td className="px-3.5 py-3 text-sm font-semibold text-[#101828]">
-                {item.nome}
+                {item.nome_produto}
               </td>
               <td className="px-3.5 py-3 text-sm font-bold text-[#101828] text-right">
-                {item.qty}
+                {item.quantidade_produto}
               </td>
               <td className="px-3.5 py-3 text-sm text-[#101828] text-right">
-                {fmtBrl(item.unit)}
+                {fmtBrl(item.custo_produto)}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
-                {item.ean}
+                {item.gtin_produto}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
-                {item.ncm}
+                {item.ncm_produto}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
-                {item.cest}
+                {item.cest_produto}
               </td>
               <td className="pr-5 py-3 text-[13px] font-bold text-[#101828] text-right">
-                {fmtBrl(item.qty * item.unit)}
+                {fmtBrl(Number(item.quantidade_produto) * item.custo_produto)}
               </td>
             </tr>
           ))}
@@ -71,8 +71,8 @@ function ReadonlyTable() {
 function Step3() {
   const { NOTA } = useProductContext();
 
-  const totalQtd = NOTA.produtos.reduce((s, i) => s + i.qty, 0);
-  const totalValor = NOTA.produtos.reduce((s, i) => s + i.qty * i.unit, 0);
+  const totalQtd = NOTA.produtos.reduce((s, i) => s + Number(i.quantidade_produto), 0);
+  const totalValor = NOTA.produtos.reduce((s, i) => s + Number(i.quantidade_produto) * i.custo_produto, 0);
 
   return (
     <div>

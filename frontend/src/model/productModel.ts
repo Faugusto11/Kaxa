@@ -14,7 +14,13 @@ export interface ProductContextModel {
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   setActualProduct: React.Dispatch<React.SetStateAction<ProductModel | null>>,
   actualProduct: ProductModel | null,
-  seedProdutos: ProductModel[]
+  seedProdutos: ProductModel[],
+  setDialogOpen: React.Dispatch<React.SetStateAction<boolean>>,
+  dialogOpen: boolean,
+  produtoEmEdicao: ProductModel | null,
+  setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | null>>,
+  setProdutosEmCadastro: React.Dispatch<React.SetStateAction<ProductModel[]>>,
+  produtosEmCadastro: ProductModel[]
 }
 
 // export interface ProductModel {

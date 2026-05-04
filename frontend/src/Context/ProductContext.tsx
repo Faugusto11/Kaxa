@@ -34,11 +34,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 1, // Vestidos
     nome_produto: "Vestido Curto Floral",
     quantidade_produto: "1 unidade",
-    custo_produto: 79.90,
+    custo_produto: 79.9,
     sku_produto: "VES-0001",
     gtin_produto: "7891000000011",
     ncm_produto: "62044300",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 2,
@@ -46,11 +46,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 1, // Casual
     nome_produto: "Vestido Midi Liso",
     quantidade_produto: "1 unidade",
-    custo_produto: 89.90,
+    custo_produto: 89.9,
     sku_produto: "VES-0002",
     gtin_produto: "7891000000028",
     ncm_produto: "62044300",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 3,
@@ -58,11 +58,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 1, // Festa
     nome_produto: "Vestido Longo Festa",
     quantidade_produto: "1 unidade",
-    custo_produto: 159.90,
+    custo_produto: 159.9,
     sku_produto: "VES-0003",
     gtin_produto: "7891000000035",
     ncm_produto: "62044300",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 4,
@@ -70,11 +70,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 2, // Casual
     nome_produto: "Blusa Básica Algodão",
     quantidade_produto: "1 unidade",
-    custo_produto: 39.90,
+    custo_produto: 39.9,
     sku_produto: "BLU-0004",
     gtin_produto: "7891000000042",
     ncm_produto: "61091000",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 5,
@@ -82,11 +82,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 2, // Social
     nome_produto: "Blusa Social Manga Longa",
     quantidade_produto: "1 unidade",
-    custo_produto: 69.90,
+    custo_produto: 69.9,
     sku_produto: "BLU-0005",
     gtin_produto: "7891000000059",
     ncm_produto: "61091000",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 6,
@@ -94,11 +94,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 3, // Jeans
     nome_produto: "Calça Jeans Skinny",
     quantidade_produto: "1 unidade",
-    custo_produto: 99.90,
+    custo_produto: 99.9,
     sku_produto: "CAL-0006",
     gtin_produto: "7891000000066",
     ncm_produto: "62046200",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 7,
@@ -106,11 +106,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 3, // Jeans
     nome_produto: "Calça Jeans Mom",
     quantidade_produto: "1 unidade",
-    custo_produto: 109.90,
+    custo_produto: 109.9,
     sku_produto: "CAL-0007",
     gtin_produto: "7891000000073",
     ncm_produto: "62046200",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 8,
@@ -118,11 +118,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 3, // Alfaiataria
     nome_produto: "Calça Alfaiataria Feminina",
     quantidade_produto: "1 unidade",
-    custo_produto: 119.90,
+    custo_produto: 119.9,
     sku_produto: "CAL-0008",
     gtin_produto: undefined,
     ncm_produto: "62046900",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 9,
@@ -130,11 +130,11 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 4, // Casual
     nome_produto: "Saia Jeans Curta",
     quantidade_produto: "1 unidade",
-    custo_produto: 59.90,
+    custo_produto: 59.9,
     sku_produto: "SAI-0009",
     gtin_produto: "7891000000097",
     ncm_produto: "62045200",
-    cest_produto: undefined
+    cest_produto: undefined,
   },
   {
     id_produto: 10,
@@ -142,19 +142,26 @@ export const seedProdutos: ProductModel[] = [
     id_categoria: 4, // Midi
     nome_produto: "Saia Midi Plissada",
     quantidade_produto: "1 unidade",
-    custo_produto: 89.90,
+    custo_produto: 89.9,
     sku_produto: "SAI-0010",
     gtin_produto: "7891000000103",
     ncm_produto: "62045200",
-    cest_produto: undefined
-  }
+    cest_produto: undefined,
+  },
 ];
 
 export const ProductProvider = ({ children }: ProductProviderProps) => {
+
   const [nf, setNf] = useState("");
   const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
 
   const [allProducts, setAllProducts] = useState<ProductModel[]>(seedProdutos);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [produtoEmEdicao, setProdutoEmEdicao] = useState<ProductModel | null>(null);
+  const [produtosEmCadastro, setProdutosEmCadastro] = useState<ProductModel[]>(
+    [],
+  );
 
   const NOTA = {
     razao: "DISTRIBUIDORA TÊXTIL NORTE LTDA",
@@ -174,7 +181,13 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setActualProduct,
     actualProduct,
     setAllProducts,
-    seedProdutos
+    seedProdutos,
+    setDialogOpen,
+    dialogOpen,
+    produtoEmEdicao,
+    setProdutoEmEdicao,
+    produtosEmCadastro,
+    setProdutosEmCadastro,
   };
 
   return (

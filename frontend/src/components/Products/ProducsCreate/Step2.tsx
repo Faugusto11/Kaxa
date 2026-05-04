@@ -13,7 +13,7 @@ function EditableTable() {
   
   function handleItemNameChange(index: number, value: string) {
     const novosItens = [...itensNota];
-    novosItens[index].nome = value;
+    novosItens[index].nome_produto = value;
     setItensNota(novosItens);
   }
 
@@ -33,23 +33,23 @@ function EditableTable() {
               <td className="px-3.5 py-0"><div className="py-2.5 text-[12px] font-semibold text-[#99A1AF]">{idx + 1}</div></td>
               <td>
                 <div className="px-3.5 py-2 flex items-center min-w-[200px]">
-                  <input className={inputBase} value={itensNota[idx].nome}
+                  <input className={inputBase} value={itensNota[idx].nome_produto}
                     onChange={(e) => handleItemNameChange(idx, e.target.value)} />
                   <div className="w-[5px] h-[5px] rounded-full bg-amber-400 ml-1.5 flex-shrink-0 opacity-0" />
                 </div>
               </td>
               <td>
                 <div className="py-2 flex items-center justify-end">
-                  <input className={`${inputBase} text-right max-w-[72px]`} type="number" defaultValue={item.qty} />
+                  <input className={`${inputBase} text-right max-w-[72px]`} type="number" defaultValue={item.quantidade_produto} />
                 </div>
               </td>
               <td>
                 <div className="px-3.5 py-2 flex items-center justify-end">
-                  <input className={`${inputBase} text-right max-w-[90px]`} type="number" defaultValue={item.unit.toFixed(2)} />
+                  <input className={`${inputBase} text-right max-w-[90px]`} type="number" defaultValue={item.custo_produto.toFixed(2)} />
                   <div className="w-[5px] h-[5px] rounded-full bg-amber-400 ml-1.5 flex-shrink-0 opacity-0" />
                 </div>
               </td>
-              {(["ean", "ncm", "cest"] as const).map((field) => (
+              {(["gtin_produto", "ncm_produto", "cest_produto"] as const).map((field) => (
                 <td key={field}>
                   <div className="px-3.5 py-2 flex items-center">
                     <input className={`${inputBase} font-mono text-sm min-w-[100px]`} defaultValue={item[field]} />
@@ -59,7 +59,7 @@ function EditableTable() {
               ))}
               <td>
                 <div className="pr-5 py-2.5 text-sm font-bold text-[#101828] whitespace-nowrap text-right">
-                  {fmtBrl(item.qty * item.unit)}
+                  {fmtBrl(Number(item.quantidade_produto) * item.custo_produto)}
                 </div>
               </td>
             </tr>
@@ -130,7 +130,7 @@ function Step2() {
         <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-red-500 border-[1.5px] border-red-200 rounded-[10px] text-sm font-semibold hover:bg-red-50 hover:border-red-500">
           <ArrowLeft /> Cancelar e Reconsultar
         </button>
-        <button onClick={() => console.log(NOTA.produtos[1].nome)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
+        <button onClick={() => console.log(NOTA.produtos[1].nome_produto)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
           Prosseguir para Confirmação <ArrowRight />
         </button>
       </div>

@@ -1,7 +1,6 @@
 import React, { useState } from "react";
-import { useProductContext } from "../../../../Context/ProductContext";
-import { Info, Search } from "lucide-react";
-import { ConsultaSemNotaFiscal } from "./ConsultaSemNotaFiscal";
+import ConsultaSemNotaFiscal from "./ConsultaSemNotaFiscal/ConsultaSemNotaFiscal";
+import ConsultaComNotaFiscal from "./ConsultaComNotaFiscal/ConsultaComNotaFiscal";
 
 export interface Step1Props {
   setSemNotaFiscal: React.Dispatch<React.SetStateAction<boolean>>;
@@ -12,73 +11,6 @@ function Step1() {
   const [semNotaFiscal, setSemNotaFiscal] = useState(false);
 
   return semNotaFiscal ? <ConsultaSemNotaFiscal setSemNotaFiscal={setSemNotaFiscal}/> : <ConsultaComNotaFiscal setSemNotaFiscal={setSemNotaFiscal} />;
-}
-
-function ConsultaComNotaFiscal({ setSemNotaFiscal }: Step1Props) {
-  const { nf, setNf } = useProductContext();
-
-  return (
-    <>
-      <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
-        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
-          <div>
-            <div className="text-base font-bold text-[#101828]">
-              Consultar Nota Fiscal Eletrônica
-            </div>
-            <div className="text-sm text-[#6A7282] mt-0.5">
-              Informe a chave de acesso de 44 dígitos para buscar a NF-e na
-              Sefaz
-            </div>
-          </div>
-        </div>
-        <div className="p-6">
-          <label className="block text-sm font-bold text-[#101828] mb-1.5">
-            Chave de Acesso da NF-e
-          </label>
-          <div className="flex gap-2.5 items-start">
-            <input
-              type="text"
-              value={nf}
-              onChange={(e) => setNf(e.target.value)}
-              placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000"
-              maxLength={44}
-              className="flex-1 px-4 py-3 border-[1.5px] border-border rounded-[10px] text-sm font-medium text-foreground bg-background outline-none tracking-[0.5px] placeholder:text-muted-foreground placeholder:font-normal placeholder:tracking-normal focus:border-blue-500"
-            />
-            <button className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold whitespace-nowrap hover:bg-[#009435]">
-              <Search size={18} /> Consultar Nota
-            </button>
-          </div>
-          <div className="text-sm text-[#6A7282] mt-1.5 w-full flex justify-between">
-            <p>
-              A chave pode ser lida pelo QR Code da DANFE ou copiada do XML da
-              nota.
-            </p>
-            <p>
-              Não possui a chave de acesso?{" "}
-              <span
-                onClick={() => setSemNotaFiscal(true)}
-                className="text-blue-500 underline cursor-pointer"
-              >
-                Clique aqui
-              </span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4">
-        <div className="text-lg shrink-0 mt-0.5"><Info size={18}/></div>
-        <div>
-          <div className="text-sm font-bold mb-0.5">Como funciona</div>
-          <div className="text-sm opacity-85 leading-relaxed">
-            Após informar a chave, o sistema consultará a Sefaz em tempo real,
-            retornará os dados da nota e seus itens para revisão antes do
-            cadastro no estoque.
-          </div>
-        </div>
-      </div>
-    </>
-  );
 }
 
 export default Step1;
