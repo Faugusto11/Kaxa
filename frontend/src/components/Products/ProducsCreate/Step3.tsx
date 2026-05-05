@@ -69,7 +69,7 @@ function ReadonlyTable() {
 }
 
 function Step3() {
-  const { NOTA } = useProductContext();
+  const { NOTA, setCurrentStep } = useProductContext();
 
   const totalQtd = NOTA.produtos.reduce((s, i) => s + Number(i.quantidade_produto), 0);
   const totalValor = NOTA.produtos.reduce((s, i) => s + Number(i.quantidade_produto) * i.custo_produto, 0);
@@ -149,10 +149,10 @@ function Step3() {
       </div>
 
       <div className="flex gap-2.5 items-center mb-5">
-        <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828]">
+        <button onClick={() => setCurrentStep(2)} className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828]">
           <ArrowLeft /> Voltar e Editar
         </button>
-        <button className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435]">
+        <button onClick={() => setCurrentStep(4)} className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435]">
           <Upload /> Cadastrar no Estoque
         </button>
       </div>

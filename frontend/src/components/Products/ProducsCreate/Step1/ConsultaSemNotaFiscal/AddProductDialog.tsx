@@ -22,6 +22,24 @@ const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
+  const { produtosEmCadastro, setProdutosEmCadastro } = useProductContext();
+
+  function saveProduct() {
+   const product = {
+      id_produto: 0,
+      id_familia: 0,
+      id_categoria: 0,
+      nome_produto: "teste",
+      quantidade_produto: "teste 1",
+      custo_produto: 0,
+      sku_produto: "123 456",
+      gtin_produto: undefined,
+      ncm_produto: undefined,
+      cest_produto: undefined,
+    };
+    setProdutosEmCadastro((prev) => [...prev, product]);
+  }
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
@@ -155,7 +173,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
             Cancelar
           </Button>
           <Button
-            onClick={onClose}
+            onClick={saveProduct}
             className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
           >
             Salvar produto

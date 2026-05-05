@@ -20,7 +20,9 @@ export interface ProductContextModel {
   produtoEmEdicao: ProductModel | null,
   setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | null>>,
   setProdutosEmCadastro: React.Dispatch<React.SetStateAction<ProductModel[]>>,
-  produtosEmCadastro: ProductModel[]
+  produtosEmCadastro: ProductModel[],
+  setCurrentStep: React.Dispatch<React.SetStateAction<number>>,
+  currentStep: number
 }
 
 // export interface ProductModel {

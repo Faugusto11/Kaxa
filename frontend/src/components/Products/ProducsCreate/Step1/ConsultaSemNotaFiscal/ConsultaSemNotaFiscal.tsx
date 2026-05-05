@@ -41,8 +41,7 @@ function ProductRow({ product, index }: ProductRowProps) {
   const total =
     product.custo_produto * parseFloat(product.quantidade_produto || "0");
 
-  const { setDialogOpen, setProdutoEmEdicao } =
-    useProductContext();
+  const { setDialogOpen, setProdutoEmEdicao } = useProductContext();
 
   function editarProduto() {
     setProdutoEmEdicao(product);
@@ -88,13 +87,48 @@ function ProductRow({ product, index }: ProductRowProps) {
   );
 }
 
-
 function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
   const {
     produtosEmCadastro,
     dialogOpen,
     setDialogOpen,
+    setProdutosEmCadastro,
+    produtoEmEdicao,
+    setCurrentStep
   } = useProductContext();
+
+  useEffect(() => {
+    setProdutosEmCadastro([
+      {
+        id_produto: 1,
+        id_familia: 0,
+        id_categoria: 0,
+        nome_produto: "Camiseta Básica Branca",
+        quantidade_produto: "10",
+        custo_produto: 39.9,
+        sku_produto: "CAM-BRN-M",
+        gtin_produto: "7891234560001",
+        ncm_produto: "6109.10.00",
+        cest_produto: "28.038.00",
+      },
+      {
+        id_produto: 2,
+        id_familia: 0,
+        id_categoria: 0,
+        nome_produto: "Calça Jeans Slim",
+        quantidade_produto: "5",
+        custo_produto: 89.9,
+        sku_produto: "CAL-JNS-42",
+        gtin_produto: undefined,
+        ncm_produto: "6203.42.00",
+        cest_produto: undefined,
+      },
+    ]);
+  }, []);
+
+  useEffect(() => {
+    console.log(produtosEmCadastro);
+  }, [produtosEmCadastro]);
 
   const hasProducts = produtosEmCadastro.length > 0;
 
@@ -216,15 +250,24 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
       {/* ── Botão próximo passo ── */}
       {hasProducts && (
         <div className="flex justify-end">
-          <Button className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2 px-6">
+          <Button onClick={() => setCurrentStep(2)}  className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2 px-6">
             Próximo passo
             <ArrowRight className="size-4" />
           </Button>
         </div>
       )}
 
-      <AddProductDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
-      <EditProductDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      {produtoEmEdicao ? (
+        <EditProductDialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+        />
+      ) : (
+        <AddProductDialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+        />
+      )}
     </>
   );
 }

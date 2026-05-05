@@ -84,7 +84,8 @@ function Stepper({ step }: { step: number }) {
 }
 
 const CreateProducts = () => {
-  const [currentStep, setCurrentStep] = useState(1);
+
+  const {currentStep} = useProductContext()
 
   return (
     <div className="bg-slate-50 min-h-screen">

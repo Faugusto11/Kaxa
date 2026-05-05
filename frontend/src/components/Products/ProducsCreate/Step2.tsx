@@ -3,6 +3,16 @@ import { useProductContext } from '../../../Context/ProductContext';
 import { fmtBrl } from '../../../utils/formatR$';
 import { ArrowLeft, ArrowRight, Check, RefreshCcw } from 'lucide-react';
 
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu"
+import { Button } from '@/components/ui/button';
+
+
 function EditableTable() {
 
   const {nf, NOTA} = useProductContext()
@@ -40,7 +50,7 @@ function EditableTable() {
               </td>
               <td>
                 <div className="py-2 flex items-center justify-end">
-                  <input className={`${inputBase} text-right max-w-[72px]`} type="number" defaultValue={item.quantidade_produto} />
+                  <input className={`${inputBase} text-right max-w-[72px]`} defaultValue={item.quantidade_produto} />
                 </div>
               </td>
               <td>
@@ -72,7 +82,7 @@ function EditableTable() {
 
 function Step2() {
 
-  const {nf, NOTA} = useProductContext()
+  const {nf, NOTA, setCurrentStep} = useProductContext()
 
   return (
     <div>
@@ -127,12 +137,12 @@ function Step2() {
       </div>
 
       <div className="flex gap-2.5 mb-5">
-        <button className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-red-500 border-[1.5px] border-red-200 rounded-[10px] text-sm font-semibold hover:bg-red-50 hover:border-red-500">
+        <Button onClick={() => setCurrentStep(1)} size={"lg"} variant={'destructive'} className="text-sm font-semibold bg-white border-border">
           <ArrowLeft /> Cancelar e Reconsultar
-        </button>
-        <button onClick={() => console.log(NOTA.produtos[1].nome_produto)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
+        </Button>
+        <Button onClick={() => setCurrentStep(3)} size={"lg"} className="text-sm font-semibold border-border">
           Prosseguir para Confirmação <ArrowRight />
-        </button>
+        </Button>
       </div>
     </div>
   );
