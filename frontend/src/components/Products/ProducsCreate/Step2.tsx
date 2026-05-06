@@ -2,29 +2,20 @@ import React, { useState } from 'react'
 import { useProductContext } from '../../../Context/ProductContext';
 import { fmtBrl } from '../../../utils/formatR$';
 import { ArrowLeft, ArrowRight, Check, RefreshCcw } from 'lucide-react';
-
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu"
 import { Button } from '@/components/ui/button';
-
 
 function EditableTable() {
 
-  const {nf, NOTA} = useProductContext()
+  const {nf, NOTA, produtosEmCadastro, setProdutosEmCadastro} = useProductContext()
 
   const inputBase = "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] bg-transparent outline-none transition-all hover:border-[#E5E7EB] hover:bg-[#F4F6F8] focus:border-blue-500 focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
   
   const [itensNota, setItensNota] = useState(NOTA.produtos);
   
   function handleItemNameChange(index: number, value: string) {
-    const novosItens = [...itensNota];
+    const novosItens = produtosEmCadastro;
     novosItens[index].nome_produto = value;
-    setItensNota(novosItens);
+    setProdutosEmCadastro(novosItens);
   }
 
   return (
@@ -38,12 +29,12 @@ function EditableTable() {
           </tr>
         </thead>
         <tbody>
-          {NOTA.produtos.map((item, idx) => (
+          {produtosEmCadastro.map((item, idx) => (
             <tr key={idx} className="border-b border-[#E5E7EB] last:border-b-0 hover:bg-[#FAFBFC]">
               <td className="px-3.5 py-0"><div className="py-2.5 text-[12px] font-semibold text-[#99A1AF]">{idx + 1}</div></td>
               <td>
                 <div className="px-3.5 py-2 flex items-center min-w-[200px]">
-                  <input className={inputBase} value={itensNota[idx].nome_produto}
+                  <input className={inputBase} value={item.nome_produto}
                     onChange={(e) => handleItemNameChange(idx, e.target.value)} />
                   <div className="w-[5px] h-[5px] rounded-full bg-amber-400 ml-1.5 flex-shrink-0 opacity-0" />
                 </div>

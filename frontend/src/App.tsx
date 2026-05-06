@@ -8,7 +8,7 @@ import Home from "./pages/Home/Home";
 
 import Products from "./pages/Products/Products";
 import EditProducts from "./pages/Products/EditProducts";
-import CreateProducts from "./pages/Products/CreateProducts";
+import CreateProducts from "./pages/Products/CreateProducts/CreateProducts";
 
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";

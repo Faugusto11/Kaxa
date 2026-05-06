@@ -12,8 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Package, ArrowRight } from "lucide-react";
 import type { Step1Props } from "../Step1";
 import { useProductContext } from "@/Context/ProductContext";
-import EditProductDialog from "./EditProductDialog";
 import AddProductDialog from "./AddProductDialog";
+import ProductRow from "./ProductRow";
 
 function EmptyProductList() {
   return (
@@ -32,108 +32,18 @@ function EmptyProductList() {
   );
 }
 
-interface ProductRowProps {
-  product: ProductModel;
-  index: number;
-}
-
-function ProductRow({ product, index }: ProductRowProps) {
-  const total =
-    product.custo_produto * parseFloat(product.quantidade_produto || "0");
-
-  const { setDialogOpen, setProdutoEmEdicao } = useProductContext();
-
-  function editarProduto() {
-    setProdutoEmEdicao(product);
-    setDialogOpen(true);
-  }
-
-  return (
-    <tr
-      onClick={editarProduto}
-      className="border-b border-[#F3F4F6] last:border-b-0 hover:bg-[#FAFAFA] transition-colors group"
-    >
-      <td className="px-3.5 py-3 text-xs font-semibold text-[#99A1AF]">
-        {String(index + 1).padStart(2, "0")}
-      </td>
-      <td className="px-3.5 py-3 text-sm font-medium text-[#101828] min-w-[200px]">
-        {product.nome_produto}
-      </td>
-      <td className="px-3.5 py-3 text-sm text-right text-[#101828]">
-        {product.quantidade_produto}
-      </td>
-      <td className="px-3.5 py-3 text-sm text-right text-[#101828]">
-        {product.custo_produto.toLocaleString("pt-BR", {
-          style: "currency",
-          currency: "BRL",
-        })}
-      </td>
-      <td className="px-3.5 py-3 text-sm font-mono text-[#101828]">
-        {product.gtin_produto || <span className="text-[#D1D5DB]">—</span>}
-      </td>
-      <td className="px-3.5 py-3 text-sm font-mono text-[#101828]">
-        {product.ncm_produto || <span className="text-[#D1D5DB]">—</span>}
-      </td>
-      <td className="px-3.5 py-3 text-sm font-mono text-[#101828]">
-        {product.cest_produto || <span className="text-[#D1D5DB]">—</span>}
-      </td>
-      <td className="pr-5 py-3 text-sm font-bold text-[#101828] text-right whitespace-nowrap">
-        {total.toLocaleString("pt-BR", {
-          style: "currency",
-          currency: "BRL",
-        })}
-      </td>
-    </tr>
-  );
-}
-
 function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
   const {
     produtosEmCadastro,
     dialogOpen,
     setDialogOpen,
-    setProdutosEmCadastro,
-    produtoEmEdicao,
     setCurrentStep
   } = useProductContext();
-
-  useEffect(() => {
-    setProdutosEmCadastro([
-      {
-        id_produto: 1,
-        id_familia: 0,
-        id_categoria: 0,
-        nome_produto: "Camiseta Básica Branca",
-        quantidade_produto: "10",
-        custo_produto: 39.9,
-        sku_produto: "CAM-BRN-M",
-        gtin_produto: "7891234560001",
-        ncm_produto: "6109.10.00",
-        cest_produto: "28.038.00",
-      },
-      {
-        id_produto: 2,
-        id_familia: 0,
-        id_categoria: 0,
-        nome_produto: "Calça Jeans Slim",
-        quantidade_produto: "5",
-        custo_produto: 89.9,
-        sku_produto: "CAL-JNS-42",
-        gtin_produto: undefined,
-        ncm_produto: "6203.42.00",
-        cest_produto: undefined,
-      },
-    ]);
-  }, []);
-
-  useEffect(() => {
-    console.log(produtosEmCadastro);
-  }, [produtosEmCadastro]);
 
   const hasProducts = produtosEmCadastro.length > 0;
 
   const totalGeral = produtosEmCadastro.reduce(
-    (acc, p) => acc + p.custo_produto * parseFloat(p.quantidade_produto || "0"),
+    (acc, p) => acc + p.custo_produto * p.quantidade_produto || 0,
     0,
   );
 
@@ -257,17 +167,10 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
         </div>
       )}
 
-      {produtoEmEdicao ? (
-        <EditProductDialog
-          open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
-        />
-      ) : (
         <AddProductDialog
           open={dialogOpen}
           onClose={() => setDialogOpen(false)}
         />
-      )}
     </>
   );
 }

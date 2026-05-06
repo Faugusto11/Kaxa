@@ -2,6 +2,18 @@ import { AppWindow, Boxes, DollarSign, LayoutDashboard, Plus } from 'lucide-reac
 import { useLocation } from 'react-router-dom'
 import { Settings } from 'lucide-react'
 
+// shadcn imports
+import { Button } from "@/components/ui/button"
+import {
+    Popover,
+    PopoverContent,
+    PopoverDescription,
+    PopoverHeader,
+    PopoverTitle,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+
+
 const Sidebar = () => {
     const { pathname } = useLocation()
 
@@ -25,7 +37,7 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Geral</div>
                     <a href="/" className={`${navItemClass('/')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <LayoutDashboard size={18}/>
+                        <LayoutDashboard size={18} />
                         Dashboard
                     </a>
                 </div>
@@ -33,11 +45,11 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Anúncios</div>
                     <a href="/ads" className={`${navItemClass('/ads')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <AppWindow size={18}/>
+                        <AppWindow size={18} />
                         Gestão de Anúncios
                     </a>
                     <a href="/ads/create" className={`${navItemClass('/ads/create')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <Plus size={18}/>
+                        <Plus size={18} />
                         Criar Anúncios
                     </a>
                 </div>
@@ -45,19 +57,32 @@ const Sidebar = () => {
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Produtos</div>
                     <a href="/produtos" className={`${navItemClass('/produtos')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <Boxes size={18}/>
+                        <Boxes size={18} />
                         Produtos
                     </a>
-                    <a href="/produtos/criar" className={`${navItemClass('/produtos/criar')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <Plus size={18}/>
-                        Criar Produtos
-                    </a>
+
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <button className={`${navItemClass('/produtos/criar')} w-full relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                                <Plus size={18} />
+                                Criar Produtos
+                            </button>                        
+                        </PopoverTrigger>
+                        <PopoverContent>
+                            <PopoverHeader>
+                                <PopoverTitle>Dimensions</PopoverTitle>
+                                <PopoverDescription>
+                                    Set the dimensions for the layer.
+                                </PopoverDescription>
+                            </PopoverHeader>
+                        </PopoverContent>
+                    </Popover>
                 </div>
 
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Finanças</div>
                     <a href="/finances" className={`${navItemClass('/finances')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <DollarSign size={18}/>
+                        <DollarSign size={18} />
                         Faturamento e Lucros
                     </a>
                 </div>
@@ -81,12 +106,12 @@ const Sidebar = () => {
                         Famílias
                     </a>
                 </div>
-                
+
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Configurações</div>
                     <a href="/config" className={`${navItemClass('/config')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                        <Settings size={18}/>
-                        Configurações 
+                        <Settings size={18} />
+                        Configurações
                     </a>
                 </div>
             </nav>

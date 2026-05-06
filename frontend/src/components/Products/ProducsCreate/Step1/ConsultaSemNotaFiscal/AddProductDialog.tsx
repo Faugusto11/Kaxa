@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -22,22 +22,46 @@ const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
-  const { produtosEmCadastro, setProdutosEmCadastro } = useProductContext();
+  const { setProdutosEmCadastro } = useProductContext();
 
-  function saveProduct() {
-   const product = {
+  const [nome, setNome] = useState("")
+  const [quantidade, setQuantidade] = useState<number | undefined>()
+  const [custoUnit, setCustoUnit] = useState<number | undefined>()
+  const [SKU, setSKU] = useState("")
+  const [GTIN, setGTIN] = useState<string>("")
+  const [NCM, setNCM] = useState<string>("")
+  const [CEST, setCEST] = useState<string>("")
+
+  function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
+    e.preventDefault()
+
+    if(nome === "" || quantidade === undefined || custoUnit === undefined || SKU === ""){
+      return
+    }
+
+    const product: ProductModel = {
       id_produto: 0,
       id_familia: 0,
       id_categoria: 0,
-      nome_produto: "teste",
-      quantidade_produto: "teste 1",
-      custo_produto: 0,
-      sku_produto: "123 456",
-      gtin_produto: undefined,
-      ncm_produto: undefined,
-      cest_produto: undefined,
+      nome_produto: nome,
+      quantidade_produto: quantidade,
+      custo_produto: custoUnit,
+      sku_produto: SKU,
+      gtin_produto: GTIN,
+      ncm_produto: NCM,
+      cest_produto: CEST,
     };
     setProdutosEmCadastro((prev) => [...prev, product]);
+
+    setNome("")
+    setSKU("")
+    setGTIN("")
+    setNCM("")
+    setCEST("")
+    setQuantidade(undefined)
+    setCustoUnit(undefined)
+
+    onClose()
   }
 
   return (
@@ -66,13 +90,17 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={inputBase}
                 placeholder="Ex: Camiseta Básica Branca"
+                onChange={(e) => setNome(e.target.value)}
+                value={nome}
+                maxLength={255}
               />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
                 SKU <span className="text-red-400">*</span>
               </Label>
-              <input className={inputBase} placeholder="Ex: CAM-BRN-M" />
+              <input maxLength={80} className={inputBase} placeholder="Ex: CAM-BRN-M" onChange={(e) => setSKU(e.target.value)}
+                value={SKU} />
             </div>
           </div>
 
@@ -85,7 +113,10 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={`${inputBase} text-right`}
                 type="number"
-                placeholder="0"
+                placeholder="1"
+                min={1}
+                onChange={(e) => setQuantidade(e.target.valueAsNumber)}
+                value={quantidade}
               />
             </div>
             <div className="space-y-1.5">
@@ -99,7 +130,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <input
                   className={`${inputBase} pl-8 text-right`}
                   type="number"
-                  placeholder="0,00"
+                  placeholder="0.00"
+                  min={0.1}
+                  step={0.1}
+                  onChange={(e) => setCustoUnit(e.target.valueAsNumber)}
+                  value={custoUnit}
                 />
               </div>
             </div>
@@ -121,6 +156,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 className={`${inputBase} font-mono`}
                 placeholder="0000000000000"
                 maxLength={14}
+                onChange={(e) => setGTIN(e.target.value)}
+                value={GTIN}
               />
             </div>
             <div className="space-y-1.5">
@@ -136,7 +173,9 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={`${inputBase} font-mono`}
                 placeholder="0000.00.00"
-                maxLength={10}
+                maxLength={8}
+                onChange={(e) => setNCM(e.target.value)}
+                value={NCM}
               />
             </div>
             <div className="space-y-1.5">
@@ -153,6 +192,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 className={`${inputBase} font-mono`}
                 placeholder="00.000.00"
                 maxLength={9}
+                onChange={(e) => setCEST(e.target.value)}
+                value={CEST}
               />
             </div>
           </div>
@@ -173,7 +214,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
             Cancelar
           </Button>
           <Button
-            onClick={saveProduct}
+            onClick={(e) => saveProduct(e)}
             className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
           >
             Salvar produto

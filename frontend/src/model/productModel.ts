@@ -17,8 +17,6 @@ export interface ProductContextModel {
   seedProdutos: ProductModel[],
   setDialogOpen: React.Dispatch<React.SetStateAction<boolean>>,
   dialogOpen: boolean,
-  produtoEmEdicao: ProductModel | null,
-  setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | null>>,
   setProdutosEmCadastro: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   produtosEmCadastro: ProductModel[],
   setCurrentStep: React.Dispatch<React.SetStateAction<number>>,
@@ -39,7 +37,7 @@ export interface ProductModel {
   id_familia: number
   id_categoria: number
   nome_produto: string,
-  quantidade_produto: string,
+  quantidade_produto: number,
   custo_produto: number,
   sku_produto: string,
   gtin_produto: string | undefined,

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useProductContext } from "../../Context/ProductContext";
+import { useProductContext } from "../../../Context/ProductContext";
 
-import Step1 from "../../components/Products/ProducsCreate/Step1/Step1";
-import Step2 from "../../components/Products/ProducsCreate/Step2";
-import Step3 from "../../components/Products/ProducsCreate/Step3";
-import Step4 from "../../components/Products/ProducsCreate/Step4";
+import Step1 from "../../../components/Products/ProducsCreate/Step1/Step1";
+import Step2 from "../../../components/Products/ProducsCreate/Step2";
+import Step3 from "../../../components/Products/ProducsCreate/Step3";
+import Step4 from "../../../components/Products/ProducsCreate/Step4";
 import { Check } from "lucide-react";
 
 /* ── STEPPER ── */
