@@ -8,7 +8,8 @@ import Home from "./pages/Home/Home";
 
 import Products from "./pages/Products/Products";
 import EditProducts from "./pages/Products/EditProducts";
-import CreateProducts from "./pages/Products/CreateProducts/CreateProducts";
+import CreateProductsManual from "./pages/Products/CreateProducts/CreateProductsManual";
+import CreateProductsNF from "./pages/Products/CreateProducts/CreateProductsNF";
 
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
@@ -18,6 +19,7 @@ import Finances from "./pages/Finances/Finances";
 import Families from "./pages/Families/Families";
 
 import Config from "./pages/Config/Config";
+
 
 
 
@@ -34,7 +36,8 @@ function App() {
           
           {/* rotas dos produtos */}
           <Route path="/produtos" element={<Products />} />
-          <Route path="/produtos/criar" element={<CreateProducts />} />
+          <Route path="/produtos/criar/manual" element={<CreateProductsManual />} />
+          <Route path="/produtos/criar/nf" element={<CreateProductsNF />} />
           <Route path="/produtos/editar" element={<EditProducts />} />
 
           {/* rotas dos anúncios */}

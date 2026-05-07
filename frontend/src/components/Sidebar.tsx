@@ -5,22 +5,26 @@ import { Settings } from 'lucide-react'
 // shadcn imports
 import { Button } from "@/components/ui/button"
 import {
-    Popover,
-    PopoverContent,
-    PopoverDescription,
-    PopoverHeader,
-    PopoverTitle,
-    PopoverTrigger,
-} from "@/components/ui/popover"
-
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuPortal,
+    DropdownMenuSeparator,
+    DropdownMenuShortcut,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 const Sidebar = () => {
     const { pathname } = useLocation()
 
     const navItemClass = (path: string) =>
         pathname === path
-            ? 'nav-item-active bg-[rgba(0,166,62,0.2)] text-[#4ade80]'
-            : 'text-white/75 hover:bg-white/[0.07] hover:text-white/90'
+            ? 'nav-item-active! bg-[rgba(0,166,62,0.2)]! text-[#4ade80]! hover:bg-transparent!'
+            : 'text-white/75! hover:bg-white/[0.07]! hover:text-white/90!'
 
     return (
         <aside className="hidden md:flex w-64 bg-[#101828] h-screen text-white! fixed left-0 top-0 flex-col z-50">
@@ -61,22 +65,25 @@ const Sidebar = () => {
                         Produtos
                     </a>
 
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <button className={`${navItemClass('/produtos/criar')} w-full relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
-                                <Plus size={18} />
-                                Criar Produtos
-                            </button>                        
-                        </PopoverTrigger>
-                        <PopoverContent>
-                            <PopoverHeader>
-                                <PopoverTitle>Dimensions</PopoverTitle>
-                                <PopoverDescription>
-                                    Set the dimensions for the layer.
-                                </PopoverDescription>
-                            </PopoverHeader>
-                        </PopoverContent>
-                    </Popover>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button className={`${navItemClass('/produtos/criar')} border-none  w-full relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`} ><Plus size={18} />
+                                Criar Produtos</button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className='bg-[#101828] text-sidebar-primary-foreground' side="right" align="end">
+                            <DropdownMenuGroup>
+                                <DropdownMenuSub>
+                                    <DropdownMenuItem className={`${navItemClass('/produtos/criar/manual')}`}><a href='/produtos/criar/manual'>Criar Produtos Manualmente</a></DropdownMenuItem>
+                                    <DropdownMenuItem className={`${navItemClass('/produtos/criar/nf')}`}><a href='/produtos/criar/nf'>Criar Produtos via N.F</a></DropdownMenuItem>
+                                </DropdownMenuSub>
+                            </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    {/* <a href='/produtos/criar' className={`${navItemClass('/produtos/criar')} w-full relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                        <Plus size={18} />
+                        Criar Produtos
+                    </a> */}
+
                 </div>
 
                 <div className="mb-6">

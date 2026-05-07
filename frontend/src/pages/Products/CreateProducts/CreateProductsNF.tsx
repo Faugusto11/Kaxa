@@ -83,7 +83,7 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-const CreateProducts = () => {
+const CreateProductsNF = () => {
 
   const {currentStep} = useProductContext()
 
@@ -107,4 +107,4 @@ const CreateProducts = () => {
   );
 };
 
-export default CreateProducts;
+export default CreateProductsNF;
