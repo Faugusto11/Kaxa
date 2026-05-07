@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { deleteFamily, editFamily, postFamily } from "../controllers/family.js";
+import { deletarFamilia, editarFamilia, cadastrarFamilia } from "../controllers/familias.js";
 
 const route = Router();
 
@@ -12,10 +12,10 @@ route.get("/:id", (req, res) => {
   res.json({ id, message: "Dados da família" });
 });
 
-route.post("/", postFamily);
+route.post("/", cadastrarFamilia);
 
-route.put("/:id", editFamily);
+route.put("/:id", editarFamilia);
 
-route.delete("/:id", deleteFamily);
+route.delete("/:id", deletarFamilia);
 
 export default route;

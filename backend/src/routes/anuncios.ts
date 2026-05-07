@@ -1,5 +1,5 @@
 import { Router } from "express"
-import { postAds, editAds, deleteAds } from "../controllers/ads.js"
+import { cadastrarAnuncio, editarAnuncio, deletarAnuncio } from "../controllers/anuncios.js"
 
 const route = Router()
 
@@ -16,8 +16,8 @@ route.get("/:id", (req, res) => {
 });
 
 // Endpoints de Mutation
-route.post("/create", postAds);
-route.put("/edit/:id", editAds);
-route.delete("/delete/:id", deleteAds);
+route.post("/cadastrar", cadastrarAnuncio);
+route.put("/editar/:id", editarAnuncio);
+route.delete("/deletar/:id", deletarAnuncio);
 
 export default route

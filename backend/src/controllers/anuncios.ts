@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 
-export const postAds = async (req: Request, res: Response) => {
+
+
+export const cadastrarAnuncio = async (req: Request, res: Response) => {
     try {
         // Lógica para criar um anúncio
     } catch (error) {
@@ -8,7 +10,7 @@ export const postAds = async (req: Request, res: Response) => {
     }
 }
 
-export const editAds = async (req: Request, res: Response) => {
+export const editarAnuncio = async (req: Request, res: Response) => {
     try {
         // Lógica para editar um anúncio
     } catch (error) {
@@ -16,7 +18,7 @@ export const editAds = async (req: Request, res: Response) => {
     }
 }
 
-export const deleteAds = async (req: Request, res: Response) => {
+export const deletarAnuncio = async (req: Request, res: Response) => {
     try {
         // Lógica para deletar um anúncio
     } catch (error) {

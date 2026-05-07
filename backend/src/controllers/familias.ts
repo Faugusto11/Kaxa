@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 
-export const postFamily = async (req: Request, res: Response) => {
+export const cadastrarFamilia = async (req: Request, res: Response) => {
     try {
         // Lógica para criar uma família
     } catch (error) {
@@ -8,7 +8,7 @@ export const postFamily = async (req: Request, res: Response) => {
     }
 }
 
-export const editFamily = async (req: Request, res: Response) => {
+export const editarFamilia = async (req: Request, res: Response) => {
     try {
         // Lógica para editar uma família
     } catch (error) {
@@ -16,7 +16,7 @@ export const editFamily = async (req: Request, res: Response) => {
     }
 }
 
-export const deleteFamily = async (req: Request, res: Response) => {
+export const deletarFamilia = async (req: Request, res: Response) => {
     try {
         // Lógica para deletar uma família
     } catch (error) {

@@ -1,9 +1,9 @@
 import express from "express";
 import cors from "cors";
-import productRouter from "./routes/products.js";
-import familyRouter from "./routes/family.js";
-import adsRouter from "./routes/ads.js";
-import financeRouter from "./routes/finances.js";
+import productRouter from "./routes/produtos.js";
+import familyRouter from "./routes/familias.js";
+import adsRouter from "./routes/anuncios.js";
+import financeRouter from "./routes/financeiro.js";
 import configRouter from "./routes/config.js";
 
 const createApp = () => {
