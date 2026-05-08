@@ -1,0 +1,249 @@
+# Instrucoes Docker - Windows 11
+
+## Objetivo
+
+Rodar projeto completo com Docker:
+
+- MariaDB
+- Backend Node.js/Express
+- Frontend React/Vite
+
+Nao precisa instalar Node.js, npm ou MariaDB na maquina.
+
+## Dependencias
+
+Instale antes (mas só se for rodar em casa, no pc da escola já tem):
+
+1. Docker Desktop para Windows
+   - Download: https://docs.docker.com/desktop/setup/install/windows-install/
+   - Use backend WSL 2.
+   - Deixe Docker Desktop aberto antes de rodar comandos.
+
+2. Git for Windows
+   - Download: https://git-scm.com/install/windows
+   - Use opcoes padrao do instalador.
+
+3. WSL 2
+   - Guia oficial: https://learn.microsoft.com/windows/wsl/install
+   - Docker Desktop usa WSL 2 para rodar containers Linux no Windows.
+
+Requisitos minimos (pc da escola já cumpre):
+
+- Windows 11 64-bit.
+- Virtualizacao ativada na BIOS/UEFI.
+- 8 GB RAM recomendado pelo Docker.
+- Internet para baixar imagens Docker e dependencias npm.
+
+## Instalar WSL 2 ( SÓ SE FOR EM CASA )
+
+Abra PowerShell como Administrador:
+
+```powershell
+wsl --install
+```
+
+Reinicie PC se Windows pedir.
+
+Depois, confira:
+
+```powershell
+wsl --version
+```
+
+## Baixar projeto
+
+Abra PowerShell normal na pasta onde quer salvar projeto:
+
+```powershell
+git clone <URL_DO_REPOSITORIO>
+cd Projeto-MM-TCC
+```
+
+Se ja tem projeto baixado:
+
+```powershell
+cd caminho\para\Projeto-MM-TCC
+git pull (ou dá pull pelo visual studio direto)
+```
+
+## Configurar variaveis
+
+Crie `.env` na raiz usando exemplo do backend:
+
+```powershell
+Copy-Item backend\.env.example .env
+```
+
+Valores locais padrao:
+
+```env
+DB_PORT=3306
+DB_USER=kanzas_user
+DB_PASSWORD=kanzas_password
+DB_ROOT_PASSWORD=root_password
+DB_NAME=kanzas_bd
+PORT=3000
+ADMIN_USER_PASSWORD=admin
+```
+
+Campos de integracao podem ficar vazios no ambiente local:
+
+```env
+CNPJ=
+ML_CLIENT_ID=
+ML_CLIENT_SECRET=
+ML_REFRESH_TOKEN=
+A1_CERTIFICATE_PATH=
+A1_CERTIFICATE_PASSWORD=
+```
+
+## Subir containers do zero
+
+Na raiz do projeto:
+
+```powershell
+docker compose up --build
+```
+
+Primeira vez demora. Docker vai baixar imagens, instalar dependencias e criar banco.
+
+Quando terminar, acesse:
+
+- Frontend: http://127.0.0.1:5173
+- Backend status: http://127.0.0.1:3000/api/status
+- Banco MariaDB: `127.0.0.1:3306`
+
+## Parar containers
+
+Na raiz do projeto:
+
+```powershell
+docker compose down
+```
+
+## Subir de novo
+
+```powershell
+docker compose up
+```
+
+Use `--build` quando Dockerfile, `package.json` ou dependencias mudarem:
+
+```powershell
+docker compose up --build
+```
+
+## Recriar banco do zero
+
+Use quando quiser apagar dados locais e importar SQL inicial de novo:
+
+```powershell
+docker compose down -v
+docker compose up --build
+```
+
+Atencao: `-v` apaga volume do banco local.
+
+## Ver logs
+
+Todos servicos:
+
+```powershell
+docker compose logs -f
+```
+
+Backend:
+
+```powershell
+docker compose logs -f backend
+```
+
+Frontend:
+
+```powershell
+docker compose logs -f frontend
+```
+
+Banco:
+
+```powershell
+docker compose logs -f db
+```
+
+## Ver containers rodando
+
+```powershell
+docker compose ps
+```
+
+Esperado:
+
+- `projeto-mm-db`
+- `projeto-mm-backend`
+- `projeto-mm-frontend`
+
+## Problemas comuns
+
+### Docker nao reconhecido
+
+Feche e abra PowerShell.
+
+Confira:
+
+```powershell
+docker --version
+docker compose version
+```
+
+### Docker Desktop fechado
+
+Abra Docker Desktop.
+
+Espere status ficar `Docker Desktop is running`.
+
+Rode comando de novo:
+
+```powershell
+docker compose up --build
+```
+
+### Erro de porta em uso
+
+Portas usadas pelo projeto:
+
+- `3000`: backend
+- `5173`: frontend
+- `3306`: MariaDB
+
+Feche outro programa usando essas portas ou altere `.env`.
+
+### Banco nao atualizou depois de mudar SQL
+
+Docker nao reimporta SQL se volume ja existe.
+
+Apague volume:
+
+```powershell
+docker compose down -v
+docker compose up --build
+```
+
+### Erro de permissao ou WSL
+
+Atualize WSL:
+
+```powershell
+wsl --update
+```
+
+Reinicie Docker Desktop.
+
+## Comandos principais
+
+```powershell
+docker compose up --build
+docker compose down
+docker compose down -v
+docker compose logs -f
+docker compose ps
+```
