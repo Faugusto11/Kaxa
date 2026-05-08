@@ -1,23 +1,29 @@
-import { Router } from "express"
-import { cadastrarAnuncio, editarAnuncio, deletarAnuncio } from "../controllers/anuncios.js"
+import { Router } from "express";
+import {
+    autenticarMercadoLivre,
+    buscarAnuncio,
+    cadastrarAnuncio,
+    deletarAnuncio,
+    editarAnuncio,
+    gerarUrlAutorizacao,
+    listarAnuncios,
+    pausarAnuncio,
+    reativarAnuncio,
+    renovarAutenticacaoMercadoLivre,
+} from "../controllers/anuncios.js";
 
-const route = Router()
+const route = Router();
 
-// Listar anúncios do ML (Agora retorna JSON para o React)
-route.get("/", (req, res) => {
-  // TODO: Buscar no banco ou API do ML
-  res.json({ message: "Listagem de anúncios (endpoint API)" })
-});
-
-// Detalhes para edição
-route.get("/:id", (req, res) => {
-  const { id } = req.params
-  res.json({ id, message: "Dados do anúncio para o React" })
-});
-
-// Endpoints de Mutation
+route.get("/", listarAnuncios);
+route.get("/mercado-livre/autorizacao", gerarUrlAutorizacao);
+route.get("/mercado-livre/callback", autenticarMercadoLivre);
+route.post("/mercado-livre/token", autenticarMercadoLivre);
+route.post("/mercado-livre/token/renovar", renovarAutenticacaoMercadoLivre);
+route.get("/:id", buscarAnuncio);
 route.post("/cadastrar", cadastrarAnuncio);
 route.put("/editar/:id", editarAnuncio);
+route.patch("/:id/pausar", pausarAnuncio);
+route.patch("/:id/reativar", reativarAnuncio);
 route.delete("/deletar/:id", deletarAnuncio);
 
-export default route
+export default route;

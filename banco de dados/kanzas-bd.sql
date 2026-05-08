@@ -9,6 +9,7 @@ use kanzas_bd;
 -- ==========================================
 
 -- Familia agrupa produtos equivalentes no cadastro interno.
+-- Produto sem familia continua sendo tratado como produto individual.
 create table familia (
     id_familia int auto_increment primary key,
     nome_familia varchar(255) not null,
@@ -25,6 +26,7 @@ create table categoria (
 );
 
 -- Produto representa uma variação real do estoque, com SKU e quantidade próprios.
+-- Quando id_familia for null, o produto pode ser anunciado individualmente.
 -- Ex: "Nike Air Force azul 40" e "Nike Air Force azul 42" são produtos diferentes.
 create table produto (
     id_produto int auto_increment primary key,
@@ -132,6 +134,8 @@ create table atributo_opcao (
 
 -- Valor efetivo de um atributo em um produto.
 -- Aceita opção cadastrada ou valor livre, para manter o modelo flexível.
+-- Regra obrigatória da aplicação:
+-- id_atributo_opcao deve ser preenchido ou valor_produto_atributo_opcao deve ser preenchido.
 create table produto_atributo_opcao (
     id_produto_atributo_opcao int auto_increment primary key,
     id_produto int not null,
@@ -167,13 +171,7 @@ create table produto_atributo_opcao (
         foreign key (id_unidade)
         references unidade(id_unidade)
         on delete restrict
-        on update cascade,
-
-    constraint chk_produto_atributo_valor
-        check (
-            id_atributo_opcao is not null
-            or valor_produto_atributo_opcao is not null
-        )
+        on update cascade
 );
 
 -- ==========================================
@@ -181,10 +179,17 @@ create table produto_atributo_opcao (
 -- ==========================================
 
 -- Anuncio representa a publicação geral no Mercado Livre.
--- Pode ser importado sem vínculo com uma família interna.
+-- Pode nascer de uma familia ou de um produto individual.
+-- Pode ser importado sem vínculo interno quando id_familia e id_produto forem null.
+-- Regras obrigatórias da aplicação:
+-- tipo_origem_anuncio = 'produto' exige id_produto preenchido e id_familia null.
+-- tipo_origem_anuncio = 'familia' exige id_familia preenchido e id_produto null.
+-- tipo_origem_anuncio = 'importado' exige id_familia null e id_produto null.
 create table anuncio (
     id_anuncio int auto_increment primary key,
+    tipo_origem_anuncio enum('produto', 'familia', 'importado') not null,
     id_familia int null,
+    id_produto int null,
     codigo_anuncio varchar(80) not null,
     titulo_anuncio varchar(255) not null,
     tipo_anuncio enum('classico', 'premium') not null,
@@ -194,10 +199,17 @@ create table anuncio (
 
     unique key uk_anuncio_codigo (codigo_anuncio),
     key idx_anuncio_familia (id_familia),
+    key idx_anuncio_produto (id_produto),
 
     constraint fk_anuncio_familia
         foreign key (id_familia)
         references familia(id_familia)
+        on delete set null
+        on update cascade,
+
+    constraint fk_anuncio_produto
+        foreign key (id_produto)
+        references produto(id_produto)
         on delete set null
         on update cascade
 );
@@ -261,6 +273,9 @@ create table imagem (
 -- ==========================================
 
 -- Entrada_estoque registra a origem da entrada: NF-e ou cadastro manual.
+-- Regras obrigatórias da aplicação:
+-- origem_entrada_estoque = 'NFE' exige chave_nfe_entrada_estoque preenchida.
+-- origem_entrada_estoque = 'MANUAL' permite chave_nfe_entrada_estoque null.
 create table entrada_estoque (
     id_entrada_estoque int auto_increment primary key,
     origem_entrada_estoque enum('NFE', 'MANUAL') not null,
@@ -269,13 +284,7 @@ create table entrada_estoque (
     data_entrada_estoque datetime not null default current_timestamp,
     observacao_entrada_estoque text not null,
 
-    unique key uk_entrada_estoque_chave_nfe (chave_nfe_entrada_estoque),
-
-    constraint chk_entrada_estoque_origem
-        check (
-            (origem_entrada_estoque = 'NFE' and chave_nfe_entrada_estoque is not null)
-            or origem_entrada_estoque = 'MANUAL'
-        )
+    unique key uk_entrada_estoque_chave_nfe (chave_nfe_entrada_estoque)
 );
 
 -- Entrada_estoque_item registra quais produtos entraram, em qual quantidade e custo.

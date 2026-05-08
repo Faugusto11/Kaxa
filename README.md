@@ -42,7 +42,61 @@ A arquitetura utiliza o modelo de **separação total entre cliente e servidor**
 - **Tailwind CSS**: Estilização baseada em utilitários.
 
 ### Banco de Dados
-- **MariaDB**: Banco de dados relacional robusto.
+- **MariaDB**: Banco de dados relacional usado pelo backend.
+
+---
+
+## Rodando com Docker
+
+Use este modo em computadores da escola ou máquinas sem Node.js, frontend ou MariaDB configurados.
+
+Pré-requisito:
+- Docker com Docker Compose instalado.
+
+Subir projeto completo:
+
+```bash
+docker compose up --build
+```
+
+Se a instalação usar Compose antigo:
+
+```bash
+docker-compose up --build
+```
+
+Acessos:
+- Frontend: `http://127.0.0.1:5173`
+- Backend: `http://127.0.0.1:3000/api/status`
+- MariaDB: `127.0.0.1:3306`
+
+Credenciais locais do banco criado pelo Docker:
+
+```env
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=kanzas_user
+DB_PASSWORD=kanzas_password
+DB_ROOT_PASSWORD=root_password
+DB_NAME=kanzas_bd
+```
+
+O banco local é criado automaticamente a partir de `banco de dados/kanzas-bd.sql`.
+
+Para alterar credenciais do Docker, use as mesmas variáveis `DB_*` do projeto em um arquivo `.env` na raiz do repositório.
+
+Parar containers:
+
+```bash
+docker compose down
+```
+
+Apagar banco local e recriar do zero:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
 
 ---
 
