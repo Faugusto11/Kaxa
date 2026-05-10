@@ -1,9 +1,9 @@
-import { useProductContext } from "../../../../../Context/ProductContext";
+import { useProductContext } from "@/Context/ProductContext";
 import { Info, Search } from "lucide-react";
-import type { Step1Props } from "../Step1";
+import { Link } from "react-router-dom";
 
-function ConsultaComNotaFiscal({ setSemNotaFiscal }: Step1Props) {
-  const { nf, setNf } = useProductContext();
+function CadastroNF() {
+  const { nf, setNf, setCurrentStep } = useProductContext();
 
   return (
     <>
@@ -32,7 +32,10 @@ function ConsultaComNotaFiscal({ setSemNotaFiscal }: Step1Props) {
               maxLength={44}
               className="flex-1 px-4 py-3 border-[1.5px] border-border rounded-[10px] text-sm font-medium text-foreground bg-background outline-none tracking-[0.5px] placeholder:text-muted-foreground placeholder:font-normal placeholder:tracking-normal focus:border-blue-500"
             />
-            <button className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold whitespace-nowrap hover:bg-[#009435]">
+            <button
+              onClick={() => setCurrentStep(2)}
+              className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold whitespace-nowrap hover:bg-[#009435]"
+            >
               <Search size={18} /> Consultar Nota
             </button>
           </div>
@@ -43,19 +46,21 @@ function ConsultaComNotaFiscal({ setSemNotaFiscal }: Step1Props) {
             </p>
             <p>
               Não possui a chave de acesso?{" "}
-              <span
-                onClick={() => setSemNotaFiscal(true)}
+              <Link
+                to={"/produtos/criar/manual"}
                 className="text-blue-500 underline cursor-pointer"
               >
                 Clique aqui
-              </span>
+              </Link>
             </p>
           </div>
         </div>
       </div>
 
       <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4">
-        <div className="text-lg shrink-0 mt-0.5"><Info size={18}/></div>
+        <div className="text-lg shrink-0 mt-0.5">
+          <Info size={18} />
+        </div>
         <div>
           <div className="text-sm font-bold mb-0.5">Como funciona</div>
           <div className="text-sm opacity-85 leading-relaxed">
@@ -69,4 +74,4 @@ function ConsultaComNotaFiscal({ setSemNotaFiscal }: Step1Props) {
   );
 }
 
-export default ConsultaComNotaFiscal
+export default CadastroNF;

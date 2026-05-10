@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useProductContext } from "../../../Context/ProductContext";
-
-import Step1 from "../../../components/Products/ProducsCreate/Step1/Step1";
-import Step2 from "../../../components/Products/ProducsCreate/Step2";
-import Step3 from "../../../components/Products/ProducsCreate/Step3";
-import Step4 from "../../../components/Products/ProducsCreate/Step4";
 import { Check } from "lucide-react";
+import { useProductContext } from "@/Context/ProductContext";
+import CadastroNF from "@/components/Products/ProducsCreate/CreateProductsNF/CadastroNF";
+import EditarNF from "@/components/Products/ProducsCreate/CreateProductsNF/EditarNF";
+import ConfirmacaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConfirmacaoNF";
+import ConclusaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConclusaoNF";
 
 /* ── STEPPER ── */
 type StepState = "done" | "active" | "pending";
@@ -98,10 +97,10 @@ const CreateProductsNF = () => {
 
           <Stepper step={currentStep} />
 
-          {currentStep === 1 && <Step1 />}
-          {currentStep === 2 && <Step2 />}
-          {currentStep === 3 && <Step3 />}
-          {currentStep === 4 && <Step4 />}
+          {currentStep === 1 && <CadastroNF />}
+          {currentStep === 2 && <EditarNF />}
+          {currentStep === 3 && <ConfirmacaoNF />}
+          {currentStep === 4 && <ConclusaoNF />}
         </div>
     </div>
   );

@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { useProductContext } from "../../../Context/ProductContext";
-
-import Step1 from "../../../components/Products/ProducsCreate/Step1/Step1";
-import Step2 from "../../../components/Products/ProducsCreate/Step2";
-import Step3 from "../../../components/Products/ProducsCreate/Step3";
-import Step4 from "../../../components/Products/ProducsCreate/Step4";
 import { Check } from "lucide-react";
+import { useProductContext } from "@/Context/ProductContext";
+import CadastroManual from "@/components/Products/ProducsCreate/CreateProductsManual/Cadastro/CadastroManual";
+import Confirmacao from "@/components/Products/ProducsCreate/CreateProductsManual/Confirmacao";
+import Conclusao from "@/components/Products/ProducsCreate/CreateProductsManual/Conclusao";
 
 /* ── STEPPER ── */
 type StepState = "done" | "active" | "pending";
@@ -49,7 +47,7 @@ function Connector({ active }: { active: boolean }) {
   );
 }
 
-const STEPS = ["Consulta ou Cadastro", "Auditoria e Revisão", "Confirmação"];
+const STEPS = ["Cadastro / Editar", "Confirmação"];
 
 function Stepper({ step }: { step: number }) {
   function getState(n: number): StepState {
@@ -92,16 +90,15 @@ const CreateProductsManual = () => {
         <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
           <header className="mb-8">
             <h1 className="text-3xl font-bold text-slate-900">
-              Cadastro de Produtos por NF
+              Cadastro de Produtos Manualmente
             </h1>
           </header>
 
           <Stepper step={currentStep} />
 
-          {currentStep === 1 && <Step1 />}
-          {currentStep === 2 && <Step2 />}
-          {currentStep === 3 && <Step3 />}
-          {currentStep === 4 && <Step4 />}
+          {currentStep === 1 && <CadastroManual />}
+          {currentStep === 2 && <Confirmacao />}
+          {currentStep === 3 && <Conclusao />}
         </div>
     </div>
   );

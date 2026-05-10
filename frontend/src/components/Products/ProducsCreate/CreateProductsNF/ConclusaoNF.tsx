@@ -1,13 +1,15 @@
 import React from "react";
-import { useProductContext } from "../../../Context/ProductContext";
-import { fmtBrl } from "../../../utils/formatR$";
 import { ArrowRight, Plus } from "lucide-react";
+import { useProductContext } from "@/Context/ProductContext";
 
-function Step4() {
+function ConclusaoNF() {
   const { NOTA } = useProductContext();
-  
-  const totalQtd = NOTA.produtos.reduce((s, i) => s + i.qty, 0);
-  const totalValor = NOTA.produtos.reduce((s, i) => s + i.qty * i.unit, 0);
+
+  const totalQtd = NOTA.produtos?.reduce((s, i) => s + i.quantidade_produto, 0);
+  const totalValor = NOTA.produtos?.reduce(
+    (s, i) => s + i.quantidade_produto * i.custo_produto,
+    0,
+  );
 
   return (
     <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden">
@@ -17,11 +19,18 @@ function Step4() {
           NF-e registrada com sucesso!
         </div>
         <div className="text-sm text-[#6A7282] max-w-[420px] mx-auto mb-7 leading-relaxed">
-          <strong>{NOTA.produtos.length} produtos</strong> e{" "}
+          <strong>{NOTA.produtos?.length} produtos</strong> e{" "}
           <strong>{totalQtd} unidades</strong> foram adicionados ao estoque.
           <br />
           NF-e nº {NOTA.numero} do fornecedor <strong>{NOTA.razao}</strong>{" "}
-          registrada com valor total de <strong>{fmtBrl(totalValor)}</strong>.
+          registrada com valor total de{" "}
+          <strong>
+            {totalValor?.toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL",
+            })}
+          </strong>
+          .
         </div>
         <div className="flex gap-2.5 justify-center">
           <button className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]">
@@ -36,4 +45,4 @@ function Step4() {
   );
 }
 
-export default Step4;
+export default ConclusaoNF;

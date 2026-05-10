@@ -1,4 +1,5 @@
-import type { ProductModel } from '@/model/productModel';
+import { useProductContext } from "@/Context/ProductContext";
+import type { ProductModel } from "@/model/productModel";
 
 interface ProductRowProps {
   product: ProductModel;
@@ -6,11 +7,14 @@ interface ProductRowProps {
 }
 
 function ProductRow({ product, index }: ProductRowProps) {
-  const total =
-    product.custo_produto * parseFloat(product.quantidade_produto || "0");
+  const total = product.custo_produto * product.quantidade_produto || 0;
+
+  const { setProdutoEmEdicao, setDialogOpen } = useProductContext();
+
   return (
     <tr
-      className="border-b border-[#F3F4F6] last:border-b-0 hover:bg-[#FAFAFA] transition-colors group"
+      onClick={() => {setDialogOpen(true) ;setProdutoEmEdicao(product)}}
+      className="cursor-pointer border-b border-[#F3F4F6] last:border-b-0 hover:bg-[#FAFAFA] transition-colors group"
     >
       <td className="px-3.5 py-3 text-xs font-semibold text-[#99A1AF]">
         {String(index + 1).padStart(2, "0")}
@@ -46,4 +50,4 @@ function ProductRow({ product, index }: ProductRowProps) {
   );
 }
 
-export default ProductRow
+export default ProductRow;

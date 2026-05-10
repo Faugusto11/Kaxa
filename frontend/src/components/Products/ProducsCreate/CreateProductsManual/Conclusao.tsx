@@ -1,0 +1,63 @@
+import React from "react";
+import { ArrowRight, Plus } from "lucide-react";
+import { useProductContext } from "@/Context/ProductContext";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+
+function ConclusaoManual() {
+  const { produtosEmCadastro, setCurrentStep } = useProductContext();
+
+  const totalQtd = produtosEmCadastro.reduce(
+    (s, i) => s + i.quantidade_produto,
+    0,
+  );
+  const totalValor = produtosEmCadastro.reduce(
+    (s, i) => s + i.quantidade_produto * i.custo_produto,
+    0,
+  );
+
+  return (
+    <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden">
+      <div className="text-center px-10 py-[60px]">
+        <div className="text-5xl mb-4">✅</div>
+        <div className="text-2xl font-bold text-[#101828] mb-2">
+          Produtos registrados com sucesso!
+        </div>
+        <div className="text-sm text-[#6A7282] max-w-[420px] mx-auto mb-7 leading-relaxed">
+          <strong>{produtosEmCadastro.length} produtos</strong> e{" "}
+          <strong>{totalQtd} unidades</strong> foram adicionados ao estoque
+          manualmente.
+          <br />
+          Valor total cadastrado de{" "}
+          <strong>
+            {totalValor.toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL",
+            })}
+          </strong>
+          .
+        </div>
+        <div className="flex gap-2.5 justify-center">
+          <Button
+            onClick={() => setCurrentStep(1)}
+            size={"lg"}
+            className="text-sm font-semibold border-border py-5.5!"
+          >
+            <Plus /> Cadastrar Mais Produtos
+          </Button>
+          <Link to={"/produtos"}>
+            <Button
+              size={"lg"}
+              variant={"secondary"}
+              className="text-sm font-semibold border-border py-5.5!"
+            >
+              Ver Estoque <ArrowRight />
+            </Button>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default ConclusaoManual;

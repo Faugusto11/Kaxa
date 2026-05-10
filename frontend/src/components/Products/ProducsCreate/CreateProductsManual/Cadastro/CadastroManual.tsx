@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { type ProductModel } from "@/model/productModel";
 import { Button } from "@/components/ui/button";
-
 import {
   Tooltip,
   TooltipContent,
@@ -9,11 +8,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Package, ArrowRight } from "lucide-react";
-import type { Step1Props } from "../Step1";
+import { Plus, Package, ArrowRight, Info } from "lucide-react";
 import { useProductContext } from "@/Context/ProductContext";
 import AddProductDialog from "./AddProductDialog";
 import ProductRow from "./ProductRow";
+import { Link } from "react-router-dom";
+import EditProductDialog from "./EditProductDialog";
 
 function EmptyProductList() {
   return (
@@ -32,12 +32,13 @@ function EmptyProductList() {
   );
 }
 
-function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
+function CadastroManual() {
   const {
     produtosEmCadastro,
     dialogOpen,
     setDialogOpen,
-    setCurrentStep
+    setCurrentStep,
+    produtoEmEdicao,
   } = useProductContext();
 
   const hasProducts = produtosEmCadastro.length > 0;
@@ -51,19 +52,19 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
     <>
       {/* ── Card principal ── */}
       <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
-        {/* Toolbar */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-foreground uppercase tracking-widest">
-              Produtos
-            </span>
-            {hasProducts && (
-              <Badge variant="secondary" className="text-sm font-semibold">
-                {produtosEmCadastro.length}
-              </Badge>
-            )}
+        {/* Header — mesmo padrão do CadastroNF */}
+        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
+          <div>
+            <div className="text-base font-bold text-[#101828]">
+              Cadastro Manual de Produtos
+            </div>
+            <div className="text-sm text-[#6A7282] mt-0.5">
+              Adicione os produtos um a um preenchendo as informações
+              manualmente
+            </div>
           </div>
 
+          {/* Botão de adicionar no header */}
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -82,7 +83,7 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
           </TooltipProvider>
         </div>
 
-        {/* Table */}
+        {/* Tabela de produtos */}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
@@ -99,7 +100,7 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
                 ].map(({ label, align }, i) => (
                   <th
                     key={label}
-                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 8 ? "pr-5" : ""}`}
+                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-5" : ""}`}
                   >
                     {label}
                   </th>
@@ -112,7 +113,7 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
                   {produtosEmCadastro.map((p, i) => (
                     <ProductRow key={p.id_produto} product={p} index={i} />
                   ))}
-                  {/* Total row */}
+                  {/* Linha de total */}
                   <tr className="bg-[#F9FAFB] border-t-2 border-[#E5E7EB]">
                     <td
                       colSpan={7}
@@ -139,40 +140,63 @@ function ConsultaSemNotaFiscal({ setSemNotaFiscal }: Step1Props) {
           </table>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between px-5 py-3 border border-border bg-[#F9FAFB]">
-          <p className="text-xs text-[#6A7282]">
-            A chave pode ser lida pelo QR Code da DANFE ou copiada do XML da
-            nota.
+        {/* Footer — mesmo padrão do CadastroNF */}
+        <div className="px-6 py-3 border-t border-border bg-[#F9FAFB] flex items-center justify-between">
+          <p className="text-sm text-[#6A7282]">
+            Adicione ao menos 1 produto para avançar para a próxima etapa
           </p>
-          <p className="text-xs text-[#6A7282] whitespace-nowrap ml-4">
-            Possui a chave de acesso?{" "}
-            <span
-              onClick={() => setSemNotaFiscal(false)}
+          <p className="text-sm text-[#6A7282] whitespace-nowrap ml-4">
+            Possui uma nota fiscal?{" "}
+            <Link
+              to={"/produtos/criar/nf"}
               className="text-blue-500 underline cursor-pointer hover:text-blue-700 transition-colors"
             >
               Clique aqui
-            </span>
+            </Link>
           </p>
+        </div>
+      </div>
+
+      {/* ── Banner informativo — mesmo padrão do CadastroNF ── */}
+      <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mb-5">
+        <div className="shrink-0 mt-0.5">
+          <Info size={18} />
+        </div>
+        <div>
+          <div className="text-sm font-bold mb-0.5">Como funciona</div>
+          <div className="text-sm opacity-85 leading-relaxed">
+            Adicione cada produto clicando no botão{" "}
+            <span className="font-semibold">+</span>. <br/>Para editar um produto, clique com o botão esquerdo do mouse sobre ele.
+          </div>
         </div>
       </div>
 
       {/* ── Botão próximo passo ── */}
       {hasProducts && (
         <div className="flex justify-end">
-          <Button onClick={() => setCurrentStep(2)}  className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2 px-6">
+          <Button
+            onClick={() => setCurrentStep(2)}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2 px-6"
+          >
             Próximo passo
             <ArrowRight className="size-4" />
           </Button>
         </div>
       )}
 
+      {produtoEmEdicao ? (
+        <EditProductDialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+        />
+      ) : (
         <AddProductDialog
           open={dialogOpen}
           onClose={() => setDialogOpen(false)}
         />
+      )}
     </>
   );
 }
 
-export default ConsultaSemNotaFiscal;
+export default CadastroManual;

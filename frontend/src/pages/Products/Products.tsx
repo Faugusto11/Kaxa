@@ -36,7 +36,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { seedProdutos, useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
-import { PencilLine, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 
 const categorias = [
   { id: 1, nome: "Vestido" },
@@ -55,8 +55,9 @@ const Products = () => {
   const offset = currentPage * parseInt(produtosPorPagina);
   const limit = offset + parseInt(produtosPorPagina);
 
-  const [produtosPesquisados, setProdutosPesquisados] =
-    useState<ProductModel[]>(allProducts);
+  const [produtosPesquisados, setProdutosPesquisados] = useState<
+    ProductModel[]
+  >(allProducts);
 
   function getAllProducts() {
     setProdutosPesquisados(seedProdutos);
@@ -180,7 +181,7 @@ const Products = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {produtosPesquisados.slice(offset, limit).map((product) => (
+              {produtosPesquisados?.slice(offset, limit).map((product) => (
                 <tr className="hover:bg-slate-50/50 transition-colors">
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
@@ -223,7 +224,10 @@ const Products = () => {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
                         <DropdownMenuGroup>
-                          <Link onClick={() => setActualProduct(product)} to={`editar`}>
+                          <Link
+                            onClick={() => setActualProduct(product)}
+                            to={`editar`}
+                          >
                             <DropdownMenuItem className="hover:bg-secondary! text-foreground!">
                               <PencilIcon color="black" />
                               Edit
@@ -282,9 +286,12 @@ const Products = () => {
                 </PaginationItem>
                 <PaginationItem>
                   <PaginationNext
-                    className={`${limit >= allProducts.length && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                    className={`${
+                      limit >= (allProducts.length ?? 0) &&
+                      "hover:none cursor-not-allowed pointer-events-none border-none"
+                    } border border-ring cursor-pointer`}
                     onClick={() => {
-                      if (limit < produtosPesquisados.length) {
+                      if (limit < (produtosPesquisados.length ?? 0)) {
                         setCurrentPage((prev) => prev + 1);
                       }
                     }}

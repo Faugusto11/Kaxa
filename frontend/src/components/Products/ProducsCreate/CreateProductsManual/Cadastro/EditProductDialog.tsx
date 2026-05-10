@@ -22,10 +22,10 @@ const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
 
 const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
-  const { produtoEmEdicao, setProdutoEmEdicao } = useProductContext();
+  const { produtoEmEdicao, setProdutoEmEdicao, setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
 
   function fechaDialogoEdicao() {
-    setProdutoEmEdicao(null);
+    setProdutoEmEdicao(undefined);
     onClose();
   }
 
@@ -41,6 +41,26 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
         [field]: value,
       };
     });
+  }
+
+  function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
+    e.preventDefault();
+
+    if (
+      produtoEmEdicao?.nome_produto === "" ||
+      produtoEmEdicao?.quantidade_produto === undefined ||
+      produtoEmEdicao?.custo_produto === undefined ||
+      produtoEmEdicao?.sku_produto === ""
+    ) {
+      return;
+    }
+    else if(produtoEmEdicao.quantidade_produto.toString().includes('.')){
+      return
+    }
+
+    setProdutosEmCadastro((prev) => prev.map((p) => p.id_produto === produtoEmEdicao.id_produto ? produtoEmEdicao : p));
+
+    onClose();
   }
 
   return (
@@ -101,6 +121,8 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 type="number"
                 placeholder="0"
                 value={produtoEmEdicao?.quantidade_produto}
+                step={1}
+                min={1}
                 onChange={(e) =>
                   handleProductInputChange(e.target.value, "quantidade_produto")
                 }
@@ -118,6 +140,8 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                   className={`${inputBase} pl-8 text-right`}
                   type="number"
                   placeholder="0,00"
+                  min={0.1}
+                  step={0.1}
                   value={produtoEmEdicao?.custo_produto}
                   onChange={(e) =>
                     handleProductInputChange(e.target.value, "custo_produto")
@@ -207,7 +231,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
             Cancelar
           </Button>
           <Button
-            onClick={onClose}
+            onClick={(e) => saveProduct(e)}
             className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
           >
             Salvar produto

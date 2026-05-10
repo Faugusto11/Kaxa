@@ -8,7 +8,7 @@ export interface ProductContextModel {
     numero: string;
     valor: string;
     chave: string;
-    produtos: ProductModel[]
+    produtos: ProductModel[] | undefined
   };
   allProducts: ProductModel[],
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
@@ -20,7 +20,9 @@ export interface ProductContextModel {
   setProdutosEmCadastro: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   produtosEmCadastro: ProductModel[],
   setCurrentStep: React.Dispatch<React.SetStateAction<number>>,
-  currentStep: number
+  currentStep: number,
+  setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | undefined>>,
+  produtoEmEdicao: ProductModel | undefined
 }
 
 // export interface ProductModel {

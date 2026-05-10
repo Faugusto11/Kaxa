@@ -154,7 +154,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [nf, setNf] = useState("");
   const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
 
-  const [allProducts, setAllProducts] = useState<ProductModel[]>(seedProdutos);
+  const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -163,6 +163,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   );
 
   const [currentStep, setCurrentStep] = useState(1);
+
+  const [produtoEmEdicao, setProdutoEmEdicao] = useState<ProductModel>();
 
   const NOTA = {
     razao: "DISTRIBUIDORA TÊXTIL NORTE LTDA",
@@ -188,7 +190,9 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     produtosEmCadastro,
     setProdutosEmCadastro,
     setCurrentStep,
-    currentStep
+    currentStep,
+    produtoEmEdicao,
+    setProdutoEmEdicao
   };
 
   return (
