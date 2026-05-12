@@ -101,7 +101,7 @@ create table categoria_atributo (
         on update cascade
 );
 
--- Unidade padroniza medidas usadas em opções ou valores livres, como ml, kg e BR.
+-- Unidade padroniza medidas usadas em opções ou valores livres, como ml e kg.
 create table unidade (
     id_unidade int auto_increment primary key,
     nome_unidade varchar(40) not null,
@@ -247,6 +247,24 @@ create table anuncio_item (
 
     constraint chk_anuncio_item_quantidade
         check (quantidade_anuncio_item >= 0)
+);
+
+-- Configuração global da integração OAuth com o Mercado Livre.
+-- O sistema é monousuário então a autorização é responsabilidade do backend.
+-- Regra obrigatória da aplicação:
+-- Deve existir no máximo um registro, identificado por id_token_mercado_livre = 1, sempre que o token atualizar o registro deve ser atualizado também, não adicionar o novo token como uma linha nova.
+create table token_mercado_livre (
+    id_token_mercado_livre int primary key,
+    id_usuario_token_mercado_livre bigint null,
+    access_key_token_mercado_livre text null,
+    refresh_key_token_mercado_livre text null,
+    tipo_token_mercado_livre varchar(50) null,
+    escopo_token_mercado_livre text null,
+    data_expiracao_token_mercado_livre datetime null,
+    status_token_mercado_livre enum('desconectado', 'conectado', 'erro') not null default 'desconectado',
+
+    constraint chk_token_mercado_livre_id
+        check (id_token_mercado_livre = 1)
 );
 
 -- Imagem pertence ao item anunciado, não ao cadastro interno do produto.

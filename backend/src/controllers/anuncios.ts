@@ -72,6 +72,18 @@ export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
     }
 };
 
+export const iniciarLoginMercadoLivre = async (req: Request, res: Response) => {
+    // Inicia o OAuth diretamente pelo backend, sem o frontend montar a URL.
+    try {
+        const state = req.query.state?.toString();
+        const urlAutorizacao = gerarUrlAutorizacaoMercadoLivre(state);
+
+        return res.redirect(urlAutorizacao);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
 export const autenticarMercadoLivre = async (req: Request, res: Response) => {
     // Recebe o code do callback OAuth e troca por tokens de acesso.
     try {
@@ -84,7 +96,7 @@ export const autenticarMercadoLivre = async (req: Request, res: Response) => {
         const tokens = await trocarCodigoPorTokenMercadoLivre(codigoAutorizacao);
 
         return res.json({
-            message: "Autenticacao realizada com sucesso",
+            message: "Autenticacao realizada com sucesso. Tokens salvos no banco.",
             tokens,
         });
     } catch (error) {

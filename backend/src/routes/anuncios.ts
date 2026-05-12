@@ -6,6 +6,7 @@ import {
     deletarAnuncio,
     editarAnuncio,
     gerarUrlAutorizacao,
+    iniciarLoginMercadoLivre,
     listarAnuncios,
     pausarAnuncio,
     reativarAnuncio,
@@ -16,6 +17,7 @@ const route = Router();
 
 route.get("/", listarAnuncios);
 route.get("/mercado-livre/autorizacao", gerarUrlAutorizacao);
+route.get("/mercado-livre/login", iniciarLoginMercadoLivre);
 route.get("/mercado-livre/callback", autenticarMercadoLivre);
 route.post("/mercado-livre/token", autenticarMercadoLivre);
 route.post("/mercado-livre/token/renovar", renovarAutenticacaoMercadoLivre);

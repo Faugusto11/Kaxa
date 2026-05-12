@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import { db } from "./banco.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
 const mercadoLivreAuthUrl = "https://auth.mercadolivre.com.br/authorization";
@@ -10,6 +11,17 @@ type TokensMercadoLivre = {
   scope: string;
   user_id: number;
   refresh_token: string;
+};
+
+type ConfiguracaoMercadoLivre = {
+  id_token_mercado_livre: number;
+  id_usuario_token_mercado_livre: number | null;
+  access_key_token_mercado_livre: string | null;
+  refresh_key_token_mercado_livre: string | null;
+  tipo_token_mercado_livre: string | null;
+  escopo_token_mercado_livre: string | null;
+  data_expiracao_token_mercado_livre: Date | string | null;
+  status_token_mercado_livre: "desconectado" | "conectado" | "erro";
 };
 
 type ErroMercadoLivre = {
@@ -65,6 +77,21 @@ const criarCorpoFormulario = (dados: Record<string, string>) => {
   return corpo;
 };
 
+const calcularDataExpiracao = (expiresIn: number) => {
+  return new Date(Date.now() + expiresIn * 1000);
+};
+
+const tokenEstaValido = (expiresAt: Date | string | null) => {
+  if (!expiresAt) {
+    return false;
+  }
+
+  const dataExpiracao = new Date(expiresAt).getTime();
+  const margemSeguranca = 60 * 1000;
+
+  return dataExpiracao > Date.now() + margemSeguranca;
+};
+
 // Faz a requisição base de token; authorization_code e refresh_token usam o mesmo endpoint.
 const requisitarTokenMercadoLivre = async (
   corpo: URLSearchParams,
@@ -85,6 +112,61 @@ const requisitarTokenMercadoLivre = async (
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
+};
+
+export const salvarTokensMercadoLivre = async (tokens: TokensMercadoLivre) => {
+  const expiresAt = calcularDataExpiracao(tokens.expires_in);
+
+  await db.query(
+    `insert into token_mercado_livre (
+      id_token_mercado_livre,
+      id_usuario_token_mercado_livre,
+      access_key_token_mercado_livre,
+      refresh_key_token_mercado_livre,
+      tipo_token_mercado_livre,
+      escopo_token_mercado_livre,
+      data_expiracao_token_mercado_livre,
+      status_token_mercado_livre
+    ) values (?, ?, ?, ?, ?, ?, ?, 'conectado')
+    on duplicate key update
+      id_usuario_token_mercado_livre = values(id_usuario_token_mercado_livre),
+      access_key_token_mercado_livre = values(access_key_token_mercado_livre),
+      refresh_key_token_mercado_livre = values(refresh_key_token_mercado_livre),
+      tipo_token_mercado_livre = values(tipo_token_mercado_livre),
+      escopo_token_mercado_livre = values(escopo_token_mercado_livre),
+      data_expiracao_token_mercado_livre = values(data_expiracao_token_mercado_livre),
+      status_token_mercado_livre = values(status_token_mercado_livre)`,
+    [
+      1,
+      tokens.user_id,
+      tokens.access_token,
+      tokens.refresh_token,
+      tokens.token_type,
+      tokens.scope,
+      expiresAt,
+    ],
+  );
+
+  return { ...tokens, expires_at: expiresAt };
+};
+
+export const buscarConfiguracaoMercadoLivre = async () => {
+  const linhas = (await db.query(
+    `select
+      id_token_mercado_livre,
+      id_usuario_token_mercado_livre,
+      access_key_token_mercado_livre,
+      refresh_key_token_mercado_livre,
+      tipo_token_mercado_livre,
+      escopo_token_mercado_livre,
+      data_expiracao_token_mercado_livre,
+      status_token_mercado_livre
+    from token_mercado_livre
+    where id_token_mercado_livre = ?`,
+    [1],
+  )) as ConfiguracaoMercadoLivre[];
+
+  return linhas[0] || null;
 };
 
 export const gerarUrlAutorizacaoMercadoLivre = (state?: string) => {
@@ -126,7 +208,8 @@ export const trocarCodigoPorTokenMercadoLivre = async (
     redirect_uri: redirectUri,
   });
 
-  return requisitarTokenMercadoLivre(corpo);
+  const tokens = await requisitarTokenMercadoLivre(corpo);
+  return salvarTokensMercadoLivre(tokens);
 };
 
 export const renovarTokenMercadoLivre = async (refreshToken: string) => {
@@ -140,16 +223,30 @@ export const renovarTokenMercadoLivre = async (refreshToken: string) => {
     refresh_token: refreshToken,
   });
 
-  return requisitarTokenMercadoLivre(corpo);
+  const tokens = await requisitarTokenMercadoLivre(corpo);
+  return salvarTokensMercadoLivre(tokens);
 };
 
 export const obterTokenAcessoMercadoLivre = async (refreshToken?: string) => {
-  // Usa refreshToken da requisição ou do .env para obter um access_token válido para chamadas privadas.
-  const refreshTokenAtual = refreshToken || process.env.ML_REFRESH_TOKEN;
+  // Usa access_token válido do banco; se expirou, renova e salva novo refresh_token.
+  const configuracao = await buscarConfiguracaoMercadoLivre();
+
+  if (
+    configuracao?.access_key_token_mercado_livre &&
+    !refreshToken &&
+    tokenEstaValido(configuracao.data_expiracao_token_mercado_livre)
+  ) {
+    return configuracao.access_key_token_mercado_livre;
+  }
+
+  const refreshTokenAtual =
+    refreshToken ||
+    configuracao?.refresh_key_token_mercado_livre ||
+    process.env.ML_REFRESH_TOKEN;
 
   if (!refreshTokenAtual) {
     throw new Error(
-      "Informe refreshToken na requisição ou configure ML_REFRESH_TOKEN no .env",
+      "Conecte o Mercado Livre pelo OAuth ou configure ML_REFRESH_TOKEN no .env",
     );
   }
 
