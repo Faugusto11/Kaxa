@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { getNFe } from "../services/sefaz.js";
-
-type TipoOrigemCadastroProduto = "MANUAL" | "NFE";
+import { TipoOrigemCadastroProduto } from "../models/produtos.js";
 
 const obterTipoOrigemCadastro = (req: Request): TipoOrigemCadastroProduto | null => {
     if (req.path.includes("/criar/manual")) {

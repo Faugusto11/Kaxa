@@ -5,12 +5,7 @@ import {
   recuperarSenha,
   validarTokenAutenticacao,
 } from "../services/autenticacao.js";
-
-type ErroController = {
-  status?: number;
-  message?: string;
-  details?: unknown;
-};
+import { ErroController } from "../models/autenticacao.js";
 
 const responderErro = (res: Response, error: unknown) => {
   const erro = error as ErroController;

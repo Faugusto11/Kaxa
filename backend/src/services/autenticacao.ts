@@ -1,25 +1,6 @@
 import argon2 from "argon2";
 import { jwtVerify, SignJWT } from "jose";
-
-type DadosLogin = {
-  usuario?: string;
-  email?: string;
-  senha?: string;
-};
-
-type UsuarioAutenticado = {
-  id: string;
-  nome: string;
-  email: string;
-  perfil: string;
-};
-
-type PayloadAutenticacao = {
-  sub: string;
-  nome: string;
-  email: string;
-  perfil: string;
-};
+import { DadosLogin, UsuarioAutenticado, PayloadAutenticacao } from "../models/autenticacao.js";
 
 const tempoExpiracaoToken = process.env.JWT_EXPIRES_IN || "8h";
 
