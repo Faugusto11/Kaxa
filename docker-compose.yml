@@ -4,12 +4,10 @@ services:
     container_name: projeto-mm-db
     restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_password}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
       MARIADB_DATABASE: ${DB_NAME:-kanzas_bd}
       MARIADB_USER: ${DB_USER:-kanzas_user}
-      MARIADB_PASSWORD: ${DB_PASSWORD:-kanzas_password}
-    ports:
-      - "${DB_PORT:-3306}:3306"
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - db_data:/var/lib/mysql
       - ./banco de dados/kanzas-bd.sql:/docker-entrypoint-initdb.d/01-kanzas-bd.sql:ro
@@ -29,44 +27,24 @@ services:
         condition: service_healthy
     environment:
       HOST: 0.0.0.0
-      PORT: ${PORT:-3000}
+      PORT: 3000
       DB_HOST: db
       DB_PORT: 3306
       DB_USER: ${DB_USER:-kanzas_user}
-      DB_PASSWORD: ${DB_PASSWORD:-kanzas_password}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_NAME: ${DB_NAME:-kanzas_bd}
       CNPJ: "${CNPJ:-}"
       ML_CLIENT_ID: "${ML_CLIENT_ID:-}"
       ML_CLIENT_SECRET: "${ML_CLIENT_SECRET:-}"
-      ML_REDIRECT_URI: "${ML_REDIRECT_URI:-http://127.0.0.1:3000/api/ads/mercado-livre/callback}"
+      ML_REDIRECT_URI: "${ML_REDIRECT_URI:-https://dev.modamym.com.br/api/ads/mercado-livre/callback}"
       ML_REFRESH_TOKEN: "${ML_REFRESH_TOKEN:-}"
       A1_CERTIFICATE_PATH: "${A1_CERTIFICATE_PATH:-}"
       A1_CERTIFICATE_PASSWORD: "${A1_CERTIFICATE_PASSWORD:-}"
-      ADMIN_USER_PASSWORD: ${ADMIN_USER_PASSWORD:-admin}
+      ADMIN_USER_PASSWORD: "${ADMIN_USER_PASSWORD:-admin}"
+      JWT_SECRET: "${JWT_SECRET:-}"
+      JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-8h}"
     ports:
-      - "${PORT:-3000}:${PORT:-3000}"
-    volumes:
-      - ./backend:/app
-      - backend_node_modules:/app/node_modules
-    command: npm run start
-
-  frontend:
-    build:
-      context: ./frontend
-    container_name: projeto-mm-frontend
-    restart: unless-stopped
-    depends_on:
-      - backend
-    environment:
-      VITE_API_PROXY_TARGET: http://backend:${PORT:-3000}
-    ports:
-      - "5173:5173"
-    volumes:
-      - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
-    command: npm run dev -- --host 0.0.0.0
+      - "127.0.0.1:3000:3000"
 
 volumes:
   db_data:
-  backend_node_modules:
-  frontend_node_modules:

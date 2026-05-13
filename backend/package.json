@@ -5,6 +5,8 @@
   "main": "src/server.ts",
   "type": "module",
   "scripts": {
+    "build": "tsc",
+    "start:prod": "node dist/server.js",
     "start:dev": "tsx --env-file=.env src/server.ts",
     "start": "tsx watch src/server.ts"
   },
