@@ -8,12 +8,7 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../services/mercadoLivre.js";
-
-type ErroController = {
-    status?: number;
-    message?: string;
-    details?: unknown;
-};
+import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
     // Mantém uma resposta HTTP consistente para erros locais e erros vindos do Mercado Livre.
