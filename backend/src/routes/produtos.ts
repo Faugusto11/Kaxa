@@ -13,10 +13,12 @@ route.get("/editar/:id", (req, res) => {
 });
 
 
-route.post("/api/cadastrar", cadastrarProduto);
+route.post("/criar/manual", cadastrarProduto);
 
-route.post("/api/editar/:id", editarProduto);
+route.post("/criar/nfe", cadastrarProduto);
 
-route.post("/api/deletar/:id", deletarProduto);
+route.post("/editar/:id", editarProduto);
+
+route.post("/deletar/:id", deletarProduto);
 
 export default route;
