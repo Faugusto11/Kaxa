@@ -36,7 +36,7 @@ services:
       CNPJ: "${CNPJ:-}"
       ML_CLIENT_ID: "${ML_CLIENT_ID:-}"
       ML_CLIENT_SECRET: "${ML_CLIENT_SECRET:-}"
-      ML_REDIRECT_URI: "${ML_REDIRECT_URI:-https://dev.modamym.com.br/api/ads/mercado-livre/callback}"
+      ML_REDIRECT_URI: "${ML_REDIRECT_URI:-https://dev.modamym.com.br/api/anuncios/callback}"
       ML_REFRESH_TOKEN: "${ML_REFRESH_TOKEN:-}"
       A1_CERTIFICATE_PATH: "${A1_CERTIFICATE_PATH:-}"
       A1_CERTIFICATE_PASSWORD: "${A1_CERTIFICATE_PASSWORD:-}"
@@ -45,6 +45,8 @@ services:
       JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-8h}"
     ports:
       - "127.0.0.1:3000:3000"
+    volumes:
+      - ${A1_CERTIFICATE_HOST_PATH:-/home/user1/Documentos/modamym.pfx}:/run/secrets/modamym.pfx:ro
 
 volumes:
   db_data:

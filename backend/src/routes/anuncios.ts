@@ -7,15 +7,16 @@ import {
     listarAnuncios,
     renovarAutenticacaoMercadoLivre,
 } from "../controllers/anuncios.js";
+import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();
 
-route.get("/", listarAnuncios);
-route.get("/:id", buscarAnuncio);
-route.get("/autorizacao", gerarUrlAutorizacao);
-route.get("/login", iniciarLoginMercadoLivre);
+route.get("/autorizacao", exigirAutenticacao, gerarUrlAutorizacao);
+route.get("/login", exigirAutenticacao, iniciarLoginMercadoLivre);
 route.get("/callback", autenticarMercadoLivre);
-route.post("/token", autenticarMercadoLivre);
-route.post("/token/renovar", renovarAutenticacaoMercadoLivre);
+route.post("/token", exigirAutenticacao, autenticarMercadoLivre);
+route.post("/token/renovar", exigirAutenticacao, renovarAutenticacaoMercadoLivre);
+route.get("/", exigirAutenticacao, listarAnuncios);
+route.get("/:id", exigirAutenticacao, buscarAnuncio);
 
 export default route;

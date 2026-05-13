@@ -23,14 +23,14 @@ const responderErro = (res: Response, error: unknown) => {
 };
 
 const obterAccessTokenDaRequisicao = async (req: Request) => {
-    // Prioriza Bearer token; se não vier, renova usando refreshToken para facilitar testes e integração.
-    const accessToken = req.headers.authorization?.replace("Bearer ", "");
+    // Authorization agora pertence ao JWT da aplicação; token manual do ML usa header separado.
+    const accessToken = req.headers["x-mercado-livre-access-token"]?.toString().replace("Bearer ", "");
 
     if (accessToken) {
         return accessToken;
     }
 
-    return obterTokenAcessoMercadoLivre(req.body.refreshToken || req.query.refreshToken?.toString());
+    return obterTokenAcessoMercadoLivre(req.body?.refreshToken || req.query.refreshToken?.toString());
 };
 
 const obterParametroTexto = (valor: string | string[] | undefined) => {
@@ -48,7 +48,7 @@ const obterDadosAnuncio = (req: Request) => {
         return req.body.dadosAnuncio;
     }
 
-    const { refreshToken, codigoAutorizacao, ...dadosAnuncio } = req.body;
+    const { refreshToken, codigoAutorizacao, ...dadosAnuncio } = req.body || {};
     return dadosAnuncio;
 };
 
