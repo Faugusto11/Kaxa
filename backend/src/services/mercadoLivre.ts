@@ -114,6 +114,7 @@ const requisitarTokenMercadoLivre = async (
   }
 };
 
+// Salva o token novo no banco e apaga o antigo caso ele exista.
 export const salvarTokensMercadoLivre = async (tokens: TokensMercadoLivre) => {
   const expiresAt = calcularDataExpiracao(tokens.expires_in);
 
@@ -150,6 +151,7 @@ export const salvarTokensMercadoLivre = async (tokens: TokensMercadoLivre) => {
   return { ...tokens, expires_at: expiresAt };
 };
 
+// Pega o token do banco pra usar quando precisa.
 export const buscarConfiguracaoMercadoLivre = async () => {
   const linhas = (await db.query(
     `select
@@ -169,6 +171,7 @@ export const buscarConfiguracaoMercadoLivre = async () => {
   return linhas[0] || null;
 };
 
+// Gera o link que o vendedor tem que abrir pra liberar a aplicação de usar sua conta através da api. ( A aplicação é configurada no ML, é lá também que o escopo de uso é definido, além dos endpoints que o mercado livre vai enviar os dados )
 export const gerarUrlAutorizacaoMercadoLivre = (state?: string) => {
   // Gera o link de login do vendedor; o Mercado Livre devolve o code no redirect_uri.
   const { clientId, redirectUri } = obterConfiguracaoToken();
@@ -190,6 +193,7 @@ export const gerarUrlAutorizacaoMercadoLivre = (state?: string) => {
   return `${mercadoLivreAuthUrl}?${parametros.toString()}`;
 };
 
+// O mercado livre, depois que o usuário permite o uso de sua conta, retorna um code via url, ele deve ser trocado pelo token de acesso que será usado em todas as requisições à API
 export const trocarCodigoPorTokenMercadoLivre = async (
   codigoAutorizacao: string,
 ) => {
@@ -212,8 +216,8 @@ export const trocarCodigoPorTokenMercadoLivre = async (
   return salvarTokensMercadoLivre(tokens);
 };
 
+// Renova o access_token usando refresh_token, que deve ser salvo de novo após cada uso.
 export const renovarTokenMercadoLivre = async (refreshToken: string) => {
-  // Renova o access_token usando refresh_token, que deve ser salvo de novo após cada uso.
   const { clientId, clientSecret } = obterConfiguracaoToken();
 
   const corpo = criarCorpoFormulario({
@@ -227,8 +231,8 @@ export const renovarTokenMercadoLivre = async (refreshToken: string) => {
   return salvarTokensMercadoLivre(tokens);
 };
 
+// Usa access_token válido do banco; se expirou, renova e salva novo refresh_token.
 export const obterTokenAcessoMercadoLivre = async (refreshToken?: string) => {
-  // Usa access_token válido do banco; se expirou, renova e salva novo refresh_token.
   const configuracao = await buscarConfiguracaoMercadoLivre();
 
   if (
@@ -254,8 +258,8 @@ export const obterTokenAcessoMercadoLivre = async (refreshToken?: string) => {
   return tokens.access_token;
 };
 
+ // Busca o usuário autenticado para descobrir o seller id quando a rota não o recebe.
 export const buscarUsuarioMercadoLivre = async (accessToken: string) => {
-  // Busca o usuário autenticado para descobrir o seller id quando a rota não o recebe.
   try {
     const resposta = await axios.get(`${mercadoLivreApiUrl}/users/me`, {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -267,11 +271,13 @@ export const buscarUsuarioMercadoLivre = async (accessToken: string) => {
   }
 };
 
+// ======================= FUNÇÕES DE EXEMPLO PARA USAR O TOKEN NAS REQUISIÇÕES À API DO MERCADO LIVRE =======================
+
+// Lista anúncios ativos do vendedor; por enquanto limita a primeira página para manter a chamada simples. (são 50 anuncios no maximo por requisição, dá pra usar paginação com o parametro de requisição "offset")
 export const listarAnunciosMercadoLivre = async (
   accessToken: string,
   idUsuario: string | number,
 ) => {
-  // Lista anúncios ativos do vendedor; por enquanto limita a primeira página para manter a chamada simples.
   try {
     const resposta = await axios.get(
       `${mercadoLivreApiUrl}/users/${idUsuario}/items/search`,
@@ -290,11 +296,11 @@ export const listarAnunciosMercadoLivre = async (
   }
 };
 
+// Busca os dados completos de um anúncio pelo código MLB-XXXXXX retornado pelo Mercado Livre.
 export const buscarAnuncioMercadoLivre = async (
   accessToken: string,
   codigoAnuncio: string,
 ) => {
-  // Busca os dados completos de um anúncio pelo código MLB retornado pelo Mercado Livre.
   try {
     const resposta = await axios.get(
       `${mercadoLivreApiUrl}/items/${codigoAnuncio}`,
@@ -307,56 +313,4 @@ export const buscarAnuncioMercadoLivre = async (
   } catch (error) {
     tratarErroMercadoLivre(error);
   }
-};
-
-export const publicarAnuncioMercadoLivre = async (
-  accessToken: string,
-  dadosAnuncio: unknown,
-) => {
-  // Publica um novo anúncio usando o payload já montado pelo controller ou pela camada futura de domínio.
-  try {
-    const resposta = await axios.post(
-      `${mercadoLivreApiUrl}/items`,
-      dadosAnuncio,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
-    );
-
-    return resposta.data;
-  } catch (error) {
-    tratarErroMercadoLivre(error);
-  }
-};
-
-export const atualizarAnuncioMercadoLivre = async (
-  accessToken: string,
-  codigoAnuncio: string,
-  dadosAnuncio: unknown,
-) => {
-  // Atualiza campos aceitos pelo Mercado Livre sem recriar o anúncio.
-  try {
-    const resposta = await axios.put(
-      `${mercadoLivreApiUrl}/items/${codigoAnuncio}`,
-      dadosAnuncio,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
-    );
-
-    return resposta.data;
-  } catch (error) {
-    tratarErroMercadoLivre(error);
-  }
-};
-
-export const atualizarStatusAnuncioMercadoLivre = async (
-  accessToken: string,
-  codigoAnuncio: string,
-  statusAnuncio: "active" | "paused" | "closed",
-) => {
-  // Reaproveita a atualização geral porque status também é alterado via PUT /items/{id}.
-  return atualizarAnuncioMercadoLivre(accessToken, codigoAnuncio, {
-    status: statusAnuncio,
-  });
 };

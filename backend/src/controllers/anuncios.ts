@@ -1,13 +1,10 @@
 import { Request, Response } from "express";
 import {
-    atualizarAnuncioMercadoLivre,
-    atualizarStatusAnuncioMercadoLivre,
     buscarAnuncioMercadoLivre,
     buscarUsuarioMercadoLivre,
     gerarUrlAutorizacaoMercadoLivre,
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
-    publicarAnuncioMercadoLivre,
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../services/mercadoLivre.js";
@@ -124,8 +121,8 @@ export const renovarAutenticacaoMercadoLivre = async (req: Request, res: Respons
     }
 };
 
+// Lista anúncios ativos; quando idUsuario não vem, busca o usuário autenticado primeiro.
 export const listarAnuncios = async (req: Request, res: Response) => {
-    // Lista anúncios ativos; quando idUsuario não vem, busca o usuário autenticado primeiro.
     try {
         const accessToken = await obterAccessTokenDaRequisicao(req);
         const idUsuario = req.query.idUsuario?.toString();
@@ -144,8 +141,8 @@ export const listarAnuncios = async (req: Request, res: Response) => {
     }
 };
 
+// Retorna detalhes de um anúncio específico para edição ou sincronização.
 export const buscarAnuncio = async (req: Request, res: Response) => {
-    // Retorna detalhes de um anúncio específico para edição ou sincronização.
     try {
         const id = obterParametroTexto(req.params.id);
 
@@ -155,92 +152,6 @@ export const buscarAnuncio = async (req: Request, res: Response) => {
 
         const accessToken = await obterAccessTokenDaRequisicao(req);
         const anuncio = await buscarAnuncioMercadoLivre(accessToken, id);
-
-        return res.json(anuncio);
-    } catch (error) {
-        return responderErro(res, error);
-    }
-};
-
-export const cadastrarAnuncio = async (req: Request, res: Response) => {
-    // Publica anúncio no Mercado Livre usando os dados enviados pelo frontend.
-    try {
-        const accessToken = await obterAccessTokenDaRequisicao(req);
-        const dadosAnuncio = obterDadosAnuncio(req);
-        const anuncio = await publicarAnuncioMercadoLivre(accessToken, dadosAnuncio);
-
-        return res.status(201).json(anuncio);
-    } catch (error) {
-        return responderErro(res, error);
-    }
-};
-
-export const editarAnuncio = async (req: Request, res: Response) => {
-    // Envia alterações permitidas para um anúncio já existente.
-    try {
-        const id = obterParametroTexto(req.params.id);
-
-        if (!id) {
-            return res.status(400).json({ error: "Codigo do anuncio nao informado" });
-        }
-
-        const accessToken = await obterAccessTokenDaRequisicao(req);
-        const dadosAnuncio = obterDadosAnuncio(req);
-        const anuncio = await atualizarAnuncioMercadoLivre(accessToken, id, dadosAnuncio);
-
-        return res.json(anuncio);
-    } catch (error) {
-        return responderErro(res, error);
-    }
-};
-
-export const pausarAnuncio = async (req: Request, res: Response) => {
-    // Pausa o anúncio no Mercado Livre sem removê-lo do histórico.
-    try {
-        const id = obterParametroTexto(req.params.id);
-
-        if (!id) {
-            return res.status(400).json({ error: "Codigo do anuncio nao informado" });
-        }
-
-        const accessToken = await obterAccessTokenDaRequisicao(req);
-        const anuncio = await atualizarStatusAnuncioMercadoLivre(accessToken, id, "paused");
-
-        return res.json(anuncio);
-    } catch (error) {
-        return responderErro(res, error);
-    }
-};
-
-export const reativarAnuncio = async (req: Request, res: Response) => {
-    // Reativa um anúncio pausado quando ele volta a poder vender.
-    try {
-        const id = obterParametroTexto(req.params.id);
-
-        if (!id) {
-            return res.status(400).json({ error: "Codigo do anuncio nao informado" });
-        }
-
-        const accessToken = await obterAccessTokenDaRequisicao(req);
-        const anuncio = await atualizarStatusAnuncioMercadoLivre(accessToken, id, "active");
-
-        return res.json(anuncio);
-    } catch (error) {
-        return responderErro(res, error);
-    }
-};
-
-export const deletarAnuncio = async (req: Request, res: Response) => {
-    // Encerra o anúncio no Mercado Livre; o nome segue o endpoint atual do projeto.
-    try {
-        const id = obterParametroTexto(req.params.id);
-
-        if (!id) {
-            return res.status(400).json({ error: "Codigo do anuncio nao informado" });
-        }
-
-        const accessToken = await obterAccessTokenDaRequisicao(req);
-        const anuncio = await atualizarStatusAnuncioMercadoLivre(accessToken, id, "closed");
 
         return res.json(anuncio);
     } catch (error) {
