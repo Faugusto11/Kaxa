@@ -22,7 +22,9 @@ export interface ProductContextModel {
   setCurrentStep: React.Dispatch<React.SetStateAction<number>>,
   currentStep: number,
   setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | undefined>>,
-  produtoEmEdicao: ProductModel | undefined
+  produtoEmEdicao: ProductModel | undefined,
+  confirmarCadastroManual: () => void
+
 }
 
 // export interface ProductModel {

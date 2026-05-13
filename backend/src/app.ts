@@ -14,7 +14,7 @@ const createApp = () => {
     app.use(express.json()); // Body parser para JSON
 
     // API Routes
-    app.use("/api/products", productRouter);
+    app.use("/api/produtos", productRouter);
     app.use("/api/families", familyRouter);
     app.use("/api/ads", adsRouter);
     app.use("/api/finances", financeRouter);

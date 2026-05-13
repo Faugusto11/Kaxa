@@ -75,14 +75,8 @@ function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
 }
 
 function ConfirmacaoManual() {
-  const { produtosEmCadastro, setCurrentStep, setAllProducts } =
+  const { produtosEmCadastro, setCurrentStep, confirmarCadastroManual } =
     useProductContext();
-
-  function confirmaCadastro() {
-    setCurrentStep(3);
-
-    setAllProducts((prev) => [...prev, ...produtosEmCadastro]);
-  }
 
   const totalQtd = produtosEmCadastro.reduce(
     (s, i) => s + Number(i.quantidade_produto),
@@ -185,7 +179,7 @@ function ConfirmacaoManual() {
           <ArrowLeft size={16} /> Voltar e Editar
         </button>
         <button
-          onClick={() => confirmaCadastro()}
+          onClick={() => confirmarCadastroManual()}
           className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435]"
         >
           <PackagePlus size={16} /> Confirmar Cadastro

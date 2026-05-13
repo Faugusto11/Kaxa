@@ -176,6 +176,27 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     produtos: allProducts,
   };
 
+  function confirmarCadastroManual() {
+    setCurrentStep(3)
+
+    const requestOptions = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        origem_entrada_estoque: "MANUAL",
+        produtos: produtosEmCadastro
+      }),
+    };
+
+
+    fetch("http://localhost:3000/api/products/cadastrar", requestOptions)
+      .then((res) => res.json())
+      .then((jsonBody) => console.log(jsonBody)
+      )
+  }
+
   const value: ProductContextModel = {
     nf,
     setNf,
@@ -192,7 +213,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setCurrentStep,
     currentStep,
     produtoEmEdicao,
-    setProdutoEmEdicao
+    setProdutoEmEdicao,
+    confirmarCadastroManual
   };
 
   return (

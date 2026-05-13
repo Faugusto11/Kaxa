@@ -13,7 +13,7 @@ route.get("/editar/:id", (req, res) => {
 });
 
 
-route.post("/api/cadastrar", cadastrarProduto);
+route.post("/cadastrar", cadastrarProduto);
 
 route.post("/api/editar/:id", editarProduto);
 
