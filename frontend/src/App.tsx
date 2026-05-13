@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 
+import Login from "./pages/Login/Login";
 import Home from "./pages/Home/Home";
 
 import Products from "./pages/Products/Products";
@@ -33,6 +34,8 @@ function App() {
 
         <Routes>
           <Route path="/" element={<Home />} />
+          {/* rotas do login */}
+          <Route path="/login" element={<Login />} />
           
           {/* rotas dos produtos */}
           <Route path="/produtos" element={<Products />} />
