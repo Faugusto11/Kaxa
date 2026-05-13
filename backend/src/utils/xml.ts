@@ -1,21 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-
-interface NFeItem {
-    id_item: number;
-    nome: string;
-    quantidade: number;
-    valor: number;
-    ean: string | null;
-    ncm: string | null;
-    cest: string | null;
-}
-
-interface NFeParsed {
-    codigo_nfe: string;
-    fornecedor: string;
-    data_emissao: string;
-    itens: NFeItem[];
-}
+import { NFeItem, NFeParsed } from "../models/utils.js";
 
 // Função para construir o corpo da requisição pra consulta da NFe
 const buildSoap = (cnpj: string, nfeCode: string) => {

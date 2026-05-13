@@ -19,11 +19,3 @@ export type PayloadAutenticacao = {
   email: string;
   perfil: string;
 };
-
-// TIPAGENS DO CONTROLLER
-
-export type ErroController = {
-  status?: number;
-  message?: string;
-  details?: unknown;
-};
