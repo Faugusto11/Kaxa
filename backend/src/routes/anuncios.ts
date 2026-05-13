@@ -11,11 +11,11 @@ import {
 const route = Router();
 
 route.get("/", listarAnuncios);
-route.get("/mercado-livre/autorizacao", gerarUrlAutorizacao);
-route.get("/mercado-livre/login", iniciarLoginMercadoLivre);
-route.get("/mercado-livre/callback", autenticarMercadoLivre);
-route.post("/mercado-livre/token", autenticarMercadoLivre);
-route.post("/mercado-livre/token/renovar", renovarAutenticacaoMercadoLivre);
 route.get("/:id", buscarAnuncio);
+route.get("/autorizacao", gerarUrlAutorizacao);
+route.get("/login", iniciarLoginMercadoLivre);
+route.get("/callback", autenticarMercadoLivre);
+route.post("/token", autenticarMercadoLivre);
+route.post("/token/renovar", renovarAutenticacaoMercadoLivre);
 
 export default route;
