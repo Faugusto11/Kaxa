@@ -54,36 +54,36 @@ export const cadastrarProduto = async (req: Request, res: Response) => {
             res.json(message).status(status)
         }
 
-        if (tipo_origem === "MANUAL") {
-            const {
-                id_categoria,
-                id_familia,
-                nome_produto,
-                quantidade_produto,
-                custo_produto,
-                sku_produto,
-                gtin_produto,
-                ncm_produto,
-                cest_produto,
-            } = req.body;
+        // if (tipo_origem === "MANUAL") {
+        //     const {
+        //         id_categoria,
+        //         id_familia,
+        //         nome_produto,
+        //         quantidade_produto,
+        //         custo_produto,
+        //         sku_produto,
+        //         gtin_produto,
+        //         ncm_produto,
+        //         cest_produto,
+        //     } = req.body;
 
-            return res.status(201).json({
-                message: "Produto manual recebido com sucesso",
-                tipo_origem,
-                origem_entrada_estoque: tipo_origem,
-                produto: {
-                    id_categoria,
-                    id_familia,
-                    nome_produto,
-                    quantidade_produto,
-                    custo_produto,
-                    sku_produto,
-                    gtin_produto,
-                    ncm_produto,
-                    cest_produto,
-                },
-            });
-        }
+        //     return res.status(201).json({
+        //         message: "Produto manual recebido com sucesso",
+        //         tipo_origem,
+        //         origem_entrada_estoque: tipo_origem,
+        //         produto: {
+        //             id_categoria,
+        //             id_familia,
+        //             nome_produto,
+        //             quantidade_produto,
+        //             custo_produto,
+        //             sku_produto,
+        //             gtin_produto,
+        //             ncm_produto,
+        //             cest_produto,
+        //         },
+        //     });
+        // }
 
         return res.status(400).json({ error: "Tipo de origem do cadastro invalido" });
     } catch (error) {
