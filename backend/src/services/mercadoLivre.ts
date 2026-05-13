@@ -4,6 +4,7 @@ import { db } from "./banco.js";
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
 const mercadoLivreAuthUrl = "https://auth.mercadolivre.com.br/authorization";
 
+// ======================= TIPAGENS =====================
 type TokensMercadoLivre = {
   access_token: string;
   token_type: string;
@@ -35,6 +36,10 @@ type DadosTokenMercadoLivre = {
   clientSecret: string;
   redirectUri?: string;
 };
+
+// ====================================================================================
+// ======================= FUNÇÕES DE AUTENTICAÇÃO E CONFIGURAÇÃO =====================
+// ====================================================================================
 
 // Centraliza as credenciais do OAuth para evitar repetir acesso ao .env em cada chamada.
 const obterConfiguracaoToken = (): DadosTokenMercadoLivre => {
@@ -271,7 +276,9 @@ export const buscarUsuarioMercadoLivre = async (accessToken: string) => {
   }
 };
 
-// ======================= FUNÇÕES DE EXEMPLO PARA USAR O TOKEN NAS REQUISIÇÕES À API DO MERCADO LIVRE =======================
+// =============================================================
+// ======================= FUNÇÕES DE AÇÃO =====================
+// =============================================================
 
 // Lista anúncios ativos do vendedor; por enquanto limita a primeira página para manter a chamada simples. (são 50 anuncios no maximo por requisição, dá pra usar paginação com o parametro de requisição "offset")
 export const listarAnunciosMercadoLivre = async (
