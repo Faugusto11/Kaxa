@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import {
+  alterarSenha,
   autenticarUsuario,
   logoutUsuario,
   recuperarSenha,
@@ -20,7 +21,17 @@ const responderErro = (res: Response, error: unknown) => {
 
 export const recuperarSenhaUsuario = async (req: Request, res: Response) => {
   try {
-    const resultado = await recuperarSenha(req.body.email);
+    const resultado = await recuperarSenha(req.body);
+
+    return res.json(resultado);
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const alterarSenhaUsuario = async (req: Request, res: Response) => {
+  try {
+    const resultado = await alterarSenha(req.body);
 
     return res.json(resultado);
   } catch (error) {

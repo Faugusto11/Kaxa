@@ -191,7 +191,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     };
 
 
-    fetch("http://localhost:3000/api/products/cadastrar", requestOptions)
+    fetch("/api/produtos/cadastrar", requestOptions)
       .then((res) => res.json())
       .then((jsonBody) => console.log(jsonBody)
       )

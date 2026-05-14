@@ -1,9 +1,10 @@
 import { Router } from "express"
-import { saveEnvKeys } from "../controllers/config.js";
+import { listarConfiguracoes, saveEnvKeys } from "../controllers/config.js";
+import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router()
 
-// Listar anúncios do ML (Agora retorna JSON para o React)
-route.post("/salvar", saveEnvKeys);
+route.get("/", exigirAutenticacao, listarConfiguracoes);
+route.post("/salvar", exigirAutenticacao, saveEnvKeys);
 
 export default route

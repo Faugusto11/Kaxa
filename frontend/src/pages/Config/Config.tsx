@@ -52,10 +52,13 @@ const Config = () => {
       { key: "SENHA", value: senha },
     ];
 
-    fetch("http://127.0.0.1:3000/api/config/save", {
+    const token = localStorage.getItem("token");
+
+    fetch("/api/configuracoes/salvar", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(configData),
     }).then((response) => {

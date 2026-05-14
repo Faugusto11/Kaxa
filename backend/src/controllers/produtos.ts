@@ -4,7 +4,7 @@ import { db } from "../services/banco.js";
 
 export interface ProductModel {
     id_produto: number,
-    id_familia: number
+    id_familia?: number | null
     id_categoria: number
     nome_produto: string,
     quantidade_produto: number,
@@ -16,10 +16,11 @@ export interface ProductModel {
 }
 
 export const cadastrarProduto = async (req: Request, res: Response) => {
+    let conn;
+
     try {
         const origem_entrada_estoque = req.body.origem_entrada_estoque;
-        let message = ""
-        let status = 0
+
         //Verifica se o tipo de cadastro enviado é manual ou automático
         if (origem_entrada_estoque == "AUTOMATICO") {
             //=======CADASTRO AUTOMÁTICO=======//
@@ -28,67 +29,69 @@ export const cadastrarProduto = async (req: Request, res: Response) => {
             //Consulta a nota e armazena os dados na variável nfeData
             const nfeData = await getNFe(NFeCode);
             //Retorna os dados (é pra fazer cadastrar depois)
-            res.json(nfeData);
+            return res.json(nfeData);
         } else {
             //=======CADASTRO MANUAL=======//
             //Armazena os dados dos inputs enviados pela requisição em variáveis
             //UMA ALTERNATIVA SERIA USAR JSON DIRETO COM produtosData e enviar isso pra função do service
             const body: { origem_entrada_estoque: string, produtos: ProductModel[] } = req.body;
 
-            const conn = await db.getConnection()
+            if (!Array.isArray(body.produtos) || body.produtos.length === 0) {
+                return res.status(400).json({ error: "Informe ao menos um produto" });
+            }
 
-            const query = "INSERT INTO produto (nome_produto, quantidade_produto, custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto) VALUES(?,?,?,?,?,?,?)"
+            conn = await db.getConnection()
 
-            let result : any
+            const query = `insert into produto (
+                id_familia,
+                id_categoria,
+                nome_produto,
+                quantidade_produto,
+                custo_produto,
+                sku_produto,
+                gtin_produto,
+                ncm_produto,
+                cest_produto
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-            body.produtos.map(async (p, i) => {
-                const values = [p.nome_produto, p.quantidade_produto,p.custo_produto, p.sku_produto, p.gtin_produto, p.ncm_produto, p.cest_produto]
-                result = await conn.query(query, values)
-            })
+            const produtosCriados = [];
 
-            console.log(result)
+            for (const p of body.produtos) {
+                if (!p.id_categoria || !p.nome_produto || !p.sku_produto) {
+                    return res.status(400).json({
+                        error: "Produto manual exige id_categoria, nome_produto e sku_produto",
+                    });
+                }
 
-            message = "Produto criado com sucesso"
-            status = 201
+                const values = [
+                    p.id_familia ?? null,
+                    p.id_categoria,
+                    p.nome_produto,
+                    p.quantidade_produto ?? 0,
+                    p.custo_produto ?? 0,
+                    p.sku_produto,
+                    p.gtin_produto ?? null,
+                    p.ncm_produto ?? null,
+                    p.cest_produto ?? null,
+                ];
+                const result = await conn.query(query, values);
 
-            res.json(message).status(status)
+                produtosCriados.push({
+                    id_produto: Number(result.insertId),
+                    sku_produto: p.sku_produto,
+                });
+            }
+
+            return res.status(201).json({
+                message: "Produto criado com sucesso",
+                produtos: produtosCriados,
+            });
         }
-
-        // if (tipo_origem === "MANUAL") {
-        //     const {
-        //         id_categoria,
-        //         id_familia,
-        //         nome_produto,
-        //         quantidade_produto,
-        //         custo_produto,
-        //         sku_produto,
-        //         gtin_produto,
-        //         ncm_produto,
-        //         cest_produto,
-        //     } = req.body;
-
-        //     return res.status(201).json({
-        //         message: "Produto manual recebido com sucesso",
-        //         tipo_origem,
-        //         origem_entrada_estoque: tipo_origem,
-        //         produto: {
-        //             id_categoria,
-        //             id_familia,
-        //             nome_produto,
-        //             quantidade_produto,
-        //             custo_produto,
-        //             sku_produto,
-        //             gtin_produto,
-        //             ncm_produto,
-        //             cest_produto,
-        //         },
-        //     });
-        // }
-
-        return res.status(400).json({ error: "Tipo de origem do cadastro invalido" });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ error: "Erro interno" });
+    } finally {
+        conn?.release();
     }
 };
 

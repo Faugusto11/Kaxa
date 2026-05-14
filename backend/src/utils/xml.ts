@@ -2,13 +2,13 @@ import { XMLParser } from "fast-xml-parser";
 import { NFeItem, NFeParsed } from "../models/utils.js";
 
 // Função para construir o corpo da requisição pra consulta da NFe
-const buildSoap = (cnpj: string, nfeCode: string) => {
+const buildSoap = (cnpj: string, nfeCode: string, ambiente: "1" | "2" = "1") => {
     const cleanCnpj = cnpj.replace(/\D/g, "");
     const cleanNfeCode = nfeCode.replace(/\D/g, "");
 
     const cUFAutor = cleanNfeCode.substring(0, 2);
 
-    const xmlContent = `<distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><tpAmb>1</tpAmb><cUFAutor>${cUFAutor}</cUFAutor><CNPJ>${cleanCnpj}</CNPJ><consChNFe><chNFe>${cleanNfeCode}</chNFe></consChNFe></distDFeInt>`;
+    const xmlContent = `<distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><tpAmb>${ambiente}</tpAmb><cUFAutor>${cUFAutor}</cUFAutor><CNPJ>${cleanCnpj}</CNPJ><consChNFe><chNFe>${cleanNfeCode}</chNFe></consChNFe></distDFeInt>`;
 
     return `<?xml version="1.0" encoding="utf-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:nfe="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe"><soapenv:Header/><soapenv:Body><nfe:nfeDistDFeInteresse><nfe:nfeDadosMsg>${xmlContent}</nfe:nfeDadosMsg></nfe:nfeDistDFeInteresse></soapenv:Body></soapenv:Envelope>`;
 };

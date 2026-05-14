@@ -1,56 +1,48 @@
 import argon2 from "argon2";
 import { jwtVerify, SignJWT } from "jose";
-import { DadosLogin, UsuarioAutenticado, PayloadAutenticacao } from "../models/autenticacao.js";
+import {
+  DadosAlteracaoSenha,
+  DadosLogin,
+  DadosRecuperacaoSenha,
+  PayloadAutenticacao,
+  UsuarioAutenticado,
+} from "../models/autenticacao.js";
+import {
+  alterarSenhaAdmin,
+  garantirConfiguracaoSistema,
+  recuperarSenhaAdmin,
+} from "./configuracao.js";
 
 const tempoExpiracaoToken = process.env.JWT_EXPIRES_IN || "8h";
 
 const obterJwtSecret = () => {
-  const secret = process.env.JWT_SECRET || process.env.ADMIN_USER_PASSWORD;
+  const secret = process.env.JWT_SECRET;
 
   if (!secret) {
-    throw new Error("Configure JWT_SECRET ou ADMIN_USER_PASSWORD no .env");
+    throw new Error("Configure JWT_SECRET no .env");
   }
 
   return new TextEncoder().encode(secret);
 };
 
-const obterUsuarioAdmin = () => {
-  const senha = process.env.ADMIN_USER_PASSWORD;
-
-  if (!senha) {
-    throw new Error("Configure ADMIN_USER_PASSWORD no .env");
+const validarNovaSenha = (novaSenha?: string) => {
+  if (!novaSenha || novaSenha.length < 8) {
+    throw { status: 400, message: "Nova senha deve ter pelo menos 8 caracteres" };
   }
 
+  return novaSenha;
+};
+
+const removerDadosSensiveis = async (): Promise<UsuarioAutenticado> => {
+  const { configuracao } = await garantirConfiguracaoSistema();
+
   return {
-    id: process.env.ADMIN_USER_ID || "1",
-    nome: process.env.ADMIN_USER_NAME || "Administrador",
-    email: process.env.ADMIN_USER_EMAIL || "admin@kanzas.local",
-    usuario: process.env.ADMIN_USER_LOGIN || "admin",
-    senha,
+    id: String(configuracao.id_configuracao_sistema),
+    nome: "Administrador",
+    email: null,
     perfil: "admin",
   };
 };
-
-const senhaEstaEmHashArgon2 = (senha: string) => {
-  return senha.startsWith("$argon2id$") || senha.startsWith("$argon2i$") || senha.startsWith("$argon2d$");
-};
-
-const verificarSenha = async (senhaRecebida: string, senhaSalva: string) => {
-  if (senhaEstaEmHashArgon2(senhaSalva)) {
-    return argon2.verify(senhaSalva, senhaRecebida);
-  }
-
-  return senhaRecebida === senhaSalva;
-};
-
-const removerDadosSensiveis = (
-  usuario: ReturnType<typeof obterUsuarioAdmin>,
-): UsuarioAutenticado => ({
-  id: usuario.id,
-  nome: usuario.nome,
-  email: usuario.email,
-  perfil: usuario.perfil,
-});
 
 const gerarToken = async (usuario: UsuarioAutenticado) => {
   const payload: PayloadAutenticacao = {
@@ -68,20 +60,27 @@ const gerarToken = async (usuario: UsuarioAutenticado) => {
 };
 
 export const autenticarUsuario = async ({ usuario, email, senha }: DadosLogin) => {
-  if ((!usuario && !email) || !senha) {
-    throw { status: 400, message: "Informe usuario/email e senha" };
+  if (!senha) {
+    throw { status: 400, message: "Informe a senha" };
   }
 
-  const admin = obterUsuarioAdmin();
+  const {
+    configuracao,
+    codigoRecuperacaoInicial,
+    criadaAgora,
+  } = await garantirConfiguracaoSistema();
   const identificador = usuario || email;
-  const loginValido = identificador === admin.usuario || identificador === admin.email;
-  const senhaValida = await verificarSenha(senha, admin.senha);
+  const loginValido = !identificador || identificador === "admin";
+  const senhaValida = await argon2.verify(
+    configuracao.admin_senha_configuracao_sistema,
+    senha,
+  );
 
   if (!loginValido || !senhaValida) {
     throw { status: 401, message: "Credenciais invalidas" };
   }
 
-  const usuarioAutenticado = removerDadosSensiveis(admin);
+  const usuarioAutenticado = await removerDadosSensiveis();
   const token = await gerarToken(usuarioAutenticado);
 
   return {
@@ -89,6 +88,8 @@ export const autenticarUsuario = async ({ usuario, email, senha }: DadosLogin) =
     token,
     tipo: "Bearer",
     expiraEm: tempoExpiracaoToken,
+    primeiroAcesso: criadaAgora,
+    codigoRecuperacao: codigoRecuperacaoInicial,
   };
 };
 
@@ -108,23 +109,31 @@ export const validarTokenAutenticacao = async (token?: string) => {
   };
 };
 
-export const recuperarSenha = async (email?: string) => {
-  const admin = obterUsuarioAdmin();
-
-  if (!email) {
-    throw { status: 400, message: "Informe o email cadastrado" };
+export const alterarSenha = async ({ senhaAtual, novaSenha }: DadosAlteracaoSenha) => {
+  if (!senhaAtual) {
+    throw { status: 400, message: "Informe a senha atual" };
   }
 
-  if (email !== admin.email) {
-    throw { status: 404, message: "Email nao encontrado" };
+  const novaSenhaValidada = validarNovaSenha(novaSenha);
+
+  return alterarSenhaAdmin(senhaAtual, novaSenhaValidada);
+};
+
+export const recuperarSenha = async ({
+  codigoRecuperacao,
+  novaSenha,
+}: DadosRecuperacaoSenha) => {
+  if (!codigoRecuperacao) {
+    throw { status: 400, message: "Informe o codigo de recuperacao" };
   }
 
-  return {
-    message: "Solicitacao de recuperacao de senha recebida",
-    email: admin.email,
-  };
+  const novaSenhaValidada = validarNovaSenha(novaSenha);
+
+  return recuperarSenhaAdmin(codigoRecuperacao, novaSenhaValidada);
 };
 
 export const logoutUsuario = async () => {
-  return { message: "Logout realizado com sucesso" };
+  return {
+    message: "Logout realizado com sucesso",
+  };
 };

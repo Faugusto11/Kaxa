@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+    alterarSenhaUsuario,
     loginUsuario,
     logout,
     recuperarSenhaUsuario,
@@ -14,6 +15,9 @@ route.post("/recuperar-senha", recuperarSenhaUsuario);
 
 //Roteamento pra logar e criar token de autenticação
 route.post("/login", loginUsuario);
+
+//Rota para troca de senha do admin unico
+route.post("/alterar-senha", exigirAutenticacao, alterarSenhaUsuario);
 
 //Rota que valida token atual
 route.get("/sessao", exigirAutenticacao, validarSessaoUsuario);

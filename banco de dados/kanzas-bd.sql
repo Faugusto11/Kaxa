@@ -5,6 +5,30 @@ create database if not exists kanzas_bd
 use kanzas_bd;
 
 -- ==========================================
+-- Configuracao do sistema
+-- ==========================================
+
+-- Configuracao monoregistro do sistema local.
+-- Senha admin e codigo de recuperacao devem ser salvos como hash Argon2.
+-- Senha do certificado A1 deve ser salva criptografada pela aplicacao,
+-- usando chave externa ao banco, definida em APP_ENCRYPTION_KEY.
+-- Token Mercado Livre fica separado em token_mercado_livre por ter ciclo OAuth proprio.
+create table configuracao_sistema (
+    id_configuracao_sistema tinyint primary key,
+    admin_senha_configuracao_sistema varchar(255) not null,
+    codigo_recuperacao_configuracao_sistema varchar(255) null,
+    cnpj_configuracao_sistema char(14) null,
+    caminho_certificado_configuracao_sistema varchar(500) null,
+    senha_certificado_configuracao_sistema text null,
+
+    constraint chk_configuracao_sistema_id
+        check (id_configuracao_sistema = 1),
+
+    constraint chk_configuracao_cnpj
+        check (cnpj_configuracao_sistema is null or cnpj_configuracao_sistema regexp '^[0-9]{14}$')
+);
+
+-- ==========================================
 -- Catalogo
 -- ==========================================
 
@@ -389,54 +413,3 @@ create table venda_item (
     constraint chk_venda_item_custo
         check (custo_venda_item is null or custo_venda_item >= 0)
 );
-
--- ==========================================
--- Seeds basicos
--- ==========================================
-
-insert into unidade (nome_unidade) values
-('un'),
-('ml'),
-('L'),
-('g'),
-('kg'),
-('BR');
-
-insert into categoria (nome_categoria) values
-('Calcados'),
-('Roupas'),
-('Cosmeticos');
-
-insert into atributo (nome_atributo) values
-('Cor'),
-('Tamanho'),
-('Material'),
-('Volume');
-
-insert into atributo_opcao (id_atributo, id_unidade, valor_atributo_opcao) values
-(1, null, 'Azul'),
-(1, null, 'Branco'),
-(1, null, 'Preto'),
-(2, 6, '38'),
-(2, 6, '39'),
-(2, 6, '40'),
-(2, 6, '41'),
-(2, 6, '42'),
-(2, null, 'P'),
-(2, null, 'M'),
-(2, null, 'G');
-
-insert into categoria_atributo (
-    id_categoria,
-    id_atributo,
-    obrigatorio_categoria_atributo,
-    variante_categoria_atributo,
-    ordem_categoria_atributo
-) values
-(1, 1, true, true, 1),
-(1, 2, true, true, 2),
-(1, 3, false, false, 3),
-(2, 1, true, true, 1),
-(2, 2, true, true, 2),
-(2, 3, false, false, 3),
-(3, 4, true, true, 1);

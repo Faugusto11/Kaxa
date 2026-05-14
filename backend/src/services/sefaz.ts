@@ -3,27 +3,35 @@ import https from 'node:https';
 import { buildSoap, parseNFe } from '../utils/xml.js';
 import axios from 'axios';
 import dotenv from 'dotenv';
+import { buscarConfiguracaoSistema, obterSenhaCertificado } from './configuracao.js';
 
 dotenv.config();
 
-const createSefazAgent = () => {
-    const pfxPath = process.env.A1_CERTIFICATE_PATH;
+const createSefazAgent = async () => {
+    const configuracao = await buscarConfiguracaoSistema();
+    const pfxPath = configuracao.caminho_certificado_configuracao_sistema;
 
     if (!pfxPath) {
-        throw new Error("A1_CERTIFICATE_PATH não configurado");
+        throw new Error("Certificado A1 não configurado");
     }
 
     const pfxBuffer = fs.readFileSync(pfxPath);
+    const passphrase = await obterSenhaCertificado();
 
     return new https.Agent({
         pfx: pfxBuffer,
-        passphrase: process.env.A1_CERTIFICATE_PASSWORD || "",
+        passphrase,
     });
 }
 
 // Função para consultar a NFe utilizando a chave
 const getNFe = async (NFeCode: string) => {
-    const cnpj = process.env.CNPJ || "";
+    const configuracao = await buscarConfiguracaoSistema();
+    const cnpj = configuracao.cnpj_configuracao_sistema || "";
+
+    if (!cnpj) {
+        throw new Error("CNPJ não configurado");
+    }
     
     const soapBody = buildSoap(cnpj, NFeCode);
 
@@ -32,7 +40,7 @@ const getNFe = async (NFeCode: string) => {
             "https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx",
             soapBody,
             {
-                httpsAgent: createSefazAgent(),
+                httpsAgent: await createSefazAgent(),
                 headers: {
                 "Content-Type": "text/xml;charset=UTF-8",
                 SOAPAction:
