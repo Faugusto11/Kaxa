@@ -1,5 +1,5 @@
 import fs from 'fs';
-import https from 'https';
+import https from 'node:https';
 import { buildSoap, parseNFe } from '../utils/xml.js';
 import axios from 'axios';
 import dotenv from 'dotenv';
