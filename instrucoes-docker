@@ -1,42 +1,141 @@
 # Instrucoes Docker - Windows 11
 
-## Objetivo
+## Rodar projeto
 
-Rodar projeto completo com Docker:
+Entre na raiz do projeto:
 
-- MariaDB
-- Backend Node.js/Express
-- Frontend React/Vite
+```powershell
+cd Projeto-MM-TCC
+```
 
-Nao precisa instalar Node.js, npm ou MariaDB na maquina.
+Rodar modo normal:
+
+```powershell
+docker compose --profile prod up --build
+```
+
+Rodar modo desenvolvimento:
+
+```powershell
+docker compose --profile dev up --build
+```
+
+Acessos padrao de `prod` e `dev`:
+
+- Frontend: http://127.0.0.1:5173
+- Backend status: http://127.0.0.1:3000/api/status
+- Banco MariaDB: `127.0.0.1:3306`
+
+Se `prod` ja estiver rodando, use outras portas para `dev`:
+
+```powershell
+$env:BACKEND_HOST_PORT="3001"
+$env:FRONTEND_HOST_PORT="5174"
+docker compose --profile dev up --build
+```
+
+Acessos nesse caso:
+
+- Frontend dev: http://127.0.0.1:5174
+- Backend dev: http://127.0.0.1:3001/api/status
+
+## Perfis
+
+`prod`:
+
+- Sobe `db`, `backend`, `frontend`.
+- Backend roda `dist/server.js`.
+- Usa build TypeScript antes de iniciar.
+- Bom para testar fluxo mais proximo de entrega.
+
+`dev`:
+
+- Sobe `db`, `backend-dev`, `frontend-dev`.
+- Backend roda direto `src/server.ts`.
+- Backend reinicia ao salvar arquivo, via `tsx watch`.
+- Frontend roda Vite dev server.
+- Bom para programar.
+
+Se `prod` ja estiver usando portas `3000` e `5173`, pare antes:
+
+```powershell
+docker compose --profile prod down
+```
+
+## Parar
+
+```powershell
+docker compose down
+```
+
+Apagar banco local e recriar do zero:
+
+```powershell
+docker compose down -v
+docker compose --profile prod up --build
+```
+
+Atencao: `-v` apaga dados do MariaDB.
+
+## Logs
+
+Todos:
+
+```powershell
+docker compose logs -f
+```
+
+Backend normal:
+
+```powershell
+docker compose logs -f backend
+```
+
+Backend dev:
+
+```powershell
+docker compose logs -f backend-dev
+```
+
+Frontend normal:
+
+```powershell
+docker compose logs -f frontend
+```
+
+Frontend dev:
+
+```powershell
+docker compose logs -f frontend-dev
+```
+
+Banco:
+
+```powershell
+docker compose logs -f db
+```
+
+## Ver containers
+
+```powershell
+docker compose ps
+```
 
 ## Dependencias
 
-Instale antes (mas só se for rodar em casa, no pc da escola já tem):
+No PC da escola, normalmente ja tem tudo.
 
-1. Docker Desktop para Windows
-   - Download: https://docs.docker.com/desktop/setup/install/windows-install/
-   - Use backend WSL 2.
-   - Deixe Docker Desktop aberto antes de rodar comandos.
+Em casa, instale:
 
-2. Git for Windows
-   - Download: https://git-scm.com/install/windows
-   - Use opcoes padrao do instalador.
+- Docker Desktop para Windows: https://docs.docker.com/desktop/setup/install/windows-install/
+- Git for Windows: https://git-scm.com/install/win
+- WSL 2: https://learn.microsoft.com/windows/wsl/install
 
-3. WSL 2
-   - Guia oficial: https://learn.microsoft.com/windows/wsl/install
-   - Docker Desktop usa WSL 2 para rodar containers Linux no Windows.
+Docker Desktop precisa estar aberto antes dos comandos.
 
-Requisitos minimos (pc da escola já cumpre):
+## Instalar WSL 2
 
-- Windows 11 64-bit.
-- Virtualizacao ativada na BIOS/UEFI.
-- 8 GB RAM recomendado pelo Docker.
-- Internet para baixar imagens Docker e dependencias npm.
-
-## Instalar WSL 2 ( SÓ SE FOR EM CASA )
-
-Abra PowerShell como Administrador:
+PowerShell como Administrador:
 
 ```powershell
 wsl --install
@@ -44,7 +143,7 @@ wsl --install
 
 Reinicie PC se Windows pedir.
 
-Depois, confira:
+Confira:
 
 ```powershell
 wsl --version
@@ -52,29 +151,27 @@ wsl --version
 
 ## Baixar projeto
 
-Abra PowerShell normal na pasta onde quer salvar projeto:
-
 ```powershell
 git clone <URL_DO_REPOSITORIO>
 cd Projeto-MM-TCC
 ```
 
-Se ja tem projeto baixado:
+Se ja baixou:
 
 ```powershell
 cd caminho\para\Projeto-MM-TCC
-git pull (ou dá pull pelo visual studio direto)
+git pull
 ```
 
-## Configurar variaveis
+## Variaveis
 
-Crie `.env` na raiz usando exemplo do backend:
+Crie `.env` na raiz:
 
 ```powershell
 Copy-Item backend\.env.example .env
 ```
 
-Valores locais padrao:
+Valores locais principais:
 
 ```env
 DB_PORT=3306
@@ -84,9 +181,11 @@ DB_ROOT_PASSWORD=root_password
 DB_NAME=kanzas_bd
 PORT=3000
 ADMIN_USER_PASSWORD=admin
+BACKEND_HOST_PORT=3000
+FRONTEND_HOST_PORT=5173
 ```
 
-Campos de integracao podem ficar vazios no ambiente local:
+Integracoes podem ficar vazias no local:
 
 ```env
 CNPJ=
@@ -97,153 +196,36 @@ A1_CERTIFICATE_PATH=
 A1_CERTIFICATE_PASSWORD=
 ```
 
-## Subir containers do zero
-
-Na raiz do projeto:
-
-```powershell
-docker compose up --build
-```
-
-Primeira vez demora. Docker vai baixar imagens, instalar dependencias e criar banco.
-
-Quando terminar, acesse:
-
-- Frontend: http://127.0.0.1:5173
-- Backend status: http://127.0.0.1:3000/api/status
-- Banco MariaDB: `127.0.0.1:3306`
-
-## Parar containers
-
-Na raiz do projeto:
-
-```powershell
-docker compose down
-```
-
-## Subir de novo
-
-```powershell
-docker compose up
-```
-
-Use `--build` quando Dockerfile, `package.json` ou dependencias mudarem:
-
-```powershell
-docker compose up --build
-```
-
-## Recriar banco do zero
-
-Use quando quiser apagar dados locais e importar SQL inicial de novo:
-
-```powershell
-docker compose down -v
-docker compose up --build
-```
-
-Atencao: `-v` apaga volume do banco local.
-
-## Ver logs
-
-Todos servicos:
-
-```powershell
-docker compose logs -f
-```
-
-Backend:
-
-```powershell
-docker compose logs -f backend
-```
-
-Frontend:
-
-```powershell
-docker compose logs -f frontend
-```
-
-Banco:
-
-```powershell
-docker compose logs -f db
-```
-
-## Ver containers rodando
-
-```powershell
-docker compose ps
-```
-
-Esperado:
-
-- `projeto-mm-db`
-- `projeto-mm-backend`
-- `projeto-mm-frontend`
-
 ## Problemas comuns
 
-### Docker nao reconhecido
-
-Feche e abra PowerShell.
-
-Confira:
+Docker nao reconhecido:
 
 ```powershell
 docker --version
 docker compose version
 ```
 
-### Docker Desktop fechado
+Feche e abra PowerShell se precisar.
 
-Abra Docker Desktop.
-
-Espere status ficar `Docker Desktop is running`.
-
-Rode comando de novo:
-
-```powershell
-docker compose up --build
-```
-
-### Erro de porta em uso
-
-Portas usadas pelo projeto:
+Porta em uso:
 
 - `3000`: backend
 - `5173`: frontend
 - `3306`: MariaDB
 
-Feche outro programa usando essas portas ou altere `.env`.
+Pare outro programa ou mude `BACKEND_HOST_PORT` / `FRONTEND_HOST_PORT`.
 
-### Banco nao atualizou depois de mudar SQL
-
-Docker nao reimporta SQL se volume ja existe.
-
-Apague volume:
+Banco nao atualizou apos mudar SQL:
 
 ```powershell
 docker compose down -v
-docker compose up --build
+docker compose --profile prod up --build
 ```
 
-### Erro de permissao ou WSL
-
-Atualize WSL:
+WSL com erro:
 
 ```powershell
 wsl --update
 ```
 
 Reinicie Docker Desktop.
-
-## Comandos principais
-
-```powershell
-docker compose up --build
-docker compose down
-docker compose down -v
-docker compose logs -f
-docker compose ps
-```
