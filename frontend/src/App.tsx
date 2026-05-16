@@ -45,8 +45,8 @@ function App() {
             path="/login"
             element={session ? <Navigate to={"/"} /> : <Login />}
           />
-          <Route path="/recover-password" element={<RecoverPassword />} />
-          <Route path="/edit-password" element={<EditPassword />} />
+          <Route path="/recuperar-senha" element={<RecoverPassword />} />
+          <Route path="/alterar-senha" element={<EditPassword />} />
 
           {/* rotas dos produtos */}
           <Route path="/produtos" element={<Products />} />
@@ -58,17 +58,17 @@ function App() {
           <Route path="/produtos/editar" element={<EditProducts />} />
 
           {/* rotas dos anúncios */}
-          <Route path="/ads" element={<Ads />} />
-          <Route path="/ads/create" element={<AdsCreate />} />
+          <Route path="/anuncios" element={<Ads />} />
+          <Route path="/anuncios/criar" element={<AdsCreate />} />
 
           {/* rotas do financeiro */}
-          <Route path="/finances" element={<Finances />} />
+          <Route path="/financeiro" element={<Finances />} />
 
           {/* rotas de famílias */}
-          <Route path="/families" element={<Families />} />
+          <Route path="/familias" element={<Families />} />
 
           {/* rota de configuração */}
-          <Route path="/config" element={<Config />} />
+          <Route path="/configuracoes" element={<Config />} />
         </Routes>
       </main>
       <Toaster />
