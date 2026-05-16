@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           alert(`${data.error}`);
           return;
         }
-        navigate("/home");
+        navigate("/");
         console.log(data);
         if (data.codigoRecuperacao !== null) {
           alert(

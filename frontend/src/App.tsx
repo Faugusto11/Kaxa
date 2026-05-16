@@ -28,7 +28,7 @@ import { useAuthContext } from "./Context/AuthContext";
 function App() {
   const {session} = useAuthContext()
   const location = useLocation();
-  const isAuthRoute = ["/login", "/recover-password", "/edit-password"].includes(location.pathname);
+  const isAuthRoute = ["/login", "/recuperar-senha", "/alterar-senha"].includes(location.pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (

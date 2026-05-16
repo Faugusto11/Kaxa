@@ -4,62 +4,87 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useState } from "react";
+import { Eye, EyeOff, Lock, LogIn } from "lucide-react";
+import kanzasLogo from "@/assets/kanzas/kanzasGroup.png";
 
 function Login() {
-
-  const { handleLogin, senha, setSenha } = useAuthContext()
+  const { handleLogin, senha, setSenha } = useAuthContext();
+  const [mostrarSenha, setMostrarSenha] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<Element>) {
-      e.preventDefault();
-  
-      if(senha === "" || !senha){
-        alert('Insira uma senha')
-      }
-
-      await handleLogin()
-
-      
+    e.preventDefault();
+    if (!senha) {
+      alert("Insira uma senha");
+      return;
     }
+    await handleLogin();
+  }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-4">
+    <div className="flex min-h-screen flex-col items-center justify-between bg-muted/30 p-4">
+      <div className="flex items-center justify-center pt-12 pb-4">
+        <img src={kanzasLogo} alt="Kanzas Group" className="h-14 object-contain" />
+      </div>
+
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-2 text-center pb-6">
-          <CardTitle className="text-3xl font-bold tracking-tight">Login</CardTitle>
+          <div className="flex justify-center mb-2">
+            <div className="rounded-full bg-primary/10 p-3">
+              <Lock className="h-6 w-6 text-primary" />
+            </div>
+          </div>
+          <CardTitle className="text-2xl font-bold tracking-tight">Bem-vindo</CardTitle>
           <CardDescription className="text-base">
             Insira a senha do sistema para acessar
           </CardDescription>
         </CardHeader>
+
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-5">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password" className="text-sm font-semibold">Senha</Label>
                 <Link
-                  to="/recover-password"
+                  to="/recuperar-senha"
                   className="text-sm font-medium text-primary hover:underline hover:text-primary/80 transition-colors"
                 >
                   Esqueceu a senha?
                 </Link>
               </div>
-              <input
-                id="password"
-                type="password"
-                required
-                placeholder="••••••••"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={mostrarSenha ? "text" : "password"}
+                  required
+                  placeholder="••••••••"
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pr-10 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarSenha((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  tabIndex={-1}
+                >
+                  {mostrarSenha ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </CardContent>
+
           <CardFooter className="pt-2">
-            <Button type="submit" className="w-full text-base font-semibold h-11">
+            <Button type="submit" className="w-full text-base font-semibold h-11 gap-2">
+              <LogIn className="h-4 w-4" />
               Entrar
             </Button>
           </CardFooter>
         </form>
       </Card>
+
+      <footer className="py-8 text-center text-xs text-muted-foreground">
+        Kanzas Group &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio
+      </footer>
     </div>
   );
 }
