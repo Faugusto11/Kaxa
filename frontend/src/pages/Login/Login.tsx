@@ -1,20 +1,54 @@
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Settings } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 
 function Login() {
-  const [isOpen, setIsOpen] = useState(false);
+  const navigate = useNavigate();
 
-  function toggleConfig() {
-    setIsOpen((prev) => !prev);
-  }
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Navegação simulada para a home ou dashboard
+    navigate("/");
+  };
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <h1 className="text-2xl md:text-3xl font-bold mb-6">
-        Tela de Login
-      </h1>
+    <div className="flex min-h-screen w-full items-center justify-center p-4">
+      <Card className="w-full max-w-md shadow-lg">
+        <CardHeader className="space-y-2 text-center pb-6">
+          <CardTitle className="text-3xl font-bold tracking-tight">Login</CardTitle>
+          <CardDescription className="text-base">
+            Insira a senha do sistema para acessar
+          </CardDescription>
+        </CardHeader>
+        <form onSubmit={handleLogin}>
+          <CardContent className="space-y-5">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password" className="text-sm font-semibold">Senha</Label>
+                <Link
+                  to="/recover-password"
+                  className="text-sm font-medium text-primary hover:underline hover:text-primary/80 transition-colors"
+                >
+                  Esqueceu a senha?
+                </Link>
+              </div>
+              <input
+                id="password"
+                type="password"
+                required
+                placeholder="••••••••"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+              />
+            </div>
+          </CardContent>
+          <CardFooter className="pt-2">
+            <Button type="submit" className="w-full text-base font-semibold h-11">
+              Entrar
+            </Button>
+          </CardFooter>
+        </form>
+      </Card>
     </div>
   );
 }

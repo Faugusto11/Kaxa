@@ -1,10 +1,12 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
 
 import Login from "./pages/Login/Login";
+import RecoverPassword from "./pages/Login/RecoverPassword";
+import EditPassword from "./pages/Login/EditPassword";
 import Home from "./pages/Home/Home";
 
 import Products from "./pages/Products/Products";
@@ -25,17 +27,22 @@ import Config from "./pages/Config/Config";
 
 
 function App() {
+  const location = useLocation();
+  const isAuthRoute = ["/login", "/recover-password", "/edit-password"].includes(location.pathname);
+
   return (
     <div className="bg-background text-foreground flex min-h-screen">
-      <Sidebar />
+      {!isAuthRoute && <Sidebar />}
 
-      <main className="md:ml-64 flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden">
-        <Navbar />
+      <main className={`${!isAuthRoute ? 'md:ml-64' : ''} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}>
+        {!isAuthRoute && <Navbar />}
 
         <Routes>
           <Route path="/" element={<Home />} />
           {/* rotas do login */}
           <Route path="/login" element={<Login />} />
+          <Route path="/recover-password" element={<RecoverPassword />} />
+          <Route path="/edit-password" element={<EditPassword />} />
           
           {/* rotas dos produtos */}
           <Route path="/produtos" element={<Products />} />
