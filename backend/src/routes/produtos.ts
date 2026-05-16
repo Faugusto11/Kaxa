@@ -1,11 +1,9 @@
 import e, { Router } from "express";
-import { deletarProduto, editarProduto, cadastrarProduto } from "../controllers/produtos.js";
+import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos } from "../controllers/produtos.js";
 
 const route = Router();
 
-route.get("/", (req, res) => {
-  //Vai mandar a lista de produtos
-});
+route.get("/", buscaTodosProdutos);
 
 route.get("/editar/:id", (req, res) => {
   const { id } = req.params;

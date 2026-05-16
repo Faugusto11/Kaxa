@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
-import { validarTokenAutenticacao } from "../services/autenticacao.js";
 import { ErroController } from "../models/utils.js";
+import { validarTokenAutenticacao } from "../services/autenticacao.js";
 
 export const exigirAutenticacao = async (
   req: Request,

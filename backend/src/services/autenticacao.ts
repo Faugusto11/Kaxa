@@ -15,7 +15,7 @@ import {
 
 const tempoExpiracaoToken = process.env.JWT_EXPIRES_IN || "8h";
 
-const obterJwtSecret = () => {
+export const obterJwtSecret = () => {
   const secret = process.env.JWT_SECRET;
 
   if (!secret) {
@@ -27,7 +27,10 @@ const obterJwtSecret = () => {
 
 const validarNovaSenha = (novaSenha?: string) => {
   if (!novaSenha || novaSenha.length < 8) {
-    throw { status: 400, message: "Nova senha deve ter pelo menos 8 caracteres" };
+    throw {
+      status: 400,
+      message: "Nova senha deve ter pelo menos 8 caracteres",
+    };
   }
 
   return novaSenha;
@@ -59,24 +62,19 @@ const gerarToken = async (usuario: UsuarioAutenticado) => {
     .sign(obterJwtSecret());
 };
 
-export const autenticarUsuario = async ({ usuario, email, senha }: DadosLogin) => {
+export const autenticarUsuario = async ({ senha }: DadosLogin) => {
   if (!senha) {
     throw { status: 400, message: "Informe a senha" };
   }
 
-  const {
-    configuracao,
-    codigoRecuperacaoInicial,
-    criadaAgora,
-  } = await garantirConfiguracaoSistema();
-  const identificador = usuario || email;
-  const loginValido = !identificador || identificador === "admin";
+  const { configuracao, codigoRecuperacaoInicial, criadaAgora } =
+    await garantirConfiguracaoSistema();
   const senhaValida = await argon2.verify(
     configuracao.admin_senha_configuracao_sistema,
     senha,
   );
 
-  if (!loginValido || !senhaValida) {
+  if (!senhaValida) {
     throw { status: 401, message: "Credenciais invalidas" };
   }
 
@@ -109,7 +107,10 @@ export const validarTokenAutenticacao = async (token?: string) => {
   };
 };
 
-export const alterarSenha = async ({ senhaAtual, novaSenha }: DadosAlteracaoSenha) => {
+export const alterarSenha = async ({
+  senhaAtual,
+  novaSenha,
+}: DadosAlteracaoSenha) => {
   if (!senhaAtual) {
     throw { status: 400, message: "Informe a senha atual" };
   }

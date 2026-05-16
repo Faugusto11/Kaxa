@@ -39,24 +39,33 @@ export const alterarSenhaUsuario = async (req: Request, res: Response) => {
   }
 };
 
-export const loginUsuario = async (req: Request, res: Response) => {
-  try {
-    const autenticacao = await autenticarUsuario(req.body);
+export const validarSessaoUsuario = async (req: Request, res: Response) => {
+  try {    
+    const usuario = await validarTokenAutenticacao(req.headers.authorization);
 
-    return res.json({
-      message: "Autenticacao realizada com sucesso",
-      ...autenticacao,
-    });
+    return res.status(200).json({ message: "Token válido", usuario });
   } catch (error) {
     return responderErro(res, error);
   }
 };
 
-export const validarSessaoUsuario = async (req: Request, res: Response) => {
+export const loginUsuario = async (req: Request, res: Response) => {
   try {
-    const usuario = await validarTokenAutenticacao(req.headers.authorization);
+    const autenticacao = await autenticarUsuario(req.body);
 
-    return res.json({ usuario });
+    // seta os cookies
+    res.cookie("access_token", autenticacao.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 1000 * 60 * 60 * 8, // 8 horas
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Autenticacao realizada com sucesso",
+      ...autenticacao,
+    })
   } catch (error) {
     return responderErro(res, error);
   }

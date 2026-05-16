@@ -32,7 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { seedProdutos, useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
@@ -59,8 +59,12 @@ const Products = () => {
     ProductModel[]
   >(allProducts);
 
+  useEffect(() => {
+    getAllProducts()
+  }, [allProducts])
+
   function getAllProducts() {
-    setProdutosPesquisados(seedProdutos);
+    setProdutosPesquisados(allProducts);
   }
 
   function handleSearchProduct(value: string) {

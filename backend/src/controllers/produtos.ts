@@ -1,19 +1,25 @@
 import { Request, Response } from "express";
-import { getNFe } from "../services/sefaz.js";
-import { db } from "../services/banco.js";
+import { getNFe } from "../utils/sefaz.js";
+import { db } from "../utils/banco.js";
+import { ProductModel } from "../models/produtos.js";
 
-export interface ProductModel {
-    id_produto: number,
-    id_familia?: number | null
-    id_categoria: number
-    nome_produto: string,
-    quantidade_produto: number,
-    custo_produto: number,
-    sku_produto: string,
-    gtin_produto: string | undefined,
-    ncm_produto: string | undefined,
-    cest_produto: string | undefined
-}
+export const buscaTodosProdutos = async (req: Request, res: Response) => {
+    let conn;
+    try {
+        conn = await db.getConnection()
+
+        const query = "SELECT * from produto"
+
+        const rows = await conn.query(query);
+
+        res.json({produtos: rows}).status(200)
+
+    } catch (error) {
+        console.error(error);
+    }finally{
+        conn?.release();
+    }
+};
 
 export const cadastrarProduto = async (req: Request, res: Response) => {
     let conn;
@@ -31,10 +37,9 @@ export const cadastrarProduto = async (req: Request, res: Response) => {
             //Retorna os dados (é pra fazer cadastrar depois)
             return res.json(nfeData);
         } else {
-            //=======CADASTRO MANUAL=======//
-            //Armazena os dados dos inputs enviados pela requisição em variáveis
-            //UMA ALTERNATIVA SERIA USAR JSON DIRETO COM produtosData e enviar isso pra função do service
             const body: { origem_entrada_estoque: string, produtos: ProductModel[] } = req.body;
+
+            console.log(body.produtos)
 
             if (!Array.isArray(body.produtos) || body.produtos.length === 0) {
                 return res.status(400).json({ error: "Informe ao menos um produto" });

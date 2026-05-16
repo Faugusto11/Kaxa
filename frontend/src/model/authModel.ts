@@ -1,0 +1,7 @@
+export interface AuthContextModel {
+  handleLogin: () => void;
+  setSenha: React.Dispatch<React.SetStateAction<string>>;
+  senha: string;
+  session: boolean | null;
+  setSession: React.Dispatch<React.SetStateAction<boolean | null>>;
+}

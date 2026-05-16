@@ -1,9 +1,9 @@
 import fs from 'fs';
 import https from 'node:https';
-import { buildSoap, parseNFe } from '../utils/xml.js';
+import { buildSoap, parseNFe } from './xml.js';
 import axios from 'axios';
 import dotenv from 'dotenv';
-import { buscarConfiguracaoSistema, obterSenhaCertificado } from './configuracao.js';
+import { buscarConfiguracaoSistema, obterSenhaCertificado } from '../services/configuracao.js';
 
 dotenv.config();
 

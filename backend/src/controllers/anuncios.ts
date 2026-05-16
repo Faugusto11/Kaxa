@@ -7,7 +7,7 @@ import {
     obterTokenAcessoMercadoLivre,
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
-} from "../services/mercadoLivre.js";
+} from "../utils/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
