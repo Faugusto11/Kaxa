@@ -1,11 +1,10 @@
 import argon2 from "argon2";
 import { randomBytes } from "node:crypto";
 import { ConfiguracaoSistema, DadosConfiguracaoSistema } from "../models/configuracao.js";
-import { db } from "../utils/banco.js";
-import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
+import { db } from "./banco.js";
+import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
 
 const idConfiguracaoSistema = 1;
-const senhaPadraoInicial = "admin";
 
 const normalizarTextoVazio = (valor?: string | null) => {
     if (valor === undefined) {
@@ -65,6 +64,7 @@ export const garantirConfiguracaoSistema = async () => {
         };
     }
 
+    const senhaPadraoInicial = "admin";
     const senhaHash = await argon2.hash(senhaPadraoInicial);
     const codigoRecuperacaoInicial = gerarCodigoRecuperacao();
     const recoveryHash = await argon2.hash(codigoRecuperacaoInicial);
