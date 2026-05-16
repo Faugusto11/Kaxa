@@ -24,7 +24,8 @@ jobs:
             WEB_DIR="/var/www/modamym-dev"
 
             cd "$APP_DIR"
-            git pull --ff-only --autostash origin main
+            git fetch origin main
+            git reset --hard origin/main
 
             docker compose up -d --build db
             if pm2 describe modamym-dev >/dev/null 2>&1; then
