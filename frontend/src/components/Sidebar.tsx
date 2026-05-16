@@ -81,11 +81,11 @@ const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
 
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Anúncios</div>
-                    <a href="/ads" className={`${navItemClass('/ads')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/anuncios" className={`${navItemClass('/anuncios')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <AppWindow size={18} />
                         Gestão de Anúncios
                     </a>
-                    <a href="/ads/create" className={`${navItemClass('/ads/create')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/anuncios/criar" className={`${navItemClass('/anuncios/criar')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <Plus size={18} />
                         Criar Anúncios
                     </a>
@@ -121,7 +121,7 @@ const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
 
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Finanças</div>
-                    <a href="/finances" className={`${navItemClass('/finances')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/financeiro" className={`${navItemClass('/financeiro')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <DollarSign size={18} />
                         Faturamento e Lucros
                     </a>
@@ -129,7 +129,7 @@ const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
 
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Famílias</div>
-                    <a href="/families" className={`${navItemClass('/families')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/familias" className={`${navItemClass('/familias')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <svg className="w-4.25 h-4.25 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" viewBox="0 0 24 24">
                             <rect x="2.5" y="2.5" width="7.5" height="9" rx="1" />
                             <line x1="2.5" y1="5.5" x2="10" y2="5.5" />
@@ -149,7 +149,7 @@ const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
 
                 <div className="mb-6">
                     <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Configurações</div>
-                    <a href="/config" className={`${navItemClass('/config')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                    <a href="/configuracoes" className={`${navItemClass('/configuracoes')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <Settings size={18} />
                         Configurações
                     </a>

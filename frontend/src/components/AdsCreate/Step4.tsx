@@ -35,7 +35,7 @@ const Step4 = ({ title, mlId }: Step4Props) => {
             Criar Novo Anúncio
           </button>
           <a
-            href="/ads"
+            href="/anuncios"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:border-slate-400 transition-all"
           >
             Ver Todos os Anúncios
