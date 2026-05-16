@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { useState } from "react";
 
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
@@ -23,24 +24,19 @@ import Families from "./pages/Families/Families";
 
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
-import { useEffect } from "react";
 
 function App() {
+  const {session} = useAuthContext()
   const location = useLocation();
-  const isAuthRoute = ["/login", "/recover-password", "/edit-password"].includes(
-    location.pathname,
-  );
-
-  const { session } = useAuthContext();
+  const isAuthRoute = ["/login", "/recover-password", "/edit-password"].includes(location.pathname);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
     <div className="bg-background text-foreground flex min-h-screen">
-      {!isAuthRoute && <Sidebar />}
+      {!isAuthRoute && <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />}
 
-      <main
-        className={`${!isAuthRoute ? "md:ml-64" : ""} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}
-      >
-        {!isAuthRoute && <Navbar />}
+      <main className={`${!isAuthRoute ? 'md:ml-64' : ''} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}>
+        {!isAuthRoute && <Navbar setSidebarOpen={setSidebarOpen} />}
 
         <Routes>
           <Route path="/" element={<Home />} />
