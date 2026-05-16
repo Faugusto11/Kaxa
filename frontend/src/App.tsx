@@ -1,5 +1,6 @@
 import { Routes, Route, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { useState } from "react";
 
 import Sidebar from "./components/Sidebar";
 import Navbar from "./components/Navbar";
@@ -29,13 +30,14 @@ import Config from "./pages/Config/Config";
 function App() {
   const location = useLocation();
   const isAuthRoute = ["/login", "/recover-password", "/edit-password"].includes(location.pathname);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
     <div className="bg-background text-foreground flex min-h-screen">
-      {!isAuthRoute && <Sidebar />}
+      {!isAuthRoute && <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />}
 
       <main className={`${!isAuthRoute ? 'md:ml-64' : ''} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}>
-        {!isAuthRoute && <Navbar />}
+        {!isAuthRoute && <Navbar setSidebarOpen={setSidebarOpen} />}
 
         <Routes>
           <Route path="/" element={<Home />} />

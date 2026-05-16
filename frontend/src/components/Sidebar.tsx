@@ -1,6 +1,6 @@
-import { AppWindow, Boxes, DollarSign, LayoutDashboard, Plus } from 'lucide-react'
+import { AppWindow, Boxes, DollarSign, LayoutDashboard, Plus, Settings, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
-import { Settings } from 'lucide-react'
+import { useEffect } from 'react'
 
 // shadcn imports
 import { Button } from "@/components/ui/button"
@@ -18,8 +18,19 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-const Sidebar = () => {
+interface SidebarProps {
+    sidebarOpen?: boolean;
+    setSidebarOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
     const { pathname } = useLocation()
+
+    useEffect(() => {
+        if (setSidebarOpen) {
+            setSidebarOpen(false);
+        }
+    }, [pathname, setSidebarOpen]);
 
     const navItemClass = (path: string) =>
         pathname === path
@@ -27,14 +38,36 @@ const Sidebar = () => {
             : 'text-white/75! hover:bg-white/[0.07]! hover:text-white/90!'
 
     return (
-        <aside className="hidden md:flex w-64 bg-[#101828] h-screen text-white! fixed left-0 top-0 flex-col z-50">
+        <>
+            {/* Backdrop para mobile */}
+            {sidebarOpen && (
+                <div 
+                    onClick={() => setSidebarOpen && setSidebarOpen(false)} 
+                    className="md:hidden fixed inset-0 z-40 bg-black/50 transition-opacity duration-300"
+                    aria-label="Fechar menu"
+                />
+            )}
 
-            <div className="px-6 pt-7 pb-6 border-b border-white/8 flex items-center gap-2.5">
-                <div>
-                    <div className="font-playfair text-[16px] font-bold text-white">MODAMYM</div>
-                    <div className="text-[9px] text-white/35 font-medium tracking-[1px] uppercase">Admin</div>
+            <aside className={`
+                fixed top-0 left-0 h-screen bg-[#101828] text-white! flex flex-col z-50 transition-transform duration-300 ease-in-out
+                w-64 md:translate-x-0
+                ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+            `}>
+
+                <div className="px-6 pt-7 pb-6 border-b border-white/8 flex items-center justify-between gap-2.5">
+                    <div>
+                        <div className="font-playfair text-[16px] font-bold text-white">MODAMYM</div>
+                        <div className="text-[9px] text-white/35 font-medium tracking-[1px] uppercase">Admin</div>
+                    </div>
+                    {/* Botão de fechar visível apenas no mobile */}
+                    <button 
+                        onClick={() => setSidebarOpen && setSidebarOpen(false)}
+                        className="md:hidden text-slate-400 hover:text-white transition-colors p-1"
+                        aria-label="Fechar menu"
+                    >
+                        <X size={20} />
+                    </button>
                 </div>
-            </div>
 
             <nav className="flex-1 px-3 py-4 overflow-y-auto">
 
@@ -123,6 +156,7 @@ const Sidebar = () => {
                 </div>
             </nav>
         </aside>
+        </>
     )
 }
 
