@@ -40,8 +40,8 @@ export const alterarSenhaUsuario = async (req: Request, res: Response) => {
 };
 
 export const validarSessaoUsuario = async (req: Request, res: Response) => {
-  try {    
-    const usuario = await validarTokenAutenticacao(req.headers.authorization);
+  try {
+    const usuario = await validarTokenAutenticacao(req.cookies.token);
 
     return res.status(200).json({ message: "Token válido", usuario });
   } catch (error) {
@@ -54,10 +54,10 @@ export const loginUsuario = async (req: Request, res: Response) => {
     const autenticacao = await autenticarUsuario(req.body);
 
     // seta os cookies
-    res.cookie("access_token", autenticacao.token, {
+    res.cookie("token", autenticacao.token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      sameSite: "lax",
       maxAge: 1000 * 60 * 60 * 8, // 8 horas
     });
 

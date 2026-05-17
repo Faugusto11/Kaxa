@@ -17,6 +17,7 @@
     "@types/node": "^25.5.0",
     "argon2": "^0.44.0",
     "axios": "^1.15.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
@@ -28,6 +29,7 @@
     "typescript": "^6.0.2"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6"
   }

@@ -96,7 +96,9 @@ export const validarTokenAutenticacao = async (token?: string) => {
     throw { status: 401, message: "Token nao informado" };
   }
 
-  const tokenLimpo = token.replace("Bearer ", "");
+  const tokenLimpo = token.startsWith("token=")
+    ? token.replace("token=", "")
+    : token;
   const { payload } = await jwtVerify(tokenLimpo, obterJwtSecret());
 
   return {

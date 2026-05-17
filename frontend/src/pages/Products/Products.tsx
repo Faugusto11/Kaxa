@@ -186,7 +186,7 @@ const Products = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {produtosPesquisados?.slice(offset, limit).map((product) => (
-                <tr className="hover:bg-slate-50/50 transition-colors">
+                <tr key={product.id_produto} className="hover:bg-slate-50/50 transition-colors">
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0">

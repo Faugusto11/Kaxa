@@ -8,7 +8,7 @@ export const exigirAutenticacao = async (
   next: NextFunction,
 ) => {
   try {
-    await validarTokenAutenticacao(req.headers.authorization);
+    await validarTokenAutenticacao(req.cookies.token);
     next();
   } catch (error) {
     const erro = error as ErroController;

@@ -27,35 +27,36 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const navigate = useNavigate();
 
   const [senha, setSenha] = useState<string>("");
-  const [session, setSession] = useState<boolean | null>(false);
+  const [session, setSession] = useState<boolean | null>(null);
 
   async function handleLogin() {
-    const requestOptions = {
+    const requestOptions : RequestInit = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
+      credentials: "include",
       body: JSON.stringify({
-        senha: senha,
+        senha,
       }),
     };
 
     fetch("http://localhost:3000/api/autenticacao/login", requestOptions)
       .then(async (res) => {
         const data = await res.json();
+
         if (res.status !== 200) {
-          alert(`${data.error}`);
+          alert(data.error);
           return;
         }
-        navigate("/");
-        console.log(data);
+
+        setSession(true);
+
         if (data.codigoRecuperacao !== null) {
-          alert(
-            "Salve esse código, caso esqueça a sua senha: " +
-              data.codigoRecuperacao,
-          );
+          alert("Salve esse código: " + data.codigoRecuperacao);
         }
-        alert(data.message); // Autenticacao realizada com sucesso
+
+        alert(data.message);
       })
       .catch((err) => {
         console.log(err);
@@ -68,10 +69,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         credentials: "include",
       });
 
-      const data = await res.json();
-      console.log(data)
-      console.log(res)
-
       if (res.status === 200) {
         setSession(true);
         return;
@@ -83,10 +80,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setSession(false);
     }
   }
-
-  useEffect(() => {
-    verificaAutenticacao();
-  }, []);
 
   useEffect(() => {
     verificaAutenticacao();

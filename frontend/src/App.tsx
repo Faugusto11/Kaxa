@@ -24,51 +24,53 @@ import Families from "./pages/Families/Families";
 
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
+import { ProtectedRoute } from "./middleware/middleware";
 
 function App() {
-  const {session} = useAuthContext()
+  const { session } = useAuthContext();
   const location = useLocation();
-  const isAuthRoute = ["/login", "/recuperar-senha", "/alterar-senha"].includes(location.pathname);
+  const isAuthRoute = ["/login", "/recuperar-senha", "/alterar-senha"].includes(
+    location.pathname,
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
     <div className="bg-background text-foreground flex min-h-screen">
-      {!isAuthRoute && <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />}
+      {!isAuthRoute && (
+        <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+      )}
 
-      <main className={`${!isAuthRoute ? 'md:ml-64' : ''} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}>
+      <main
+        className={`${!isAuthRoute ? "md:ml-64" : ""} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}
+      >
         {!isAuthRoute && <Navbar setSidebarOpen={setSidebarOpen} />}
 
         <Routes>
-          <Route path="/" element={<Home />} />
-          {/* rotas do login */}
-          <Route
-            path="/login"
-            element={session ? <Navigate to={"/"} /> : <Login />}
-          />
+          {/* públicas */}
+          <Route path="/login" element={<Login />} />
           <Route path="/recuperar-senha" element={<RecoverPassword />} />
-          <Route path="/alterar-senha" element={<EditPassword />} />
 
-          {/* rotas dos produtos */}
-          <Route path="/produtos" element={<Products />} />
-          <Route
-            path="/produtos/criar/manual"
-            element={<CreateProductsManual />}
-          />
-          <Route path="/produtos/criar/nf" element={<CreateProductsNF />} />
-          <Route path="/produtos/editar" element={<EditProducts />} />
+          {/* protegidas */}
+          <Route element={<ProtectedRoute session={session} />}>
+            <Route path="/" element={<Home />} />
 
-          {/* rotas dos anúncios */}
-          <Route path="/anuncios" element={<Ads />} />
-          <Route path="/anuncios/criar" element={<AdsCreate />} />
+            <Route path="/produtos" element={<Products />} />
+            <Route
+              path="/produtos/criar/manual"
+              element={<CreateProductsManual />}
+            />
+            <Route path="/produtos/criar/nf" element={<CreateProductsNF />} />
+            <Route path="/produtos/editar" element={<EditProducts />} />
 
-          {/* rotas do financeiro */}
-          <Route path="/financeiro" element={<Finances />} />
+            <Route path="/anuncios" element={<Ads />} />
+            <Route path="/anuncios/criar" element={<AdsCreate />} />
 
-          {/* rotas de famílias */}
-          <Route path="/familias" element={<Families />} />
+            <Route path="/financeiro" element={<Finances />} />
 
-          {/* rota de configuração */}
-          <Route path="/configuracoes" element={<Config />} />
+            <Route path="/familias" element={<Families />} />
+
+            <Route path="/configuracoes" element={<Config />} />
+          </Route>
         </Routes>
       </main>
       <Toaster />
