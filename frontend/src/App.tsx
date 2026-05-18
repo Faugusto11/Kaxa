@@ -34,16 +34,18 @@ function App() {
   );
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const loadingSession = session === null;
+
   return (
     <div className="bg-background text-foreground flex min-h-screen">
-      {!isAuthRoute && (
+      {!isAuthRoute && !loadingSession && (
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
       )}
 
       <main
-        className={`${!isAuthRoute ? "md:ml-64" : ""} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}
+        className={`${!isAuthRoute && !loadingSession ? "md:ml-64" : ""} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}
       >
-        {!isAuthRoute && <Navbar setSidebarOpen={setSidebarOpen} />}
+        {!isAuthRoute && !loadingSession && <Navbar setSidebarOpen={setSidebarOpen} />}
 
         <Routes>
           {/* públicas */}

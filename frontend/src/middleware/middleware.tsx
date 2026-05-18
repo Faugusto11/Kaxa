@@ -7,7 +7,7 @@ interface Props {
 
 export function ProtectedRoute({ session }: Props) {
   if (session === null) {
-    return <Spinner className="size-8"/>;
+    return <Spinner className="size-8 absolute top-1/2 left-1/2"/>;
   }
 
   if (!session) {

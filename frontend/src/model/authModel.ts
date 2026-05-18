@@ -4,4 +4,5 @@ export interface AuthContextModel {
   senha: string;
   session: boolean | null;
   setSession: React.Dispatch<React.SetStateAction<boolean | null>>;
+  logout: () => void;
 }

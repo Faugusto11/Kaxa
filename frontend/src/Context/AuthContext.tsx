@@ -29,6 +29,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [senha, setSenha] = useState<string>("");
   const [session, setSession] = useState<boolean | null>(null);
 
+  async function logout() {
+    
+  }
+
   async function handleLogin() {
     const requestOptions : RequestInit = {
       method: "POST",
@@ -50,8 +54,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           return;
         }
 
+        console.log('nao')
         setSession(true);
-
+        navigate("/")
+        
         if (data.codigoRecuperacao !== null) {
           alert("Salve esse código: " + data.codigoRecuperacao);
         }
@@ -91,6 +97,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     senha,
     session,
     setSession,
+    logout
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

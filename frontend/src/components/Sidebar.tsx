@@ -1,4 +1,4 @@
-import { AppWindow, Boxes, DollarSign, LayoutDashboard, Plus, Settings, X } from 'lucide-react'
+import { AppWindow, Boxes, DollarSign, LayoutDashboard, LogOut, Plus, Settings, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 
@@ -9,14 +9,10 @@ import {
     DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
-    DropdownMenuPortal,
-    DropdownMenuSeparator,
-    DropdownMenuShortcut,
     DropdownMenuSub,
-    DropdownMenuSubContent,
-    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useAuthContext } from '@/Context/AuthContext'
 
 interface SidebarProps {
     sidebarOpen?: boolean;
@@ -25,6 +21,8 @@ interface SidebarProps {
 
 const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
     const { pathname } = useLocation()
+
+    const { logout } = useAuthContext()
 
     useEffect(() => {
         if (setSidebarOpen) {
@@ -153,6 +151,14 @@ const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
                         <Settings size={18} />
                         Configurações
                     </a>
+                </div>
+                
+                <div className="mb-6">
+                    <div className="text-[10px] font-bold text-white/30 tracking-[1.2px] uppercase px-3 mb-1.5">Sair</div>
+                    <button onClick={logout} className={`relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                        <LogOut size={18} />
+                        Sair
+                    </button>
                 </div>
             </nav>
         </aside>
