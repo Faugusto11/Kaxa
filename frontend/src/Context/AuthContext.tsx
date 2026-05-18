@@ -41,7 +41,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       }),
     };
 
-    fetch("http://localhost:3000/api/autenticacao/login", requestOptions)
+    fetch("/api/autenticacao/login", requestOptions)
       .then(async (res) => {
         const data = await res.json();
 
@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   async function verificaAutenticacao() {
     try {
-      const res = await fetch("http://localhost:3000/api/autenticacao/sessao", {
+      const res = await fetch("/api/autenticacao/sessao", {
         credentials: "include",
       });
 

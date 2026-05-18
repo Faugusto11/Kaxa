@@ -24,15 +24,15 @@ const createApp = () => {
   app.use(express.json()); // Body parser para JSON
 
   // API Routes
-  app.use("/api/autenticacao", routerAutenticacao);
-  app.use("/api/produtos", routerProdutos);
-  app.use("/api/familias", routerFamilias);
-  app.use("/api/anuncios", routerAnuncios);
-  app.use("/api/financeiro", routerFinancas);
-  app.use("/api/configuracoes", routerConfiguracoes);
+  app.use("/autenticacao", routerAutenticacao);
+  app.use("/produtos", routerProdutos);
+  app.use("/familias", routerFamilias);
+  app.use("/anuncios", routerAnuncios);
+  app.use("/financeiro", routerFinancas);
+  app.use("/configuracoes", routerConfiguracoes);
 
   // Status Check
-  app.get("/api/status", (req, res) => {
+  app.get("/status", (req, res) => {
     res.json({ status: "ok", message: "Modamym API is running" });
   });
 

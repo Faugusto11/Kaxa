@@ -191,14 +191,14 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     };
 
 
-    fetch("http://localhost:3000/api/produtos/cadastrar", requestOptions)
+    fetch("/api/produtos/cadastrar", requestOptions)
       .then((res) => res.json())
       .then((jsonBody) => console.log(jsonBody)
       )
   }
 
   function buscaTodosProdutos() {
-    fetch("http://localhost:3000/api/produtos")
+    fetch("/api/produtos")
       .then((res) => res.json())
       .then((jsonBody) => {
         setAllProducts(jsonBody.produtos)
