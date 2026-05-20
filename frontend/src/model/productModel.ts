@@ -25,6 +25,7 @@ export interface ProductContextModel {
   isConsultandoNFe: boolean;
   erroConsultaNFe: string | null;
   sugerirXml: boolean;
+  origemNFe: "sefaz" | "xml" | null;
   isCadastrandoNFe: boolean;
   consultarNFe: () => Promise<void>;
   uploadXmlNFe: (xmlString: string) => Promise<void>;

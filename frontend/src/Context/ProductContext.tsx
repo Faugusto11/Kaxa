@@ -181,6 +181,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [isConsultandoNFe, setIsConsultandoNFe] = useState(false);
   const [erroConsultaNFe, setErroConsultaNFe] = useState<string | null>(null);
   const [sugerirXml, setSugerirXml] = useState(false);
+  const [origemNFe, setOrigemNFe] = useState<"sefaz" | "xml" | null>(null);
   const [isCadastrandoNFe, setIsCadastrandoNFe] = useState(false);
 
   // Processa dados de uma NF-e (chamado por consultarNFe e uploadXmlNFe)
@@ -201,6 +202,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setIsConsultandoNFe(true);
     setErroConsultaNFe(null);
     setSugerirXml(false);
+    setOrigemNFe("sefaz");
     setNotaNFe(null);
 
     try {
@@ -228,6 +230,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   async function uploadXmlNFe(xmlString: string) {
     setIsConsultandoNFe(true);
     setErroConsultaNFe(null);
+    setOrigemNFe("xml");
     setNotaNFe(null);
     try {
       const res = await fetch("/api/produtos/nfe/upload-xml", {
@@ -326,6 +329,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     consultarNFe,
     uploadXmlNFe,
     sugerirXml,
+    origemNFe,
     confirmarCadastroNFe,
     restaurarItensNFe,
     allProducts,

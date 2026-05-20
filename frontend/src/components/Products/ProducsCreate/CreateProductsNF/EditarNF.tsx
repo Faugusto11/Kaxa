@@ -3,6 +3,49 @@ import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
 
+function ReadonlyTable() {
+  const { produtosEmCadastro } = useProductContext();
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse">
+        <thead>
+          <tr className="bg-[#F4F6F8]">
+            {["#", "Nome do Produto", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total"].map(
+              (h, i) => (
+                <th
+                  key={h}
+                  className={`px-3.5 py-2.5 text-xs font-bold text-[#6A7282] tracking-[0.4px] uppercase whitespace-nowrap border-b border-[#E5E7EB] ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
+                >
+                  {h}
+                </th>
+              ),
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {produtosEmCadastro.map((item, idx) => (
+            <tr key={idx} className="border-b border-[#E5E7EB] last:border-b-0">
+              <td className="px-3.5 py-3 text-[12px] font-semibold text-[#99A1AF]">{idx + 1}</td>
+              <td className="px-3.5 py-3 text-sm font-medium text-[#101828] min-w-[200px]">{item.nome_produto}</td>
+              <td className="px-3.5 py-3 text-sm font-medium text-[#101828] text-right">{item.quantidade_produto}</td>
+              <td className="px-3.5 py-3 text-sm font-medium text-[#101828] text-right">
+                {item.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              </td>
+              <td className="px-3.5 py-3 text-sm font-mono text-[#101828]">{item.gtin_produto ?? <span className="text-[#99A1AF]">—</span>}</td>
+              <td className="px-3.5 py-3 text-sm font-mono text-[#101828]">{item.ncm_produto ?? <span className="text-[#99A1AF]">—</span>}</td>
+              <td className="px-3.5 py-3 text-sm font-mono text-[#101828]">{item.cest_produto ?? <span className="text-[#99A1AF]">—</span>}</td>
+              <td className="pr-5 py-3 text-sm font-bold text-[#101828] whitespace-nowrap text-right">
+                {(item.custo_produto * item.quantidade_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function EditableTable() {
   const { produtosEmCadastro, setProdutosEmCadastro } = useProductContext();
 
@@ -132,8 +175,10 @@ function EditableTable() {
 }
 
 function EditarNF() {
-  const { nf, notaNFe, setCurrentStep, restaurarItensNFe } =
+  const { nf, notaNFe, setCurrentStep, restaurarItensNFe, origemNFe } =
     useProductContext();
+
+  const isXml = origemNFe === "xml";
 
   const valorFormatado = notaNFe?.valor_total?.toLocaleString("pt-BR", {
     style: "currency",
@@ -142,18 +187,33 @@ function EditarNF() {
 
   return (
     <div>
-      <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mb-5">
-        <div className="text-lg flex-shrink-0 mt-0.5">✏️</div>
-        <div>
-          <div className="text-sm font-bold mb-0.5">
-            Revise antes de confirmar
-          </div>
-          <div className="text-sm opacity-85 leading-relaxed">
-            Todos os campos dos itens são editáveis. Clique em qualquer célula
-            para corrigir dados da nota antes de cadastrar no estoque.
+      {isXml ? (
+        <div className="flex items-start gap-3 bg-amber-50 border-[1.5px] border-amber-200 text-amber-700 rounded-xl px-[18px] py-4 mb-5">
+          <div className="text-lg flex-shrink-0 mt-0.5">📋</div>
+          <div>
+            <div className="text-sm font-bold mb-0.5">
+              Dados importados via XML
+            </div>
+            <div className="text-sm opacity-85 leading-relaxed">
+              As informações abaixo foram extraídas diretamente do arquivo XML e
+              não podem ser editadas. Revise os dados e confirme o cadastro.
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mb-5">
+          <div className="text-lg flex-shrink-0 mt-0.5">✏️</div>
+          <div>
+            <div className="text-sm font-bold mb-0.5">
+              Revise antes de confirmar
+            </div>
+            <div className="text-sm opacity-85 leading-relaxed">
+              Todos os campos dos itens são editáveis. Clique em qualquer célula
+              para corrigir dados da nota antes de cadastrar no estoque.
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
@@ -166,7 +226,7 @@ function EditarNF() {
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-700 rounded-full px-2.5 py-1 text-xs font-bold">
-            <Check size={12} /> Nota Válida · Sefaz
+            <Check size={12} /> Nota Válida · {isXml ? "XML" : "Sefaz"}
           </span>
         </div>
         <div className="p-6">
@@ -223,17 +283,21 @@ function EditarNF() {
               📦 Itens da Nota
             </div>
             <div className="text-sm text-[#6A7282] mt-0.5">
-              Edite diretamente na tabela para corrigir inconsistências
+              {isXml
+                ? "Itens extraídos do arquivo XML (somente leitura)"
+                : "Edite diretamente na tabela para corrigir inconsistências"}
             </div>
           </div>
-          <button
-            onClick={restaurarItensNFe}
-            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-[#E5E7EB] bg-white rounded-[9px] text-sm font-semibold text-[#6A7282] hover:border-[#101828] hover:text-[#101828]"
-          >
-            <RefreshCcw size={14} /> Restaurar Original
-          </button>
+          {!isXml && (
+            <button
+              onClick={restaurarItensNFe}
+              className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-[#E5E7EB] bg-white rounded-[9px] text-sm font-semibold text-[#6A7282] hover:border-[#101828] hover:text-[#101828]"
+            >
+              <RefreshCcw size={14} /> Restaurar Original
+            </button>
+          )}
         </div>
-        <EditableTable />
+        {isXml ? <ReadonlyTable /> : <EditableTable />}
       </div>
 
       <div className="flex gap-2.5 mb-5">
