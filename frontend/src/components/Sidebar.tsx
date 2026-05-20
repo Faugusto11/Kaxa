@@ -1,4 +1,4 @@
-import { AppWindow, Boxes, DollarSign, LayoutDashboard, LogOut, Plus, Settings, X } from 'lucide-react'
+import { AppWindow, Boxes, DollarSign, LayoutDashboard, LogOut, Plus, Settings, Tags, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 
@@ -94,6 +94,10 @@ const Sidebar = ({ sidebarOpen = false, setSidebarOpen }: SidebarProps) => {
                     <a href="/produtos" className={`${navItemClass('/produtos')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
                         <Boxes size={18} />
                         Produtos
+                    </a>
+                    <a href="/categorias" className={`${navItemClass('/categorias')} relative flex items-center gap-2.75 px-3 py-2.25 rounded-[9px] cursor-pointer text-[13.5px] font-medium no-underline transition-all duration-150`}>
+                        <Tags size={18} />
+                        Categorias
                     </a>
 
                     <DropdownMenu>
