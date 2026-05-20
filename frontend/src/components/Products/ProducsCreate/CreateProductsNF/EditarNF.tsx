@@ -132,7 +132,7 @@ function EditableTable() {
 }
 
 function EditarNF() {
-  const { nf, notaNFe, setCurrentStep, restaurarItensNFe } =
+  const { notaNFe, setCurrentStep, restaurarItensNFe } =
     useProductContext();
 
   const valorFormatado = notaNFe?.valor_total?.toLocaleString("pt-BR", {
@@ -162,11 +162,11 @@ function EditarNF() {
               📄 Informações da Nota
             </div>
             <div className="text-sm text-[#6A7282] mt-0.5">
-              Chave: {nf || notaNFe?.codigo_nfe}
+              Chave: {notaNFe?.codigo_nfe}
             </div>
           </div>
           <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-700 rounded-full px-2.5 py-1 text-xs font-bold">
-            <Check size={12} /> Nota Válida · Sefaz
+            <Check size={12} /> Nota Válida
           </span>
         </div>
         <div className="p-6">

@@ -18,14 +18,11 @@ export interface NFeParsedModel {
 }
 
 export interface ProductContextModel {
-  nf: string;
-  setNf: React.Dispatch<React.SetStateAction<string>>;
-  // dados reais da NF-e consultada
   notaNFe: NFeParsedModel | null;
   isConsultandoNFe: boolean;
   erroConsultaNFe: string | null;
   isCadastrandoNFe: boolean;
-  consultarNFe: () => Promise<void>;
+  uploadXmlNFe: (xmlString: string) => Promise<void>;
   confirmarCadastroNFe: () => Promise<void>;
   restaurarItensNFe: () => void;
   allProducts: ProductModel[],
@@ -42,6 +39,7 @@ export interface ProductContextModel {
   setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | undefined>>,
   produtoEmEdicao: ProductModel | undefined,
   confirmarCadastroManual: () => void
+  resetFluxoNFe: () => void
 }
 
 // export interface ProductModel {
