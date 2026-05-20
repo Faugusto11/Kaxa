@@ -107,23 +107,24 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   async function verificaCodigoRecuperacao(codigoRecuperacao : string, e : React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
 
-    if(codigoRecuperacao === ""){
-      console.log("Insira um código de recuperação")
-      return
-    }
-
     const requestOptions: RequestInit = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      credentials: "include",
       body: JSON.stringify({
         codigoRecuperacao,
       }),
     };
 
     fetch("/api/autenticacao/verifica-codigo", requestOptions)
+    .then(async (res) => {
+      const data = await res.json()
+      alert(data)
+      if(res.status === 200){
+        navigate("/alterar-senha")
+      }
+    })
   }
 
   useEffect(() => {

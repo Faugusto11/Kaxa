@@ -11,10 +11,6 @@ export type DadosAlteracaoSenha = {
   novaSenha?: string;
 };
 
-export type DadosRecuperacaoSenha = {
-  codigoRecuperacao?: string;
-};
-
 export type UsuarioAutenticado = {
   id: string;
   nome: string;

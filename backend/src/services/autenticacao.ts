@@ -3,7 +3,6 @@ import { jwtVerify, SignJWT } from "jose";
 import {
   DadosAlteracaoSenha,
   DadosLogin,
-  DadosRecuperacaoSenha,
   PayloadAutenticacao,
   UsuarioAutenticado,
 } from "../models/autenticacao.js";
@@ -123,29 +122,44 @@ export const alterarSenha = async ({
   return alterarSenhaAdmin(senhaAtual, novaSenhaValidada);
 };
 
-export const verificaCodigo = async ({
-  codigoRecuperacao,
-}: DadosRecuperacaoSenha) => {
+export const verificaCodigo = async (codigoRecuperacao: string, id: number) => {
+  let status = 0;
+  let message = "";
   try {
-    console.log(codigoRecuperacao)
-    if (!codigoRecuperacao) {
-      throw { status: 400, message: "Informe o codigo de recuperacao" };
-      return
-    }
+    const query = `SELECT *
+    FROM configuracao_sistema
+    WHERE id_configuracao_sistema = ?`;
 
-    const query = `select from configuracao_sistema where codigo_recuperacao_configuracao_sistema = codigoRecuperacao)
-   values (?)`
+    const values = [id];
 
-    const values = codigoRecuperacao
-
-    const conn = await db.getConnection()
+    const conn = await db.getConnection();
 
     const result = await conn.query(query, values);
 
-    console.log(result)
+    if (result.length === 0) {
+      message = "Esse código de recuperação não existe";
+      status = 400;
+      return { status, message };
+    }
+
+    const hashCodigoRecuperacao =
+      result[0].codigo_recuperacao_configuracao_sistema;
+
+    const valido = await argon2.verify(
+      hashCodigoRecuperacao,
+      codigoRecuperacao,
+    );
+
+    if (valido) {
+      status = 200;
+      message = "Código de recuperação encontrado";
+    } else {
+      status = 400;
+      message = "O Código informado não foi encontrado";
+    }
+    return { status, message };
   } catch (error) {
-    console.log(error)
-    throw error
+    console.log(error);
+    throw error;
   }
 };
-

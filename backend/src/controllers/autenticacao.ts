@@ -20,9 +20,10 @@ const responderErro = (res: Response, error: unknown) => {
 
 export const verificaCodigoRecuperacao = async (req: Request, res: Response) => {
   try {
-    const resultado = await verificaCodigo(req.body.codigoRecuperacao);
+    const { codigoRecuperacao, id } = req.body
+    const {status, message} = await verificaCodigo(codigoRecuperacao, id);
 
-    return res.json(resultado);
+    return res.status(status).json(message);
   } catch (error) {
     return responderErro(res, error);
   }
@@ -59,6 +60,13 @@ export const loginUsuario = async (req: Request, res: Response) => {
       sameSite: "lax",
       maxAge: 1000 * 60 * 60 * 8, // 8 horas
     });
+
+    // res.cookie("id", autenticacao.usuario.id, {
+    //   httpOnly: true,
+    //   secure: process.env.NODE_ENV === "production",
+    //   sameSite: "lax",
+    //   maxAge: 1000 * 60 * 60 * 8, // 8 horas
+    // });
 
     return res.status(200).json({
       success: true,
