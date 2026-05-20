@@ -146,12 +146,12 @@ function CadastroManual() {
             Adicione ao menos 1 produto para avançar para a próxima etapa
           </p>
           <p className="text-sm text-[#6A7282] whitespace-nowrap ml-4">
-            Possui uma nota fiscal?{" "}
+            Possui um arquivo XML?{" "}
             <Link
-              to={"/produtos/criar/nf"}
+              to={"/produtos/criar/xml"}
               className="text-blue-500 underline cursor-pointer hover:text-blue-700 transition-colors"
             >
-              Clique aqui
+              Importar XML
             </Link>
           </p>
         </div>

@@ -1,8 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import { gunzipSync } from "zlib";
 import { NFeItem, NFeParsed } from "../models/utils.js";
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 const nfeParser = () =>
     new XMLParser({
@@ -19,7 +16,6 @@ function formatarCnpj(raw: string): string {
         .replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
 }
 
-// Extrai NFeParsed a partir de um objeto infNFe já parseado
 function extrairDadosInfNFe(infNFe: any): NFeParsed {
     const chNFe: string = String(infNFe["@_Id"] ?? "").replace("NFe", "");
     const fornecedor: string = infNFe.emit?.xNome ?? "Desconhecido";
@@ -56,8 +52,7 @@ function extrairDadosInfNFe(infNFe: any): NFeParsed {
     return { codigo_nfe: chNFe, fornecedor, cnpj_fornecedor: cnpjFornecedor, data_emissao: dataEmissao, numero_nota: numeroNota, valor_total: valorTotal, itens };
 }
 
-// ── Parse direto de arquivo XML (upload pelo usuário) ─────────────────────────
-// Aceita procNFe (com protocolo) ou NFe puro.
+// Aceita procNFe (com protocolo) ou NFe puro
 export const parseNFeXmlDireto = (xmlString: string): NFeParsed => {
     const parsed = nfeParser().parse(xmlString);
 
@@ -73,86 +68,3 @@ export const parseNFeXmlDireto = (xmlString: string): NFeParsed => {
 
     return extrairDadosInfNFe(infNFe);
 };
-
-// ── Parse da resposta SOAP da Sefaz (consulta por chave) ─────────────────────
-export const parseNFe = (soapXml: string): NFeParsed => {
-    const soapParser = new XMLParser({
-        ignoreAttributes: false,
-        attributeNamePrefix: "@_",
-        isArray: (name) => name === "docZip",
-        removeNSPrefix: true,
-        textNodeName: "#text",
-    });
-
-    const soap = soapParser.parse(soapXml);
-
-    const body = soap?.Envelope?.Body;
-    const retDist =
-        body?.nfeDistDFeInteresseResponse?.nfeDistDFeInteresseResult?.retDistDFeInt ??
-        body?.retDistDFeInt;
-
-    if (!retDist) {
-        throw new Error("Resposta da Sefaz em formato inesperado.");
-    }
-
-    const cStat = Number(retDist.cStat);
-    if (cStat !== 138 && cStat !== 140) {
-        const xMotivo: string = retDist.xMotivo ?? "Erro desconhecido";
-        throw new Error(`Sefaz: ${xMotivo} (cStat ${cStat})`);
-    }
-
-    const docZips: any[] = retDist?.loteDistDFeInt?.docZip ?? [];
-    if (docZips.length === 0) {
-        throw new Error("Nenhum documento encontrado para esta chave na Sefaz.");
-    }
-
-    const docZip = docZips[0];
-    const base64Content: string =
-        typeof docZip === "string" ? docZip : (docZip["#text"] ?? "");
-
-    if (!base64Content) {
-        throw new Error("Conteúdo do docZip está vazio.");
-    }
-
-    let nfeXml: string;
-    try {
-        const compressed = Buffer.from(base64Content, "base64");
-        nfeXml = gunzipSync(compressed).toString("utf-8");
-    } catch {
-        throw new Error("Falha ao descomprimir o documento da Sefaz.");
-    }
-
-    const inner = nfeParser().parse(nfeXml);
-
-    // Caso 1: NF-e completa (procNFe) — tem os itens
-    const infNFe = inner?.nfeProc?.NFe?.infNFe ?? inner?.NFe?.infNFe;
-    if (infNFe) {
-        return extrairDadosInfNFe(infNFe);
-    }
-
-    // Caso 2: resNFe — Sefaz retornou só o resumo sem itens (destinatário)
-    const res = inner?.resNFe;
-    if (res) {
-        const fornecedor: string = res.xNome ?? "Desconhecido";
-        const valorTotal: number = Number(res.vNF ?? 0);
-        const chNFe: string = String(res.chNFe ?? "");
-        throw new Error(
-            `A Sefaz retornou apenas um resumo desta NF-e (sem itens). ` +
-            `Fornecedor: ${fornecedor} | Valor: R$ ${valorTotal.toFixed(2)} | Chave: ${chNFe}. ` +
-            `Use o cadastro via upload do XML para registrar os produtos desta nota.`,
-        );
-    }
-
-    throw new Error("Estrutura de NF-e inválida no XML.");
-};
-
-// ── Construtor do envelope SOAP para consulta ─────────────────────────────────
-const buildSoap = (cnpj: string, nfeCode: string, ambiente: "1" | "2" = "1") => {
-    const cleanCnpj = cnpj.replace(/\D/g, "");
-    const cleanNfeCode = nfeCode.replace(/\D/g, "");
-    const cUFAutor = cleanNfeCode.substring(0, 2);
-    const xmlContent = `<distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><tpAmb>${ambiente}</tpAmb><cUFAutor>${cUFAutor}</cUFAutor><CNPJ>${cleanCnpj}</CNPJ><consChNFe><chNFe>${cleanNfeCode}</chNFe></consChNFe></distDFeInt>`;
-    return `<?xml version="1.0" encoding="utf-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:nfe="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe"><soapenv:Header/><soapenv:Body><nfe:nfeDistDFeInteresse><nfe:nfeDadosMsg>${xmlContent}</nfe:nfeDadosMsg></nfe:nfeDistDFeInteresse></soapenv:Body></soapenv:Envelope>`;
-};
-
-export { buildSoap };

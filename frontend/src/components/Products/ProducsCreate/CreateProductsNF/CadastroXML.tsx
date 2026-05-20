@@ -100,11 +100,7 @@ function CadastroXML() {
         )}
 
         <p className="text-sm text-[#6A7282] mt-3">
-          Prefere usar a chave de acesso?{" "}
-          <Link to="/produtos/criar/nf" className="text-blue-500 underline">
-            Consultar via Sefaz
-          </Link>
-          {" · "}
+          Prefere cadastrar manualmente?{" "}
           <Link to="/produtos/criar/manual" className="text-blue-500 underline">
             Cadastro manual
           </Link>

@@ -141,23 +141,10 @@ const Sidebar = ({
                     <NavLink
                       to="/produtos/criar/manual"
                       className={navItemClass({
-                        isActive:
-                          pathname ===
-                          "/produtos/criar/manual",
+                        isActive: pathname === "/produtos/criar/manual",
                       })}
                     >
                       Criar Produtos Manualmente
-                    </NavLink>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem asChild>
-                    <NavLink
-                      to="/produtos/criar/nf"
-                      className={navItemClass({
-                        isActive: pathname === "/produtos/criar/nf",
-                      })}
-                    >
-                      Criar Produtos via N.F
                     </NavLink>
                   </DropdownMenuItem>
 

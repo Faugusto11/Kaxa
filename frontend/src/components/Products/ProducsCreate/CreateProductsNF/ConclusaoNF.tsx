@@ -3,7 +3,7 @@ import { useProductContext } from "@/Context/ProductContext";
 import { Link } from "react-router-dom";
 
 function ConclusaoNF() {
-  const { notaNFe, produtosEmCadastro, setCurrentStep, setNf } =
+  const { notaNFe, produtosEmCadastro, resetFluxoNFe } =
     useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -14,11 +14,6 @@ function ConclusaoNF() {
     (s, i) => s + i.quantidade_produto * i.custo_produto,
     0,
   );
-
-  function novaConsulta() {
-    setNf("");
-    setCurrentStep(1);
-  }
 
   return (
     <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden">
@@ -47,7 +42,7 @@ function ConclusaoNF() {
         </div>
         <div className="flex gap-2.5 justify-center">
           <button
-            onClick={novaConsulta}
+            onClick={resetFluxoNFe}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]"
           >
             <Plus size={16} /> Cadastrar Nova Nota

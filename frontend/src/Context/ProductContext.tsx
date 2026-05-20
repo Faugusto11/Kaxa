@@ -168,7 +168,6 @@ function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
 }
 
 export const ProductProvider = ({ children }: ProductProviderProps) => {
-  const [nf, setNf] = useState("");
   const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
   const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -180,57 +179,19 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [notaNFe, setNotaNFe] = useState<NFeParsedModel | null>(null);
   const [isConsultandoNFe, setIsConsultandoNFe] = useState(false);
   const [erroConsultaNFe, setErroConsultaNFe] = useState<string | null>(null);
-  const [sugerirXml, setSugerirXml] = useState(false);
-  const [origemNFe, setOrigemNFe] = useState<"sefaz" | "xml" | null>(null);
   const [isCadastrandoNFe, setIsCadastrandoNFe] = useState(false);
 
-  // Processa dados de uma NF-e (chamado por consultarNFe e uploadXmlNFe)
+  // Processa dados de uma NF-e recebidos do backend
   function aplicarNFe(data: NFeParsedModel) {
     setNotaNFe(data);
     setProdutosEmCadastro(data.itens.map(nfeItemToProduct));
     setCurrentStep(2);
   }
 
-  // Consulta a NF-e na Sefaz (Step 1 → Step 2)
-  async function consultarNFe() {
-    const chaveClean = nf.replace(/\D/g, "");
-    if (chaveClean.length !== 44) {
-      setErroConsultaNFe("A chave de acesso deve ter exatamente 44 dígitos.");
-      return;
-    }
-
-    setIsConsultandoNFe(true);
-    setErroConsultaNFe(null);
-    setSugerirXml(false);
-    setOrigemNFe("sefaz");
-    setNotaNFe(null);
-
-    try {
-      const res = await fetch("/api/produtos/nfe/consultar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chave_nfe: chaveClean }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Erro ao consultar a Sefaz.");
-
-      aplicarNFe(data as NFeParsedModel);
-    } catch (err: any) {
-      const msg: string = err?.message ?? "Erro desconhecido ao consultar a nota.";
-      setErroConsultaNFe(msg);
-      // Indica que o erro é de nota incompleta (resNFe) → sugerir XML
-      setSugerirXml(msg.includes("resumo"));
-    } finally {
-      setIsConsultandoNFe(false);
-    }
-  }
-
   // Processa XML da NF-e enviado pelo usuário (Step 1 → Step 2)
   async function uploadXmlNFe(xmlString: string) {
     setIsConsultandoNFe(true);
     setErroConsultaNFe(null);
-    setOrigemNFe("xml");
     setNotaNFe(null);
     try {
       const res = await fetch("/api/produtos/nfe/upload-xml", {
@@ -291,6 +252,14 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setProdutosEmCadastro(notaNFe.itens.map(nfeItemToProduct));
   }
 
+  // Reseta todo o fluxo de cadastro por NF-e (chamado ao montar as páginas de cadastro)
+  function resetFluxoNFe() {
+    setCurrentStep(1);
+    setNotaNFe(null);
+    setProdutosEmCadastro([]);
+    setErroConsultaNFe(null);
+  }
+
   // ── Cadastro manual ─────────────────────────────────────────────────────────
   function confirmarCadastroManual() {
     setCurrentStep(3);
@@ -320,18 +289,14 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   }, []);
 
   const value: ProductContextModel = {
-    nf,
-    setNf,
     notaNFe,
     isConsultandoNFe,
     erroConsultaNFe,
     isCadastrandoNFe,
-    consultarNFe,
     uploadXmlNFe,
-    sugerirXml,
-    origemNFe,
     confirmarCadastroNFe,
     restaurarItensNFe,
+    resetFluxoNFe,
     allProducts,
     setActualProduct,
     actualProduct,

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Check } from "lucide-react";
 import { useProductContext } from "@/Context/ProductContext";
 import CadastroXML from "@/components/Products/ProducsCreate/CreateProductsNF/CadastroXML";
@@ -66,7 +67,11 @@ function Stepper({ step }: { step: number }) {
 }
 
 const CreateProductsXML = () => {
-  const { currentStep } = useProductContext();
+  const { currentStep, resetFluxoNFe } = useProductContext();
+
+  useEffect(() => {
+    resetFluxoNFe();
+  }, []);
 
   return (
     <div className="bg-slate-50 min-h-screen">
