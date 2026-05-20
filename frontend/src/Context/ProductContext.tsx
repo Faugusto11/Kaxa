@@ -1,4 +1,4 @@
-import React, {
+import {
   createContext,
   useContext,
   useEffect,
@@ -7,6 +7,7 @@ import React, {
 } from "react";
 
 import {
+  type NFeParsedModel,
   type ProductContextModel,
   type ProductModel,
 } from "../model/productModel";
@@ -30,8 +31,8 @@ export const useProductContext = () => {
 export const seedProdutos: ProductModel[] = [
   {
     id_produto: 1,
-    id_familia: 1, // Vestidos
-    id_categoria: 1, // Vestidos
+    id_familia: 1,
+    id_categoria: 1,
     nome_produto: "Vestido Curto Floral",
     quantidade_produto: 1,
     custo_produto: 79.9,
@@ -42,8 +43,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 2,
-    id_familia: 1, // Vestidos
-    id_categoria: 1, // Casual
+    id_familia: 1,
+    id_categoria: 1,
     nome_produto: "Vestido Midi Liso",
     quantidade_produto: 1,
     custo_produto: 89.9,
@@ -54,8 +55,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 3,
-    id_familia: 1, // Vestidos
-    id_categoria: 1, // Festa
+    id_familia: 1,
+    id_categoria: 1,
     nome_produto: "Vestido Longo Festa",
     quantidade_produto: 1,
     custo_produto: 159.9,
@@ -66,8 +67,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 4,
-    id_familia: 2, // Blusas
-    id_categoria: 2, // Casual
+    id_familia: 2,
+    id_categoria: 2,
     nome_produto: "Blusa Básica Algodão",
     quantidade_produto: 1,
     custo_produto: 39.9,
@@ -78,8 +79,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 5,
-    id_familia: 2, // Blusas
-    id_categoria: 2, // Social
+    id_familia: 2,
+    id_categoria: 2,
     nome_produto: "Blusa Social Manga Longa",
     quantidade_produto: 1,
     custo_produto: 69.9,
@@ -90,8 +91,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 6,
-    id_familia: 3, // Calças
-    id_categoria: 3, // Jeans
+    id_familia: 3,
+    id_categoria: 3,
     nome_produto: "Calça Jeans Skinny",
     quantidade_produto: 1,
     custo_produto: 99.9,
@@ -102,8 +103,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 7,
-    id_familia: 3, // Calças
-    id_categoria: 3, // Jeans
+    id_familia: 3,
+    id_categoria: 3,
     nome_produto: "Calça Jeans Mom",
     quantidade_produto: 1,
     custo_produto: 109.9,
@@ -114,8 +115,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 8,
-    id_familia: 3, // Calças
-    id_categoria: 3, // Alfaiataria
+    id_familia: 3,
+    id_categoria: 3,
     nome_produto: "Calça Alfaiataria Feminina",
     quantidade_produto: 1,
     custo_produto: 119.9,
@@ -126,8 +127,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 9,
-    id_familia: 4, // Saias
-    id_categoria: 4, // Casual
+    id_familia: 4,
+    id_categoria: 4,
     nome_produto: "Saia Jeans Curta",
     quantidade_produto: 1,
     custo_produto: 59.9,
@@ -138,8 +139,8 @@ export const seedProdutos: ProductModel[] = [
   },
   {
     id_produto: 10,
-    id_familia: 4, // Saias
-    id_categoria: 4, // Midi
+    id_familia: 4,
+    id_categoria: 4,
     nome_produto: "Saia Midi Plissada",
     quantidade_produto: 1,
     custo_produto: 89.9,
@@ -150,69 +151,155 @@ export const seedProdutos: ProductModel[] = [
   },
 ];
 
+// Converte um item da NF-e para o formato ProductModel usado na tabela de edição
+function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
+  return {
+    id_produto: 0,
+    id_familia: null,
+    id_categoria: 0,
+    nome_produto: item.nome,
+    quantidade_produto: item.quantidade,
+    custo_produto: item.valor,
+    sku_produto: "",
+    gtin_produto: item.ean ?? undefined,
+    ncm_produto: item.ncm ?? undefined,
+    cest_produto: item.cest ?? undefined,
+  };
+}
+
 export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [nf, setNf] = useState("");
   const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
-
   const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
-
   const [dialogOpen, setDialogOpen] = useState(false);
-
-  const [produtosEmCadastro, setProdutosEmCadastro] = useState<ProductModel[]>(
-    [],
-  );
-
+  const [produtosEmCadastro, setProdutosEmCadastro] = useState<ProductModel[]>([]);
   const [currentStep, setCurrentStep] = useState(1);
-
   const [produtoEmEdicao, setProdutoEmEdicao] = useState<ProductModel>();
 
-  const NOTA = {
-    razao: "DISTRIBUIDORA TÊXTIL NORTE LTDA",
-    cnpj: "12.345.678/0001-95",
-    data: "24/03/2025",
-    numero: "000012341",
-    valor: "R$ 4.872,50",
-    chave: "3524 0312 3456 7800 0195 5500 1000 0012 3412 3456 7890",
-    produtos: allProducts,
-  };
+  // ── Estado da NF-e ──────────────────────────────────────────────────────────
+  const [notaNFe, setNotaNFe] = useState<NFeParsedModel | null>(null);
+  const [isConsultandoNFe, setIsConsultandoNFe] = useState(false);
+  const [erroConsultaNFe, setErroConsultaNFe] = useState<string | null>(null);
+  const [isCadastrandoNFe, setIsCadastrandoNFe] = useState(false);
 
+  // Consulta a NF-e na Sefaz (Step 1 → Step 2)
+  async function consultarNFe() {
+    const chaveClean = nf.replace(/\D/g, "");
+    if (chaveClean.length !== 44) {
+      setErroConsultaNFe("A chave de acesso deve ter exatamente 44 dígitos.");
+      return;
+    }
+
+    setIsConsultandoNFe(true);
+    setErroConsultaNFe(null);
+    setNotaNFe(null);
+
+    try {
+      const res = await fetch("/api/produtos/nfe/consultar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chave_nfe: chaveClean }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error ?? "Erro ao consultar a Sefaz.");
+      }
+
+      const nfeParsed: NFeParsedModel = data;
+      setNotaNFe(nfeParsed);
+      // Popula a tabela de edição com os itens da nota
+      setProdutosEmCadastro(nfeParsed.itens.map(nfeItemToProduct));
+      setCurrentStep(2);
+    } catch (err: any) {
+      setErroConsultaNFe(err?.message ?? "Erro desconhecido ao consultar a nota.");
+    } finally {
+      setIsConsultandoNFe(false);
+    }
+  }
+
+  // Salva a NF-e revisada no estoque (Step 3 → Step 4)
+  async function confirmarCadastroNFe() {
+    if (!notaNFe) return;
+
+    setIsCadastrandoNFe(true);
+    try {
+      const res = await fetch("/api/produtos/nfe/cadastrar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chave_nfe: notaNFe.codigo_nfe,
+          fornecedor: notaNFe.fornecedor,
+          data_emissao: notaNFe.data_emissao,
+          itens: produtosEmCadastro.map((p) => ({
+            nome_produto: p.nome_produto,
+            quantidade: p.quantidade_produto,
+            custo_unitario: p.custo_produto,
+            gtin: p.gtin_produto ?? null,
+            ncm: p.ncm_produto ?? null,
+            cest: p.cest_produto ?? null,
+          })),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar no estoque.");
+
+      // Recarrega a lista de produtos após o cadastro
+      buscaTodosProdutos();
+      setCurrentStep(4);
+    } catch (err: any) {
+      alert(err?.message ?? "Erro ao salvar a NF-e.");
+    } finally {
+      setIsCadastrandoNFe(false);
+    }
+  }
+
+  // Restaura os itens da tabela para os valores originais da nota consultada
+  function restaurarItensNFe() {
+    if (!notaNFe) return;
+    setProdutosEmCadastro(notaNFe.itens.map(nfeItemToProduct));
+  }
+
+  // ── Cadastro manual ─────────────────────────────────────────────────────────
   function confirmarCadastroManual() {
-    setCurrentStep(3)
+    setCurrentStep(3);
 
     const requestOptions = {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         origem_entrada_estoque: "MANUAL",
-        produtos: produtosEmCadastro
+        produtos: produtosEmCadastro,
       }),
     };
 
-
     fetch("/api/produtos/cadastrar", requestOptions)
       .then((res) => res.json())
-      .then((jsonBody) => console.log(jsonBody)
-      )
+      .then((jsonBody) => console.log(jsonBody));
   }
 
   function buscaTodosProdutos() {
     fetch("/api/produtos")
       .then((res) => res.json())
-      .then((jsonBody) => {
-        setAllProducts(jsonBody.produtos)
-      })
+      .then((jsonBody) => setAllProducts(jsonBody.produtos));
   }
 
   useEffect(() => {
-    buscaTodosProdutos()
-  }, [])
+    buscaTodosProdutos();
+  }, []);
 
   const value: ProductContextModel = {
     nf,
     setNf,
-    NOTA,
+    notaNFe,
+    isConsultandoNFe,
+    erroConsultaNFe,
+    isCadastrandoNFe,
+    consultarNFe,
+    confirmarCadastroNFe,
+    restaurarItensNFe,
     allProducts,
     setActualProduct,
     actualProduct,
@@ -226,7 +313,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     currentStep,
     produtoEmEdicao,
     setProdutoEmEdicao,
-    confirmarCadastroManual
+    confirmarCadastroManual,
   };
 
   return (

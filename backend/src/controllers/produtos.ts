@@ -100,6 +100,125 @@ export const cadastrarProduto = async (req: Request, res: Response) => {
     }
 };
 
+// ── Consulta NF-e na Sefaz e retorna os dados sem salvar ──────────────────────
+export const consultarNFePorChave = async (req: Request, res: Response) => {
+    try {
+        const { chave_nfe } = req.body;
+        const chaveClean = String(chave_nfe ?? "").replace(/\D/g, "");
+
+        if (chaveClean.length !== 44) {
+            return res.status(400).json({ error: "Chave de acesso deve ter exatamente 44 dígitos" });
+        }
+
+        const nfeData = await getNFe(chaveClean);
+        return res.json(nfeData);
+    } catch (error: any) {
+        console.error("Erro ao consultar NF-e:", error);
+        return res.status(502).json({ error: error?.message ?? "Erro ao consultar NF-e na Sefaz" });
+    }
+};
+
+// ── Salva NF-e revisada no estoque ────────────────────────────────────────────
+export const cadastrarPorNFe = async (req: Request, res: Response) => {
+    let conn;
+    try {
+        const { chave_nfe, fornecedor, data_emissao, itens } = req.body;
+
+        if (!chave_nfe || !fornecedor || !Array.isArray(itens) || itens.length === 0) {
+            return res.status(400).json({ error: "Dados da NF-e incompletos" });
+        }
+
+        const chaveClean = String(chave_nfe).replace(/\D/g, "");
+
+        conn = await db.getConnection();
+        await conn.beginTransaction();
+
+        // Busca a primeira categoria disponível como padrão para produtos novos
+        const catRows = await conn.query("SELECT id_categoria FROM categoria ORDER BY id_categoria LIMIT 1") as any[];
+        const defaultCategoria: number = catRows[0]?.id_categoria ?? 1;
+
+        // Registra a entrada de estoque
+        const entradaResult = await conn.query(
+            `INSERT INTO entrada_estoque
+                (origem_entrada_estoque, chave_nfe_entrada_estoque, fornecedor_entrada_estoque, data_entrada_estoque, observacao_entrada_estoque)
+             VALUES (?, ?, ?, ?, ?)`,
+            ["NFE", chaveClean, fornecedor, data_emissao || new Date(), "Importado via NF-e"]
+        ) as any;
+        const idEntrada = Number(entradaResult.insertId);
+
+        const produtosProcessados: { id_produto: number; nome: string; novo: boolean }[] = [];
+
+        for (const item of itens) {
+            let idProduto: number | null = null;
+
+            // Tenta encontrar produto existente pelo GTIN
+            if (item.gtin) {
+                const prodRows = await conn.query(
+                    "SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1",
+                    [item.gtin]
+                ) as any[];
+                if (prodRows.length > 0) {
+                    idProduto = Number(prodRows[0].id_produto);
+                }
+            }
+
+            if (!idProduto) {
+                // Cria produto novo com SKU baseado no GTIN ou timestamp
+                const sku = item.gtin
+                    ? `NFE-${String(item.gtin).substring(0, 13)}`
+                    : `NFE-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+
+                const insResult = await conn.query(
+                    `INSERT INTO produto
+                        (id_categoria, nome_produto, quantidade_produto, custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto)
+                     VALUES (?, ?, 0, ?, ?, ?, ?, ?)`,
+                    [
+                        defaultCategoria,
+                        item.nome_produto,
+                        Number(item.custo_unitario ?? 0),
+                        sku,
+                        item.gtin ?? null,
+                        item.ncm ?? null,
+                        item.cest ?? null,
+                    ]
+                ) as any;
+                idProduto = Number(insResult.insertId);
+                produtosProcessados.push({ id_produto: idProduto, nome: item.nome_produto, novo: true });
+            } else {
+                produtosProcessados.push({ id_produto: idProduto, nome: item.nome_produto, novo: false });
+            }
+
+            // Incrementa o estoque do produto
+            await conn.query(
+                "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
+                [Number(item.quantidade), idProduto]
+            );
+
+            // Registra o item da entrada
+            await conn.query(
+                `INSERT INTO entrada_estoque_item
+                    (id_entrada_estoque, id_produto, quantidade_entrada_estoque_item, custo_unitario_entrada_item)
+                 VALUES (?, ?, ?, ?)`,
+                [idEntrada, idProduto, Number(item.quantidade), Number(item.custo_unitario ?? 0)]
+            );
+        }
+
+        await conn.commit();
+
+        return res.status(201).json({
+            message: "NF-e cadastrada com sucesso",
+            id_entrada_estoque: idEntrada,
+            produtos: produtosProcessados,
+        });
+    } catch (error: any) {
+        await conn?.rollback();
+        console.error("Erro ao cadastrar NF-e:", error);
+        return res.status(500).json({ error: error?.message ?? "Erro interno ao salvar NF-e" });
+    } finally {
+        conn?.release();
+    }
+};
+
 export const editarProduto = async (req: Request, res: Response) => {
     try {
         // Logica para editar um produto

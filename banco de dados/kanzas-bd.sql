@@ -44,6 +44,7 @@ create table familia (
 -- Categoria define o tipo do produto e quais atributos ele pode usar.
 create table categoria (
     id_categoria int auto_increment primary key,
+    codigo_categoria_ml varchar(55) null,
     nome_categoria varchar(120) not null,
 
     unique key uk_categoria_nome (nome_categoria)
@@ -95,6 +96,7 @@ create table produto (
 -- Atributo é uma característica reutilizável, como Cor, Tamanho ou Volume.
 create table atributo (
     id_atributo int auto_increment primary key,
+    codigo_atributo_ml varchar(40) null,
     nome_atributo varchar(120) not null,
 
     unique key uk_atributo_nome (nome_atributo)

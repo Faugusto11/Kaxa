@@ -29,7 +29,10 @@ export const parseNFe = (xml: string): NFeParsed => {
 
     const chNFe: string = nfe["@_Id"].replace("NFe", "");
     const fornecedor: string = nfe.emit?.xNome ?? "Desconhecido";
+    const cnpjFornecedor: string = String(nfe.emit?.CNPJ ?? "").replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
     const dataEmissao: string = nfe.ide?.dhEmi?.substring(0, 10) ?? "";
+    const numeroNota: string = String(nfe.ide?.nNF ?? "").padStart(9, "0");
+    const valorTotal: number = Number(nfe.total?.ICMSTot?.vNF ?? 0);
 
     const detArray: any[] = Array.isArray(nfe.det) ? nfe.det : [nfe.det];
 
@@ -58,7 +61,10 @@ export const parseNFe = (xml: string): NFeParsed => {
     return {
         codigo_nfe: chNFe,
         fornecedor,
+        cnpj_fornecedor: cnpjFornecedor,
         data_emissao: dataEmissao,
+        numero_nota: numeroNota,
+        valor_total: valorTotal,
         itens,
     };
 };

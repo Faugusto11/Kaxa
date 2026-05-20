@@ -1,9 +1,15 @@
 import { useProductContext } from "@/Context/ProductContext";
-import { Info, Search } from "lucide-react";
+import { Info, Loader2, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 
 function CadastroNF() {
-  const { nf, setNf, setCurrentStep } = useProductContext();
+  const {
+    nf,
+    setNf,
+    consultarNFe,
+    isConsultandoNFe,
+    erroConsultaNFe,
+  } = useProductContext();
 
   return (
     <>
@@ -28,17 +34,36 @@ function CadastroNF() {
               type="text"
               value={nf}
               onChange={(e) => setNf(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !isConsultandoNFe && consultarNFe()}
               placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000"
-              maxLength={44}
-              className="flex-1 px-4 py-3 border-[1.5px] border-border rounded-[10px] text-sm font-medium text-foreground bg-background outline-none tracking-[0.5px] placeholder:text-muted-foreground placeholder:font-normal placeholder:tracking-normal focus:border-blue-500"
+              maxLength={54} /* 44 dígitos + até 10 espaços de formatação */
+              disabled={isConsultandoNFe}
+              className="flex-1 px-4 py-3 border-[1.5px] border-border rounded-[10px] text-sm font-medium text-foreground bg-background outline-none tracking-[0.5px] placeholder:text-muted-foreground placeholder:font-normal placeholder:tracking-normal focus:border-blue-500 disabled:opacity-60"
             />
             <button
-              onClick={() => setCurrentStep(2)}
-              className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold whitespace-nowrap hover:bg-[#009435]"
+              onClick={consultarNFe}
+              disabled={isConsultandoNFe}
+              className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold whitespace-nowrap hover:bg-[#009435] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Search size={18} /> Consultar Nota
+              {isConsultandoNFe ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" /> Consultando…
+                </>
+              ) : (
+                <>
+                  <Search size={18} /> Consultar Nota
+                </>
+              )}
             </button>
           </div>
+
+          {erroConsultaNFe && (
+            <div className="mt-3 flex items-start gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+              <span className="font-bold shrink-0">Erro:</span>
+              <span>{erroConsultaNFe}</span>
+            </div>
+          )}
+
           <div className="text-sm text-[#6A7282] mt-1.5 w-full flex justify-between">
             <p>
               A chave pode ser lida pelo QR Code da DANFE ou copiada do XML da

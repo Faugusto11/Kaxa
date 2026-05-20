@@ -1,9 +1,8 @@
-import React from "react";
-import { ArrowLeft, Upload } from "lucide-react";
+import { ArrowLeft, Loader2, Upload } from "lucide-react";
 import { useProductContext } from "@/Context/ProductContext";
 
 function ReadonlyTable() {
-  const { NOTA } = useProductContext();
+  const { produtosEmCadastro } = useProductContext();
 
   return (
     <div className="overflow-x-auto">
@@ -30,7 +29,7 @@ function ReadonlyTable() {
           </tr>
         </thead>
         <tbody>
-          {NOTA.produtos?.map((item, idx) => (
+          {produtosEmCadastro.map((item, idx) => (
             <tr
               key={idx}
               className="border-b border-[#E5E7EB] last:border-b-0 hover:bg-[#FAFBFC]"
@@ -51,19 +50,19 @@ function ReadonlyTable() {
                 })}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
-                {item.gtin_produto}
+                {item.gtin_produto ?? "—"}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
-                {item.ncm_produto}
+                {item.ncm_produto ?? "—"}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
-                {item.cest_produto}
+                {item.cest_produto ?? "—"}
               </td>
               <td className="pr-5 py-3 text-[13px] font-bold text-[#101828] text-right">
-                {(item.custo_produto * item.quantidade_produto).toLocaleString("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                })}
+                {(item.custo_produto * item.quantidade_produto).toLocaleString(
+                  "pt-BR",
+                  { style: "currency", currency: "BRL" },
+                )}
               </td>
             </tr>
           ))}
@@ -74,13 +73,19 @@ function ReadonlyTable() {
 }
 
 function ConfirmacaoNF() {
-  const { NOTA, setCurrentStep } = useProductContext();
+  const {
+    notaNFe,
+    produtosEmCadastro,
+    setCurrentStep,
+    confirmarCadastroNFe,
+    isCadastrandoNFe,
+  } = useProductContext();
 
-  const totalQtd = NOTA.produtos?.reduce(
+  const totalQtd = produtosEmCadastro.reduce(
     (s, i) => s + Number(i.quantidade_produto),
     0,
   );
-  const totalValor = NOTA.produtos?.reduce(
+  const totalValor = produtosEmCadastro.reduce(
     (s, i) => s + Number(i.quantidade_produto) * i.custo_produto,
     0,
   );
@@ -113,17 +118,19 @@ function ConfirmacaoNF() {
           {[
             {
               label: "Fornecedor",
-              val: NOTA.razao,
+              val: notaNFe?.fornecedor ?? "—",
               color: "text-[#101828]",
             },
             {
               label: "Data de Emissão",
-              val: NOTA.data,
+              val: notaNFe?.data_emissao
+                ? new Date(notaNFe.data_emissao + "T00:00:00").toLocaleDateString("pt-BR")
+                : "—",
               color: "text-[#101828]",
             },
             {
               label: "Itens na Nota",
-              val: String(NOTA.produtos?.length),
+              val: String(produtosEmCadastro.length),
               color: "text-blue-500",
             },
             {
@@ -133,7 +140,7 @@ function ConfirmacaoNF() {
             },
             {
               label: "Valor Total da Nota",
-              val: totalValor?.toLocaleString("pt-BR", {
+              val: totalValor.toLocaleString("pt-BR", {
                 style: "currency",
                 currency: "BRL",
               }),
@@ -165,15 +172,25 @@ function ConfirmacaoNF() {
       <div className="flex gap-2.5 items-center mb-5">
         <button
           onClick={() => setCurrentStep(2)}
-          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828]"
+          disabled={isCadastrandoNFe}
+          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828] disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <ArrowLeft /> Voltar e Editar
         </button>
         <button
-          onClick={() => setCurrentStep(4)}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435]"
+          onClick={confirmarCadastroNFe}
+          disabled={isCadastrandoNFe}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435] disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <Upload /> Cadastrar no Estoque
+          {isCadastrandoNFe ? (
+            <>
+              <Loader2 size={16} className="animate-spin" /> Cadastrando…
+            </>
+          ) : (
+            <>
+              <Upload size={16} /> Cadastrar no Estoque
+            </>
+          )}
         </button>
       </div>
     </div>

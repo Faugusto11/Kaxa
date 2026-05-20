@@ -1,5 +1,5 @@
 import e, { Router } from "express";
-import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos } from "../controllers/produtos.js";
+import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos, consultarNFePorChave, cadastrarPorNFe } from "../controllers/produtos.js";
 
 const route = Router();
 
@@ -12,6 +12,12 @@ route.get("/editar/:id", (req, res) => {
 
 
 route.post("/cadastrar", cadastrarProduto);
+
+// NF-e: consulta Sefaz sem salvar
+route.post("/nfe/consultar", consultarNFePorChave);
+
+// NF-e: salva a nota revisada no estoque
+route.post("/nfe/cadastrar", cadastrarPorNFe);
 
 route.post("/criar/nfe", cadastrarProduto);
 

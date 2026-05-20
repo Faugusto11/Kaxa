@@ -3,9 +3,11 @@ import {
   Boxes,
   DollarSign,
   LayoutDashboard,
+  Layers,
   LogOut,
   Plus,
   Settings,
+  Tag,
   X,
 } from "lucide-react";
 
@@ -105,27 +107,6 @@ const Sidebar = ({
             </SidebarItem>
           </div>
 
-          {/* Anúncios */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Anúncios
-            </div>
-
-            <SidebarItem
-              to="/anuncios"
-              icon={<AppWindow size={18} />}
-            >
-              Gestão de Anúncios
-            </SidebarItem>
-
-            <SidebarItem
-              to="/anuncios/criar"
-              icon={<Plus size={18} />}
-            >
-              Criar Anúncios
-            </SidebarItem>
-          </div>
-
           {/* Produtos */}
           <div className="mb-6">
             <div className={navSectionClass}>
@@ -185,19 +166,12 @@ const Sidebar = ({
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-
-          {/* Finanças */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Finanças
-            </div>
 
             <SidebarItem
-              to="/financeiro"
-              icon={<DollarSign size={18} />}
+              to="/categorias"
+              icon={<Tag size={18} />}
             >
-              Faturamento e Lucros
+              Categorias
             </SidebarItem>
           </div>
 
@@ -209,25 +183,44 @@ const Sidebar = ({
 
             <SidebarItem
               to="/familias"
-              icon={
-                <svg
-                  className="w-4.25 h-4.25 shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  viewBox="0 0 24 24"
-                >
-                  <rect
-                    x="2.5"
-                    y="2.5"
-                    width="7.5"
-                    height="9"
-                    rx="1"
-                  />
-                </svg>
-              }
+              icon={<Layers size={18} />}
             >
               Famílias
+            </SidebarItem>
+          </div>
+
+          {/* Anúncios */}
+          <div className="mb-6">
+            <div className={navSectionClass}>
+              Anúncios (WIP)
+            </div>
+
+            <SidebarItem
+              to="/anuncios"
+              icon={<AppWindow size={18} />}
+            >
+              Gestão de Anúncios
+            </SidebarItem>
+
+            <SidebarItem
+              to="/anuncios/criar"
+              icon={<Plus size={18} />}
+            >
+              Criar Anúncios
+            </SidebarItem>
+          </div>
+
+          {/* Análise Financeira */}
+          <div className="mb-6">
+            <div className={navSectionClass}>
+              Análise Financeira (WIP)
+            </div>
+
+            <SidebarItem
+              to="/financeiro"
+              icon={<DollarSign size={18} />}
+            >
+              Faturamento e Lucros
             </SidebarItem>
           </div>
 

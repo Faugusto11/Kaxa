@@ -17,6 +17,9 @@ export interface NFeItem {
 export interface NFeParsed {
     codigo_nfe: string;
     fornecedor: string;
+    cnpj_fornecedor: string;
     data_emissao: string;
+    numero_nota: string;
+    valor_total: number;
     itens: NFeItem[];
 }
