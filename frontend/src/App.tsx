@@ -14,6 +14,7 @@ import Products from "./pages/Products/Products";
 import EditProducts from "./pages/Products/EditProducts";
 import CreateProductsManual from "./pages/Products/CreateProducts/CreateProductsManual";
 import CreateProductsNF from "./pages/Products/CreateProducts/CreateProductsNF";
+import CreateProductsXML from "./pages/Products/CreateProducts/CreateProductsXML";
 
 import Categories from "./pages/Categories/Categories";
 
@@ -72,6 +73,7 @@ function App() {
               element={<CreateProductsManual />}
             />
             <Route path="/produtos/criar/nf" element={<CreateProductsNF />} />
+            <Route path="/produtos/criar/xml" element={<CreateProductsXML />} />
             <Route path="/produtos/editar" element={<EditProducts />} />
 
             <Route path="/categorias" element={<Categories />} />

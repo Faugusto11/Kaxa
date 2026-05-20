@@ -1,5 +1,5 @@
 import e, { Router } from "express";
-import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos, consultarNFePorChave, cadastrarPorNFe } from "../controllers/produtos.js";
+import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos, consultarNFePorChave, cadastrarPorNFe, uploadXmlNFe } from "../controllers/produtos.js";
 
 const route = Router();
 
@@ -15,6 +15,9 @@ route.post("/cadastrar", cadastrarProduto);
 
 // NF-e: consulta Sefaz sem salvar
 route.post("/nfe/consultar", consultarNFePorChave);
+
+// NF-e: processa XML enviado pelo usuário sem chamar a Sefaz
+route.post("/nfe/upload-xml", uploadXmlNFe);
 
 // NF-e: salva a nota revisada no estoque
 route.post("/nfe/cadastrar", cadastrarPorNFe);

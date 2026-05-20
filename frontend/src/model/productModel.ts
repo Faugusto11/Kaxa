@@ -24,8 +24,10 @@ export interface ProductContextModel {
   notaNFe: NFeParsedModel | null;
   isConsultandoNFe: boolean;
   erroConsultaNFe: string | null;
+  sugerirXml: boolean;
   isCadastrandoNFe: boolean;
   consultarNFe: () => Promise<void>;
+  uploadXmlNFe: (xmlString: string) => Promise<void>;
   confirmarCadastroNFe: () => Promise<void>;
   restaurarItensNFe: () => void;
   allProducts: ProductModel[],

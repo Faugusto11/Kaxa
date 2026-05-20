@@ -180,7 +180,15 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [notaNFe, setNotaNFe] = useState<NFeParsedModel | null>(null);
   const [isConsultandoNFe, setIsConsultandoNFe] = useState(false);
   const [erroConsultaNFe, setErroConsultaNFe] = useState<string | null>(null);
+  const [sugerirXml, setSugerirXml] = useState(false);
   const [isCadastrandoNFe, setIsCadastrandoNFe] = useState(false);
+
+  // Processa dados de uma NF-e (chamado por consultarNFe e uploadXmlNFe)
+  function aplicarNFe(data: NFeParsedModel) {
+    setNotaNFe(data);
+    setProdutosEmCadastro(data.itens.map(nfeItemToProduct));
+    setCurrentStep(2);
+  }
 
   // Consulta a NF-e na Sefaz (Step 1 → Step 2)
   async function consultarNFe() {
@@ -192,6 +200,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
 
     setIsConsultandoNFe(true);
     setErroConsultaNFe(null);
+    setSugerirXml(false);
     setNotaNFe(null);
 
     try {
@@ -202,18 +211,35 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       });
 
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Erro ao consultar a Sefaz.");
 
-      if (!res.ok) {
-        throw new Error(data.error ?? "Erro ao consultar a Sefaz.");
-      }
-
-      const nfeParsed: NFeParsedModel = data;
-      setNotaNFe(nfeParsed);
-      // Popula a tabela de edição com os itens da nota
-      setProdutosEmCadastro(nfeParsed.itens.map(nfeItemToProduct));
-      setCurrentStep(2);
+      aplicarNFe(data as NFeParsedModel);
     } catch (err: any) {
-      setErroConsultaNFe(err?.message ?? "Erro desconhecido ao consultar a nota.");
+      const msg: string = err?.message ?? "Erro desconhecido ao consultar a nota.";
+      setErroConsultaNFe(msg);
+      // Indica que o erro é de nota incompleta (resNFe) → sugerir XML
+      setSugerirXml(msg.includes("resumo"));
+    } finally {
+      setIsConsultandoNFe(false);
+    }
+  }
+
+  // Processa XML da NF-e enviado pelo usuário (Step 1 → Step 2)
+  async function uploadXmlNFe(xmlString: string) {
+    setIsConsultandoNFe(true);
+    setErroConsultaNFe(null);
+    setNotaNFe(null);
+    try {
+      const res = await fetch("/api/produtos/nfe/upload-xml", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ xml: xmlString }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Erro ao processar o XML.");
+      aplicarNFe(data as NFeParsedModel);
+    } catch (err: any) {
+      setErroConsultaNFe(err?.message ?? "Erro desconhecido ao processar o XML.");
     } finally {
       setIsConsultandoNFe(false);
     }
@@ -298,6 +324,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     erroConsultaNFe,
     isCadastrandoNFe,
     consultarNFe,
+    uploadXmlNFe,
+    sugerirXml,
     confirmarCadastroNFe,
     restaurarItensNFe,
     allProducts,

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { getNFe } from "../utils/sefaz.js";
+import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
 
@@ -115,6 +116,21 @@ export const consultarNFePorChave = async (req: Request, res: Response) => {
     } catch (error: any) {
         console.error("Erro ao consultar NF-e:", error);
         return res.status(502).json({ error: error?.message ?? "Erro ao consultar NF-e na Sefaz" });
+    }
+};
+
+// ── Recebe XML da NF-e enviado pelo usuário e retorna dados parseados ─────────
+export const uploadXmlNFe = async (req: Request, res: Response) => {
+    try {
+        const { xml } = req.body;
+        if (!xml || typeof xml !== "string") {
+            return res.status(400).json({ error: "Envie o conteúdo do XML no campo 'xml'." });
+        }
+        const nfeData = parseNFeXmlDireto(xml);
+        return res.json(nfeData);
+    } catch (error: any) {
+        console.error("Erro ao processar XML:", error);
+        return res.status(422).json({ error: error?.message ?? "Erro ao processar o XML." });
     }
 };
 
