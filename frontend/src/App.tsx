@@ -15,6 +15,8 @@ import EditProducts from "./pages/Products/EditProducts";
 import CreateProductsManual from "./pages/Products/CreateProducts/CreateProductsManual";
 import CreateProductsNF from "./pages/Products/CreateProducts/CreateProductsNF";
 
+import Categories from "./pages/Categories/Categories";
+
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
 
@@ -45,12 +47,20 @@ function App() {
       <main
         className={`${!isAuthRoute && !loadingSession ? "md:ml-64" : ""} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}
       >
-        {!isAuthRoute && !loadingSession && <Navbar setSidebarOpen={setSidebarOpen} />}
+        {!isAuthRoute && !loadingSession && (
+          <Navbar setSidebarOpen={setSidebarOpen} />
+        )}
 
         <Routes>
           {/* públicas */}
-          <Route path="/login" element={session ? <Navigate to={"/"}/> : <Login />} />
-          <Route path="/recuperar-senha" element={session ? <Navigate to={"/"}/> : <RecoverPassword />} />
+          <Route
+            path="/login"
+            element={session ? <Navigate to={"/"} /> : <Login />}
+          />
+          <Route
+            path="/recuperar-senha"
+            element={session ? <Navigate to={"/"} /> : <RecoverPassword />}
+          />
 
           {/* protegidas */}
           <Route element={<ProtectedRoute session={session} />}>
@@ -63,6 +73,8 @@ function App() {
             />
             <Route path="/produtos/criar/nf" element={<CreateProductsNF />} />
             <Route path="/produtos/editar" element={<EditProducts />} />
+
+            <Route path="/categorias" element={<Categories />} />
 
             <Route path="/anuncios" element={<Ads />} />
             <Route path="/anuncios/criar" element={<AdsCreate />} />
