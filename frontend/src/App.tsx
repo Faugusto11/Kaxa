@@ -2,7 +2,7 @@ import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useState } from "react";
 
-import Sidebar from "./components/Sidebar";
+import Sidebar from "./components/Sidebar/Sidebar";
 import Navbar from "./components/Navbar";
 
 import Login from "./pages/Login/Login";
@@ -21,7 +21,6 @@ import AdsCreate from "./pages/Ads/AdsCreate";
 import Finances from "./pages/Finances/Finances";
 
 import Families from "./pages/Families/Families";
-import Categories from "./pages/Categories/Categories";
 
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
@@ -50,8 +49,8 @@ function App() {
 
         <Routes>
           {/* públicas */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/recuperar-senha" element={<RecoverPassword />} />
+          <Route path="/login" element={session ? <Navigate to={"/"}/> : <Login />} />
+          <Route path="/recuperar-senha" element={session ? <Navigate to={"/"}/> : <RecoverPassword />} />
 
           {/* protegidas */}
           <Route element={<ProtectedRoute session={session} />}>
@@ -71,7 +70,6 @@ function App() {
             <Route path="/financeiro" element={<Finances />} />
 
             <Route path="/familias" element={<Families />} />
-            <Route path="/categorias" element={<Categories />} />
 
             <Route path="/configuracoes" element={<Config />} />
           </Route>

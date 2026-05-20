@@ -12,6 +12,7 @@ import {
   garantirConfiguracaoSistema,
   recuperarSenhaAdmin,
 } from "./configuracao.js";
+import { db } from "../utils/banco.js";
 
 const tempoExpiracaoToken = process.env.JWT_EXPIRES_IN || "8h";
 
@@ -122,21 +123,29 @@ export const alterarSenha = async ({
   return alterarSenhaAdmin(senhaAtual, novaSenhaValidada);
 };
 
-export const recuperarSenha = async ({
+export const verificaCodigo = async ({
   codigoRecuperacao,
-  novaSenha,
 }: DadosRecuperacaoSenha) => {
-  if (!codigoRecuperacao) {
-    throw { status: 400, message: "Informe o codigo de recuperacao" };
+  try {
+    console.log(codigoRecuperacao)
+    if (!codigoRecuperacao) {
+      throw { status: 400, message: "Informe o codigo de recuperacao" };
+      return
+    }
+
+    const query = `select from configuracao_sistema where codigo_recuperacao_configuracao_sistema = codigoRecuperacao)
+   values (?)`
+
+    const values = codigoRecuperacao
+
+    const conn = await db.getConnection()
+
+    const result = await conn.query(query, values);
+
+    console.log(result)
+  } catch (error) {
+    console.log(error)
+    throw error
   }
-
-  const novaSenhaValidada = validarNovaSenha(novaSenha);
-
-  return recuperarSenhaAdmin(codigoRecuperacao, novaSenhaValidada);
 };
 
-export const logoutUsuario = async () => {
-  return {
-    message: "Logout realizado com sucesso",
-  };
-};

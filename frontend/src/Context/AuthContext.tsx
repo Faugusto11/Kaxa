@@ -7,6 +7,7 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
+import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
 type AuthProviderProps = {
@@ -30,11 +31,27 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [session, setSession] = useState<boolean | null>(null);
 
   async function logout() {
-    
+    const requestOptions: RequestInit = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+    };
+
+    fetch("/api/autenticacao/logout", requestOptions)
+    .then(async (res) => {
+      const data = await res.json()
+
+      console.log(data)
+      window.location.reload()
+      // alert(data)
+    })
+
   }
 
   async function handleLogin() {
-    const requestOptions : RequestInit = {
+    const requestOptions: RequestInit = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -51,13 +68,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
         if (res.status !== 200) {
           alert(data.error);
+
           return;
         }
 
-        console.log('nao')
         setSession(true);
         navigate("/")
-        
+
         if (data.codigoRecuperacao !== null) {
           alert("Salve esse código: " + data.codigoRecuperacao);
         }
@@ -87,6 +104,28 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   }
 
+  async function verificaCodigoRecuperacao(codigoRecuperacao : string, e : React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+
+    if(codigoRecuperacao === ""){
+      console.log("Insira um código de recuperação")
+      return
+    }
+
+    const requestOptions: RequestInit = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        codigoRecuperacao,
+      }),
+    };
+
+    fetch("/api/autenticacao/verifica-codigo", requestOptions)
+  }
+
   useEffect(() => {
     verificaAutenticacao();
   }, []);
@@ -97,7 +136,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     senha,
     session,
     setSession,
-    logout
+    logout,
+    verificaCodigoRecuperacao
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

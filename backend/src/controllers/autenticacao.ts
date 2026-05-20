@@ -2,8 +2,7 @@ import { Request, Response } from "express";
 import {
   alterarSenha,
   autenticarUsuario,
-  logoutUsuario,
-  recuperarSenha,
+  verificaCodigo,
   validarTokenAutenticacao,
 } from "../services/autenticacao.js";
 import { ErroController } from "../models/utils.js";
@@ -19,9 +18,9 @@ const responderErro = (res: Response, error: unknown) => {
   });
 };
 
-export const recuperarSenhaUsuario = async (req: Request, res: Response) => {
+export const verificaCodigoRecuperacao = async (req: Request, res: Response) => {
   try {
-    const resultado = await recuperarSenha(req.body);
+    const resultado = await verificaCodigo(req.body.codigoRecuperacao);
 
     return res.json(resultado);
   } catch (error) {
@@ -73,9 +72,15 @@ export const loginUsuario = async (req: Request, res: Response) => {
 
 export const logout = async (req: Request, res: Response) => {
   try {
-    const resultado = await logoutUsuario();
+    res.clearCookie("token", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+    });
 
-    return res.json(resultado);
+    let message = "Logout realizado com sucesso"
+    let status = 200
+    return res.status(status).json(message);
   } catch (error) {
     return responderErro(res, error);
   }

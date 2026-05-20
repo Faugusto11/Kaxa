@@ -108,14 +108,14 @@ const Products = () => {
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 shrink-0 hover:bg-slate-50 transition-colors">
           <p className="text-xs text-slate-500 font-medium">Total de Itens</p>
           <p className="text-xl md:text-2xl font-bold text-slate-900 mt-2">
-            1.842
+            {allProducts.length}
           </p>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 shrink-0 hover:bg-slate-50 transition-colors">
           <p className="text-xs text-slate-500 font-medium">
             Produtos Sem Estoque
           </p>
-          <p className="text-xl md:text-2xl font-bold text-red-500 mt-2">14</p>
+          <p className="text-xl md:text-2xl font-bold text-red-500 mt-2">{allProducts.map((p) => p.quantidade_produto === 0)}</p>
         </div>
       </div>
       <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">

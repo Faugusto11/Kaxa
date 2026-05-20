@@ -2,15 +2,19 @@ import { Router } from "express";
 import {
     loginUsuario,
     logout,
-    recuperarSenhaUsuario,
+    verificaCodigoRecuperacao,
+    alterarSenhaUsuario,
     validarSessaoUsuario,
 } from "../controllers/autenticacao.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();
 
+//Roteamento para usar o controller e validar código de recuperação de senha
+route.post("/verifica-codigo", verificaCodigoRecuperacao);
+
 //Roteamento para usar o controller e recuperar senha
-route.post("/recuperar-senha", recuperarSenhaUsuario);
+route.post("/alterar-senha", alterarSenhaUsuario);
 
 //Roteamento pra logar e criar token de autenticação
 route.post("/login", loginUsuario);

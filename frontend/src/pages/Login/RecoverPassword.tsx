@@ -4,14 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
 import kanzasLogo from "@/assets/kanzas/kanzasGroup.png";
+import { useAuthContext } from "@/Context/AuthContext";
+import { useState } from "react";
 
 function RecoverPassword() {
   const navigate = useNavigate();
 
-  const handleRecover = (e: React.FormEvent) => {
-    e.preventDefault();
-    navigate("/alterar-senha");
-  };
+  const { verificaCodigoRecuperacao } = useAuthContext()
+
+  const [codigoRecuperacao, setCodigoRecuperacao] = useState("")
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-between bg-muted/30 p-4">
@@ -32,7 +33,7 @@ function RecoverPassword() {
           </CardDescription>
         </CardHeader>
 
-        <form onSubmit={handleRecover}>
+        <form onSubmit={(e) => verificaCodigoRecuperacao(codigoRecuperacao, e)}>
           <CardContent className="space-y-5">
             <div className="space-y-2.5">
               <Label htmlFor="code" className="text-sm font-semibold flex items-center gap-1.5">
@@ -44,6 +45,8 @@ function RecoverPassword() {
                 type="text"
                 placeholder="MODAMYM-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
                 required
+                value={codigoRecuperacao}
+                onChange={(e) => setCodigoRecuperacao(e.target.value)}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors text-center tracking-wider font-mono"
               />
             </div>

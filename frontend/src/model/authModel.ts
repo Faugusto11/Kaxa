@@ -5,4 +5,5 @@ export interface AuthContextModel {
   session: boolean | null;
   setSession: React.Dispatch<React.SetStateAction<boolean | null>>;
   logout: () => void;
+  verificaCodigoRecuperacao:(codigo: string, e: React.SubmitEvent<HTMLFormElement>) => Promise<void>;
 }

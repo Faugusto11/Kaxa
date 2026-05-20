@@ -13,7 +13,6 @@ export type DadosAlteracaoSenha = {
 
 export type DadosRecuperacaoSenha = {
   codigoRecuperacao?: string;
-  novaSenha?: string;
 };
 
 export type UsuarioAutenticado = {
