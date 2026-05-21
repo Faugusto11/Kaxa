@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
 import {
-  alterarSenha,
   autenticarUsuario,
   verificaCodigo,
   validarTokenAutenticacao,
 } from "../services/autenticacao.js";
 import { ErroController } from "../models/utils.js";
+import { alterarSenhaAdmin } from "../services/configuracao.js";
 
 const responderErro = (res: Response, error: unknown) => {
   const erro = error as ErroController;
@@ -21,6 +21,7 @@ const responderErro = (res: Response, error: unknown) => {
 export const verificaCodigoRecuperacao = async (req: Request, res: Response) => {
   try {
     const { codigoRecuperacao, id } = req.body
+    console.log(id)
     const {status, message} = await verificaCodigo(codigoRecuperacao, id);
 
     return res.status(status).json(message);
@@ -31,9 +32,10 @@ export const verificaCodigoRecuperacao = async (req: Request, res: Response) => 
 
 export const alterarSenhaUsuario = async (req: Request, res: Response) => {
   try {
-    const resultado = await alterarSenha(req.body);
+    const { senha } = req.body
+    const {status, message, codigoRecuperacao} = await alterarSenhaAdmin(senha);
 
-    return res.json(resultado);
+    return res.status(status).json({message, codigoRecuperacao});
   } catch (error) {
     return responderErro(res, error);
   }

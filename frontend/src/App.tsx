@@ -29,7 +29,7 @@ import { useAuthContext } from "./Context/AuthContext";
 import { ProtectedRoute } from "./middleware/middleware";
 
 function App() {
-  const { session } = useAuthContext();
+  const { session, alterarSenha } = useAuthContext();
   const location = useLocation();
   const isAuthRoute = ["/login", "/recuperar-senha", "/alterar-senha"].includes(
     location.pathname,
@@ -60,6 +60,10 @@ function App() {
           <Route
             path="/recuperar-senha"
             element={session ? <Navigate to={"/"} /> : <RecoverPassword />}
+          />
+          <Route
+            path="/alterar-senha"
+            element={alterarSenha && <EditPassword />}
           />
 
           {/* protegidas */}

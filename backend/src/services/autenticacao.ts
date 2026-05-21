@@ -25,17 +25,6 @@ export const obterJwtSecret = () => {
   return new TextEncoder().encode(secret);
 };
 
-const validarNovaSenha = (novaSenha?: string) => {
-  if (!novaSenha || novaSenha.length < 8) {
-    throw {
-      status: 400,
-      message: "Nova senha deve ter pelo menos 8 caracteres",
-    };
-  }
-
-  return novaSenha;
-};
-
 const removerDadosSensiveis = async (): Promise<UsuarioAutenticado> => {
   const { configuracao } = await garantirConfiguracaoSistema();
 
@@ -107,19 +96,6 @@ export const validarTokenAutenticacao = async (token?: string) => {
     email: payload.email,
     perfil: payload.perfil,
   };
-};
-
-export const alterarSenha = async ({
-  senhaAtual,
-  novaSenha,
-}: DadosAlteracaoSenha) => {
-  if (!senhaAtual) {
-    throw { status: 400, message: "Informe a senha atual" };
-  }
-
-  const novaSenhaValidada = validarNovaSenha(novaSenha);
-
-  return alterarSenhaAdmin(senhaAtual, novaSenhaValidada);
 };
 
 export const verificaCodigo = async (codigoRecuperacao: string, id: number) => {

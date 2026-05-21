@@ -29,6 +29,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const [senha, setSenha] = useState<string>("");
   const [session, setSession] = useState<boolean | null>(null);
+  const [alterarSenha, setAlterarSenha] = useState<boolean>(false);
 
   async function logout() {
     const requestOptions: RequestInit = {
@@ -40,13 +41,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     };
 
     fetch("/api/autenticacao/logout", requestOptions)
-    .then(async (res) => {
-      const data = await res.json()
+      .then(async (res) => {
+        const data = await res.json()
 
-      console.log(data)
-      window.location.reload()
-      // alert(data)
-    })
+        console.log(data)
+        window.location.reload()
+        // alert(data)
+      })
 
   }
 
@@ -73,6 +74,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         }
 
         setSession(true);
+        sessionStorage.setItem("id", data.usuario.id)
         navigate("/")
 
         if (data.codigoRecuperacao !== null) {
@@ -104,8 +106,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   }
 
-  async function verificaCodigoRecuperacao(codigoRecuperacao : string, e : React.SubmitEvent<HTMLFormElement>) {
+  async function verificaCodigoRecuperacao(codigoRecuperacao: string, e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
+
+    const id = sessionStorage.getItem("id") || ""
 
     const requestOptions: RequestInit = {
       method: "POST",
@@ -114,17 +118,53 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       },
       body: JSON.stringify({
         codigoRecuperacao,
+        id
       }),
     };
 
     fetch("/api/autenticacao/verifica-codigo", requestOptions)
-    .then(async (res) => {
-      const data = await res.json()
-      alert(data)
-      if(res.status === 200){
-        navigate("/alterar-senha")
-      }
-    })
+      .then(async (res) => {
+        const data = await res.json()
+        alert(data)
+        if (res.status === 200) {
+          setAlterarSenha(true)
+          navigate("/alterar-senha")
+        }
+      })
+  }
+
+  async function salvaNovaSenha(e: React.SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+
+    const requestOptions: RequestInit = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        senha,
+      }),
+    };
+
+    fetch("/api/autenticacao/alterar-senha", requestOptions)
+      .then(async (res) => {
+        const data = await res.json();
+
+        if (res.status !== 200) {
+          alert(data.error);
+          return;
+        }
+
+        navigate("/login")
+
+        alert("Salve esse código: " + data.codigoRecuperacao);
+
+        alert(data.message);
+      })
+      .catch((err) => {
+        console.log(err);
+      });
   }
 
   useEffect(() => {
@@ -138,7 +178,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     session,
     setSession,
     logout,
-    verificaCodigoRecuperacao
+    verificaCodigoRecuperacao,
+    setAlterarSenha,
+    alterarSenha,
+    salvaNovaSenha
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

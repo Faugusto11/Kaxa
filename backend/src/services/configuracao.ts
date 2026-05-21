@@ -135,33 +135,35 @@ export const atualizarConfiguracaoSistema = async (dados: DadosConfiguracaoSiste
     return obterConfiguracaoPublicaSistema();
 };
 
-export const alterarSenhaAdmin = async (senhaAtual: string, novaSenha: string) => {
-    const configuracao = await buscarConfiguracaoSistema();
-    const senhaValida = await argon2.verify(
-        configuracao.admin_senha_configuracao_sistema,
-        senhaAtual,
-    );
+export const alterarSenhaAdmin = async (novaSenha: string) => {
+    let message = ""
+    let status = 0
+    try {
+        const hashNovaSenha = await argon2.hash(novaSenha);
+        const codigoRecuperacao = gerarCodigoRecuperacao();
+        const hashCodigoRecuperacao = await argon2.hash(codigoRecuperacao);
 
-    if (!senhaValida) {
-        throw { status: 401, message: "Senha atual invalida" };
-    }
-
-    const novoHash = await argon2.hash(novaSenha);
-    const codigoRecuperacao = gerarCodigoRecuperacao();
-    const recoveryHash = await argon2.hash(codigoRecuperacao);
-
-    await db.query(
-        `update configuracao_sistema set
+        await db.query(
+            `update configuracao_sistema set
             admin_senha_configuracao_sistema = ?,
             codigo_recuperacao_configuracao_sistema = ?
         where id_configuracao_sistema = ?`,
-        [novoHash, recoveryHash, idConfiguracaoSistema],
-    );
+            [hashNovaSenha, hashCodigoRecuperacao, idConfiguracaoSistema],
+        );
 
-    return {
-        message: "Senha alterada com sucesso",
-        codigoRecuperacao,
-    };
+        message = "Senha alterada com sucesso"
+        status = 200
+
+        return {
+            status,
+            message,
+            codigoRecuperacao,
+        };
+    } catch (error) {
+        console.log(error)
+        throw error
+    }
+
 };
 
 export const recuperarSenhaAdmin = async (codigoRecuperacao: string, novaSenha: string) => {
