@@ -169,7 +169,7 @@ function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
 
 export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
-  const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
+  const [allProducts, setAllProducts] = useState<ProductModel[]>(seedProdutos);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [produtosEmCadastro, setProdutosEmCadastro] = useState<ProductModel[]>([]);
   const [currentStep, setCurrentStep] = useState(1);
@@ -284,9 +284,9 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       .then((jsonBody) => setAllProducts(jsonBody.produtos));
   }
 
-  useEffect(() => {
-    buscaTodosProdutos();
-  }, []);
+  // useEffect(() => {
+  //   buscaTodosProdutos();
+  // }, []);
 
   const value: ProductContextModel = {
     notaNFe,

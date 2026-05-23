@@ -8,7 +8,7 @@ export const buscaTodosProdutos = async (req: Request, res: Response) => {
     try {
         conn = await db.getConnection();
         const rows = await conn.query("SELECT * from produto");
-        res.json({ produtos: rows }).status(200);
+        res.status(200).json({ produtos: rows })
     } catch (error) {
         console.error(error);
     } finally {

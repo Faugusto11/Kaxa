@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, Eye, TrashIcon, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,25 +9,40 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-
-const DUMMY_FAMILIES = [
-  { id: 1, nome: "Roupas de Inverno", total_produtos: 15 },
-  { id: 2, nome: "Moda Praia", total_produtos: 8 },
-  { id: 3, nome: "Acessórios", total_produtos: 22 },
-];
+import { useFamiliesContext } from "@/Context/FamiliesContext";
+import type { FamilieModel } from "@/model/familiaModel";
 
 const Families = () => {
-  const [families, setFamilies] = useState(DUMMY_FAMILIES);
+  const { allFamilies, deletarFamilia } = useFamiliesContext();
+
+  const [familiasPesquisadas, setFamiliasPesquisadas] =
+    useState<FamilieModel[]>(allFamilies);
+
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [familyToDelete, setFamilyToDelete] = useState<number | null>(null);
 
+  useEffect(() => {
+    getAllFamilies();
+  }, [allFamilies]);
+
+  function getAllFamilies() {
+    setFamiliasPesquisadas(allFamilies);
+  }
+
   const confirmDelete = () => {
     if (familyToDelete !== null) {
-      setFamilies((prev) => prev.filter((f) => f.id !== familyToDelete));
+      deletarFamilia(familyToDelete);
     }
     setDeleteModalOpen(false);
     setFamilyToDelete(null);
   };
+
+  function handleSearchFamilie(value: string) {
+    const novasFamilias = allFamilies.filter((p) =>
+      p.nome_familia.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
+    );
+    setFamiliasPesquisadas(novasFamilias);
+  }
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -47,6 +62,7 @@ const Families = () => {
               <Search className="h-5 w-5 text-slate-400" />
             </div>
             <input
+              onChange={(e) => handleSearchFamilie(e.target.value)}
               type="text"
               placeholder="Buscar família..."
               className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
@@ -74,7 +90,7 @@ const Families = () => {
         </div>
 
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
+          <table className="w-full text-left border-collapse min-w-155 md:min-w-0">
             <thead className="bg-slate-50/50 border-b border-slate-100">
               <tr>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -89,9 +105,9 @@ const Families = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {families.map((family) => (
+              {familiasPesquisadas.map((family) => (
                 <tr
-                  key={family.id}
+                  key={family.id_familia}
                   className="hover:bg-slate-50/50 transition-colors"
                 >
                   <td className="px-4 md:px-6 py-4">
@@ -101,19 +117,19 @@ const Families = () => {
                       </div>
                       <div className="min-w-0">
                         <h3 className="text-sm font-semibold text-slate-900">
-                          {family.nome}
+                          {family.nome_familia}
                         </h3>
                       </div>
                     </div>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-center">
                     <span className="text-[12px] font-medium text-slate-600 bg-slate-50 px-2 py-1 rounded">
-                      {family.total_produtos} itens
+                      {/* {family.total_produtos} itens */}
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
-                      <Link to={`/familias/view/${family.id}`}>
+                      <Link to={`/familias/view/${family.id_familia}`}>
                         <Button
                           variant="outline"
                           size="icon"
@@ -127,7 +143,7 @@ const Families = () => {
                         size="icon"
                         className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
                         onClick={() => {
-                          setFamilyToDelete(family.id);
+                          setFamilyToDelete(family.id_familia);
                           setDeleteModalOpen(true);
                         }}
                       >
@@ -137,9 +153,12 @@ const Families = () => {
                   </td>
                 </tr>
               ))}
-              {families.length === 0 && (
+              {allFamilies.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-slate-500">
+                  <td
+                    colSpan={3}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
                     Nenhuma família encontrada.
                   </td>
                 </tr>
@@ -158,14 +177,12 @@ const Families = () => {
           </DialogHeader>
           <div className="py-4">
             <p className="text-slate-600">
-              Tem certeza que deseja excluir esta família? Esta ação não pode ser desfeita.
+              Tem certeza que deseja excluir esta família? Esta ação não pode
+              ser desfeita.
             </p>
           </div>
           <DialogFooter className="flex gap-2 justify-end">
-            <Button
-              variant="outline"
-              onClick={() => setDeleteModalOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
               Cancelar
             </Button>
             <Button

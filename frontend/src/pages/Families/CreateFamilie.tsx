@@ -11,6 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useFamiliesContext } from "@/Context/FamiliesContext";
+import { useProductContext } from "@/Context/ProductContext";
 
 const DUMMY_PRODUCTS = [
   { id: 1, name: "Camiseta Básica Branca" },
@@ -20,8 +22,10 @@ const DUMMY_PRODUCTS = [
 ];
 
 const CreateFamilie = () => {
-  const navigate = useNavigate();
-  const [nomeFamilia, setNomeFamilia] = useState("");
+  const { allProducts } = useProductContext()
+  const { adicionarFamilia, nomeFamilia, setNomeFamilia } = useFamiliesContext();
+  
+  // seta os produtos da familia que está sendo criada
   const [produtos, setProdutos] = useState([{ id: Date.now(), produtoId: "" }]);
 
   const addProductRow = () => {
@@ -34,13 +38,8 @@ const CreateFamilie = () => {
 
   const updateProductRow = (id: number, value: string) => {
     setProdutos(
-      produtos.map((p) => (p.id === id ? { ...p, produtoId: value } : p))
+      produtos.map((p) => (p.id === id ? { ...p, produtoId: value } : p)),
     );
-  };
-
-  const handleCadastrar = (e: React.FormEvent) => {
-    e.preventDefault();
-    navigate("/familias");
   };
 
   const inputBase =
@@ -51,7 +50,11 @@ const CreateFamilie = () => {
       <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
         <header className="mb-8 flex items-center gap-4">
           <Link to="/familias">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+            <Button
+              variant="outline"
+              size="icon"
+              className="rounded-xl h-10 w-10"
+            >
               <ArrowLeft size={18} />
             </Button>
           </Link>
@@ -65,7 +68,7 @@ const CreateFamilie = () => {
           </div>
         </header>
 
-        <form onSubmit={handleCadastrar} className="space-y-6">
+        <form onSubmit={adicionarFamilia} className="space-y-6">
           <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden">
             <div className="px-6 py-4 flex flex-col gap-2 border-b border-border">
               <div className="text-base font-bold text-[#101828]">
@@ -130,9 +133,9 @@ const CreateFamilie = () => {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          {DUMMY_PRODUCTS.map((dp) => (
-                            <SelectItem key={dp.id} value={String(dp.id)}>
-                              {dp.name}
+                          {allProducts.map((p) => (
+                            <SelectItem key={p.id_produto} value={String(p.id_produto)}>
+                              {p.nome_produto}
                             </SelectItem>
                           ))}
                         </SelectGroup>
