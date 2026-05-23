@@ -23,6 +23,8 @@ import AdsCreate from "./pages/Ads/AdsCreate";
 import Finances from "./pages/Finances/Finances";
 
 import Families from "./pages/Families/Families";
+import CreateFamilie from "./pages/Families/CreateFamilie";
+import ViewFamilie from "./pages/Families/ViewFamilie";
 
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
@@ -86,6 +88,8 @@ function App() {
             <Route path="/financeiro" element={<Finances />} />
 
             <Route path="/familias" element={<Families />} />
+            <Route path="/familias/criar" element={<CreateFamilie />} />
+            <Route path="/familias/view/:id" element={<ViewFamilie />} />
 
             <Route path="/configuracoes" element={<Config />} />
           </Route>
