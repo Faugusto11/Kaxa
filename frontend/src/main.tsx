@@ -6,6 +6,7 @@ import { BrowserRouter } from "react-router";
 import { ProductProvider } from './Context/ProductContext.tsx';
 import { AuthProvider } from './Context/AuthContext.tsx';
 import { FamiliesProvider } from './Context/FamiliesContext.tsx';
+import { CategoriesProvider } from './Context/CategoriesContext.tsx';
 
 
 createRoot(document.getElementById('root')!).render(
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <ProductProvider>
           <FamiliesProvider>
-            <App />
+            <CategoriesProvider>
+              <App />
+            </CategoriesProvider>
           </FamiliesProvider>
         </ProductProvider>
       </AuthProvider>

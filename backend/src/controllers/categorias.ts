@@ -1,10 +1,16 @@
 import { Request, Response } from "express";
+import { db } from "../utils/banco.js";
 
-export const listarCategorias = async (req: Request, res: Response) => {
+export const buscaTodasCategorias = async (req: Request, res: Response) => {
+  let conn;
   try {
-    //Servicinho de listagem
+    conn = await db.getConnection();
+    const rows = await conn.query("SELECT * from categoria");
+    res.status(200).json({ categorias: rows });
   } catch (error) {
     console.error(error);
+  } finally {
+    conn?.release();
   }
 };
 

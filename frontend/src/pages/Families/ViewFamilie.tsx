@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Search, Plus, PencilIcon, TrashIcon, ArrowLeft, Image as ImageIcon, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,36 +10,10 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-
-const DUMMY_PRODUCTS = [
-  {
-    id: 1,
-    nome: "Camiseta Básica Branca",
-    quantidade: 50,
-    valor: 49.9,
-    sku: "CAM-BRN-M",
-    ncm: "6109.10.00",
-    imagem: "https://via.placeholder.com/40",
-  },
-  {
-    id: 2,
-    nome: "Calça Jeans Masculina",
-    quantidade: 20,
-    valor: 129.9,
-    sku: "CAL-JEA-40",
-    ncm: "6203.42.00",
-    imagem: "https://via.placeholder.com/40",
-  },
-  {
-    id: 3,
-    nome: "Tênis Esportivo",
-    quantidade: 15,
-    valor: 199.9,
-    sku: "TEN-ESP-42",
-    ncm: "6404.11.00",
-    imagem: "https://via.placeholder.com/40",
-  },
-];
+import type { ProductModel } from "@/model/productModel";
+import { useProductContext } from "@/Context/ProductContext";
+import type { FamilieModel } from "@/model/familiaModel";
+import { useFamiliesContext } from "@/Context/FamiliesContext";
 
 const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
@@ -48,15 +22,39 @@ const ViewFamilie = () => {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const [products, setProducts] = useState(DUMMY_PRODUCTS);
+  const { allProducts } = useProductContext()
+
+  const { allFamilies } = useFamiliesContext()
+
+  const [familia, setFamilia] = useState<FamilieModel>();
+
+  const [products, setProducts] = useState<ProductModel[]>([]);
+
+  const [produtosPesquisados, setProdutoPesquisados] = useState<ProductModel[]>(products);
 
   const [deleteFamilyModalOpen, setDeleteFamilyModalOpen] = useState(false);
-  
+
   const [deleteProductModalOpen, setDeleteProductModalOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState<number | null>(null);
 
   const [editProductModalOpen, setEditProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any>(null);
+
+  useEffect(() => {
+    const familia = allFamilies.find((f) => f.id_familia === Number(id))
+    setFamilia(familia)
+
+    const produtosDaFamilia = allProducts.filter((p) => p.id_familia === Number(id) && p)
+    setProducts(produtosDaFamilia)
+  }, [])
+
+  useEffect(() => {
+    getAllProductsFamilie();
+  }, [products]);
+
+  function getAllProductsFamilie() {
+    setProdutoPesquisados(products);
+  }
 
   const confirmDeleteFamily = () => {
     setDeleteFamilyModalOpen(false);
@@ -65,7 +63,10 @@ const ViewFamilie = () => {
 
   const confirmDeleteProduct = () => {
     if (productToDelete !== null) {
-      setProducts(products.filter((p) => p.id !== productToDelete));
+      allProducts.forEach(p => {
+        productToDelete === p.id_produto && (p.id_familia = null)
+      });
+      setProducts(products.filter((p) => p.id_produto !== productToDelete));
     }
     setDeleteProductModalOpen(false);
     setProductToDelete(null);
@@ -80,11 +81,18 @@ const ViewFamilie = () => {
     e.preventDefault();
     if (editingProduct) {
       setProducts(
-        products.map((p) => (p.id === editingProduct.id ? editingProduct : p))
+        products.map((p) => (p.id_produto === editingProduct.id ? editingProduct : p))
       );
     }
     setEditProductModalOpen(false);
   };
+
+  function handleSearchProduct(value: string) {
+    const novasFamilias = products.filter((p) =>
+      p.nome_produto.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
+    );
+    setProdutoPesquisados(novasFamilias);
+  }
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -97,7 +105,7 @@ const ViewFamilie = () => {
           </Link>
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
-              Família: Roupas de Inverno
+              Família: {familia?.nome_familia}
             </h1>
             <p className="text-sm md:text-base text-slate-500 mt-1">
               Visualize os produtos vinculados a esta família.
@@ -127,6 +135,7 @@ const ViewFamilie = () => {
               <Search className="h-5 w-5 text-slate-400" />
             </div>
             <input
+              onChange={(e) => handleSearchProduct(e.target.value)}
               type="text"
               placeholder="Buscar produto nesta família..."
               className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
@@ -173,38 +182,38 @@ const ViewFamilie = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {products.map((product) => (
+              {produtosPesquisados.map((product) => (
                 <tr
-                  key={product.id}
+                  key={product.id_produto}
                   className="hover:bg-slate-50/50 transition-colors"
                 >
                   <td className="px-4 md:px-6 py-4">
-                    <div className="h-10 w-10 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-                      {product.imagem ? (
+                    {/* <div className="h-10 w-10 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+                      {produc ? (
                         <img src={product.imagem} alt={product.nome} className="h-full w-full object-cover" />
                       ) : (
                         <ImageIcon size={20} className="text-slate-400" />
                       )}
-                    </div>
+                    </div> */}
                   </td>
                   <td className="px-4 md:px-6 py-4">
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-slate-900">
-                        {product.nome}
+                        {product.nome_produto}
                       </h3>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        SKU: {product.sku}
+                        SKU: {product.sku_produto}
                       </p>
                     </div>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-center">
                     <span className="text-[12px] font-medium text-emerald-600 bg-emerald-50 px-2 flex w-max mx-auto py-0.5 rounded-full">
-                      {product.quantidade}
+                      {product.quantidade_produto}
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <span className="text-sm font-bold text-slate-900">
-                      {product.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                      {product.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-3 text-right">
@@ -223,7 +232,7 @@ const ViewFamilie = () => {
                         size="sm"
                         className="h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50 justify-start"
                         onClick={() => {
-                          setProductToDelete(product.id);
+                          setProductToDelete(product.id_produto);
                           setDeleteProductModalOpen(true);
                         }}
                       >
@@ -326,13 +335,13 @@ const ViewFamilie = () => {
             <div className="px-6 py-5 space-y-4">
               <div className="flex items-start gap-4 mb-2">
                 <div className="h-16 w-16 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0">
-                   {editingProduct.imagem ? (
-                      <img src={editingProduct.imagem} alt={editingProduct.nome} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex items-center justify-center h-full w-full text-slate-400">
-                        <ImageIcon size={24} />
-                      </div>
-                    )}
+                  {editingProduct.imagem ? (
+                    <img src={editingProduct.imagem} alt={editingProduct.nome} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex items-center justify-center h-full w-full text-slate-400">
+                      <ImageIcon size={24} />
+                    </div>
+                  )}
                 </div>
                 <div className="flex-1 space-y-1.5">
                   <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
@@ -341,7 +350,7 @@ const ViewFamilie = () => {
                   <input
                     className={inputBase}
                     value={editingProduct.nome}
-                    onChange={(e) => setEditingProduct({...editingProduct, nome: e.target.value})}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, nome: e.target.value })}
                   />
                 </div>
               </div>
@@ -354,7 +363,7 @@ const ViewFamilie = () => {
                   <input
                     className={inputBase}
                     value={editingProduct.sku}
-                    onChange={(e) => setEditingProduct({...editingProduct, sku: e.target.value})}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -364,7 +373,7 @@ const ViewFamilie = () => {
                   <input
                     className={`${inputBase} font-mono`}
                     value={editingProduct.ncm}
-                    onChange={(e) => setEditingProduct({...editingProduct, ncm: e.target.value})}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, ncm: e.target.value })}
                   />
                 </div>
               </div>
@@ -378,7 +387,7 @@ const ViewFamilie = () => {
                     className={`${inputBase} text-right`}
                     type="number"
                     value={editingProduct.quantidade}
-                    onChange={(e) => setEditingProduct({...editingProduct, quantidade: e.target.valueAsNumber})}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, quantidade: e.target.valueAsNumber })}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -394,7 +403,7 @@ const ViewFamilie = () => {
                       type="number"
                       step={0.1}
                       value={editingProduct.valor}
-                      onChange={(e) => setEditingProduct({...editingProduct, valor: e.target.valueAsNumber})}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, valor: e.target.valueAsNumber })}
                     />
                   </div>
                 </div>
