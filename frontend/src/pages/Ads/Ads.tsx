@@ -272,7 +272,7 @@ const Ads = () => {
                     className="px-6 py-12 text-center text-sm text-slate-400"
                   >
                     {anuncios.length === 0
-                      ? "Nenhum anúncio encontrado. Clique em "Sincronizar ML" para importar."
+                      ? 'Nenhum anúncio encontrado. Clique em "Sincronizar ML" para importar.'
                       : "Nenhum anúncio corresponde aos filtros aplicados."}
                   </td>
                 </tr>
