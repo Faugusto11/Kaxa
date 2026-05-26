@@ -227,6 +227,11 @@ const Ads = () => {
     }
   }
 
+  async function abrirModal(anuncio: AnuncioListagem) {
+    await carregarFamilias();
+    setModalAnuncio(anuncio);
+  }
+
   async function vincularFamilia(idAnuncio: number, idFamilia: number | null) {
     const res = await fetch(`/api/anuncios/${idAnuncio}/vincular-familia`, {
       method: "PATCH",
@@ -475,7 +480,7 @@ const Ads = () => {
                                 {anuncio.nome_familia}
                               </span>
                               <button
-                                onClick={() => setModalAnuncio(anuncio)}
+                                onClick={() => abrirModal(anuncio)}
                                 title="Alterar família"
                                 className="p-1 rounded text-slate-400 hover:text-modamym-green hover:bg-green-50 transition-colors"
                               >
@@ -484,7 +489,7 @@ const Ads = () => {
                             </>
                           ) : (
                             <button
-                              onClick={() => setModalAnuncio(anuncio)}
+                              onClick={() => abrirModal(anuncio)}
                               className="flex items-center gap-1 text-xs text-slate-400 hover:text-modamym-green hover:bg-green-50 px-2 py-1 rounded transition-colors"
                               title="Vincular à família"
                             >
