@@ -292,3 +292,37 @@ export const buscarAnuncioMercadoLivre = async (
     tratarErroMercadoLivre(error);
   }
 };
+
+// Busca detalhes de múltiplos anúncios de uma vez (limite de 20 por chamada na API do ML).
+export const buscarAnunciosEmLoteMercadoLivre = async (
+  accessToken: string,
+  codigos: string[],
+): Promise<AnuncioML[]> => {
+  if (codigos.length === 0) return [];
+
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/items`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { ids: codigos.join(",") },
+    });
+
+    const resultados: { code: number; body: AnuncioML }[] = resposta.data;
+    return resultados.filter((r) => r.code === 200).map((r) => r.body);
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+export type AnuncioML = {
+  id: string;
+  title: string;
+  price: number;
+  available_quantity: number;
+  status: string;
+  listing_type_id: string;
+  permalink: string;
+  thumbnail: string;
+  variations: { id: number; attribute_combinations: { name: string; value_name: string }[]; price: number; available_quantity: number; attribute_combinations_as_string?: string }[];
+  category_id: string;
+  description?: { plain_text?: string };
+};

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import {
   atualizarConfiguracaoSistema,
+  desconectarMercadoLivre,
   obterConfiguracaoPublicaSistema,
 } from "../services/configuracao.js";
 import { DadosConfiguracaoSistema } from "../models/configuracao.js";
@@ -17,36 +18,6 @@ const responderErro = (res: Response, error: unknown) => {
   });
 };
 
-const converterListaLegada = (body: unknown) => {
-  if (!Array.isArray(body)) {
-    return body;
-  }
-
-  return body.reduce<Record<string, string>>((dados, item) => {
-    if (item && typeof item.key === "string") {
-      dados[item.key] = String(item.value ?? "");
-    }
-
-    return dados;
-  }, {});
-};
-
-const normalizarPayloadConfiguracao = (body: unknown): DadosConfiguracaoSistema => {
-  const dados = converterListaLegada(body) as Record<string, string | null | undefined>;
-
-  return {
-    cnpj: dados.cnpj ?? dados.CNPJ,
-    caminhoCertificado:
-      dados.caminhoCertificado ??
-      dados.CAMINHO_PASTA ??
-      dados.A1_CERTIFICATE_PATH,
-    senhaCertificado:
-      dados.senhaCertificado ??
-      dados.SENHA ??
-      dados.A1_CERTIFICATE_PASSWORD,
-  };
-};
-
 export const listarConfiguracoes = async (req: Request, res: Response) => {
   try {
     const configuracao = await obterConfiguracaoPublicaSistema();
@@ -57,16 +28,30 @@ export const listarConfiguracoes = async (req: Request, res: Response) => {
   }
 };
 
-export const saveEnvKeys = async (req: Request, res: Response) => {
+export const salvarConfiguracoes = async (req: Request, res: Response) => {
   try {
-    const configuracao = await atualizarConfiguracaoSistema(
-      normalizarPayloadConfiguracao(req.body),
-    );
+    const dados: DadosConfiguracaoSistema = {
+      cnpj: req.body.cnpj,
+      caminhoCertificado: req.body.caminhoCertificado,
+      senhaCertificado: req.body.senhaCertificado,
+    };
+
+    const configuracao = await atualizarConfiguracaoSistema(dados);
 
     return res.json({
       message: "Configuracao salva com sucesso",
       configuracao,
     });
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const desconectarML = async (req: Request, res: Response) => {
+  try {
+    await desconectarMercadoLivre();
+
+    return res.json({ message: "Mercado Livre desconectado com sucesso" });
   } catch (error) {
     return responderErro(res, error);
   }

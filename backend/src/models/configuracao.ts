@@ -12,3 +12,16 @@ export type DadosConfiguracaoSistema = {
     caminhoCertificado?: string | null;
     senhaCertificado?: string | null;
 };
+
+export type StatusMercadoLivre = {
+    status: "desconectado" | "conectado" | "erro";
+    idUsuario: number | null;
+    dataExpiracao: Date | string | null;
+};
+
+export type ConfiguracaoPublicaSistema = {
+    cnpj: string | null;
+    caminhoCertificado: string | null;
+    senhaCertificadoConfigurada: boolean;
+    mercadoLivre: StatusMercadoLivre;
+};

@@ -1,0 +1,46 @@
+export type Anuncio = {
+    id_anuncio: number;
+    tipo_origem_anuncio: "produto" | "familia" | "importado";
+    id_familia: number | null;
+    id_produto: number | null;
+    codigo_anuncio: string;
+    titulo_anuncio: string;
+    tipo_anuncio: "classico" | "premium";
+    descricao_anuncio: string | null;
+    status_anuncio: "rascunho" | "ativo" | "pausado" | "encerrado";
+    permalink_anuncio: string | null;
+};
+
+export type AnuncioItem = {
+    id_anuncio_item: number;
+    id_anuncio: number;
+    id_produto: number | null;
+    codigo_anuncio_item: string;
+    nome_anuncio_item: string | null;
+    valor_venda_anuncio_item: number;
+    quantidade_anuncio_item: number;
+    status_anuncio_item: "ativo" | "pausado" | "encerrado";
+    atributos_anuncio_item: Record<string, string> | null;
+};
+
+export type AnuncioComItens = Anuncio & {
+    itens: AnuncioItem[];
+};
+
+export type AnuncioListagem = {
+    id_anuncio: number;
+    codigo_anuncio: string;
+    titulo_anuncio: string;
+    tipo_anuncio: "classico" | "premium";
+    status_anuncio: "rascunho" | "ativo" | "pausado" | "encerrado";
+    permalink_anuncio: string | null;
+    tipo_origem_anuncio: "produto" | "familia" | "importado";
+    preco_minimo: number | null;
+    quantidade_total: number;
+};
+
+export type ResultadoSincronizacao = {
+    inseridos: number;
+    atualizados: number;
+    total: number;
+};

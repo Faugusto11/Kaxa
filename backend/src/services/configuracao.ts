@@ -1,6 +1,7 @@
 import argon2 from "argon2";
 import { randomBytes } from "node:crypto";
-import { ConfiguracaoSistema, DadosConfiguracaoSistema } from "../models/configuracao.js";
+import { ConfiguracaoSistema, DadosConfiguracaoSistema, ConfiguracaoPublicaSistema, StatusMercadoLivre } from "../models/configuracao.js";
+import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
 import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
 
@@ -96,15 +97,52 @@ export const buscarConfiguracaoSistema = async () => {
     return configuracao;
 };
 
-export const obterConfiguracaoPublicaSistema = async () => {
-    const configuracao = await buscarConfiguracaoSistema();
+const buscarStatusMercadoLivre = async (): Promise<StatusMercadoLivre> => {
+    const linhas = (await db.query(
+        `select
+            id_usuario_token_mercado_livre,
+            data_expiracao_token_mercado_livre,
+            status_token_mercado_livre
+        from token_mercado_livre
+        where id_token_mercado_livre = 1`,
+    )) as Pick<ConfiguracaoMercadoLivre, "id_usuario_token_mercado_livre" | "data_expiracao_token_mercado_livre" | "status_token_mercado_livre">[];
+
+    const linha = linhas[0];
+
+    if (!linha) {
+        return { status: "desconectado", idUsuario: null, dataExpiracao: null };
+    }
 
     return {
-        recoveryConfigurado: Boolean(configuracao.codigo_recuperacao_configuracao_sistema),
+        status: linha.status_token_mercado_livre,
+        idUsuario: linha.id_usuario_token_mercado_livre,
+        dataExpiracao: linha.data_expiracao_token_mercado_livre,
+    };
+};
+
+export const obterConfiguracaoPublicaSistema = async (): Promise<ConfiguracaoPublicaSistema> => {
+    const [configuracao, statusML] = await Promise.all([
+        buscarConfiguracaoSistema(),
+        buscarStatusMercadoLivre(),
+    ]);
+
+    return {
         cnpj: configuracao.cnpj_configuracao_sistema,
         caminhoCertificado: configuracao.caminho_certificado_configuracao_sistema,
         senhaCertificadoConfigurada: Boolean(configuracao.senha_certificado_configuracao_sistema),
+        mercadoLivre: statusML,
     };
+};
+
+export const desconectarMercadoLivre = async () => {
+    await db.query(
+        `update token_mercado_livre set
+            access_key_token_mercado_livre = null,
+            refresh_key_token_mercado_livre = null,
+            data_expiracao_token_mercado_livre = null,
+            status_token_mercado_livre = 'desconectado'
+        where id_token_mercado_livre = 1`,
+    );
 };
 
 export const atualizarConfiguracaoSistema = async (dados: DadosConfiguracaoSistema) => {

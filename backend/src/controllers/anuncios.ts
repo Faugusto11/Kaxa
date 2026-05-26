@@ -8,10 +8,10 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
+import { listarAnunciosLocais, sincronizarAnunciosML } from "../services/anuncios.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
-    // Mantém uma resposta HTTP consistente para erros locais e erros vindos do Mercado Livre.
     const erro = error as ErroController;
 
     console.error(error);
@@ -22,38 +22,9 @@ const responderErro = (res: Response, error: unknown) => {
     });
 };
 
-const obterAccessTokenDaRequisicao = async (req: Request) => {
-    // Authorization agora pertence ao JWT da aplicação; token manual do ML usa header separado.
-    const accessToken = req.headers["x-mercado-livre-access-token"]?.toString().replace("Bearer ", "");
-
-    if (accessToken) {
-        return accessToken;
-    }
-
-    return obterTokenAcessoMercadoLivre(req.body?.refreshToken || req.query.refreshToken?.toString());
-};
-
-const obterParametroTexto = (valor: string | string[] | undefined) => {
-    // Normaliza parâmetros do Express, que podem chegar como string ou array.
-    if (Array.isArray(valor)) {
-        return valor[0];
-    }
-
-    return valor;
-};
-
-const obterDadosAnuncio = (req: Request) => {
-    // Remove campos de autenticação para não enviá-los por engano no payload do anúncio.
-    if (req.body.dadosAnuncio) {
-        return req.body.dadosAnuncio;
-    }
-
-    const { refreshToken, codigoAutorizacao, ...dadosAnuncio } = req.body || {};
-    return dadosAnuncio;
-};
+// ======================= AUTH MERCADO LIVRE =======================
 
 export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
-    // Entrega ao frontend a URL em que o vendedor autoriza o app no Mercado Livre.
     try {
         const state = req.query.state?.toString();
         const urlAutorizacao = gerarUrlAutorizacaoMercadoLivre(state);
@@ -65,7 +36,6 @@ export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
 };
 
 export const iniciarLoginMercadoLivre = async (req: Request, res: Response) => {
-    // Inicia o OAuth diretamente pelo backend, sem o frontend montar a URL.
     try {
         const state = req.query.state?.toString();
         const urlAutorizacao = gerarUrlAutorizacaoMercadoLivre(state);
@@ -78,26 +48,35 @@ export const iniciarLoginMercadoLivre = async (req: Request, res: Response) => {
 
 export const autenticarMercadoLivre = async (req: Request, res: Response) => {
     // Recebe o code do callback OAuth e troca por tokens de acesso.
+    const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:5173";
+
     try {
         const codigoAutorizacao = req.query.code?.toString() || req.body.codigoAutorizacao;
 
         if (!codigoAutorizacao) {
+            if (req.method === "GET") {
+                return res.redirect(`${frontendUrl}/configuracoes?ml=erro`);
+            }
             return res.status(400).json({ error: "Codigo de autorizacao nao informado" });
         }
 
-        const tokens = await trocarCodigoPorTokenMercadoLivre(codigoAutorizacao);
+        await trocarCodigoPorTokenMercadoLivre(codigoAutorizacao);
 
-        return res.json({
-            message: "Autenticacao realizada com sucesso. Tokens salvos no banco.",
-            tokens,
-        });
+        // Callback OAuth (GET): redireciona ao frontend com sinal de sucesso.
+        if (req.method === "GET") {
+            return res.redirect(`${frontendUrl}/configuracoes?ml=conectado`);
+        }
+
+        return res.json({ message: "Autenticacao realizada com sucesso. Tokens salvos no banco." });
     } catch (error) {
+        if (req.method === "GET") {
+            return res.redirect(`${frontendUrl}/configuracoes?ml=erro`);
+        }
         return responderErro(res, error);
     }
 };
 
 export const renovarAutenticacaoMercadoLivre = async (req: Request, res: Response) => {
-    // Renova tokens manualmente; útil enquanto não há persistência automática no banco.
     try {
         const refreshToken = req.body.refreshToken || req.query.refreshToken?.toString();
 
@@ -107,45 +86,66 @@ export const renovarAutenticacaoMercadoLivre = async (req: Request, res: Respons
 
         const tokens = await renovarTokenMercadoLivre(refreshToken);
 
+        return res.json({ message: "Token renovado com sucesso", tokens });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// ======================= ANÚNCIOS LOCAIS =======================
+
+// Retorna anúncios salvos no banco local com agregação de preço e estoque.
+export const listarAnuncios = async (req: Request, res: Response) => {
+    try {
+        const anuncios = await listarAnunciosLocais();
+
+        return res.json({ anuncios, total: anuncios.length });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// ======================= INTEGRAÇÃO ML =======================
+
+// Busca anúncios diretamente da API do Mercado Livre (sem persistência).
+export const listarAnunciosML = async (req: Request, res: Response) => {
+    try {
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        const idUsuario = req.query.idUsuario?.toString();
+
+        const sellerId = (Array.isArray(idUsuario) ? idUsuario[0] : idUsuario) || (await buscarUsuarioMercadoLivre(accessToken)).id;
+        const resultado = await listarAnunciosMercadoLivre(accessToken, sellerId);
+
+        return res.json(resultado);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Sincroniza anúncios do Mercado Livre para o banco local.
+export const sincronizarML = async (req: Request, res: Response) => {
+    try {
+        const resultado = await sincronizarAnunciosML();
+
         return res.json({
-            message: "Token renovado com sucesso",
-            tokens,
+            message: "Sincronizacao concluida",
+            ...resultado,
         });
     } catch (error) {
         return responderErro(res, error);
     }
 };
 
-// Lista anúncios ativos; quando idUsuario não vem, busca o usuário autenticado primeiro.
-export const listarAnuncios = async (req: Request, res: Response) => {
-    try {
-        const accessToken = await obterAccessTokenDaRequisicao(req);
-        const idUsuario = req.query.idUsuario?.toString();
-
-        if (idUsuario) {
-            const anuncios = await listarAnunciosMercadoLivre(accessToken, idUsuario);
-            return res.json(anuncios);
-        }
-
-        const usuario = await buscarUsuarioMercadoLivre(accessToken);
-        const anuncios = await listarAnunciosMercadoLivre(accessToken, usuario.id);
-
-        return res.json(anuncios);
-    } catch (error) {
-        return responderErro(res, error);
-    }
-};
-
-// Retorna detalhes de um anúncio específico para edição ou sincronização.
+// Retorna detalhes de um anúncio específico buscando diretamente no ML.
 export const buscarAnuncio = async (req: Request, res: Response) => {
     try {
-        const id = obterParametroTexto(req.params.id);
+        const id = req.params.id as string;
 
         if (!id) {
             return res.status(400).json({ error: "Codigo do anuncio nao informado" });
         }
 
-        const accessToken = await obterAccessTokenDaRequisicao(req);
+        const accessToken = await obterTokenAcessoMercadoLivre();
         const anuncio = await buscarAnuncioMercadoLivre(accessToken, id);
 
         return res.json(anuncio);

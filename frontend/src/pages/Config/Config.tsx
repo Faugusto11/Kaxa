@@ -1,271 +1,364 @@
-import { Button } from "@/components/ui/button";
-import { Eye, EyeOff, KeyRound, RectangleEllipsis, Road } from "lucide-react";
-import React, { useState } from "react";
+import { Eye, EyeOff, FileText, KeyRound, Link2, Link2Off, Road } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import toast from "react-hot-toast";
+
+type StatusML = "desconectado" | "conectado" | "erro";
+
+type ConfiguracaoSistema = {
+  cnpj: string | null;
+  caminhoCertificado: string | null;
+  senhaCertificadoConfigurada: boolean;
+  mercadoLivre: {
+    status: StatusML;
+    idUsuario: number | null;
+    dataExpiracao: string | null;
+  };
+};
+
+const buscarConfiguracoes = async (): Promise<ConfiguracaoSistema> => {
+  const res = await fetch("/api/configuracoes/", { credentials: "include" });
+  if (!res.ok) throw new Error("Erro ao carregar configurações");
+  return res.json();
+};
 
 const Config = () => {
-  // variáveis para os inputs
-  const [apiKeyMercadoLivre, setApiKeyMercadoLivre] = useState("");
-  const [apiKeySecret, setApiKeySecret] = useState("");
-  const [caminhoPasta, setCaminhoPasta] = useState("");
-  const [senha, setSenha] = useState("");
-  const [senhaConfirmada, setSenhaConfirmada] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
 
+  const [cnpj, setCnpj] = useState("");
+  const [caminhoCertificado, setCaminhoCertificado] = useState("");
+  const [senhaCertificado, setSenhaCertificado] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [mostrarSenhaConfirmada, setMostrarSenhaConfirmada] = useState(false);
+  const [salvandoFiscal, setSalvandoFiscal] = useState(false);
 
-  function SaveConfigurations(
-    event: React.MouseEvent<HTMLButtonElement, MouseEvent>,
-  ) {
-    event?.preventDefault();
+  const [statusML, setStatusML] = useState<StatusML>("desconectado");
+  const [idUsuarioML, setIdUsuarioML] = useState<number | null>(null);
+  const [dataExpiracaoML, setDataExpiracaoML] = useState<string | null>(null);
+  const [conectandoML, setConectandoML] = useState(false);
+  const [desconectandoML, setDesconectandoML] = useState(false);
 
-    if (
-      apiKeyMercadoLivre.trim() === "" ||
-      apiKeySecret.trim() === "" ||
-      caminhoPasta.trim() === ""
-    ) {
-      alert(
-        "Por favor, preencha todos os campos obrigatórios antes de salvar as configurações.",
-      );
-      return;
+  const [carregando, setCarregando] = useState(true);
+
+  useEffect(() => {
+    carregarConfiguracoes();
+  }, []);
+
+  useEffect(() => {
+    const resultado = searchParams.get("ml");
+    if (resultado === "conectado") {
+      toast.success("Mercado Livre conectado com sucesso!");
+      setSearchParams({}, { replace: true });
+      carregarConfiguracoes();
+    } else if (resultado === "erro") {
+      toast.error("Falha ao conectar com o Mercado Livre.");
+      setSearchParams({}, { replace: true });
     }
+  }, [searchParams]);
 
-    if (
-      senha.length < 8 ||
-      !senha.match(/[A-Z]/) ||
-      !senha.match(/[a-z]/) ||
-      !senha.match(/\d/) ||
-      !senha.match(/[^A-Za-z0-9]/)
-    ) {
-      alert(
-        "A senha não atende aos requisitos de segurança. Por favor, verifique e tente novamente.",
-      );
-      return;
-    } else if (senha !== senhaConfirmada) {
-      alert("As senhas não coincidem. Por favor, verifique e tente novamente.");
-      return;
+  async function carregarConfiguracoes() {
+    try {
+      setCarregando(true);
+      const dados = await buscarConfiguracoes();
+      setCnpj(dados.cnpj ?? "");
+      setCaminhoCertificado(dados.caminhoCertificado ?? "");
+      setStatusML(dados.mercadoLivre.status);
+      setIdUsuarioML(dados.mercadoLivre.idUsuario);
+      setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
+    } catch {
+      toast.error("Erro ao carregar configurações.");
+    } finally {
+      setCarregando(false);
     }
+  }
 
-    const configData = [
-      { key: "API_KEY_MERCADO_LIVRE", value: apiKeyMercadoLivre },
-      { key: "API_SECRET", value: apiKeySecret },
-      { key: "CAMINHO_PASTA", value: caminhoPasta },
-      { key: "SENHA", value: senha },
-    ];
+  async function salvarFiscal(e: React.FormEvent) {
+    e.preventDefault();
+    setSalvandoFiscal(true);
 
-    const token = localStorage.getItem("token");
+    try {
+      const body: Record<string, string | null> = {
+        cnpj: cnpj.replace(/\D/g, "") || null,
+        caminhoCertificado: caminhoCertificado.trim() || null,
+      };
 
-    fetch("/api/configuracoes/salvar", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(configData),
-    }).then((response) => {
-      if (response.ok) {
-        console.log("Configurações salvas com sucesso!");
+      if (senhaCertificado.trim()) {
+        body.senhaCertificado = senhaCertificado;
       }
-    });
 
-    alert("Configurações salvas com sucesso!");
+      const res = await fetch("/api/configuracoes/salvar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error || "Erro ao salvar configurações.");
+        return;
+      }
+
+      toast.success("Configurações fiscais salvas!");
+      setSenhaCertificado("");
+    } catch {
+      toast.error("Erro ao salvar configurações.");
+    } finally {
+      setSalvandoFiscal(false);
+    }
+  }
+
+  async function conectarML() {
+    setConectandoML(true);
+    try {
+      const res = await fetch("/api/anuncios/autorizacao", {
+        credentials: "include",
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.urlAutorizacao) {
+        toast.error(data.error || "Erro ao gerar URL de autorização.");
+        return;
+      }
+
+      window.location.href = data.urlAutorizacao;
+    } catch {
+      toast.error("Erro ao conectar com o Mercado Livre.");
+      setConectandoML(false);
+    }
+  }
+
+  async function desconectarML() {
+    setDesconectandoML(true);
+    try {
+      const res = await fetch("/api/configuracoes/mercado-livre/desconectar", {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        toast.error("Erro ao desconectar.");
+        return;
+      }
+
+      toast.success("Mercado Livre desconectado.");
+      setStatusML("desconectado");
+      setIdUsuarioML(null);
+      setDataExpiracaoML(null);
+    } catch {
+      toast.error("Erro ao desconectar.");
+    } finally {
+      setDesconectandoML(false);
+    }
+  }
+
+  const formatarCnpj = (valor: string) => {
+    const nums = valor.replace(/\D/g, "").slice(0, 14);
+    return nums
+      .replace(/^(\d{2})(\d)/, "$1.$2")
+      .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/\.(\d{3})(\d)/, ".$1/$2")
+      .replace(/(\d{4})(\d)/, "$1-$2");
+  };
+
+  const badgeML = {
+    conectado: "bg-green-100 text-green-800",
+    desconectado: "bg-slate-100 text-slate-500",
+    erro: "bg-red-100 text-red-700",
+  }[statusML];
+
+  const labelML = {
+    conectado: "Conectado",
+    desconectado: "Desconectado",
+    erro: "Erro de autenticação",
+  }[statusML];
+
+  if (carregando) {
+    return (
+      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+        <div className="flex items-center justify-center h-40 text-slate-400 text-sm">
+          Carregando configurações...
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
       <header className="mb-8">
         <h1 className="text-3xl font-bold text-slate-900">Configurações</h1>
-        <p className="mt-1">
-          Configure suas API keys e ajuste as opções do sistema.
+        <p className="text-slate-500 mt-1">
+          Gerencie integrações e parâmetros do sistema.
         </p>
-        <span className="text-sm text-slate-500">
-          todos os campos são obrigatórios
-        </span>
       </header>
 
-      <form className="flex flex-col gap-5 bg-white p-4 md:p-6 rounded-lg border border-slate-200">
-        {/* API Keys */}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="api-key"
-            className="text-sm font-medium text-slate-700"
-          >
-            API Key do Mercado Livre
-          </label>
-          <div className="relative flex-1">
-            <KeyRound
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-            />
-            <input
-              id="api-key"
-              value={apiKeyMercadoLivre}
-              onChange={(e) => setApiKeyMercadoLivre(e.target.value)}
-              type="text"
-              placeholder="Insira aqui sua API key do Mercado Livre"
-              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 placeholder-slate-400 focus:outline-none"
-            />
+      {/* Mercado Livre */}
+      <section className="bg-white rounded-xl shadow-sm border border-slate-100 p-6 mb-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Link2 size={18} className="text-modamym-green" />
+              Integração — Mercado Livre
+            </h2>
+            <p className="text-sm text-slate-500 mt-0.5">
+              OAuth 2.0 — as credenciais de acesso (Client ID e Secret) são
+              configuradas no arquivo <code className="bg-slate-100 px-1 rounded text-xs">.env</code> do servidor.
+            </p>
           </div>
+          <span
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${badgeML}`}
+          >
+            {labelML}
+          </span>
         </div>
 
-        {/* API Keys */}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="api-secret"
-            className="text-sm font-medium text-slate-700"
-          >
-            API Secret
-          </label>
-          <div className="relative flex-1">
-            <KeyRound
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-            />
-            <input
-              id="api-secret"
-              value={apiKeySecret}
-              onChange={(e) => setApiKeySecret(e.target.value)}
-              type="text"
-              placeholder="Insira aqui sua API secret do Mercado Livre"
-              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 placeholder-slate-400 focus:outline-none"
-            />
+        {statusML === "conectado" && (idUsuarioML || dataExpiracaoML) && (
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {idUsuarioML && (
+              <div className="bg-slate-50 rounded-lg px-4 py-3">
+                <p className="text-xs text-slate-400 font-medium uppercase tracking-wide">
+                  Seller ID
+                </p>
+                <p className="text-sm font-semibold text-slate-900 mt-0.5 font-mono">
+                  {idUsuarioML}
+                </p>
+              </div>
+            )}
+            {dataExpiracaoML && (
+              <div className="bg-slate-50 rounded-lg px-4 py-3">
+                <p className="text-xs text-slate-400 font-medium uppercase tracking-wide">
+                  Token válido até
+                </p>
+                <p className="text-sm font-semibold text-slate-900 mt-0.5">
+                  {new Date(dataExpiracaoML).toLocaleString("pt-BR")}
+                </p>
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
-        {/* Caminho do certificado */}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="certificate-path"
-            className="text-sm font-medium text-slate-700"
-          >
-            Caminho do certificado
-          </label>
-          <div className="relative flex-1">
-            <Road
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-            />
-            <input
-              id="certificate-path"
-              value={caminhoPasta}
-              onChange={(e) => setCaminhoPasta(e.target.value)}
-              type="text"
-              placeholder="Caminho do diretório do certificado"
-              autoComplete="off"
-              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 placeholder-slate-400 focus:outline-none"
-            />
-          </div>
-        </div>
+        {statusML === "erro" && (
+          <p className="mt-3 text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2.5">
+            O token de acesso está inválido ou expirou. Reconecte para restaurar a integração.
+          </p>
+        )}
 
-        {/* Senha */}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="password"
-            className="text-sm font-medium text-slate-700"
-          >
-            Senha
-          </label>
-          <div className="relative flex-1">
-            <RectangleEllipsis
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-            />
-            <input
-              id="password"
-              onChange={(e) => setSenha(e.target.value)}
-              value={senha}
-              type={mostrarSenha ? "text" : "password"}
-              placeholder="Senha"
-              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 placeholder-slate-400 focus:outline-none"
-            />
+        <div className="mt-5 flex gap-3">
+          {statusML !== "conectado" ? (
             <button
-              type="button"
-              onClick={() => setMostrarSenha(!mostrarSenha)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              onClick={conectarML}
+              disabled={conectandoML}
+              className="flex items-center gap-2 bg-modamym-green text-white px-5 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-green-700 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {mostrarSenha ? <EyeOff size={18} /> : <Eye size={18} />}
+              <Link2 size={16} />
+              {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
+            </button>
+          ) : (
+            <button
+              onClick={desconectarML}
+              disabled={desconectandoML}
+              className="flex items-center gap-2 bg-white text-red-600 border border-red-200 px-5 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-red-50 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <Link2Off size={16} />
+              {desconectandoML ? "Desconectando..." : "Desconectar"}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Configurações Fiscais */}
+      <section className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 mb-5">
+          <FileText size={18} className="text-slate-500" />
+          Configurações Fiscais (Sefaz / NF-e)
+        </h2>
+
+        <form onSubmit={salvarFiscal} className="flex flex-col gap-5">
+          {/* CNPJ */}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="cnpj" className="text-sm font-medium text-slate-700">
+              CNPJ da empresa
+            </label>
+            <input
+              id="cnpj"
+              value={cnpj}
+              onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
+              type="text"
+              placeholder="00.000.000/0000-00"
+              maxLength={18}
+              className="w-full max-w-sm px-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm
+                         placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all"
+            />
+          </div>
+
+          {/* Caminho do certificado */}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="caminho-cert" className="text-sm font-medium text-slate-700">
+              Caminho do certificado A1 (.pfx)
+            </label>
+            <div className="relative max-w-lg">
+              <Road
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
+              <input
+                id="caminho-cert"
+                value={caminhoCertificado}
+                onChange={(e) => setCaminhoCertificado(e.target.value)}
+                type="text"
+                placeholder="/run/secrets/modamym.pfx"
+                autoComplete="off"
+                className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm
+                           placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all"
+              />
+            </div>
+          </div>
+
+          {/* Senha do certificado */}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="senha-cert" className="text-sm font-medium text-slate-700">
+              Senha do certificado
+              <span className="text-slate-400 font-normal ml-1.5">(deixe em branco para manter a atual)</span>
+            </label>
+            <div className="relative max-w-sm">
+              <KeyRound
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
+              <input
+                id="senha-cert"
+                value={senhaCertificado}
+                onChange={(e) => setSenhaCertificado(e.target.value)}
+                type={mostrarSenha ? "text" : "password"}
+                placeholder="••••••••"
+                autoComplete="new-password"
+                className="w-full pl-9 pr-10 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm
+                           placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarSenha(!mostrarSenha)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+              >
+                {mostrarSenha ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <button
+              type="submit"
+              disabled={salvandoFiscal}
+              className="bg-modamym-navy text-white px-6 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-slate-800 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {salvandoFiscal ? "Salvando..." : "Salvar configurações fiscais"}
             </button>
           </div>
-
-          {/* Requisitos de senha */}
-          <ul
-            className={`w-full sm:w-7/10 text-sm text-slate-500 mt-2 list-disc list-inside space-y-0.5 grid grid-cols-2`}
-          >
-            <div>
-              <li
-                className={`${senha.length < 8 ? "text-gray-500" : "text-green-500"}`}
-              >
-                Mínimo de 8 caracteres
-              </li>
-              <li
-                className={`${senha.match(/[A-Z]/) ? "text-green-500" : "text-gray-500"}`}
-              >
-                Ao menos uma letra maiúscula
-              </li>
-              <li
-                className={`${senha.match(/[a-z]/) ? "text-green-500" : "text-gray-500"}`}
-              >
-                Ao menos uma letra minúscula
-              </li>
-            </div>
-            <div>
-              <li
-                className={`${senha.match(/\d/) ? "text-green-500" : "text-gray-500"}`}
-              >
-                Ao menos um número
-              </li>
-              <li
-                className={`${senha.match(/[^A-Za-z0-9]/) ? "text-green-500" : "text-gray-500"}`}
-              >
-                Ao menos um caractere especial (ex: !@#$%)
-              </li>
-            </div>
-          </ul>
-        </div>
-
-        {/* Confirmar Senha */}
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="confirm-password"
-            className="text-sm font-medium text-slate-700"
-          >
-            Confirmar senha
-          </label>
-          <div className="relative flex-1">
-            <RectangleEllipsis
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
-            />
-            <input
-              id="confirm-password"
-              onChange={(e) => setSenhaConfirmada(e.target.value)}
-              value={senhaConfirmada}
-              type={mostrarSenhaConfirmada ? "text" : "password"}
-              placeholder="Confirme a senha"
-              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 placeholder-slate-400 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setMostrarSenhaConfirmada(!mostrarSenhaConfirmada)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              {mostrarSenhaConfirmada ? (
-                <EyeOff size={18} />
-              ) : (
-                <Eye size={18} />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <Button
-          variant={"default"}
-          size={"lg"}
-          onClick={(event) => SaveConfigurations(event)}
-          className="min-w-1/5 m-auto rounded-xl text-base"
-        >
-          Salvar Configurações
-        </Button>
-      </form>
+        </form>
+      </section>
     </div>
   );
 };
