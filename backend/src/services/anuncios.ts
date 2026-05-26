@@ -19,6 +19,31 @@ const normalizarTipoAnuncio = (listingType: string): "classico" | "premium" => {
     return listingType === "gold_special" || listingType === "gold_pro" ? "premium" : "classico";
 };
 
+// Converte thumbnail do ML para URL HTTPS em tamanho maior (substitui -I por -O).
+const normalizarThumbnailML = (thumbnail: string): string => {
+    return thumbnail.replace(/-I\.jpg$/, "-O.jpg").replace(/^http:/, "https:");
+};
+
+const sincronizarImagensItem = async (idAnuncioItem: number, urlImagem: string) => {
+    // Upsert da imagem principal do item: mantém ordem 0 como thumbnail.
+    const existentes = (await db.query(
+        `select id_imagem from imagem where id_anuncio_item = ? and ordem_exibicao_imagem = 0`,
+        [idAnuncioItem],
+    )) as { id_imagem: number }[];
+
+    if (existentes.length > 0) {
+        await db.query(
+            `update imagem set url_imagem = ? where id_imagem = ?`,
+            [urlImagem, existentes[0].id_imagem],
+        );
+    } else {
+        await db.query(
+            `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, 0)`,
+            [idAnuncioItem, urlImagem],
+        );
+    }
+};
+
 export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
     const linhas = (await db.query(
         `select
@@ -30,7 +55,15 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             a.permalink_anuncio,
             a.tipo_origem_anuncio,
             min(ai.valor_venda_anuncio_item) as preco_minimo,
-            coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total
+            coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total,
+            (
+                select img.url_imagem
+                from anuncio_item ai2
+                join imagem img on img.id_anuncio_item = ai2.id_anuncio_item
+                where ai2.id_anuncio = a.id_anuncio
+                order by ai2.id_anuncio_item asc, img.ordem_exibicao_imagem asc
+                limit 1
+            ) as thumbnail
         from anuncio a
         left join anuncio_item ai on ai.id_anuncio = a.id_anuncio
         group by a.id_anuncio
@@ -62,6 +95,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
         for (const anuncio of anuncios) {
             const statusAnuncio = normalizarStatusML(anuncio.status);
             const tipoAnuncio = normalizarTipoAnuncio(anuncio.listing_type_id);
+            const thumbnailPrincipal = normalizarThumbnailML(anuncio.thumbnail);
 
             const existentes = (await db.query(
                 `select id_anuncio from anuncio where codigo_anuncio = ?`,
@@ -100,7 +134,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                 inseridos++;
             }
 
-            // Sincroniza os itens (variações ou item único)
+            // Sincroniza os itens (variações ou item único) e suas imagens
             if (anuncio.variations && anuncio.variations.length > 0) {
                 for (const variacao of anuncio.variations) {
                     const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
@@ -108,7 +142,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                         .map((a) => `${a.name}: ${a.value_name}`)
                         .join(" / ");
 
-                    await db.query(
+                    const resultadoItem = (await db.query(
                         `insert into anuncio_item (
                             id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
                             valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item
@@ -119,11 +153,21 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                             quantidade_anuncio_item = values(quantidade_anuncio_item),
                             status_anuncio_item = values(status_anuncio_item)`,
                         [idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, statusAnuncio],
-                    );
+                    )) as { insertId: number; affectedRows: number };
+
+                    const idAnuncioItem = resultadoItem.insertId || (await db.query(
+                        `select id_anuncio_item from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`,
+                        [idAnuncio, codigoItem],
+                    ) as { id_anuncio_item: number }[])[0]?.id_anuncio_item;
+
+                    if (idAnuncioItem) {
+                        await sincronizarImagensItem(idAnuncioItem, thumbnailPrincipal);
+                    }
                 }
             } else {
                 const codigoItem = `${anuncio.id}-UNICO`;
-                await db.query(
+
+                const resultadoItem = (await db.query(
                     `insert into anuncio_item (
                         id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
                         valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item
@@ -133,7 +177,16 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                         quantidade_anuncio_item = values(quantidade_anuncio_item),
                         status_anuncio_item = values(status_anuncio_item)`,
                     [idAnuncio, codigoItem, anuncio.price, anuncio.available_quantity, statusAnuncio],
-                );
+                )) as { insertId: number };
+
+                const idAnuncioItem = resultadoItem.insertId || (await db.query(
+                    `select id_anuncio_item from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`,
+                    [idAnuncio, codigoItem],
+                ) as { id_anuncio_item: number }[])[0]?.id_anuncio_item;
+
+                if (idAnuncioItem) {
+                    await sincronizarImagensItem(idAnuncioItem, thumbnailPrincipal);
+                }
             }
         }
     }

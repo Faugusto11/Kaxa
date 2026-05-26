@@ -16,6 +16,7 @@ type AnuncioListagem = {
   tipo_origem_anuncio: TipoOrigem;
   preco_minimo: number | null;
   quantidade_total: number;
+  thumbnail: string | null;
 };
 
 const STATUS_LABEL: Record<StatusAnuncio, string> = {
@@ -290,20 +291,41 @@ const Ads = () => {
                     }`}
                   >
                     {/* Anúncio */}
-                    <td className="px-5 py-4 max-w-[280px]">
-                      <p
-                        className="text-sm font-semibold text-slate-900 truncate leading-snug"
-                        title={anuncio.titulo_anuncio}
-                      >
-                        {anuncio.titulo_anuncio}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                        <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${TIPO_ANUNCIO_CLASS[anuncio.tipo_anuncio]}`}>
-                          {anuncio.tipo_anuncio === "premium" ? "★ Premium" : "Clássico"}
-                        </span>
-                        <span className={`inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded ${ORIGEM_CLASS[anuncio.tipo_origem_anuncio]}`}>
-                          {ORIGEM_LABEL[anuncio.tipo_origem_anuncio]}
-                        </span>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-11 w-11 rounded-lg bg-slate-100 border border-slate-100 flex-shrink-0 overflow-hidden">
+                          {anuncio.thumbnail ? (
+                            <img
+                              src={anuncio.thumbnail}
+                              alt={anuncio.titulo_anuncio}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <div className="h-full w-full flex items-center justify-center">
+                              <Megaphone className="h-4 w-4 text-slate-300" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p
+                            className="text-sm font-semibold text-slate-900 truncate max-w-[220px] leading-snug"
+                            title={anuncio.titulo_anuncio}
+                          >
+                            {anuncio.titulo_anuncio}
+                          </p>
+                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                            <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${TIPO_ANUNCIO_CLASS[anuncio.tipo_anuncio]}`}>
+                              {anuncio.tipo_anuncio === "premium" ? "★ Premium" : "Clássico"}
+                            </span>
+                            <span className={`inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded ${ORIGEM_CLASS[anuncio.tipo_origem_anuncio]}`}>
+                              {ORIGEM_LABEL[anuncio.tipo_origem_anuncio]}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </td>
 
