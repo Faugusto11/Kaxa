@@ -189,14 +189,19 @@ const Ads = () => {
       const res = await fetch("/api/familias/", { credentials: "include" });
       if (!res.ok) return;
       const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Erro ao carregar famílias.");
+        return;
+      }
       setFamilias(
-        (data.familias ?? []).map((f: { id_familia: number; nome_familia: string }) => ({
+        (data.families ?? []).map((f: { id_familia: number; nome_familia: string }) => ({
           id_familia: f.id_familia,
           nome_familia: f.nome_familia,
         })),
       );
-    } catch {
-      // silently fail — family linking just won't show options
+    } catch (err) {
+      toast.error("Erro ao carregar famílias para vinculação.");
+      console.error(err);
     }
   }
 
