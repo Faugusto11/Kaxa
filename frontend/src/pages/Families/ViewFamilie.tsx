@@ -1,6 +1,13 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Search, Plus, PencilIcon, TrashIcon, ArrowLeft, Image as ImageIcon, Package } from "lucide-react";
+import {
+  Search,
+  Plus,
+  PencilIcon,
+  TrashIcon,
+  ArrowLeft,
+  Package,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,243 +17,322 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { ProductModel } from "@/model/productModel";
 import { useProductContext } from "@/Context/ProductContext";
-import type { FamilieModel } from "@/model/familiaModel";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
+import toast from "react-hot-toast";
 
-const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
+type FamiliaDetalhe = {
+  id_familia: number;
+  nome_familia: string;
+};
 
 const ViewFamilie = () => {
   const navigate = useNavigate();
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
 
-  const { allProducts } = useProductContext()
+  const { allProducts } = useProductContext();
+  const { deletarFamilia } = useFamiliesContext();
 
-  const { allFamilies } = useFamiliesContext()
+  const [familia, setFamilia] = useState<FamiliaDetalhe | null>(null);
+  const [produtos, setProdutos] = useState<ProductModel[]>([]);
+  const [produtosFiltrados, setProdutosFiltrados] = useState<ProductModel[]>([]);
+  const [carregando, setCarregando] = useState(true);
 
-  const [familia, setFamilia] = useState<FamilieModel>();
+  // Modal — excluir família
+  const [deleteFamiliaOpen, setDeleteFamiliaOpen] = useState(false);
+  const [deletandoFamilia, setDeletandoFamilia] = useState(false);
 
-  const [products, setProducts] = useState<ProductModel[]>([]);
+  // Modal — desvincular produto
+  const [desvincularOpen, setDesvincularOpen] = useState(false);
+  const [produtoParaDesvincular, setProdutoParaDesvincular] = useState<number | null>(null);
+  const [desvinculando, setDesvinculando] = useState(false);
 
-  const [produtosPesquisados, setProdutoPesquisados] = useState<ProductModel[]>(products);
+  // Modal — editar nome da família
+  const [editarNomeOpen, setEditarNomeOpen] = useState(false);
+  const [novoNome, setNovoNome] = useState("");
+  const [salvandoNome, setSalvandoNome] = useState(false);
 
-  const [deleteFamilyModalOpen, setDeleteFamilyModalOpen] = useState(false);
-
-  const [deleteProductModalOpen, setDeleteProductModalOpen] = useState(false);
-  const [productToDelete, setProductToDelete] = useState<number | null>(null);
-
-  const [editProductModalOpen, setEditProductModalOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<any>(null);
+  // Modal — adicionar produto
+  const [adicionarOpen, setAdicionarOpen] = useState(false);
+  const [produtoParaAdicionar, setProdutoParaAdicionar] = useState("");
+  const [adicionando, setAdicionando] = useState(false);
 
   useEffect(() => {
-    const familia = allFamilies.find((f) => f.id_familia === Number(id))
-    setFamilia(familia)
-
-    const produtosDaFamilia = allProducts.filter((p) => p.id_familia === Number(id) && p)
-    setProducts(produtosDaFamilia)
-  }, [])
+    carregarFamilia();
+  }, [id]);
 
   useEffect(() => {
-    getAllProductsFamilie();
-  }, [products]);
+    setProdutosFiltrados(produtos);
+  }, [produtos]);
 
-  function getAllProductsFamilie() {
-    setProdutoPesquisados(products);
+  async function carregarFamilia() {
+    try {
+      setCarregando(true);
+      const res = await fetch(`/api/familias/${id}`, { credentials: "include" });
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error || "Família não encontrada.");
+        navigate("/familias");
+        return;
+      }
+
+      setFamilia(data.familia);
+      setProdutos(data.produtos ?? []);
+      setNovoNome(data.familia.nome_familia);
+    } catch {
+      toast.error("Erro ao carregar família.");
+      navigate("/familias");
+    } finally {
+      setCarregando(false);
+    }
   }
 
-  const confirmDeleteFamily = () => {
-    setDeleteFamilyModalOpen(false);
-    navigate("/familias");
-  };
-
-  const confirmDeleteProduct = () => {
-    if (productToDelete !== null) {
-      allProducts.forEach(p => {
-        productToDelete === p.id_produto && (p.id_familia = null)
-      });
-      setProducts(products.filter((p) => p.id_produto !== productToDelete));
-    }
-    setDeleteProductModalOpen(false);
-    setProductToDelete(null);
-  };
-
-  const handleEditClick = (product: any) => {
-    setEditingProduct({ ...product });
-    setEditProductModalOpen(true);
-  };
-
-  const handleSaveProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingProduct) {
-      setProducts(
-        products.map((p) => (p.id_produto === editingProduct.id ? editingProduct : p))
-      );
-    }
-    setEditProductModalOpen(false);
-  };
-
-  function handleSearchProduct(value: string) {
-    const novasFamilias = products.filter((p) =>
-      p.nome_produto.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
+  function filtrarProdutos(valor: string) {
+    const lower = valor.toLowerCase();
+    setProdutosFiltrados(
+      produtos.filter((p) => p.nome_produto.toLowerCase().includes(lower)),
     );
-    setProdutoPesquisados(novasFamilias);
+  }
+
+  async function confirmarExcluirFamilia() {
+    setDeletandoFamilia(true);
+    try {
+      await deletarFamilia(Number(id));
+      toast.success("Família excluída com sucesso.");
+      navigate("/familias");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir família.");
+    } finally {
+      setDeletandoFamilia(false);
+      setDeleteFamiliaOpen(false);
+    }
+  }
+
+  async function confirmarDesvincular() {
+    if (produtoParaDesvincular === null) return;
+    setDesvinculando(true);
+    try {
+      const res = await fetch(`/api/familias/produto/${produtoParaDesvincular}/desvincular`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setProdutos((prev) => prev.filter((p) => p.id_produto !== produtoParaDesvincular));
+      toast.success("Produto removido da família.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao desvincular produto.");
+    } finally {
+      setDesvinculando(false);
+      setDesvincularOpen(false);
+      setProdutoParaDesvincular(null);
+    }
+  }
+
+  async function salvarNome(e: React.FormEvent) {
+    e.preventDefault();
+    if (!novoNome.trim()) return;
+    setSalvandoNome(true);
+    try {
+      const res = await fetch(`/api/familias/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ nomeFamilia: novoNome }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setFamilia((prev) => prev ? { ...prev, nome_familia: novoNome } : prev);
+      toast.success("Nome atualizado.");
+      setEditarNomeOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao atualizar nome.");
+    } finally {
+      setSalvandoNome(false);
+    }
+  }
+
+  async function confirmarAdicionar() {
+    if (!produtoParaAdicionar) return;
+    setAdicionando(true);
+    try {
+      const res = await fetch(`/api/familias/${id}/vincular-produto`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ idProduto: Number(produtoParaAdicionar) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      toast.success("Produto adicionado à família.");
+      setAdicionarOpen(false);
+      setProdutoParaAdicionar("");
+      await carregarFamilia();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao adicionar produto.");
+    } finally {
+      setAdicionando(false);
+    }
+  }
+
+  // Produtos que ainda não pertencem a esta família
+  const produtosDisponiveis = allProducts.filter(
+    (p) => !p.id_familia || p.id_familia === Number(id)
+      ? produtos.every((pf) => pf.id_produto !== p.id_produto)
+      : false,
+  );
+
+  if (carregando) {
+    return (
+      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+        <div className="flex items-center justify-center h-40 text-slate-400 text-sm">
+          Carregando família...
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <header className="mb-6 md:mb-8 flex items-center justify-between gap-4">
+      <header className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link to="/familias">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0">
               <ArrowLeft size={18} />
             </Button>
           </Link>
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
-              Família: {familia?.nome_familia}
+              {familia?.nome_familia}
             </h1>
-            <p className="text-sm md:text-base text-slate-500 mt-1">
-              Visualize os produtos vinculados a esta família.
+            <p className="text-sm text-slate-500 mt-1">
+              {produtos.length} produto{produtos.length !== 1 ? "s" : ""} vinculado{produtos.length !== 1 ? "s" : ""}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200">
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Button
+            variant="outline"
+            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+            onClick={() => setEditarNomeOpen(true)}
+          >
             <PencilIcon size={16} className="mr-2" />
-            Editar Família
+            Renomear
           </Button>
           <Button
             variant="outline"
             className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
-            onClick={() => setDeleteFamilyModalOpen(true)}
+            onClick={() => setDeleteFamiliaOpen(true)}
           >
             <TrashIcon size={16} className="mr-2" />
-            Excluir Família
+            Excluir família
           </Button>
         </div>
       </header>
 
+      {/* Barra de busca e adicionar */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">
           <div className="relative w-full lg:max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-slate-400" />
+              <Search className="h-4 w-4 text-slate-400" />
             </div>
             <input
-              onChange={(e) => handleSearchProduct(e.target.value)}
+              onChange={(e) => filtrarProdutos(e.target.value)}
               type="text"
               placeholder="Buscar produto nesta família..."
               className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
           </div>
-
-          <div className="flex w-full lg:w-auto gap-3 items-center">
-            <Button className="w-full lg:w-auto rounded-xl py-5">
-              <Plus size={18} className="mr-2" />
-              Adicionar Produto
-            </Button>
-          </div>
+          <Button
+            className="w-full lg:w-auto rounded-xl py-5"
+            onClick={() => setAdicionarOpen(true)}
+          >
+            <Plus size={18} className="mr-2" />
+            Adicionar Produto
+          </Button>
         </div>
       </div>
 
+      {/* Tabela de produtos */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-100 w-full overflow-hidden">
-        <div className="px-4 md:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/40">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Lista de produtos
-            </h2>
-          </div>
+        <div className="px-4 md:px-6 py-4 border-b border-slate-100 bg-slate-50/40">
+          <h2 className="text-sm font-bold text-slate-900">Produtos da família</h2>
         </div>
 
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
+          <table className="w-full text-left border-collapse min-w-[560px] md:min-w-0">
             <thead className="bg-slate-50/50 border-b border-slate-100">
               <tr>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider w-16">
-                  Imagem
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Produto
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">
-                  Quantidade
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">
-                  Valor
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">
-                  Ações
-                </th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Produto</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Quantidade</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Custo unit.</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {produtosPesquisados.map((product) => (
-                <tr
-                  key={product.id_produto}
-                  className="hover:bg-slate-50/50 transition-colors"
-                >
+              {produtosFiltrados.map((product) => (
+                <tr key={product.id_produto} className="hover:bg-slate-50/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
-                    {/* <div className="h-10 w-10 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-                      {produc ? (
-                        <img src={product.imagem} alt={product.nome} className="h-full w-full object-cover" />
-                      ) : (
-                        <ImageIcon size={20} className="text-slate-400" />
-                      )}
-                    </div> */}
-                  </td>
-                  <td className="px-4 md:px-6 py-4">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        {product.nome_produto}
-                      </h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        SKU: {product.sku_produto}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-100 flex items-center justify-center flex-shrink-0">
+                        <Package size={16} className="text-slate-400" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-slate-900 truncate">{product.nome_produto}</h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">SKU: {product.sku_produto}</p>
+                      </div>
                     </div>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-center">
-                    <span className="text-[12px] font-medium text-emerald-600 bg-emerald-50 px-2 flex w-max mx-auto py-0.5 rounded-full">
+                    <span className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${
+                      product.quantidade_produto === 0
+                        ? "bg-red-50 text-red-600"
+                        : "bg-emerald-50 text-emerald-700"
+                    }`}>
                       {product.quantidade_produto}
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <span className="text-sm font-bold text-slate-900">
-                      {product.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                      {Number(product.custo_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </td>
-                  <td className="px-4 md:px-6 py-3 text-right">
-                    <div className="flex flex-col items-end gap-1.5">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 justify-start"
-                        onClick={() => handleEditClick(product)}
-                      >
-                        <PencilIcon size={14} className="mr-1.5" />
-                        <span className="text-[11px] font-medium">Editar</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50 justify-start"
-                        onClick={() => {
-                          setProductToDelete(product.id_produto);
-                          setDeleteProductModalOpen(true);
-                        }}
-                      >
-                        <TrashIcon size={14} className="mr-1.5" />
-                        <span className="text-[11px] font-medium">Excluir</span>
-                      </Button>
-                    </div>
+                  <td className="px-4 md:px-6 py-4 text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2 text-red-500 hover:text-red-700 hover:bg-red-50"
+                      onClick={() => {
+                        setProdutoParaDesvincular(product.id_produto);
+                        setDesvincularOpen(true);
+                      }}
+                    >
+                      <TrashIcon size={14} className="mr-1.5" />
+                      <span className="text-[11px] font-medium">Remover</span>
+                    </Button>
                   </td>
                 </tr>
               ))}
-              {products.length === 0 && (
+              {produtosFiltrados.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    Nenhum produto cadastrado nesta família.
+                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-slate-400">
+                    {produtos.length === 0
+                      ? "Nenhum produto vinculado a esta família."
+                      : "Nenhum produto corresponde à busca."}
                   </td>
                 </tr>
               )}
@@ -255,175 +341,123 @@ const ViewFamilie = () => {
         </div>
       </div>
 
-      {/* Modal - Delete Family */}
-      <Dialog open={deleteFamilyModalOpen} onOpenChange={setDeleteFamilyModalOpen}>
+      {/* Modal — excluir família */}
+      <Dialog open={deleteFamiliaOpen} onOpenChange={setDeleteFamiliaOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-slate-900">
-              Confirmar exclusão da Família
-            </DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-slate-900">Excluir família</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <p className="text-slate-600">
-              Tem certeza que deseja excluir esta família? Esta ação removerá a associação com todos os produtos.
+              Tem certeza que deseja excluir <strong>{familia?.nome_familia}</strong>? Os produtos vinculados não serão excluídos, apenas desvinculados.
             </p>
           </div>
           <DialogFooter className="flex gap-2 justify-end">
-            <Button
-              variant="outline"
-              onClick={() => setDeleteFamilyModalOpen(false)}
-            >
-              Cancelar
-            </Button>
+            <Button variant="outline" onClick={() => setDeleteFamiliaOpen(false)}>Cancelar</Button>
             <Button
               variant="destructive"
-              onClick={confirmDeleteFamily}
+              disabled={deletandoFamilia}
+              onClick={confirmarExcluirFamilia}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              Excluir
+              {deletandoFamilia ? "Excluindo..." : "Excluir"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal - Delete Product */}
-      <Dialog open={deleteProductModalOpen} onOpenChange={setDeleteProductModalOpen}>
+      {/* Modal — desvincular produto */}
+      <Dialog open={desvincularOpen} onOpenChange={setDesvincularOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-slate-900">
-              Remover Produto da Família
-            </DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-slate-900">Remover produto</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <p className="text-slate-600">
-              Deseja remover este produto da família atual? O produto não será excluído do sistema.
+              Deseja remover este produto da família? O produto não será excluído do sistema.
             </p>
           </div>
           <DialogFooter className="flex gap-2 justify-end">
-            <Button
-              variant="outline"
-              onClick={() => setDeleteProductModalOpen(false)}
-            >
-              Cancelar
-            </Button>
+            <Button variant="outline" onClick={() => setDesvincularOpen(false)}>Cancelar</Button>
             <Button
               variant="destructive"
-              onClick={confirmDeleteProduct}
+              disabled={desvinculando}
+              onClick={confirmarDesvincular}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
-              Remover
+              {desvinculando ? "Removendo..." : "Remover"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal - Edit Product */}
-      <Dialog open={editProductModalOpen} onOpenChange={setEditProductModalOpen}>
-        <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
-          <DialogHeader className="px-6 pt-6 pb-4 border-b border-[#E5E7EB]">
-            <div className="flex items-center gap-2.5">
-              <div className="rounded-lg bg-primary/10 p-1.5">
-                <Package className="size-4 text-primary" />
-              </div>
-              <DialogTitle className="text-base font-semibold text-[#101828]">
-                Detalhes do Produto
-              </DialogTitle>
-            </div>
+      {/* Modal — renomear família */}
+      <Dialog open={editarNomeOpen} onOpenChange={setEditarNomeOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold text-slate-900">Renomear família</DialogTitle>
           </DialogHeader>
-
-          {editingProduct && (
-            <div className="px-6 py-5 space-y-4">
-              <div className="flex items-start gap-4 mb-2">
-                <div className="h-16 w-16 rounded-md overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0">
-                  {editingProduct.imagem ? (
-                    <img src={editingProduct.imagem} alt={editingProduct.nome} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex items-center justify-center h-full w-full text-slate-400">
-                      <ImageIcon size={24} />
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
-                    Nome do Produto <span className="text-red-400">*</span>
-                  </Label>
-                  <input
-                    className={inputBase}
-                    value={editingProduct.nome}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, nome: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
-                    SKU <span className="text-red-400">*</span>
-                  </Label>
-                  <input
-                    className={inputBase}
-                    value={editingProduct.sku}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
-                    NCM
-                  </Label>
-                  <input
-                    className={`${inputBase} font-mono`}
-                    value={editingProduct.ncm}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, ncm: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
-                    Quantidade <span className="text-red-400">*</span>
-                  </Label>
-                  <input
-                    className={`${inputBase} text-right`}
-                    type="number"
-                    value={editingProduct.quantidade}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, quantidade: e.target.valueAsNumber })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
-                    Custo Unitário <span className="text-red-400">*</span>
-                  </Label>
-                  <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#6A7282]">
-                      R$
-                    </span>
-                    <input
-                      className={`${inputBase} pl-8 text-right`}
-                      type="number"
-                      step={0.1}
-                      value={editingProduct.valor}
-                      onChange={(e) => setEditingProduct({ ...editingProduct, valor: e.target.valueAsNumber })}
-                    />
-                  </div>
-                </div>
-              </div>
+          <form onSubmit={salvarNome}>
+            <div className="py-4">
+              <Label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                Novo nome
+              </Label>
+              <input
+                className="mt-1.5 w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+                value={novoNome}
+                onChange={(e) => setNovoNome(e.target.value)}
+                required
+              />
             </div>
-          )}
+            <DialogFooter className="flex gap-2 justify-end">
+              <Button type="button" variant="outline" onClick={() => setEditarNomeOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={salvandoNome} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                {salvandoNome ? "Salvando..." : "Salvar"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-          <DialogFooter className="px-6 py-4 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-end gap-2">
+      {/* Modal — adicionar produto */}
+      <Dialog open={adicionarOpen} onOpenChange={setAdicionarOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold text-slate-900">Adicionar produto</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <Label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+              Selecionar produto
+            </Label>
+            <div className="mt-1.5">
+              <Select value={produtoParaAdicionar} onValueChange={setProdutoParaAdicionar}>
+                <SelectTrigger className="w-full bg-white">
+                  <SelectValue placeholder="Escolha um produto..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {produtosDisponiveis.length === 0 ? (
+                      <SelectItem value="__none" disabled>Nenhum produto disponível</SelectItem>
+                    ) : (
+                      produtosDisponiveis.map((p) => (
+                        <SelectItem key={p.id_produto} value={String(p.id_produto)}>
+                          {p.nome_produto}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setAdicionarOpen(false)}>Cancelar</Button>
             <Button
-              variant="ghost"
-              onClick={() => setEditProductModalOpen(false)}
-              className="text-[#6A7282] hover:text-[#101828] hover:bg-[#F3F4F6]"
+              disabled={!produtoParaAdicionar || adicionando}
+              onClick={confirmarAdicionar}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleSaveProduct}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
-            >
-              Salvar Alterações
+              {adicionando ? "Adicionando..." : "Adicionar"}
             </Button>
           </DialogFooter>
         </DialogContent>

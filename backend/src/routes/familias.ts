@@ -1,20 +1,23 @@
 import { Router } from "express";
-import { deletarFamilia, editarFamilia, cadastrarFamilia, buscaTodasFamilias } from "../controllers/familias.js";
+import {
+  buscaTodasFamilias,
+  buscarFamilia,
+  cadastrarFamilia,
+  deletarFamilia,
+  desvincularProduto,
+  editarFamilia,
+  vincularProduto,
+} from "../controllers/familias.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();
 
 route.get("/", exigirAutenticacao, buscaTodasFamilias);
-
-route.get("/:id", (req, res) => {
-  const { id } = req.params;
-  res.json({ id, message: "Dados da família" });
-});
-
+route.get("/:id", exigirAutenticacao, buscarFamilia);
 route.post("/cadastrar", exigirAutenticacao, cadastrarFamilia);
-
 route.put("/:id", exigirAutenticacao, editarFamilia);
-
+route.post("/:id/vincular-produto", exigirAutenticacao, vincularProduto);
+route.delete("/produto/:idProduto/desvincular", exigirAutenticacao, desvincularProduto);
 route.delete("/:id", exigirAutenticacao, deletarFamilia);
 
 export default route;

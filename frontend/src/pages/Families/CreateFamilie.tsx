@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, ArrowLeft, Info, TrashIcon } from "lucide-react";
+import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,19 +15,35 @@ import {
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useProductContext } from "@/Context/ProductContext";
 
-const DUMMY_PRODUCTS = [
-  { id: 1, name: "Camiseta Básica Branca" },
-  { id: 2, name: "Calça Jeans Masculina" },
-  { id: 3, name: "Tênis Esportivo" },
-  { id: 4, name: "Jaqueta de Couro" },
-];
-
 const CreateFamilie = () => {
-  const { allProducts } = useProductContext()
-  const { adicionarFamilia, nomeFamilia, setNomeFamilia } = useFamiliesContext();
-  
-  // seta os produtos da familia que está sendo criada
+  const navigate = useNavigate();
+  const { allProducts } = useProductContext();
+  const { adicionarFamilia } = useFamiliesContext();
+
+  const [nomeFamilia, setNomeFamilia] = useState("");
+  const [salvando, setSalvando] = useState(false);
   const [produtos, setProdutos] = useState([{ id: Date.now(), produtoId: "" }]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nomeFamilia.trim()) {
+      toast.error("Informe o nome da família.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      const idsProdutos = produtos
+        .map((p) => Number(p.produtoId))
+        .filter((id) => !isNaN(id) && id > 0);
+      await adicionarFamilia(nomeFamilia.trim(), idsProdutos);
+      toast.success("Família cadastrada com sucesso!");
+      navigate("/familias");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao cadastrar família.");
+    } finally {
+      setSalvando(false);
+    }
+  };
 
   const addProductRow = () => {
     setProdutos([...produtos, { id: Date.now(), produtoId: "" }]);
@@ -68,7 +85,7 @@ const CreateFamilie = () => {
           </div>
         </header>
 
-        <form onSubmit={adicionarFamilia} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6">
           <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden">
             <div className="px-6 py-4 flex flex-col gap-2 border-b border-border">
               <div className="text-base font-bold text-[#101828]">
@@ -172,9 +189,10 @@ const CreateFamilie = () => {
             <div className="px-6 py-4 border-t border-border bg-[#F9FAFB] flex justify-end">
               <Button
                 type="submit"
-                className="bg-primary text-primary-foreground hover:bg-primary/90 px-8"
+                disabled={salvando}
+                className="bg-primary text-primary-foreground hover:bg-primary/90 px-8 disabled:opacity-60"
               >
-                Cadastrar Família
+                {salvando ? "Cadastrando..." : "Cadastrar Família"}
               </Button>
             </div>
           </div>

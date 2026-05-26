@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 
 type FamiliesProviderProps = {
   children: ReactNode;
@@ -25,59 +25,50 @@ export const useFamiliesContext = () => {
 };
 
 export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
-  const navigate = useNavigate();
-
   const [allFamilies, setAllFamilies] = useState<FamilieModel[]>([]);
 
-  const [nomeFamilia, setNomeFamilia] = useState("");
+  async function buscaTodasFamilias() {
+    try {
+      const res = await fetch("/api/familias/", { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) {
+        setAllFamilies(data.families ?? []);
+      }
+    } catch {
+      toast.error("Erro ao carregar famílias.");
+    }
+  }
 
-  function adicionarFamilia(e: React.FormEvent<Element>) {
-    e.preventDefault();
-
-    const requestOptions = {
+  async function adicionarFamilia(nomeFamilia: string, idsProdutos: number[]) {
+    const res = await fetch("/api/familias/cadastrar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nomeFamilia: nomeFamilia,
-      }),
-    };
-
-    fetch("/api/familias/cadastrar", requestOptions).then(async (res) => {
-      const data = await res.json();
-
-      if (res.status !== 201) {
-        console.log(data);
-        return;
-      }
-      console.log(data);
-
-      await buscaTodasFamilias();
-
-      navigate("/familias");
+      credentials: "include",
+      body: JSON.stringify({ nomeFamilia, idsProdutos }),
     });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Erro ao cadastrar família.");
+    }
+
+    await buscaTodasFamilias();
   }
 
-  function deletarFamilia(id: number) {
-    const requestOptions = {
+  async function deletarFamilia(id: number) {
+    const res = await fetch(`/api/familias/${id}`, {
       method: "DELETE",
-    };
-
-    fetch(`/api/familias/${id}`, requestOptions).then(async (res) => {
-      const data = await res.json();
-
-      if (res.status !== 200) {
-        console.log(data);
-        return;
-      }
-      console.log(data);
-      await buscaTodasFamilias();
+      credentials: "include",
     });
-  }
 
-  async function buscaTodasFamilias() {
-    fetch("/api/familias/")
-      .then((res) => res.json())
-      .then((jsonBody) => setAllFamilies(jsonBody.families));
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Erro ao deletar família.");
+    }
+
+    await buscaTodasFamilias();
   }
 
   useEffect(() => {
@@ -88,8 +79,6 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     allFamilies,
     setAllFamilies,
     adicionarFamilia,
-    setNomeFamilia,
-    nomeFamilia,
     deletarFamilia,
   };
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, Eye, TrashIcon, Tag } from "lucide-react";
+import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,9 +30,14 @@ const Families = () => {
     setFamiliasPesquisadas(allFamilies);
   }
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (familyToDelete !== null) {
-      deletarFamilia(familyToDelete);
+      try {
+        await deletarFamilia(familyToDelete);
+        toast.success("Família excluída com sucesso.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erro ao excluir família.");
+      }
     }
     setDeleteModalOpen(false);
     setFamilyToDelete(null);
@@ -123,9 +129,14 @@ const Families = () => {
                     </div>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-center">
-                    <span className="text-[12px] font-medium text-slate-600 bg-slate-50 px-2 py-1 rounded">
-                      {/* {family.total_produtos} itens */}
-                    </span>
+                    <div className="flex flex-col items-center gap-0.5">
+                      <span className="text-[12px] font-semibold text-slate-700">
+                        {family.total_produtos} {family.total_produtos === 1 ? "produto" : "produtos"}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {Number(family.total_estoque)} em estoque
+                      </span>
+                    </div>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
