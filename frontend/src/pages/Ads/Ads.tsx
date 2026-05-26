@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, Plus, ExternalLink } from "lucide-react";
+import { RefreshCw, Plus, ExternalLink, Megaphone } from "lucide-react";
 import toast from "react-hot-toast";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
@@ -32,10 +32,21 @@ const STATUS_CLASS: Record<StatusAnuncio, string> = {
   encerrado: "bg-gray-100 text-gray-500",
 };
 
+const TIPO_ANUNCIO_CLASS: Record<"classico" | "premium", string> = {
+  classico: "bg-slate-100 text-slate-600",
+  premium: "bg-amber-50 text-amber-700 border border-amber-200",
+};
+
 const ORIGEM_LABEL: Record<TipoOrigem, string> = {
   produto: "Produto",
   familia: "Família",
-  importado: "ML",
+  importado: "Importado",
+};
+
+const ORIGEM_CLASS: Record<TipoOrigem, string> = {
+  produto: "bg-blue-50 text-blue-700",
+  familia: "bg-purple-50 text-purple-700",
+  importado: "bg-orange-50 text-orange-700",
 };
 
 const formatarPreco = (valor: number | null) => {
@@ -95,7 +106,7 @@ const Ads = () => {
       }
 
       toast.success(
-        `Sincronizado: ${data.inseridos} novos, ${data.atualizados} atualizados.`,
+        `Sincronizado: ${data.inseridos} novo${data.inseridos !== 1 ? "s" : ""}, ${data.atualizados} atualizado${data.atualizados !== 1 ? "s" : ""}.`,
         { id: toastId },
       );
       await carregarAnuncios();
@@ -131,54 +142,61 @@ const Ads = () => {
 
   const listaExibida = busca || filtroStatus ? filtrados : anuncios;
 
+  const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
+  const totalPausados = anuncios.filter((a) => a.status_anuncio === "pausado").length;
+  const totalEncerrados = anuncios.filter((a) => a.status_anuncio === "encerrado").length;
+
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">
-          Gestão de Anúncios
-        </h1>
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold text-slate-900">Anúncios</h1>
         <p className="text-slate-500 mt-1">
           Gerencie seus anúncios e acompanhe estoque e preços em tempo real.
         </p>
       </header>
 
+      {/* Stats */}
+      {!carregando && anuncios.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          {[
+            { label: "Total", valor: anuncios.length, cor: "text-slate-900", bg: "bg-slate-50 border-slate-100" },
+            { label: "Ativos", valor: totalAtivos, cor: "text-green-700", bg: "bg-green-50 border-green-100" },
+            { label: "Pausados", valor: totalPausados, cor: "text-yellow-700", bg: "bg-yellow-50 border-yellow-100" },
+            { label: "Encerrados", valor: totalEncerrados, cor: "text-gray-500", bg: "bg-gray-50 border-gray-100" },
+          ].map(({ label, valor, cor, bg }) => (
+            <div key={label} className={`rounded-xl border px-4 py-3 ${bg}`}>
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{label}</p>
+              <p className={`text-2xl font-bold mt-0.5 ${cor}`}>{valor}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Filtros e ações */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">
-        <div className="flex flex-col md:flex-row gap-4 justify-between items-center">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-4">
+        <div className="flex flex-col md:flex-row gap-3 justify-between items-center">
           <div className="relative w-full md:max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <svg
-                className="h-5 w-5 text-slate-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
+              <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </div>
             <input
               type="text"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por título ou ID (MLB...)"
-              className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400
+              placeholder="Buscar por título ou código MLB..."
+              className="block w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400
                          focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all"
             />
           </div>
 
-          <div className="flex w-full md:w-auto gap-3 items-center">
+          <div className="flex w-full md:w-auto gap-2.5 items-center">
             <div className="relative flex-1 md:flex-none">
               <select
                 value={filtroStatus}
-                onChange={(e) =>
-                  setFiltroStatus(e.target.value as StatusAnuncio | "")
-                }
-                className="appearance-none w-full md:w-44 pl-3 pr-10 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm
+                onChange={(e) => setFiltroStatus(e.target.value as StatusAnuncio | "")}
+                className="appearance-none w-full md:w-40 pl-3 pr-8 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm
                            focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green transition-all"
               >
                 <option value="">Todos os status</option>
@@ -187,19 +205,9 @@ const Ads = () => {
                 <option value="encerrado">Encerrados</option>
                 <option value="rascunho">Rascunhos</option>
               </select>
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <svg
-                  className="h-4 w-4 text-slate-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M19 9l-7 7-7-7"
-                  />
+              <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+                <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                 </svg>
               </div>
             </div>
@@ -208,21 +216,19 @@ const Ads = () => {
               onClick={sincronizarML}
               disabled={sincronizando}
               title="Sincronizar com Mercado Livre"
-              className="flex items-center justify-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-slate-50 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex items-center justify-center gap-2 bg-white border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-lg text-sm font-medium
+                         hover:bg-slate-50 hover:border-slate-300 transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <RefreshCw
-                className={`h-4 w-4 ${sincronizando ? "animate-spin" : ""}`}
-              />
+              <RefreshCw className={`h-4 w-4 flex-shrink-0 ${sincronizando ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Sincronizar ML</span>
             </button>
 
             <Link
               to="/anuncios/criar"
-              className="flex items-center justify-center gap-2 bg-modamym-green text-white px-4 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-green-700 transition-all shadow-sm active:scale-95"
+              className="flex items-center justify-center gap-2 bg-modamym-green text-white px-3.5 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-green-700 transition-all shadow-sm active:scale-95 whitespace-nowrap"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 flex-shrink-0" />
               <span className="hidden sm:inline">Cadastrar</span>
             </Link>
           </div>
@@ -231,127 +237,125 @@ const Ads = () => {
 
       {/* Tabela */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="overflow-x-auto custom-scrollbar">
+        <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-slate-50/50 border-b border-slate-100">
-              <tr>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Anúncio
-                </th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Código ML
-                </th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">
-                  Preço
-                </th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">
-                  Estoque
-                </th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">
-                  Status
-                </th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">
-                  Ações
-                </th>
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-100">
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Anúncio</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Código ML</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Preço</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">Qtd.</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">Status</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Link</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {carregando ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-6 py-12 text-center text-sm text-slate-400"
-                  >
-                    Carregando anúncios...
+                  <td colSpan={6} className="px-5 py-14 text-center">
+                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                      <RefreshCw className="h-6 w-6 animate-spin" />
+                      <span className="text-sm">Carregando anúncios...</span>
+                    </div>
                   </td>
                 </tr>
               ) : listaExibida.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-6 py-12 text-center text-sm text-slate-400"
-                  >
-                    {anuncios.length === 0
-                      ? 'Nenhum anúncio encontrado. Clique em "Sincronizar ML" para importar.'
-                      : "Nenhum anúncio corresponde aos filtros aplicados."}
+                  <td colSpan={6} className="px-5 py-14 text-center">
+                    <div className="flex flex-col items-center gap-3 text-slate-400">
+                      <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center">
+                        <Megaphone className="h-5 w-5 text-slate-400" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-slate-600">
+                          {anuncios.length === 0
+                            ? "Nenhum anúncio encontrado"
+                            : "Nenhum resultado para os filtros aplicados"}
+                        </p>
+                        {anuncios.length === 0 && (
+                          <p className="text-xs text-slate-400 mt-1">
+                            Clique em <span className="font-medium">"Sincronizar ML"</span> para importar seus anúncios do Mercado Livre.
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ) : (
                 listaExibida.map((anuncio) => (
                   <tr
                     key={anuncio.id_anuncio}
-                    className={`hover:bg-slate-50/50 transition-colors ${
-                      anuncio.status_anuncio === "encerrado" ? "opacity-60" : ""
+                    className={`group hover:bg-slate-50/60 transition-colors ${
+                      anuncio.status_anuncio === "encerrado" ? "opacity-55" : ""
                     }`}
                   >
-                    <td className="px-6 py-4">
-                      <div className="max-w-xs md:max-w-sm">
-                        <h3
-                          className="text-sm font-semibold text-slate-900 truncate"
-                          title={anuncio.titulo_anuncio}
-                        >
-                          {anuncio.titulo_anuncio}
-                        </h3>
-                        <span
-                          className={`inline-block text-[10px] font-medium px-1.5 py-0.5 rounded mt-1 ${
-                            anuncio.tipo_origem_anuncio === "importado"
-                              ? "bg-yellow-50 text-yellow-700"
-                              : "bg-blue-50 text-blue-700"
-                          }`}
-                        >
+                    {/* Anúncio */}
+                    <td className="px-5 py-4 max-w-[280px]">
+                      <p
+                        className="text-sm font-semibold text-slate-900 truncate leading-snug"
+                        title={anuncio.titulo_anuncio}
+                      >
+                        {anuncio.titulo_anuncio}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                        <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${TIPO_ANUNCIO_CLASS[anuncio.tipo_anuncio]}`}>
+                          {anuncio.tipo_anuncio === "premium" ? "★ Premium" : "Clássico"}
+                        </span>
+                        <span className={`inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded ${ORIGEM_CLASS[anuncio.tipo_origem_anuncio]}`}>
                           {ORIGEM_LABEL[anuncio.tipo_origem_anuncio]}
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="font-mono text-[12px] text-slate-500 bg-slate-50 px-2 py-1 rounded">
+
+                    {/* Código ML */}
+                    <td className="px-5 py-4">
+                      <span className="font-mono text-[11px] text-slate-500 bg-slate-50 border border-slate-100 px-2 py-1 rounded">
                         {anuncio.codigo_anuncio}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+
+                    {/* Preço */}
+                    <td className="px-5 py-4 text-right">
                       <span className="text-sm font-bold text-slate-900">
                         {formatarPreco(anuncio.preco_minimo)}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-center">
-                      <span
-                        className={`text-sm font-medium ${
-                          anuncio.quantidade_total === 0
-                            ? "text-red-500 font-bold"
-                            : "text-slate-600"
-                        }`}
-                      >
-                        {anuncio.quantidade_total} unid.
+
+                    {/* Quantidade */}
+                    <td className="px-5 py-4 text-center">
+                      <span className={`text-sm font-semibold ${anuncio.quantidade_total === 0 ? "text-red-500" : "text-slate-700"}`}>
+                        {anuncio.quantidade_total}
+                        <span className="text-xs font-normal text-slate-400 ml-0.5">un.</span>
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-center">
+
+                    {/* Status */}
+                    <td className="px-5 py-4 text-center">
                       <div className="flex flex-col items-center gap-1">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                            STATUS_CLASS[anuncio.status_anuncio]
-                          }`}
-                        >
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CLASS[anuncio.status_anuncio]}`}>
                           {STATUS_LABEL[anuncio.status_anuncio]}
                         </span>
-                        {anuncio.quantidade_total === 0 &&
-                          anuncio.status_anuncio === "pausado" && (
-                            <span className="text-[10px] text-red-600 font-medium">
-                              Sem estoque
-                            </span>
-                          )}
+                        {anuncio.quantidade_total === 0 && anuncio.status_anuncio === "pausado" && (
+                          <span className="text-[10px] text-red-500 font-medium">Sem estoque</span>
+                        )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      {anuncio.permalink_anuncio && (
+
+                    {/* Link ML */}
+                    <td className="px-5 py-4 text-right">
+                      {anuncio.permalink_anuncio ? (
                         <a
                           href={anuncio.permalink_anuncio}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-1.5 text-slate-400 hover:text-modamym-green hover:bg-green-50 rounded-lg transition-all inline-flex"
+                          className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-modamym-green transition-colors px-2 py-1 rounded hover:bg-green-50"
                           title="Ver no Mercado Livre"
                         >
-                          <ExternalLink className="h-5 w-5" />
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span className="hidden md:inline">Ver no ML</span>
                         </a>
+                      ) : (
+                        <span className="text-slate-200">—</span>
                       )}
                     </td>
                   </tr>
@@ -361,15 +365,26 @@ const Ads = () => {
           </table>
         </div>
 
-        <div className="px-6 py-4 bg-slate-50/50 border-t border-slate-100 flex justify-between items-center">
-          <span className="text-sm text-slate-500 font-medium">
-            Total:{" "}
-            <span className="text-slate-900 font-bold">
-              {listaExibida.length}
-            </span>{" "}
-            anúncio{listaExibida.length !== 1 ? "s" : ""}
-          </span>
-        </div>
+        {/* Footer */}
+        {!carregando && listaExibida.length > 0 && (
+          <div className="px-5 py-3.5 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+            <span className="text-xs text-slate-500">
+              Exibindo{" "}
+              <span className="font-semibold text-slate-700">{listaExibida.length}</span>{" "}
+              de{" "}
+              <span className="font-semibold text-slate-700">{anuncios.length}</span>{" "}
+              anúncio{anuncios.length !== 1 ? "s" : ""}
+            </span>
+            {(busca || filtroStatus) && (
+              <button
+                onClick={() => { setBusca(""); setFiltroStatus(""); }}
+                className="text-xs text-slate-500 hover:text-slate-800 underline underline-offset-2 transition-colors"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

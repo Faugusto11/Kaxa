@@ -82,6 +82,8 @@ html {
 }
 
 @theme inline {
+    --color-modamym-green: #00A63E;
+    --color-modamym-navy: #1e293b;
     --font-heading: var(--font-sans);
     --font-sans: 'Inter Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
