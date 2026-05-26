@@ -10,22 +10,14 @@ use kanzas_bd;
 
 -- Configuracao monoregistro do sistema local.
 -- Senha admin e codigo de recuperacao devem ser salvos como hash Argon2.
--- Senha do certificado A1 deve ser salva criptografada pela aplicacao,
--- usando chave externa ao banco, definida em APP_ENCRYPTION_KEY.
 -- Token Mercado Livre fica separado em token_mercado_livre por ter ciclo OAuth proprio.
 create table configuracao_sistema (
     id_configuracao_sistema tinyint primary key,
     admin_senha_configuracao_sistema varchar(255) not null,
     codigo_recuperacao_configuracao_sistema varchar(255) null,
-    cnpj_configuracao_sistema char(14) null,
-    caminho_certificado_configuracao_sistema varchar(500) null,
-    senha_certificado_configuracao_sistema text null,
 
     constraint chk_configuracao_sistema_id
-        check (id_configuracao_sistema = 1),
-
-    constraint chk_configuracao_cnpj
-        check (cnpj_configuracao_sistema is null or cnpj_configuracao_sistema regexp '^[0-9]{14}$')
+        check (id_configuracao_sistema = 1)
 );
 
 -- ==========================================

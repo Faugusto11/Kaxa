@@ -1,36 +1,10 @@
 import argon2 from "argon2";
 import { randomBytes } from "node:crypto";
-import { ConfiguracaoSistema, DadosConfiguracaoSistema, ConfiguracaoPublicaSistema, StatusMercadoLivre } from "../models/configuracao.js";
+import { ConfiguracaoSistema, ConfiguracaoPublicaSistema, StatusMercadoLivre } from "../models/configuracao.js";
 import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
-import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
 
 const idConfiguracaoSistema = 1;
-
-const normalizarTextoVazio = (valor?: string | null) => {
-    if (valor === undefined) {
-        return undefined;
-    }
-
-    const texto = valor?.trim();
-    return texto ? texto : null;
-};
-
-const normalizarCnpj = (cnpj?: string | null) => {
-    const texto = normalizarTextoVazio(cnpj);
-
-    if (texto === undefined || texto === null) {
-        return texto;
-    }
-
-    const cnpjLimpo = texto.replace(/\D/g, "");
-
-    if (cnpjLimpo.length !== 14) {
-        throw { status: 400, message: "CNPJ deve conter 14 digitos" };
-    }
-
-    return cnpjLimpo;
-};
 
 const gerarCodigoRecuperacao = () => {
     const partes = randomBytes(15).toString("hex").toUpperCase().match(/.{1,5}/g) || [];
@@ -42,10 +16,7 @@ const buscarConfiguracaoExistente = async () => {
         `select
             id_configuracao_sistema,
             admin_senha_configuracao_sistema,
-            codigo_recuperacao_configuracao_sistema,
-            cnpj_configuracao_sistema,
-            caminho_certificado_configuracao_sistema,
-            senha_certificado_configuracao_sistema
+            codigo_recuperacao_configuracao_sistema
         from configuracao_sistema
         where id_configuracao_sistema = ?`,
         [idConfiguracaoSistema],
@@ -121,17 +92,8 @@ const buscarStatusMercadoLivre = async (): Promise<StatusMercadoLivre> => {
 };
 
 export const obterConfiguracaoPublicaSistema = async (): Promise<ConfiguracaoPublicaSistema> => {
-    const [configuracao, statusML] = await Promise.all([
-        buscarConfiguracaoSistema(),
-        buscarStatusMercadoLivre(),
-    ]);
-
-    return {
-        cnpj: configuracao.cnpj_configuracao_sistema,
-        caminhoCertificado: configuracao.caminho_certificado_configuracao_sistema,
-        senhaCertificadoConfigurada: Boolean(configuracao.senha_certificado_configuracao_sistema),
-        mercadoLivre: statusML,
-    };
+    const statusML = await buscarStatusMercadoLivre();
+    return { mercadoLivre: statusML };
 };
 
 export const desconectarMercadoLivre = async () => {
@@ -145,33 +107,6 @@ export const desconectarMercadoLivre = async () => {
     );
 };
 
-export const atualizarConfiguracaoSistema = async (dados: DadosConfiguracaoSistema) => {
-    const configuracaoAtual = await buscarConfiguracaoSistema();
-    const cnpj = normalizarCnpj(dados.cnpj);
-    const caminhoCertificado = normalizarTextoVazio(dados.caminhoCertificado);
-    const senhaCertificado = normalizarTextoVazio(dados.senhaCertificado);
-    const senhaCertificadoCriptografada = senhaCertificado
-        ? criptografarTexto(senhaCertificado)
-        : configuracaoAtual.senha_certificado_configuracao_sistema;
-
-    await db.query(
-        `update configuracao_sistema set
-            cnpj_configuracao_sistema = ?,
-            caminho_certificado_configuracao_sistema = ?,
-            senha_certificado_configuracao_sistema = ?
-        where id_configuracao_sistema = ?`,
-        [
-            cnpj === undefined ? configuracaoAtual.cnpj_configuracao_sistema : cnpj,
-            caminhoCertificado === undefined
-                ? configuracaoAtual.caminho_certificado_configuracao_sistema
-                : caminhoCertificado,
-            senhaCertificadoCriptografada,
-            idConfiguracaoSistema,
-        ],
-    );
-
-    return obterConfiguracaoPublicaSistema();
-};
 
 export const alterarSenhaAdmin = async (novaSenha: string) => {
     let message = ""
@@ -238,13 +173,3 @@ export const recuperarSenhaAdmin = async (codigoRecuperacao: string, novaSenha: 
     };
 };
 
-export const obterSenhaCertificado = async () => {
-    const configuracao = await buscarConfiguracaoSistema();
-    const senhaCriptografada = configuracao.senha_certificado_configuracao_sistema;
-
-    if (!senhaCriptografada) {
-        return "";
-    }
-
-    return descriptografarTexto(senhaCriptografada);
-};
