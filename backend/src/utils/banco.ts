@@ -8,4 +8,5 @@ export const db = createPool({
   database: process.env.DB_NAME,
   connectionLimit: 5,
   bigIntAsNumber: true,
+  insertIdAsNumber: true,
 });
