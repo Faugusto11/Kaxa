@@ -54,6 +54,8 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             a.status_anuncio,
             a.permalink_anuncio,
             a.tipo_origem_anuncio,
+            a.id_familia,
+            f.nome_familia,
             min(ai.valor_venda_anuncio_item) as preco_minimo,
             coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total,
             (
@@ -65,6 +67,7 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
                 limit 1
             ) as thumbnail
         from anuncio a
+        left join familia f on f.id_familia = a.id_familia
         left join anuncio_item ai on ai.id_anuncio = a.id_anuncio
         group by a.id_anuncio
         order by a.id_anuncio desc`,

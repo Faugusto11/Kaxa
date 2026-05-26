@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, Plus, ExternalLink, Megaphone } from "lucide-react";
+import { RefreshCw, Plus, ExternalLink, Megaphone, Link2, Unlink } from "lucide-react";
 import toast from "react-hot-toast";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
@@ -14,9 +14,16 @@ type AnuncioListagem = {
   status_anuncio: StatusAnuncio;
   permalink_anuncio: string | null;
   tipo_origem_anuncio: TipoOrigem;
+  id_familia: number | null;
+  nome_familia: string | null;
   preco_minimo: number | null;
   quantidade_total: number;
   thumbnail: string | null;
+};
+
+type FamiliaOpcao = {
+  id_familia: number;
+  nome_familia: string;
 };
 
 const STATUS_LABEL: Record<StatusAnuncio, string> = {
@@ -55,6 +62,88 @@ const formatarPreco = (valor: number | null) => {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 };
 
+type ModalVincularProps = {
+  anuncio: AnuncioListagem;
+  familias: FamiliaOpcao[];
+  onConfirm: (idFamilia: number | null) => Promise<void>;
+  onClose: () => void;
+};
+
+const ModalVincularFamilia = ({ anuncio, familias, onConfirm, onClose }: ModalVincularProps) => {
+  const [selecionada, setSelecionada] = useState<number | "">(anuncio.id_familia ?? "");
+  const [salvando, setSalvando] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  const handleConfirm = async () => {
+    setSalvando(true);
+    try {
+      await onConfirm(selecionada === "" ? null : selecionada);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <div
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
+    >
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+        <h2 className="text-lg font-bold text-slate-900 mb-1">Vincular à Família</h2>
+        <p className="text-sm text-slate-500 mb-4 truncate" title={anuncio.titulo_anuncio}>
+          {anuncio.titulo_anuncio}
+        </p>
+
+        <div className="mb-5">
+          <label className="block text-sm font-medium text-slate-700 mb-1.5">
+            Família
+          </label>
+          <select
+            value={selecionada}
+            onChange={(e) => setSelecionada(e.target.value === "" ? "" : Number(e.target.value))}
+            className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-slate-50
+                       focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green"
+          >
+            <option value="">— Sem vínculo —</option>
+            {familias.map((f) => (
+              <option key={f.id_familia} value={f.id_familia}>
+                {f.nome_familia}
+              </option>
+            ))}
+          </select>
+          {familias.length === 0 && (
+            <p className="text-xs text-slate-400 mt-1.5">
+              Nenhuma família cadastrada. Crie uma em{" "}
+              <Link to="/familias" className="underline text-modamym-green" onClick={onClose}>
+                Famílias
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+
+        <div className="flex gap-3 justify-end">
+          <button
+            onClick={onClose}
+            disabled={salvando}
+            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={handleConfirm}
+            disabled={salvando}
+            className="px-4 py-2 text-sm font-semibold text-white bg-modamym-green rounded-lg hover:bg-green-700 transition-colors disabled:opacity-60"
+          >
+            {salvando ? "Salvando..." : "Confirmar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const Ads = () => {
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
@@ -64,8 +153,12 @@ const Ads = () => {
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<StatusAnuncio | "">("");
 
+  const [modalAnuncio, setModalAnuncio] = useState<AnuncioListagem | null>(null);
+  const [familias, setFamilias] = useState<FamiliaOpcao[]>([]);
+
   useEffect(() => {
     carregarAnuncios();
+    carregarFamilias();
   }, []);
 
   useEffect(() => {
@@ -88,6 +181,22 @@ const Ads = () => {
       toast.error("Erro ao carregar anúncios.");
     } finally {
       setCarregando(false);
+    }
+  }
+
+  async function carregarFamilias() {
+    try {
+      const res = await fetch("/api/familias/", { credentials: "include" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setFamilias(
+        (data.familias ?? []).map((f: { id_familia: number; nome_familia: string }) => ({
+          id_familia: f.id_familia,
+          nome_familia: f.nome_familia,
+        })),
+      );
+    } catch {
+      // silently fail — family linking just won't show options
     }
   }
 
@@ -118,11 +227,37 @@ const Ads = () => {
     }
   }
 
-  function aplicarFiltros(
-    lista: AnuncioListagem[],
-    texto: string,
-    status: StatusAnuncio | "",
-  ) {
+  async function vincularFamilia(idAnuncio: number, idFamilia: number | null) {
+    const res = await fetch(`/api/anuncios/${idAnuncio}/vincular-familia`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idFamilia }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Erro ao vincular família.");
+    }
+
+    const acao = idFamilia ? "vinculado" : "desvinculado";
+    toast.success(`Anúncio ${acao} com sucesso.`);
+
+    setAnuncios((prev) =>
+      prev.map((a) =>
+        a.id_anuncio === idAnuncio
+          ? {
+              ...a,
+              id_familia: idFamilia,
+              nome_familia: familias.find((f) => f.id_familia === idFamilia)?.nome_familia ?? null,
+            }
+          : a,
+      ),
+    );
+    setModalAnuncio(null);
+  }
+
+  function aplicarFiltros(lista: AnuncioListagem[], texto: string, status: StatusAnuncio | "") {
     let resultado = lista;
 
     if (texto.trim()) {
@@ -243,6 +378,7 @@ const Ads = () => {
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
                 <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Anúncio</th>
+                <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Família</th>
                 <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Código ML</th>
                 <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Preço</th>
                 <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">Qtd.</th>
@@ -253,7 +389,7 @@ const Ads = () => {
             <tbody className="divide-y divide-slate-50">
               {carregando ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-14 text-center">
+                  <td colSpan={7} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-2 text-slate-400">
                       <RefreshCw className="h-6 w-6 animate-spin" />
                       <span className="text-sm">Carregando anúncios...</span>
@@ -262,7 +398,7 @@ const Ads = () => {
                 </tr>
               ) : listaExibida.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-14 text-center">
+                  <td colSpan={7} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-3 text-slate-400">
                       <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center">
                         <Megaphone className="h-5 w-5 text-slate-400" />
@@ -327,6 +463,39 @@ const Ads = () => {
                           </div>
                         </div>
                       </div>
+                    </td>
+
+                    {/* Família */}
+                    <td className="px-5 py-4">
+                      {anuncio.tipo_origem_anuncio === "importado" ? (
+                        <div className="flex items-center gap-1.5">
+                          {anuncio.nome_familia ? (
+                            <>
+                              <span className="text-xs text-purple-700 bg-purple-50 px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_familia}>
+                                {anuncio.nome_familia}
+                              </span>
+                              <button
+                                onClick={() => setModalAnuncio(anuncio)}
+                                title="Alterar família"
+                                className="p-1 rounded text-slate-400 hover:text-modamym-green hover:bg-green-50 transition-colors"
+                              >
+                                <Link2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => setModalAnuncio(anuncio)}
+                              className="flex items-center gap-1 text-xs text-slate-400 hover:text-modamym-green hover:bg-green-50 px-2 py-1 rounded transition-colors"
+                              title="Vincular à família"
+                            >
+                              <Unlink className="h-3 w-3" />
+                              <span>Vincular</span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-300">—</span>
+                      )}
                     </td>
 
                     {/* Código ML */}
@@ -408,6 +577,16 @@ const Ads = () => {
           </div>
         )}
       </div>
+
+      {/* Modal vincular família */}
+      {modalAnuncio && (
+        <ModalVincularFamilia
+          anuncio={modalAnuncio}
+          familias={familias}
+          onConfirm={(idFamilia) => vincularFamilia(modalAnuncio.id_anuncio, idFamilia)}
+          onClose={() => setModalAnuncio(null)}
+        />
+      )}
     </div>
   );
 };

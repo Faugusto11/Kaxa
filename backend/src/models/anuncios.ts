@@ -35,6 +35,8 @@ export type AnuncioListagem = {
     status_anuncio: "rascunho" | "ativo" | "pausado" | "encerrado";
     permalink_anuncio: string | null;
     tipo_origem_anuncio: "produto" | "familia" | "importado";
+    id_familia: number | null;
+    nome_familia: string | null;
     preco_minimo: number | null;
     quantidade_total: number;
     thumbnail: string | null;

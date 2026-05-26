@@ -8,6 +8,7 @@ import {
     listarAnunciosML,
     renovarAutenticacaoMercadoLivre,
     sincronizarML,
+    vincularFamilia,
 } from "../controllers/anuncios.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
@@ -25,6 +26,7 @@ route.get("/", exigirAutenticacao, listarAnuncios);
 // Integração ML
 route.get("/ml", exigirAutenticacao, listarAnunciosML);
 route.post("/sincronizar-ml", exigirAutenticacao, sincronizarML);
+route.patch("/:id/vincular-familia", exigirAutenticacao, vincularFamilia);
 route.get("/:id", exigirAutenticacao, buscarAnuncio);
 
 export default route;

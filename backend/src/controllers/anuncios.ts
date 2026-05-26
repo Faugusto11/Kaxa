@@ -136,6 +136,28 @@ export const sincronizarML = async (req: Request, res: Response) => {
     }
 };
 
+// Vincula ou desvincula um anúncio importado a uma família local.
+export const vincularFamilia = async (req: Request, res: Response) => {
+    try {
+        const id = req.params.id as string;
+        const idFamilia = req.body.idFamilia ?? null;
+
+        const resultado = (await db.query(
+            `update anuncio set id_familia = ? where id_anuncio = ?`,
+            [idFamilia, id],
+        )) as { affectedRows: number };
+
+        if (resultado.affectedRows === 0) {
+            return res.status(404).json({ error: "Anúncio não encontrado" });
+        }
+
+        const acao = idFamilia ? "vinculado" : "desvinculado";
+        return res.json({ message: `Anúncio ${acao} com sucesso` });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
 // Retorna detalhes de um anúncio específico buscando diretamente no ML.
 export const buscarAnuncio = async (req: Request, res: Response) => {
     try {
