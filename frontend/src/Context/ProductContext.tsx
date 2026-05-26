@@ -197,6 +197,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const res = await fetch("/api/produtos/nfe/upload-xml", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ xml: xmlString }),
       });
       const data = await res.json();
@@ -218,6 +219,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const res = await fetch("/api/produtos/nfe/cadastrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           chave_nfe: notaNFe.codigo_nfe,
           fornecedor: notaNFe.fornecedor,
@@ -261,32 +263,36 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   }
 
   // ── Cadastro manual ─────────────────────────────────────────────────────────
-  function confirmarCadastroManual() {
+  async function confirmarCadastroManual() {
     setCurrentStep(3);
-
-    const requestOptions = {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        origem_entrada_estoque: "MANUAL",
-        produtos: produtosEmCadastro,
-      }),
-    };
-
-    fetch("/api/produtos/cadastrar", requestOptions)
-      .then((res) => res.json())
-      .then((jsonBody) => console.log(jsonBody));
+    try {
+      const res = await fetch("/api/produtos/cadastrar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          origem_entrada_estoque: "MANUAL",
+          produtos: produtosEmCadastro,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar produtos.");
+      buscaTodosProdutos();
+      setCurrentStep(4);
+    } catch (err: any) {
+      alert(err?.message ?? "Erro ao cadastrar produtos.");
+    }
   }
 
   function buscaTodosProdutos() {
-    fetch("/api/produtos")
+    fetch("/api/produtos", { credentials: "include" })
       .then((res) => res.json())
       .then((jsonBody) => setAllProducts(jsonBody.produtos));
   }
 
-  // useEffect(() => {
-  //   buscaTodosProdutos();
-  // }, []);
+  useEffect(() => {
+    buscaTodosProdutos();
+  }, []);
 
   const value: ProductContextModel = {
     notaNFe,

@@ -114,9 +114,9 @@ export const editarFamilia = async (req: Request, res: Response) => {
     const resultado = (await db.query(
       `update familia set nome_familia = ? where id_familia = ?`,
       [nomeFamilia.trim(), id],
-    )) as { affectedRows: number };
+    )) as { affectedRows: number | bigint };
 
-    if (resultado.affectedRows === 0) {
+    if (Number(resultado.affectedRows) === 0) {
       return res.status(404).json({ error: "Família não encontrada" });
     }
 
@@ -138,9 +138,9 @@ export const vincularProduto = async (req: Request, res: Response) => {
     const resultado = (await db.query(
       `update produto set id_familia = ? where id_produto = ?`,
       [id, idProduto],
-    )) as { affectedRows: number };
+    )) as { affectedRows: number | bigint };
 
-    if (resultado.affectedRows === 0) {
+    if (Number(resultado.affectedRows) === 0) {
       return res.status(404).json({ error: "Produto não encontrado" });
     }
 
@@ -157,9 +157,9 @@ export const desvincularProduto = async (req: Request, res: Response) => {
     const resultado = (await db.query(
       `update produto set id_familia = null where id_produto = ?`,
       [idProduto],
-    )) as { affectedRows: number };
+    )) as { affectedRows: number | bigint };
 
-    if (resultado.affectedRows === 0) {
+    if (Number(resultado.affectedRows) === 0) {
       return res.status(404).json({ error: "Produto não encontrado" });
     }
 
@@ -176,9 +176,9 @@ export const deletarFamilia = async (req: Request, res: Response) => {
     const resultado = (await db.query(
       `delete from familia where id_familia = ?`,
       [id],
-    )) as { affectedRows: number };
+    )) as { affectedRows: number | bigint };
 
-    if (resultado.affectedRows === 0) {
+    if (Number(resultado.affectedRows) === 0) {
       return res.status(404).json({ error: "Família não encontrada" });
     }
 

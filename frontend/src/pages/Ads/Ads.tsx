@@ -78,6 +78,8 @@ const ModalVincularFamilia = ({ anuncio, familias, onConfirm, onClose }: ModalVi
     setSalvando(true);
     try {
       await onConfirm(selecionada === "" ? null : selecionada);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao vincular família.");
     } finally {
       setSalvando(false);
     }

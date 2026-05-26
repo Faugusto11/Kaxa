@@ -116,6 +116,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       headers: {
         "Content-Type": "application/json",
       },
+      credentials: "include",
       body: JSON.stringify({
         codigoRecuperacao,
         id

@@ -145,9 +145,9 @@ export const vincularFamilia = async (req: Request, res: Response) => {
         const resultado = (await db.query(
             `update anuncio set id_familia = ? where id_anuncio = ?`,
             [idFamilia, id],
-        )) as { affectedRows: number };
+        )) as { affectedRows: number | bigint };
 
-        if (resultado.affectedRows === 0) {
+        if (Number(resultado.affectedRows) === 0) {
             return res.status(404).json({ error: "Anúncio não encontrado" });
         }
 
