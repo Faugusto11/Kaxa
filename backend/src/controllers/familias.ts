@@ -94,6 +94,10 @@ export const cadastrarFamilia = async (req: Request, res: Response) => {
 
     return res.status(201).json({ message: "Família criada com sucesso", idFamilia });
   } catch (error) {
+    const err = error as { errno?: number };
+    if (err.errno === 1062) {
+      return res.status(409).json({ error: "Já existe uma família com esse nome." });
+    }
     return responderErro(res, error);
   }
 };
