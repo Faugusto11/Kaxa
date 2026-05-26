@@ -10,6 +10,7 @@ import {
 } from "../utils/mercadoLivre.js";
 import { listarAnunciosLocais, sincronizarAnunciosML } from "../services/anuncios.js";
 import { ErroController } from "../models/utils.js";
+import { db } from "../utils/banco.js";
 
 const responderErro = (res: Response, error: unknown) => {
     const erro = error as ErroController;
