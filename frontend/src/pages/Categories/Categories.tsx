@@ -3,39 +3,6 @@ import { ChevronDown, Plus, Search, SlidersHorizontal, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 
-// const categories = [
-//   {
-//     id: "MLB1430",
-//     name: "Vestidos",
-//     attributes: 18,
-//     status: "Ativa",
-//   },
-//   {
-//     id: "MLB5320",
-//     name: "Blusas",
-//     attributes: 14,
-//     status: "Ativa",
-//   },
-//   {
-//     id: "MLB1574",
-//     name: "Calcas",
-//     attributes: 21,
-//     status: "Ativa",
-//   },
-//   {
-//     id: "MLB108704",
-//     name: "Saias",
-//     attributes: 12,
-//     status: "Ativa",
-//   },
-//   {
-//     id: "MLB7652",
-//     name: "Casacos",
-//     attributes: 16,
-//     status: "Rascunho",
-//   },
-// ];
-
 const Categories = () => {
 
   const { allCategories } = useCategorieContext()

@@ -60,7 +60,7 @@ export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
     async function buscaTodasCategorias() {
         fetch("/api/categorias/")
             .then((res) => res.json())
-            .then((jsonBody) => console.log(jsonBody.categorias));
+            .then((jsonBody) => setAllCategories(jsonBody.categorias));
     }
 
     useEffect(() => {

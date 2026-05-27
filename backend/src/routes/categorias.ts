@@ -10,7 +10,7 @@ import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 const route = Router();
 
 route.get("/", exigirAutenticacao, buscaTodasCategorias);
-route.post("/cadastrar", exigirAutenticacao, cadastrarCategoria);
+route.post("/cadastrar", cadastrarCategoria);
 route.put("/editar/:id", exigirAutenticacao, editarCategoria);
 route.delete("/deletar/:id", exigirAutenticacao, deletarCategoria);
 
