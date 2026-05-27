@@ -36,7 +36,7 @@ export const garantirConfiguracaoSistema = async () => {
         };
     }
 
-    const senhaPadraoInicial = "admin";
+    const senhaPadraoInicial = "antidouglas";
     const senhaHash = await argon2.hash(senhaPadraoInicial);
     const codigoRecuperacaoInicial = gerarCodigoRecuperacao();
     const recoveryHash = await argon2.hash(codigoRecuperacaoInicial);
