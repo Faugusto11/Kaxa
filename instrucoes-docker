@@ -20,6 +20,12 @@ Rodar modo desenvolvimento:
 docker compose --profile dev up --build
 ```
 
+Rodar seed no banco de dados
+
+```powershell
+docker exec projeto-mm-backend npm run seed
+```
+
 Acessos padrao de `prod` e `dev`:
 
 - Frontend: http://127.0.0.1:5173
