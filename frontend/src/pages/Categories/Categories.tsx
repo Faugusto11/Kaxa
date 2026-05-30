@@ -2,10 +2,32 @@ import { ChevronDown, Plus, Search, SlidersHorizontal, Tag } from "lucide-react"
 
 import { Button } from "@/components/ui/button";
 import { useCategorieContext } from "@/Context/CategoriesContext";
+import { useEffect, useState } from "react";
 
 const Categories = () => {
 
   const { allCategories } = useCategorieContext()
+
+  const [categoriasPesquisadas, setCategoriasPesquisadas] = useState(allCategories);
+
+  useEffect(() => {
+      getAllCategories()
+    }, [allCategories])
+  
+    function getAllCategories() {
+      setCategoriasPesquisadas(allCategories);
+    }
+  
+    function handleSearchCategorie(value: string) {
+      const novosProdutos = allCategories.filter((c) =>
+        c.nome_categoria.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
+      );
+      setCategoriasPesquisadas(novosProdutos);
+  
+      if (value === "") {
+        getAllCategories();
+      }
+    }
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -33,6 +55,7 @@ const Categories = () => {
                 <Search className="h-5 w-5 text-slate-400" />
               </div>
               <input
+                onChange={(e) => handleSearchCategorie(e.target.value)}
                 id="category-search"
                 type="text"
                 placeholder="Buscar por nome ou ID..."
@@ -85,7 +108,7 @@ const Categories = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {allCategories.map((category, index) => (
+              {categoriasPesquisadas.map((category, index) => (
                 <tr
                   key={index}
                   className="hover:bg-slate-50/50 transition-colors"
