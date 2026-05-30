@@ -13,7 +13,7 @@ route.post("/nfe/upload-xml", uploadXmlNFe);
 // NF-e: salva a nota revisada no estoque
 route.post("/nfe/cadastrar", cadastrarPorNFe);
 
-route.post("/editar/:id", editarProduto);
-route.post("/deletar/:id", deletarProduto);
+route.put("/editar/:id", editarProduto);
+route.delete("/deletar/:id", deletarProduto);
 
 export default route;

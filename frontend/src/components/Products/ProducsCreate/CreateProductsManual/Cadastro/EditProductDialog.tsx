@@ -33,7 +33,7 @@ const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
 
 const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
-  const { produtoEmEdicao, setProdutoEmEdicao, setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
+  const { produtoEmEdicao, setProdutoEmEdicao, setProdutosEmCadastro } = useProductContext();
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
 
@@ -63,7 +63,8 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
       produtoEmEdicao?.nome_produto === "" ||
       produtoEmEdicao?.quantidade_produto === undefined ||
       produtoEmEdicao?.custo_produto === undefined ||
-      produtoEmEdicao?.sku_produto === ""
+      produtoEmEdicao?.sku_produto === "" ||
+      produtoEmEdicao?.id_categoria === 0
     ) {
       return;
     }

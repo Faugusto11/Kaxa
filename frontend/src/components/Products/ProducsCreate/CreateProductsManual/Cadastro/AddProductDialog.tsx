@@ -44,6 +44,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [GTIN, setGTIN] = useState<string>("");
   const [NCM, setNCM] = useState<string>("");
   const [CEST, setCEST] = useState<string>("");
+  const [categoria, setCategoria] = useState<string>("");
+  const [familia, setFamilia] = useState<string>("");
 
   function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
     e.preventDefault();
@@ -52,15 +54,16 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       nome === "" ||
       quantidade === undefined ||
       custoUnit === undefined ||
-      SKU === ""
+      SKU === "" ||
+      categoria === ""
     ) {
       return;
     }
 
     const product: ProductModel = {
       id_produto: 0,
-      id_familia: 0,
-      id_categoria: 0,
+      id_familia: Number(familia) || null,
+      id_categoria: Number(categoria),
       nome_produto: nome,
       quantidade_produto: quantidade,
       custo_produto: custoUnit,
@@ -68,6 +71,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       gtin_produto: GTIN,
       ncm_produto: NCM,
       cest_produto: CEST,
+
     };
     setProdutosEmCadastro((prev) => [...prev, product]);
 
@@ -78,6 +82,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     setCEST("");
     setQuantidade(undefined);
     setCustoUnit(undefined);
+    setCategoria("");
+    setFamilia("");
 
     onClose();
   }
@@ -238,7 +244,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   opcional
                 </Badge>
               </Label>
-              <Select>
+              <Select onValueChange={(value) => setFamilia(value)}>
                 <SelectTrigger
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
                 >
@@ -247,7 +253,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <SelectContent>
                   <SelectGroup>
                     {...allFamilies.map((f) => (
-                      <SelectItem key={f.id_familia} value={String(f.nome_familia)}>
+                      <SelectItem key={f.id_familia} value={String(f.id_familia)}>
                         {f.nome_familia}
                       </SelectItem>
                     ))}
@@ -261,7 +267,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 Categoria
                 <span className="text-red-400">*</span>
               </Label>
-              <Select>
+              <Select onValueChange={(value) => setCategoria(value)}>
                 <SelectTrigger
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
                 >
@@ -270,7 +276,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <SelectContent>
                   <SelectGroup>
                     {...allCategories.map((c) => (
-                      <SelectItem key={c.codigo_categoria_ml} value={String(c.nome_categoria)}>
+                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
                         {c.nome_categoria}
                       </SelectItem>
                     ))}

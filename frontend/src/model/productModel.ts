@@ -29,7 +29,6 @@ export interface ProductContextModel {
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   setActualProduct: React.Dispatch<React.SetStateAction<ProductModel | null>>,
   actualProduct: ProductModel | null,
-  seedProdutos: ProductModel[],
   setDialogOpen: React.Dispatch<React.SetStateAction<boolean>>,
   dialogOpen: boolean,
   setProdutosEmCadastro: React.Dispatch<React.SetStateAction<ProductModel[]>>,
@@ -39,7 +38,8 @@ export interface ProductContextModel {
   setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | undefined>>,
   produtoEmEdicao: ProductModel | undefined,
   confirmarCadastroManual: () => void
-  resetFluxoNFe: () => void
+  resetFluxoNFe: () => void,
+  deletarProduto: (id: number) => void
 }
 
 // export interface ProductModel {

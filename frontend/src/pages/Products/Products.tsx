@@ -34,20 +34,14 @@ import {
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { seedProdutos, useProductContext } from "../../Context/ProductContext";
+import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
 import { Plus, Search } from "lucide-react";
-
-const categorias = [
-  { id: 1, nome: "Vestido" },
-  { id: 2, nome: "Blusa" },
-
-  { id: 3, nome: "Calça" },
-  { id: 4, nome: "Saia" },
-];
+import { useCategorieContext } from "@/Context/CategoriesContext";
 
 const Products = () => {
-  const { allProducts, setActualProduct } = useProductContext();
+  const { allProducts, setActualProduct, deletarProduto } = useProductContext();
+  const { allCategories } = useCategorieContext();
 
   const [currentPage, setCurrentPage] = useState(0);
   const [produtosPorPagina, setProdutosPorPagina] = useState("5");
@@ -84,12 +78,8 @@ const Products = () => {
       return;
     }
 
-    const categoria = categorias.find(
-      (c) => c.nome.toLocaleLowerCase() === value.toLocaleLowerCase(),
-    );
-
     const novosProdutos = allProducts.filter(
-      (p) => p.id_categoria === categoria?.id,
+      (p) => p.id_categoria === parseInt(value),
     );
     setProdutosPesquisados(novosProdutos);
   }
@@ -115,7 +105,7 @@ const Products = () => {
           <p className="text-xs text-slate-500 font-medium">
             Produtos Sem Estoque
           </p>
-          <p className="text-xl md:text-2xl font-bold text-red-500 mt-2">{allProducts.map((p) => p.quantidade_produto === 0)}</p>
+          <p className="text-xl md:text-2xl font-bold text-red-500 mt-2">{allProducts.filter((p) => p.quantidade_produto === 0).length || 0}</p>
         </div>
       </div>
       <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">
@@ -141,15 +131,15 @@ const Products = () => {
               <SelectContent align="start">
                 <SelectGroup>
                   <SelectLabel>Categorias</SelectLabel>
-                  <SelectItem value="todos">Todos</SelectItem>
-                  <SelectItem value="vestido">Vestido</SelectItem>
-                  <SelectItem value="blusa">Blusa</SelectItem>
-                  <SelectItem value="calça">Calça</SelectItem>
-                  <SelectItem value="saia">Saia</SelectItem>
+                  {...allCategories.map((c) => (
+                    <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                      {c.nome_categoria}
+                    </SelectItem>
+                  ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <Link to={"/produtos/criar"}>
+            <Link to={"/produtos/criar/manual"}>
               <Button className="rounded-xl py-5">
                 <Plus size={18} />
                 Adicionar Produto
@@ -202,11 +192,11 @@ const Products = () => {
                     </span>
                   </td>
                   <td className="px-4 py-4 hidden lg:table-cell">
-                    {categorias.map(
+                    {allCategories.map(
                       (c) =>
-                        product.id_categoria === c.id && (
+                        product.id_categoria === c.id_categoria && (
                           <span className="text-[12px] text-slate-500">
-                            {c.nome}
+                            {c.nome_categoria}
                           </span>
                         ),
                     )}
@@ -237,7 +227,7 @@ const Products = () => {
                               Edit
                             </DropdownMenuItem>
                           </Link>
-                          <DropdownMenuItem variant="destructive">
+                          <DropdownMenuItem onClick={() => deletarProduto(product.id_produto)} variant="destructive">
                             <TrashIcon />
                             Delete
                           </DropdownMenuItem>
@@ -290,10 +280,9 @@ const Products = () => {
                 </PaginationItem>
                 <PaginationItem>
                   <PaginationNext
-                    className={`${
-                      limit >= (allProducts.length ?? 0) &&
+                    className={`${limit >= (allProducts.length ?? 0) &&
                       "hover:none cursor-not-allowed pointer-events-none border-none"
-                    } border border-ring cursor-pointer`}
+                      } border border-ring cursor-pointer`}
                     onClick={() => {
                       if (limit < (produtosPesquisados.length ?? 0)) {
                         setCurrentPage((prev) => prev + 1);

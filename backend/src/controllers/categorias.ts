@@ -7,7 +7,6 @@ export const buscaTodasCategorias = async (req: Request, res: Response) => {
   try {
     conn = await db.getConnection();
     const rows = await conn.query("SELECT * from categoria");
-    console.log(rows)
     res.status(200).json({ categorias: rows });
   } catch (error) {
     console.error(error);

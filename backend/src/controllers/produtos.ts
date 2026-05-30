@@ -2,198 +2,205 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
+import { serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
+import { StatusCode } from "../utils/http-helper.js";
 
 export const buscaTodosProdutos = async (req: Request, res: Response) => {
-    let conn;
-    try {
-        conn = await db.getConnection();
-        const rows = await conn.query("SELECT * from produto");
-        res.status(200).json({ produtos: rows })
-    } catch (error) {
-        console.error(error);
-    } finally {
-        conn?.release();
-    }
+  let conn;
+  try {
+    conn = await db.getConnection();
+    const rows = await conn.query("SELECT * from produto");
+    res.status(200).json({ produtos: rows });
+  } catch (error) {
+    console.error(error);
+  } finally {
+    conn?.release();
+  }
 };
 
 export const cadastrarProduto = async (req: Request, res: Response) => {
-    let conn;
-    try {
-        const body: { origem_entrada_estoque: string; produtos: ProductModel[] } = req.body;
-
-        if (!Array.isArray(body.produtos) || body.produtos.length === 0) {
-            return res.status(400).json({ error: "Informe ao menos um produto" });
-        }
-
-        conn = await db.getConnection();
-
-        const query = `INSERT INTO produto (
-            id_familia, id_categoria, nome_produto, quantidade_produto,
-            custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-
-        const produtosCriados = [];
-
-        for (const p of body.produtos) {
-            if (!p.id_categoria || !p.nome_produto || !p.sku_produto) {
-                return res.status(400).json({
-                    error: "Produto manual exige id_categoria, nome_produto e sku_produto",
-                });
-            }
-
-            const values = [
-                p.id_familia ?? null,
-                p.id_categoria,
-                p.nome_produto,
-                p.quantidade_produto ?? 0,
-                p.custo_produto ?? 0,
-                p.sku_produto,
-                p.gtin_produto ?? null,
-                p.ncm_produto ?? null,
-                p.cest_produto ?? null,
-            ];
-            const result = await conn.query(query, values);
-
-            produtosCriados.push({
-                id_produto: Number(result.insertId),
-                sku_produto: p.sku_produto,
-            });
-        }
-
-        return res.status(201).json({
-            message: "Produto criado com sucesso",
-            produtos: produtosCriados,
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ error: "Erro interno" });
-    } finally {
-        conn?.release();
-    }
+  try {
+    const { produtos } = req.body;
+    const { status, message } = await serviceCadastrarProdutoManual(produtos);
+    res.status(status).json(message);
+  } catch (error) {
+    console.error(error);
+    return res.status(StatusCode.serverError).json({ error: "Erro interno" });
+  }
 };
 
 // ── Recebe XML da NF-e enviado pelo usuário e retorna dados parseados ─────────
 export const uploadXmlNFe = async (req: Request, res: Response) => {
-    try {
-        const { xml } = req.body;
-        if (!xml || typeof xml !== "string") {
-            return res.status(400).json({ error: "Envie o conteúdo do XML no campo 'xml'." });
-        }
-        const nfeData = parseNFeXmlDireto(xml);
-        return res.json(nfeData);
-    } catch (error: any) {
-        console.error("Erro ao processar XML:", error);
-        return res.status(422).json({ error: error?.message ?? "Erro ao processar o XML." });
+  try {
+    const { xml } = req.body;
+    if (!xml || typeof xml !== "string") {
+      return res
+        .status(400)
+        .json({ error: "Envie o conteúdo do XML no campo 'xml'." });
     }
+    const nfeData = parseNFeXmlDireto(xml);
+    return res.json(nfeData);
+  } catch (error: any) {
+    console.error("Erro ao processar XML:", error);
+    return res
+      .status(422)
+      .json({ error: error?.message ?? "Erro ao processar o XML." });
+  }
 };
 
 // ── Salva NF-e revisada no estoque ────────────────────────────────────────────
 export const cadastrarPorNFe = async (req: Request, res: Response) => {
-    let conn;
-    try {
-        const { chave_nfe, fornecedor, data_emissao, itens } = req.body;
+  let conn;
+  try {
+    const { chave_nfe, fornecedor, data_emissao, itens } = req.body;
 
-        if (!chave_nfe || !fornecedor || !Array.isArray(itens) || itens.length === 0) {
-            return res.status(400).json({ error: "Dados da NF-e incompletos" });
-        }
+    if (
+      !chave_nfe ||
+      !fornecedor ||
+      !Array.isArray(itens) ||
+      itens.length === 0
+    ) {
+      return res.status(400).json({ error: "Dados da NF-e incompletos" });
+    }
 
-        const chaveClean = String(chave_nfe).replace(/\D/g, "");
+    const chaveClean = String(chave_nfe).replace(/\D/g, "");
 
-        conn = await db.getConnection();
-        await conn.beginTransaction();
+    conn = await db.getConnection();
+    await conn.beginTransaction();
 
-        const catRows = await conn.query("SELECT id_categoria FROM categoria ORDER BY id_categoria LIMIT 1") as any[];
-        const defaultCategoria: number = catRows[0]?.id_categoria ?? 1;
+    const catRows = (await conn.query(
+      "SELECT id_categoria FROM categoria ORDER BY id_categoria LIMIT 1",
+    )) as any[];
+    const defaultCategoria: number = catRows[0]?.id_categoria ?? 1;
 
-        const entradaResult = await conn.query(
-            `INSERT INTO entrada_estoque
+    const entradaResult = (await conn.query(
+      `INSERT INTO entrada_estoque
                 (origem_entrada_estoque, chave_nfe_entrada_estoque, fornecedor_entrada_estoque, data_entrada_estoque, observacao_entrada_estoque)
              VALUES (?, ?, ?, ?, ?)`,
-            ["NFE", chaveClean, fornecedor, data_emissao || new Date(), "Importado via NF-e"]
-        ) as any;
-        const idEntrada = Number(entradaResult.insertId);
+      [
+        "NFE",
+        chaveClean,
+        fornecedor,
+        data_emissao || new Date(),
+        "Importado via NF-e",
+      ],
+    )) as any;
+    const idEntrada = Number(entradaResult.insertId);
 
-        const produtosProcessados: { id_produto: number; nome: string; novo: boolean }[] = [];
+    const produtosProcessados: {
+      id_produto: number;
+      nome: string;
+      novo: boolean;
+    }[] = [];
 
-        for (const item of itens) {
-            let idProduto: number | null = null;
+    for (const item of itens) {
+      let idProduto: number | null = null;
 
-            if (item.gtin) {
-                const prodRows = await conn.query(
-                    "SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1",
-                    [item.gtin]
-                ) as any[];
-                if (prodRows.length > 0) {
-                    idProduto = Number(prodRows[0].id_produto);
-                }
-            }
+      if (item.gtin) {
+        const prodRows = (await conn.query(
+          "SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1",
+          [item.gtin],
+        )) as any[];
+        if (prodRows.length > 0) {
+          idProduto = Number(prodRows[0].id_produto);
+        }
+      }
 
-            if (!idProduto) {
-                const sku = item.gtin
-                    ? `NFE-${String(item.gtin).substring(0, 13)}`
-                    : `NFE-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+      if (!idProduto) {
+        const sku = item.gtin
+          ? `NFE-${String(item.gtin).substring(0, 13)}`
+          : `NFE-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
 
-                const insResult = await conn.query(
-                    `INSERT INTO produto
+        const insResult = (await conn.query(
+          `INSERT INTO produto
                         (id_categoria, nome_produto, quantidade_produto, custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto)
                      VALUES (?, ?, 0, ?, ?, ?, ?, ?)`,
-                    [
-                        defaultCategoria,
-                        item.nome_produto,
-                        Number(item.custo_unitario ?? 0),
-                        sku,
-                        item.gtin ?? null,
-                        item.ncm ?? null,
-                        item.cest ?? null,
-                    ]
-                ) as any;
-                idProduto = Number(insResult.insertId);
-                produtosProcessados.push({ id_produto: idProduto, nome: item.nome_produto, novo: true });
-            } else {
-                produtosProcessados.push({ id_produto: idProduto, nome: item.nome_produto, novo: false });
-            }
+          [
+            defaultCategoria,
+            item.nome_produto,
+            Number(item.custo_unitario ?? 0),
+            sku,
+            item.gtin ?? null,
+            item.ncm ?? null,
+            item.cest ?? null,
+          ],
+        )) as any;
+        idProduto = Number(insResult.insertId);
+        produtosProcessados.push({
+          id_produto: idProduto,
+          nome: item.nome_produto,
+          novo: true,
+        });
+      } else {
+        produtosProcessados.push({
+          id_produto: idProduto,
+          nome: item.nome_produto,
+          novo: false,
+        });
+      }
 
-            await conn.query(
-                "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
-                [Number(item.quantidade), idProduto]
-            );
+      await conn.query(
+        "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
+        [Number(item.quantidade), idProduto],
+      );
 
-            await conn.query(
-                `INSERT INTO entrada_estoque_item
+      await conn.query(
+        `INSERT INTO entrada_estoque_item
                     (id_entrada_estoque, id_produto, quantidade_entrada_estoque_item, custo_unitario_entrada_item)
                  VALUES (?, ?, ?, ?)`,
-                [idEntrada, idProduto, Number(item.quantidade), Number(item.custo_unitario ?? 0)]
-            );
-        }
-
-        await conn.commit();
-
-        return res.status(201).json({
-            message: "NF-e cadastrada com sucesso",
-            id_entrada_estoque: idEntrada,
-            produtos: produtosProcessados,
-        });
-    } catch (error: any) {
-        await conn?.rollback();
-        console.error("Erro ao cadastrar NF-e:", error);
-        return res.status(500).json({ error: error?.message ?? "Erro interno ao salvar NF-e" });
-    } finally {
-        conn?.release();
+        [
+          idEntrada,
+          idProduto,
+          Number(item.quantidade),
+          Number(item.custo_unitario ?? 0),
+        ],
+      );
     }
+
+    await conn.commit();
+
+    return res.status(201).json({
+      message: "NF-e cadastrada com sucesso",
+      id_entrada_estoque: idEntrada,
+      produtos: produtosProcessados,
+    });
+  } catch (error: any) {
+    await conn?.rollback();
+    console.error("Erro ao cadastrar NF-e:", error);
+    return res
+      .status(500)
+      .json({ error: error?.message ?? "Erro interno ao salvar NF-e" });
+  } finally {
+    conn?.release();
+  }
 };
 
 export const editarProduto = async (req: Request, res: Response) => {
-    try {
-        // Logica para editar um produto
-    } catch (error) {
-        console.error(error);
-    }
+  try {
+    const { produto } = req.body;
+    const { status, message } = await serviceEditarProduto(produto);
+    res.status(status).json(message);
+  } catch (error) {
+    console.error(error);
+    return res.status(StatusCode.serverError).json({ error: "Erro interno" });
+  }
 };
 
 export const deletarProduto = async (req: Request, res: Response) => {
-    try {
-        // Logica para deletar um produto
-    } catch (error) {
-        console.error(error);
+  try {
+    const { id } = req.params;
+
+    const resultado = (await db.query(
+      `delete from produto where id_produto = ?`,
+      [id],
+    )) as { affectedRows: number | bigint };
+
+    if (Number(resultado.affectedRows) === 0) {
+      return res.status(404).json({ error: "Produto não encontrado" });
     }
+
+    return res.status(200).json({ message: "Produto deletado com sucesso" });
+  } catch (error) {
+    console.error(error);
+  }
 };

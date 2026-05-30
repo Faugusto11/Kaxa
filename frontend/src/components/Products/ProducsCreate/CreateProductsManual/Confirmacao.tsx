@@ -2,8 +2,12 @@ import React from "react";
 import { ArrowLeft, PackagePlus } from "lucide-react";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
+import { useCategorieContext } from "@/Context/CategoriesContext";
 
 function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
+
+  const { allCategories } = useCategorieContext();
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
@@ -43,7 +47,7 @@ function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
                 {item.nome_produto}
               </td>
               <td className="px-3.5 py-3 text-sm text-[#6A7282]">
-                {item.id_categoria || "—"}
+                {allCategories.find((c) => c.id_categoria === item.id_categoria)?.nome_categoria || "—"}
               </td>
               <td className="px-3.5 py-3 text-sm font-bold text-[#101828] text-right">
                 {item.quantidade_produto}
