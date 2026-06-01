@@ -9,7 +9,7 @@
     "start:prod": "node dist/server.js",
     "start:dev": "tsx --env-file=.env src/server.ts",
     "start": "tsx watch src/server.ts",
-    "seed": "tsx src/utils/seed.ts"
+    "seed": "tsx src/seed/seed.ts"
   },
   "keywords": [],
   "author": "",

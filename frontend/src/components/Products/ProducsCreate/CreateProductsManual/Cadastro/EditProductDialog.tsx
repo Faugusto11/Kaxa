@@ -51,8 +51,15 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
 
       return {
         ...prev,
-        [field]: value,
-      };
+        [field]:
+          field === "id_categoria"
+            ? Number(value)
+            : field === "id_familia"
+            ? value === ""
+              ? null
+              : Number(value)
+            : value,
+      } as ProductModel;
     });
   }
 
@@ -241,7 +248,10 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                   opcional
                 </Badge>
               </Label>
-              <Select>
+              <Select
+                value={produtoEmEdicao?.id_familia ? String(produtoEmEdicao.id_familia) : ""}
+                onValueChange={(value) => handleProductInputChange(value, "id_familia")}
+              >
                 <SelectTrigger
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
                 >
@@ -249,8 +259,8 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {...allFamilies.map((f) => (
-                      <SelectItem key={f.id_familia} value={String(f.nome_familia)}>
+                    {allFamilies.map((f) => (
+                      <SelectItem key={f.id_familia} value={String(f.id_familia)}>
                         {f.nome_familia}
                       </SelectItem>
                     ))}
@@ -264,7 +274,10 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 Categoria
                 <span className="text-red-400">*</span>
               </Label>
-              <Select>
+              <Select
+                value={produtoEmEdicao ? String(produtoEmEdicao.id_categoria) : ""}
+                onValueChange={(value) => handleProductInputChange(value, "id_categoria")}
+              >
                 <SelectTrigger
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
                 >
@@ -272,8 +285,8 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {...allCategories.map((c) => (
-                      <SelectItem key={c.codigo_categoria_ml} value={String(c.nome_categoria)}>
+                    {allCategories.map((c) => (
+                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
                         {c.nome_categoria}
                       </SelectItem>
                     ))}
