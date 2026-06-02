@@ -185,23 +185,24 @@ function Stepper({ step }: { step: number }) {
     return "pending";
   }
   return (
-    <div className="flex items-center bg-white border-[1.5px] border-[#E5E7EB] rounded-2xl px-6 py-[18px] mb-6">
+    <div className="flex items-center bg-white border-[1.5px] border-[#E5E7EB] rounded-2xl px-6 py-[18px] mb-6 overflow-x-auto">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const state = getState(n);
+        const isLast = i === STEPS.length - 1;
         const labelColor =
           state === "pending" ? "text-[#99A1AF]" : "text-[#101828]";
         return (
-          <div key={n} className="flex items-center" style={{ flex: 1 }}>
-            <div className="flex items-center gap-2.5 flex-1">
+          <div key={n} className="flex items-center shrink-0" style={isLast ? {} : { flex: 1 }}>
+            <div className="flex items-center gap-2.5" style={isLast ? {} : { flex: 1 }}>
               <StepBubble n={n} state={state} />
               <div>
-                <div className={`text-[13px] font-bold ${labelColor}`}>
+                <div className={`text-[13px] whitespace-nowrap font-bold ${labelColor}`}>
                   {label}
                 </div>
               </div>
             </div>
-            {i < STEPS.length - 1 && <Connector active={step > n} />}
+            {!isLast && <Connector active={step > n} />}
           </div>
         );
       })}
