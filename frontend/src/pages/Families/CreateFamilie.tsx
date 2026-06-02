@@ -159,7 +159,6 @@ const CreateFamilie = () => {
                       </SelectContent>
                     </Select>
                   </div>
-                  {produtos.length > 1 && (
                     <Button
                       type="button"
                       variant="outline"
@@ -168,7 +167,6 @@ const CreateFamilie = () => {
                     >
                       <TrashIcon size={18} />
                     </Button>
-                  )}
                 </div>
               ))}
 

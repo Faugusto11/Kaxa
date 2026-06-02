@@ -6,6 +6,7 @@ import {
     useState,
     type ReactNode,
 } from "react";
+import { toast } from "react-hot-toast/headless";
 import { useNavigate } from "react-router-dom";
 
 type CategoriesProviderProps = {
@@ -58,9 +59,15 @@ export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
     // }
 
     async function buscaTodasCategorias() {
-        fetch("/api/categorias/")
-            .then((res) => res.json())
-            .then((jsonBody) => console.log(jsonBody.categorias));
+        try {
+            const res = await fetch("/api/categorias/", { credentials: "include" });
+            const data = await res.json();
+            if (res.ok) {
+                setAllCategories(data.categorias ?? []);
+            }
+        } catch {
+            toast.error("Erro ao carregar categorias.");
+        }
     }
 
     useEffect(() => {

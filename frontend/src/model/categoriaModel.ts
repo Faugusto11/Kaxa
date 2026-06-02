@@ -1,4 +1,5 @@
 export interface CategoriaModel {
+    id_categoria: number,
     codigo_categoria_ml: string,
     nome_categoria: string
 }

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 
 function ConclusaoManual() {
-  const { produtosEmCadastro, setCurrentStep } = useProductContext();
+  const { produtosEmCadastro, setCurrentStep, setProdutosEmCadastro } = useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
     (s, i) => s + i.quantidade_produto,
@@ -15,6 +15,11 @@ function ConclusaoManual() {
     (s, i) => s + i.quantidade_produto * i.custo_produto,
     0,
   );
+
+  function limpaProdutosEmCadastro() {
+    setCurrentStep(1);
+    setProdutosEmCadastro([]);
+  }
 
   return (
     <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden">
@@ -39,7 +44,7 @@ function ConclusaoManual() {
         </div>
         <div className="flex gap-2.5 justify-center">
           <Button
-            onClick={() => setCurrentStep(1)}
+            onClick={limpaProdutosEmCadastro}
             size={"lg"}
             className="text-sm font-semibold border-border py-5.5!"
           >
@@ -47,6 +52,7 @@ function ConclusaoManual() {
           </Button>
           <Link to={"/produtos"}>
             <Button
+              onClick={limpaProdutosEmCadastro}
               size={"lg"}
               variant={"secondary"}
               className="text-sm font-semibold border-border py-5.5!"

@@ -13,6 +13,17 @@ import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
 
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useCategorieContext } from "@/Context/CategoriesContext";
+import { useFamiliesContext } from "@/Context/FamiliesContext";
+
 interface ProductDialogProps {
   open: boolean;
   onClose: () => void;
@@ -22,7 +33,9 @@ const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
 
 const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
-  const { produtoEmEdicao, setProdutoEmEdicao, setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
+  const { produtoEmEdicao, setProdutoEmEdicao, setProdutosEmCadastro } = useProductContext();
+  const { allCategories } = useCategorieContext();
+  const { allFamilies } = useFamiliesContext();
 
   function fechaDialogoEdicao() {
     setProdutoEmEdicao(undefined);
@@ -38,8 +51,15 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
 
       return {
         ...prev,
-        [field]: value,
-      };
+        [field]:
+          field === "id_categoria"
+            ? Number(value)
+            : field === "id_familia"
+            ? value === ""
+              ? null
+              : Number(value)
+            : value,
+      } as ProductModel;
     });
   }
 
@@ -50,11 +70,12 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
       produtoEmEdicao?.nome_produto === "" ||
       produtoEmEdicao?.quantidade_produto === undefined ||
       produtoEmEdicao?.custo_produto === undefined ||
-      produtoEmEdicao?.sku_produto === ""
+      produtoEmEdicao?.sku_produto === "" ||
+      produtoEmEdicao?.id_categoria === 0
     ) {
       return;
     }
-    else if(produtoEmEdicao.quantidade_produto.toString().includes('.')){
+    else if (produtoEmEdicao.quantidade_produto.toString().includes('.')) {
       return
     }
 
@@ -215,10 +236,65 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
             </div>
           </div>
 
-          {/* Info note */}
-          <p className="text-xs text-[#99A1AF] leading-relaxed bg-[#F9FAFB] rounded-lg px-3 py-2.5 border border-[#E5E7EB]">
-            Os campos de família e categoria serão vinculados na etapa seguinte.
-          </p>
+          {/* Row 4: Família + Categoria */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+                Família
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                >
+                  opcional
+                </Badge>
+              </Label>
+              <Select
+                value={produtoEmEdicao?.id_familia ? String(produtoEmEdicao.id_familia) : ""}
+                onValueChange={(value) => handleProductInputChange(value, "id_familia")}
+              >
+                <SelectTrigger
+                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
+                >
+                  <SelectValue placeholder="Selecione uma família" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {allFamilies.map((f) => (
+                      <SelectItem key={f.id_familia} value={String(f.id_familia)}>
+                        {f.nome_familia}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+                Categoria
+                <span className="text-red-400">*</span>
+              </Label>
+              <Select
+                value={produtoEmEdicao ? String(produtoEmEdicao.id_categoria) : ""}
+                onValueChange={(value) => handleProductInputChange(value, "id_categoria")}
+              >
+                <SelectTrigger
+                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
+                >
+                  <SelectValue placeholder="Selecione uma categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {allCategories.map((c) => (
+                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                        {c.nome_categoria}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </div>
 
         {/* Footer */}

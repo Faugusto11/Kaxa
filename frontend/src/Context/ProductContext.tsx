@@ -28,129 +28,6 @@ export const useProductContext = () => {
   return ctx;
 };
 
-export const seedProdutos: ProductModel[] = [
-  {
-    id_produto: 1,
-    id_familia: 1,
-    id_categoria: 1,
-    nome_produto: "Vestido Curto Floral",
-    quantidade_produto: 1,
-    custo_produto: 79.9,
-    sku_produto: "VES-0001",
-    gtin_produto: "7891000000011",
-    ncm_produto: "62044300",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 2,
-    id_familia: 1,
-    id_categoria: 1,
-    nome_produto: "Vestido Midi Liso",
-    quantidade_produto: 1,
-    custo_produto: 89.9,
-    sku_produto: "VES-0002",
-    gtin_produto: "7891000000028",
-    ncm_produto: "62044300",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 3,
-    id_familia: 1,
-    id_categoria: 1,
-    nome_produto: "Vestido Longo Festa",
-    quantidade_produto: 1,
-    custo_produto: 159.9,
-    sku_produto: "VES-0003",
-    gtin_produto: "7891000000035",
-    ncm_produto: "62044300",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 4,
-    id_familia: 2,
-    id_categoria: 2,
-    nome_produto: "Blusa Básica Algodão",
-    quantidade_produto: 1,
-    custo_produto: 39.9,
-    sku_produto: "BLU-0004",
-    gtin_produto: "7891000000042",
-    ncm_produto: "61091000",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 5,
-    id_familia: 2,
-    id_categoria: 2,
-    nome_produto: "Blusa Social Manga Longa",
-    quantidade_produto: 1,
-    custo_produto: 69.9,
-    sku_produto: "BLU-0005",
-    gtin_produto: "7891000000059",
-    ncm_produto: "61091000",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 6,
-    id_familia: 3,
-    id_categoria: 3,
-    nome_produto: "Calça Jeans Skinny",
-    quantidade_produto: 1,
-    custo_produto: 99.9,
-    sku_produto: "CAL-0006",
-    gtin_produto: "7891000000066",
-    ncm_produto: "62046200",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 7,
-    id_familia: 3,
-    id_categoria: 3,
-    nome_produto: "Calça Jeans Mom",
-    quantidade_produto: 1,
-    custo_produto: 109.9,
-    sku_produto: "CAL-0007",
-    gtin_produto: "7891000000073",
-    ncm_produto: "62046200",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 8,
-    id_familia: 3,
-    id_categoria: 3,
-    nome_produto: "Calça Alfaiataria Feminina",
-    quantidade_produto: 1,
-    custo_produto: 119.9,
-    sku_produto: "CAL-0008",
-    gtin_produto: undefined,
-    ncm_produto: "62046900",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 9,
-    id_familia: 4,
-    id_categoria: 4,
-    nome_produto: "Saia Jeans Curta",
-    quantidade_produto: 1,
-    custo_produto: 59.9,
-    sku_produto: "SAI-0009",
-    gtin_produto: "7891000000097",
-    ncm_produto: "62045200",
-    cest_produto: undefined,
-  },
-  {
-    id_produto: 10,
-    id_familia: 4,
-    id_categoria: 4,
-    nome_produto: "Saia Midi Plissada",
-    quantidade_produto: 1,
-    custo_produto: 89.9,
-    sku_produto: "SAI-0010",
-    gtin_produto: "7891000000103",
-    ncm_produto: "62045200",
-    cest_produto: undefined,
-  },
-];
-
 // Converte um item da NF-e para o formato ProductModel usado na tabela de edição
 function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
   return {
@@ -169,7 +46,7 @@ function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
 
 export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
-  const [allProducts, setAllProducts] = useState<ProductModel[]>(seedProdutos);
+  const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [produtosEmCadastro, setProdutosEmCadastro] = useState<ProductModel[]>([]);
   const [currentStep, setCurrentStep] = useState(1);
@@ -262,23 +139,35 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setErroConsultaNFe(null);
   }
 
+  async function deletarProduto(id: number) {
+    try {
+      const res = await fetch(`/api/produtos/deletar/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Erro ao deletar produto.");
+      buscaTodosProdutos();
+    } catch (err: any) {
+      alert(err?.message ?? "Erro ao deletar produto.");
+    }
+  }
+
   // ── Cadastro manual ─────────────────────────────────────────────────────────
   async function confirmarCadastroManual() {
-    setCurrentStep(3);
     try {
       const res = await fetch("/api/produtos/cadastrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          origem_entrada_estoque: "MANUAL",
           produtos: produtosEmCadastro,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar produtos.");
       buscaTodosProdutos();
-      setCurrentStep(4);
+      setCurrentStep(3);
     } catch (err: any) {
       alert(err?.message ?? "Erro ao cadastrar produtos.");
     }
@@ -307,7 +196,6 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setActualProduct,
     actualProduct,
     setAllProducts,
-    seedProdutos,
     setDialogOpen,
     dialogOpen,
     produtosEmCadastro,
@@ -317,6 +205,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     produtoEmEdicao,
     setProdutoEmEdicao,
     confirmarCadastroManual,
+    deletarProduto
   };
 
   return (

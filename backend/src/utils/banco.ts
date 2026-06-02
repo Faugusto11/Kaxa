@@ -9,4 +9,5 @@ export const db = createPool({
   connectionLimit: 5,
   bigIntAsNumber: true,
   insertIdAsNumber: true,
+  multipleStatements: true
 });
