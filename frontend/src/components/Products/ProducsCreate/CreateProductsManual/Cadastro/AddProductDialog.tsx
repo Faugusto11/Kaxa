@@ -33,7 +33,7 @@ const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
-  const { setProdutosEmCadastro } = useProductContext();
+  const { setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
 
@@ -61,7 +61,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     }
 
     const product: ProductModel = {
-      id_produto: 0,
+      id_produto: produtosEmCadastro.length,
       id_familia: Number(familia) || null,
       id_categoria: Number(categoria),
       nome_produto: nome,
@@ -143,7 +143,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 className={`${inputBase} text-right`}
                 type="number"
                 placeholder="1"
-                min={1}
+                min={0}
                 step={1}
                 onChange={(e) =>
                   setQuantidade(

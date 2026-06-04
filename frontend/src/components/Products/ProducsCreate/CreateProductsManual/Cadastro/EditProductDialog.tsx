@@ -49,17 +49,24 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
     setProdutoEmEdicao((prev) => {
       if (!prev) return prev;
 
-      return {
-        ...prev,
-        [field]:
-          field === "id_categoria"
-            ? Number(value)
-            : field === "id_familia"
-            ? value === ""
-              ? null
-              : Number(value)
-            : value,
-      } as ProductModel;
+      if (field === "id_categoria" || field === "id_familia" || field === "custo_produto" || field === "quantidade_produto") {
+        if (field === "id_familia" && value === "") {
+          return {
+            ...prev,
+            [field]: null,
+          } as ProductModel;
+        }
+        let valueAsNumber = Number(value)
+        return {
+          ...prev,
+          [field]: valueAsNumber,
+        } as ProductModel;
+      } else {
+        return {
+          ...prev,
+          [field]: value,
+        } as ProductModel;
+      }
     });
   }
 
@@ -68,10 +75,11 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
 
     if (
       produtoEmEdicao?.nome_produto === "" ||
-      produtoEmEdicao?.quantidade_produto === undefined ||
-      produtoEmEdicao?.custo_produto === undefined ||
+      produtoEmEdicao?.quantidade_produto.toString() === "" ||
+      produtoEmEdicao?.custo_produto.toString() === "" ||
       produtoEmEdicao?.sku_produto === "" ||
-      produtoEmEdicao?.id_categoria === 0
+      produtoEmEdicao?.id_categoria === 0 ||
+      produtoEmEdicao === undefined
     ) {
       return;
     }
@@ -80,6 +88,8 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
     }
 
     setProdutosEmCadastro((prev) => prev.map((p) => p.id_produto === produtoEmEdicao.id_produto ? produtoEmEdicao : p));
+
+    console.log(produtoEmEdicao)
 
     onClose();
   }
@@ -143,7 +153,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 placeholder="0"
                 value={produtoEmEdicao?.quantidade_produto}
                 step={1}
-                min={1}
+                min={0}
                 onChange={(e) =>
                   handleProductInputChange(e.target.value, "quantidade_produto")
                 }
