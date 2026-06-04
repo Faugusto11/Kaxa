@@ -14,11 +14,11 @@ function RecoverPassword() {
   const [codigoRecuperacao, setCodigoRecuperacao] = useState("")
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-between bg-muted/30 p-4">
+    <div className="flex min-h-screen flex-col items-center justify-between bg-muted/50 p-4">
       <div className="flex items-center justify-center pt-12 pb-4">
       </div>
 
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-md bg-background">
         <CardHeader className="space-y-2 text-center pb-6">
           <div className="flex justify-center mb-2">
             <div className="rounded-full bg-primary/10 p-3">

@@ -28,7 +28,7 @@ const responderErro = (res: Response, error: unknown) => {
 export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
     try {
         const state = req.query.state?.toString();
-        const urlAutorizacao = gerarUrlAutorizacaoMercadoLivre(state);
+        const urlAutorizacao = await gerarUrlAutorizacaoMercadoLivre(state);
 
         return res.json({ urlAutorizacao });
     } catch (error) {
@@ -39,7 +39,7 @@ export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
 export const iniciarLoginMercadoLivre = async (req: Request, res: Response) => {
     try {
         const state = req.query.state?.toString();
-        const urlAutorizacao = gerarUrlAutorizacaoMercadoLivre(state);
+        const urlAutorizacao = await gerarUrlAutorizacaoMercadoLivre(state);
 
         return res.redirect(urlAutorizacao);
     } catch (error) {

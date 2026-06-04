@@ -39,7 +39,8 @@ export interface ProductContextModel {
   produtoEmEdicao: ProductModel | undefined,
   confirmarCadastroManual: () => void
   resetFluxoNFe: () => void,
-  deletarProduto: (id: number) => void
+  deletarProduto: (id: number) => void,
+  buscaTodosProdutos: () => void,
 }
 
 // export interface ProductModel {

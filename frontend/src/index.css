@@ -236,4 +236,9 @@ html {
   html {
     @apply font-sans;
     }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    background-color: var(--color-input);
+    }
 }

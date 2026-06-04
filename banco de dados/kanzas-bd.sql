@@ -15,6 +15,8 @@ create table configuracao_sistema (
     id_configuracao_sistema tinyint primary key,
     admin_senha_configuracao_sistema varchar(255) not null,
     codigo_recuperacao_configuracao_sistema varchar(255) null,
+    client_id_ml_configuracao_sistema varchar(100) null,
+    client_secret_ml_configuracao_sistema text null,
 
     constraint chk_configuracao_sistema_id
         check (id_configuracao_sistema = 1)
@@ -280,7 +282,6 @@ create table token_mercado_livre (
     escopo_token_mercado_livre text null,
     data_expiracao_token_mercado_livre datetime null,
     status_token_mercado_livre enum('desconectado', 'conectado', 'erro') not null default 'desconectado',
-
     constraint chk_token_mercado_livre_id
         check (id_token_mercado_livre = 1)
 );

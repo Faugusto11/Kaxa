@@ -34,7 +34,7 @@ import { Plus, MagnifyingGlass } from "@phosphor-icons/react";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 
 const Products = () => {
-  const { allProducts, setActualProduct, deletarProduto } = useProductContext();
+  const { allProducts, setActualProduct, deletarProduto, buscaTodosProdutos } = useProductContext();
   const { allCategories } = useCategorieContext();
 
   const [currentPage, setCurrentPage] = useState(0);
@@ -46,6 +46,10 @@ const Products = () => {
   const [produtosPesquisados, setProdutosPesquisados] = useState<
     ProductModel[]
   >(allProducts);
+
+  useEffect(() => {
+    buscaTodosProdutos();
+  }, [])
 
   useEffect(() => {
     getAllProducts()

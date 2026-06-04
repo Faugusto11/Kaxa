@@ -1,5 +1,5 @@
-import { Link, LinkBreak } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { Link, LinkBreak, Key, Eye, EyeSlash } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
@@ -13,9 +13,20 @@ type ConfiguracaoSistema = {
   };
 };
 
+type CredenciaisML = {
+  clientId: string | null;
+  clientSecretConfigurado: boolean;
+};
+
 const buscarConfiguracoes = async (): Promise<ConfiguracaoSistema> => {
   const res = await fetch("/api/configuracoes/", { credentials: "include" });
   if (!res.ok) throw new Error("Erro ao carregar configurações");
+  return res.json();
+};
+
+const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
+  const res = await fetch("/api/configuracoes/mercado-livre/credenciais", { credentials: "include" });
+  if (!res.ok) throw new Error("Erro ao carregar credenciais");
   return res.json();
 };
 
@@ -29,8 +40,39 @@ const Config = () => {
   const [desconectandoML, setDesconectandoML] = useState(false);
   const [carregando, setCarregando] = useState(true);
 
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [clientSecretConfigurado, setClientSecretConfigurado] = useState(false);
+  const [salvandoCredenciais, setSalvandoCredenciais] = useState(false);
+  const [mostrarClientId, setMostrarClientId] = useState(false);
+  const [mostrarClientSecret, setMostrarClientSecret] = useState(false);
+
+  const fetchingRef = useRef(false);
+
+  const carregarConfiguracoes = async () => {
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
+    try {
+      setCarregando(true);
+      const [dados, credenciais] = await Promise.all([
+        buscarConfiguracoes(),
+        buscarCredenciaisML(),
+      ]);
+      setStatusML(dados.mercadoLivre.status);
+      setIdUsuarioML(dados.mercadoLivre.idUsuario);
+      setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
+      setClientId(credenciais.clientId ?? "");
+      setClientSecretConfigurado(credenciais.clientSecretConfigurado);
+    } catch {
+      toast.error("Erro ao carregar configurações.");
+    } finally {
+      setCarregando(false);
+      fetchingRef.current = false;
+    }
+  };
+
   useEffect(() => {
-    carregarConfiguracoes();
+    carregarConfiguracoes(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
 
   useEffect(() => {
@@ -38,24 +80,39 @@ const Config = () => {
     if (resultado === "conectado") {
       toast.success("Mercado Livre conectado com sucesso!");
       setSearchParams({}, { replace: true });
-      carregarConfiguracoes();
+      carregarConfiguracoes(); // eslint-disable-line react-hooks/set-state-in-effect
     } else if (resultado === "erro") {
       toast.error("Falha ao conectar com o Mercado Livre.");
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams]);
+  }, [searchParams, setSearchParams]);
 
-  async function carregarConfiguracoes() {
+  async function salvarCredenciais(e: React.FormEvent) {
+    e.preventDefault();
+    if (!clientId.trim() || !clientSecret.trim()) {
+      toast.error("Preencha o Client ID e o Client Secret.");
+      return;
+    }
+    setSalvandoCredenciais(true);
     try {
-      setCarregando(true);
-      const dados = await buscarConfiguracoes();
-      setStatusML(dados.mercadoLivre.status);
-      setIdUsuarioML(dados.mercadoLivre.idUsuario);
-      setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
+      const res = await fetch("/api/configuracoes/mercado-livre/credenciais", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: clientId.trim(), clientSecret: clientSecret.trim() }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        toast.error(data.error || "Erro ao salvar credenciais.");
+        return;
+      }
+      toast.success("Credenciais salvas.");
+      setClientSecret("");
+      setClientSecretConfigurado(true);
     } catch {
-      toast.error("Erro ao carregar configurações.");
+      toast.error("Erro ao salvar credenciais.");
     } finally {
-      setCarregando(false);
+      setSalvandoCredenciais(false);
     }
   }
 
@@ -126,7 +183,80 @@ const Config = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl space-y-6">
+
+      <section className="bg-card rounded-xl shadow-sm border border-border p-6">
+        <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
+          <Key size={18} className="text-modamym-green" />
+          Credenciais — Mercado Livre
+        </h2>
+        <p className="text-sm text-muted-foreground mb-5">
+          Client ID e Client Secret do app registrado no{" "}
+          <span className="font-medium text-foreground">Mercado Livre Developers</span>.
+          O Secret é armazenado criptografado.
+        </p>
+        <form onSubmit={salvarCredenciais} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Client ID
+              </label>
+              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                <input
+                  type={mostrarClientId ? "text" : "password"}
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  placeholder="Ex: 123456789"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarClientId((v) => !v)}
+                  className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                  tabIndex={-1}
+                >
+                  {mostrarClientId ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                Client Secret
+                {clientSecretConfigurado && (
+                  <span className="ml-2 normal-case font-normal text-green-600">(já configurado)</span>
+                )}
+              </label>
+              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                <input
+                  type={mostrarClientSecret ? "text" : "password"}
+                  value={clientSecret}
+                  onChange={(e) => setClientSecret(e.target.value)}
+                  placeholder={clientSecretConfigurado ? "Deixe em branco para manter o atual" : "Cole o Client Secret aqui"}
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarClientSecret((v) => !v)}
+                  className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                  tabIndex={-1}
+                >
+                  {mostrarClientSecret ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={salvandoCredenciais}
+              className="bg-modamym-green text-white px-5 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-green-700 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {salvandoCredenciais ? "Salvando..." : "Salvar credenciais"}
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section className="bg-card rounded-xl shadow-sm border border-border p-6">
         <div className="flex items-start justify-between gap-4">
@@ -136,10 +266,8 @@ const Config = () => {
               Integração — Mercado Livre
             </h2>
             <p className="text-sm text-muted-foreground mt-0.5">
-              OAuth 2.0 — as credenciais de acesso (Client ID e Secret) são
-              configuradas no arquivo{" "}
-              <code className="bg-muted px-1 rounded text-xs">.env</code>{" "}
-              do servidor.
+              OAuth 2.0 — autorize o acesso à conta do vendedor após configurar
+              as credenciais acima.
             </p>
           </div>
           <span
@@ -183,15 +311,23 @@ const Config = () => {
 
         <div className="mt-5 flex gap-3">
           {statusML !== "conectado" ? (
-            <button
-              onClick={conectarML}
-              disabled={conectandoML}
-              className="flex items-center gap-2 bg-modamym-green text-white px-5 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-green-700 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <Link size={16} />
-              {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
-            </button>
+            <div className="flex flex-col gap-1.5">
+              <button
+                onClick={conectarML}
+                disabled={conectandoML || !clientId.trim() || !clientSecretConfigurado}
+                title={!clientId.trim() || !clientSecretConfigurado ? "Configure e salve o Client ID e Client Secret primeiro" : undefined}
+                className="flex items-center gap-2 bg-modamym-green text-white px-5 py-2.5 rounded-lg text-sm font-semibold
+                           hover:bg-green-700 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Link size={16} />
+                {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
+              </button>
+              {(!clientId.trim() || !clientSecretConfigurado) && (
+                <p className="text-xs text-muted-foreground">
+                  Configure e salve as credenciais acima para habilitar.
+                </p>
+              )}
+            </div>
           ) : (
             <button
               onClick={desconectarML}

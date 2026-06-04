@@ -29,82 +29,107 @@ import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
 import { SidebarProvider, useSidebar } from "./Context/SidebarContext";
 import { ProtectedRoute } from "./middleware/middleware";
+import { ProductProvider } from "./Context/ProductContext";
+import { FamiliesProvider } from "./Context/FamiliesContext";
+import { CategoriesProvider } from "./Context/CategoriesContext";
 
-function AppLayout() {
-  const { session, alterarSenha } = useAuthContext();
-  const { isPinned } = useSidebar();
-  const location = useLocation();
-
-  const isAuthRoute = ["/login", "/recuperar-senha", "/alterar-senha"].includes(
-    location.pathname,
+function AuthenticatedApp() {
+  return (
+    <ProductProvider>
+      <FamiliesProvider>
+        <CategoriesProvider>
+          <AuthenticatedLayout />
+        </CategoriesProvider>
+      </FamiliesProvider>
+    </ProductProvider>
   );
-  const loadingSession = session === null;
-  const showShell = !isAuthRoute && !loadingSession;
+}
+
+function AuthenticatedLayout() {
+  const { alterarSenha } = useAuthContext();
+  const { isPinned } = useSidebar();
 
   return (
     <div className="bg-background text-foreground flex h-screen overflow-hidden">
-      {showShell && <Sidebar />}
-
+      <Sidebar />
       <main
         className={`flex-1 flex flex-col overflow-hidden [transition:margin-left_0.45s_cubic-bezier(0.4,0,0.2,1)] ${
-          showShell ? (isPinned ? "md:ml-[265px]" : "md:ml-[72px]") : ""
+          isPinned ? "md:ml-[265px]" : "md:ml-[72px]"
         }`}
       >
-        {showShell && <Header />}
+        <Header />
+        <div className="flex-1 overflow-y-auto pb-14 md:pb-0">
+          <Routes>
+            <Route element={<ProtectedRoute session={true} />}>
+              <Route path="/" element={<Home />} />
 
-        <div className={`flex-1 overflow-y-auto${showShell ? " pb-14 md:pb-0" : ""}`}>
-        <Routes>
-          {/* públicas */}
-          <Route
-            path="/login"
-            element={session ? <Navigate to={"/"} /> : <Login />}
-          />
-          <Route
-            path="/recuperar-senha"
-            element={session ? <Navigate to={"/"} /> : <RecoverPassword />}
-          />
-          <Route
-            path="/alterar-senha"
-            element={alterarSenha && <EditPassword />}
-          />
+              <Route path="/produtos" element={<Products />} />
+              <Route path="/produtos/criar/manual" element={<CreateProductsManual />} />
+              <Route path="/produtos/criar/xml" element={<CreateProductsXML />} />
+              <Route path="/produtos/editar" element={<EditProducts />} />
 
-          {/* protegidas */}
-          <Route element={<ProtectedRoute session={session} />}>
-            <Route path="/" element={<Home />} />
+              <Route path="/categorias" element={<Categories />} />
 
-            <Route path="/produtos" element={<Products />} />
+              <Route path="/anuncios" element={<Ads />} />
+              <Route path="/anuncios/criar" element={<AdsCreate />} />
+
+              <Route path="/financeiro" element={<Finances />} />
+
+              <Route path="/familias" element={<Families />} />
+              <Route path="/familias/criar" element={<CreateFamilie />} />
+              <Route path="/familias/view/:id" element={<ViewFamilie />} />
+
+              <Route path="/configuracoes" element={<Config />} />
+            </Route>
+
             <Route
-              path="/produtos/criar/manual"
-              element={<CreateProductsManual />}
+              path="/alterar-senha"
+              element={alterarSenha ? <EditPassword /> : <Navigate to="/" replace />}
             />
-            <Route path="/produtos/criar/xml" element={<CreateProductsXML />} />
-            <Route path="/produtos/editar" element={<EditProducts />} />
 
-            <Route path="/categorias" element={<Categories />} />
-
-            <Route path="/anuncios" element={<Ads />} />
-            <Route path="/anuncios/criar" element={<AdsCreate />} />
-
-            <Route path="/financeiro" element={<Finances />} />
-
-            <Route path="/familias" element={<Families />} />
-            <Route path="/familias/criar" element={<CreateFamilie />} />
-            <Route path="/familias/view/:id" element={<ViewFamilie />} />
-
-            <Route path="/configuracoes" element={<Config />} />
-          </Route>
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </div>
       </main>
-      <Toaster />
     </div>
   );
+}
+
+function AppLayout() {
+  const { session, alterarSenha } = useAuthContext();
+  const location = useLocation();
+
+  if (session === null) {
+    return (
+      <div className="bg-background text-foreground flex h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/recuperar-senha" element={<RecoverPassword />} />
+        <Route
+          path="/alterar-senha"
+          element={alterarSenha ? <EditPassword /> : <Navigate to="/login" replace />}
+        />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  // session === true: monta providers e layout autenticado
+  return <AuthenticatedApp />;
 }
 
 function App() {
   return (
     <SidebarProvider>
       <AppLayout />
+      <Toaster />
     </SidebarProvider>
   );
 }

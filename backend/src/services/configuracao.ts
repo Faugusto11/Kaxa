@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { ConfiguracaoSistema, ConfiguracaoPublicaSistema, StatusMercadoLivre } from "../models/configuracao.js";
 import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
+import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
 
 const idConfiguracaoSistema = 1;
 
@@ -16,7 +17,9 @@ const buscarConfiguracaoExistente = async () => {
         `select
             id_configuracao_sistema,
             admin_senha_configuracao_sistema,
-            codigo_recuperacao_configuracao_sistema
+            codigo_recuperacao_configuracao_sistema,
+            client_id_ml_configuracao_sistema,
+            client_secret_ml_configuracao_sistema
         from configuracao_sistema
         where id_configuracao_sistema = ?`,
         [idConfiguracaoSistema],
@@ -104,6 +107,27 @@ export const desconectarMercadoLivre = async () => {
             data_expiracao_token_mercado_livre = null,
             status_token_mercado_livre = 'desconectado'
         where id_token_mercado_livre = 1`,
+    );
+};
+
+export const obterCredenciaisMLPublicas = async () => {
+    const configuracao = await buscarConfiguracaoSistema();
+
+    return {
+        clientId: configuracao.client_id_ml_configuracao_sistema ?? process.env.ML_CLIENT_ID ?? null,
+        clientSecretConfigurado: !!(configuracao.client_secret_ml_configuracao_sistema || process.env.ML_CLIENT_SECRET),
+    };
+};
+
+export const salvarCredenciaisML = async (clientId: string, clientSecret: string) => {
+    const secretCriptografado = criptografarTexto(clientSecret);
+
+    await db.query(
+        `update configuracao_sistema set
+             client_id_ml_configuracao_sistema = ?,
+             client_secret_ml_configuracao_sistema = ?
+         where id_configuracao_sistema = ?`,
+        [clientId, secretCriptografado, idConfiguracaoSistema],
     );
 };
 

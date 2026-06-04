@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useState } from "react";
 import { Eye, EyeSlash, Lock, SignIn } from "@phosphor-icons/react";
+import toast from "react-hot-toast";
 
 function Login() {
   const { handleLogin, senha, setSenha } = useAuthContext();
@@ -13,18 +14,18 @@ function Login() {
   async function handleSubmit(e: React.FormEvent<Element>) {
     e.preventDefault();
     if (!senha) {
-      alert("Insira uma senha");
+      toast.error("Insira uma senha");
       return;
     }
     await handleLogin();
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-between bg-muted/30 p-4">
+    <div className="flex min-h-screen flex-col items-center justify-between bg-muted/50 p-4">
       <div className="flex items-center justify-center pt-12 pb-4">
       </div>
 
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-md bg-background">
         <CardHeader className="space-y-2 text-center pb-6">
           <div className="flex justify-center mb-2">
             <div className="rounded-full bg-primary/10 p-3">

@@ -2,6 +2,8 @@ import { Request, Response } from "express";
 import {
   desconectarMercadoLivre,
   obterConfiguracaoPublicaSistema,
+  obterCredenciaisMLPublicas,
+  salvarCredenciaisML,
 } from "../services/configuracao.js";
 import { ErroController } from "../models/utils.js";
 
@@ -31,6 +33,30 @@ export const desconectarML = async (req: Request, res: Response) => {
     await desconectarMercadoLivre();
 
     return res.json({ message: "Mercado Livre desconectado com sucesso" });
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const listarCredenciaisML = async (req: Request, res: Response) => {
+  try {
+    const credenciais = await obterCredenciaisMLPublicas();
+    return res.json(credenciais);
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const atualizarCredenciaisML = async (req: Request, res: Response) => {
+  try {
+    const { clientId, clientSecret } = req.body as { clientId?: string; clientSecret?: string };
+
+    if (!clientId || !clientSecret) {
+      return res.status(400).json({ error: "clientId e clientSecret são obrigatórios" });
+    }
+
+    await salvarCredenciaisML(clientId.trim(), clientSecret.trim());
+    return res.json({ message: "Credenciais salvas com sucesso" });
   } catch (error) {
     return responderErro(res, error);
   }

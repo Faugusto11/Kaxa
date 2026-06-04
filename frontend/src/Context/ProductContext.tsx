@@ -176,7 +176,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   function buscaTodosProdutos() {
     fetch("/api/produtos", { credentials: "include" })
       .then((res) => res.json())
-      .then((jsonBody) => setAllProducts(jsonBody.produtos));
+      .then((jsonBody) => setAllProducts(jsonBody.produtos ?? []));
   }
 
   useEffect(() => {
@@ -205,7 +205,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     produtoEmEdicao,
     setProdutoEmEdicao,
     confirmarCadastroManual,
-    deletarProduto
+    deletarProduto,
+    buscaTodosProdutos,
   };
 
   return (

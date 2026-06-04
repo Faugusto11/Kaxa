@@ -4,9 +4,9 @@ import {
   Megaphone,
   CurrencyDollar,
   Tag,
-  GearSix,
   SquaresFour,
 } from "@phosphor-icons/react";
+import { OnboardingML } from "@/components/OnboardingML";
 
 const cards = [
   {
@@ -44,6 +44,7 @@ const cards = [
 function Home() {
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 flex flex-col w-full mx-auto max-w-7xl">
+      <OnboardingML />
 
       <div className="flex flex-wrap justify-center gap-4">
         {cards.map(({ to, label, icon: Icon, description }) => (

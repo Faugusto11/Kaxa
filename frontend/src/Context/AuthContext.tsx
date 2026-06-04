@@ -1,5 +1,14 @@
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { AuthContextModel } from "@/model/authModel";
+import { Copy, Check } from "@phosphor-icons/react";
 import React, {
   createContext,
   useContext,
@@ -30,37 +39,38 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [senha, setSenha] = useState<string>("");
   const [session, setSession] = useState<boolean | null>(null);
   const [alterarSenha, setAlterarSenha] = useState<boolean>(false);
+  const [codigoRecuperacao, setCodigoRecuperacao] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+
+  function copiarCodigo() {
+    if (!codigoRecuperacao) return;
+    navigator.clipboard.writeText(codigoRecuperacao).then(() => {
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    });
+  }
 
   async function logout() {
     const requestOptions: RequestInit = {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
     };
 
     fetch("/api/autenticacao/logout", requestOptions)
       .then(async (res) => {
-        const data = await res.json()
-
-        console.log(data)
-        window.location.reload()
-        // alert(data)
-      })
-
+        const data = await res.json();
+        console.log(data);
+        window.location.reload();
+      });
   }
 
   async function handleLogin() {
     const requestOptions: RequestInit = {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({
-        senha,
-      }),
+      body: JSON.stringify({ senha }),
     };
 
     fetch("/api/autenticacao/login", requestOptions)
@@ -68,20 +78,19 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         const data = await res.json();
 
         if (res.status !== 200) {
-          alert(data.error);
-
+          toast.error(data.error);
           return;
         }
 
         setSession(true);
-        sessionStorage.setItem("id", data.usuario.id)
-        navigate("/")
+        sessionStorage.setItem("id", data.usuario.id);
+        navigate("/");
 
         if (data.codigoRecuperacao !== null) {
-          alert("Salve esse código: " + data.codigoRecuperacao);
+          setCodigoRecuperacao(data.codigoRecuperacao);
+        } else {
+          toast.success(data.message);
         }
-
-        alert(data.message);
       })
       .catch((err) => {
         console.log(err);
@@ -107,45 +116,38 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   }
 
   async function verificaCodigoRecuperacao(codigoRecuperacao: string, e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
+    e.preventDefault();
 
-    const id = sessionStorage.getItem("id") || ""
+    const id = sessionStorage.getItem("id") || "";
 
     const requestOptions: RequestInit = {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({
-        codigoRecuperacao,
-        id
-      }),
+      body: JSON.stringify({ codigoRecuperacao, id }),
     };
 
     fetch("/api/autenticacao/verifica-codigo", requestOptions)
       .then(async (res) => {
-        const data = await res.json()
-        alert(data)
+        const data = await res.json();
         if (res.status === 200) {
-          setAlterarSenha(true)
-          navigate("/alterar-senha")
+          toast.success(data.message ?? "Código verificado com sucesso.");
+          setAlterarSenha(true);
+          navigate("/alterar-senha");
+        } else {
+          toast.error(data.error ?? "Código inválido.");
         }
-      })
+      });
   }
 
   async function salvaNovaSenha(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
+    e.preventDefault();
 
     const requestOptions: RequestInit = {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({
-        senha,
-      }),
+      body: JSON.stringify({ senha }),
     };
 
     fetch("/api/autenticacao/alterar-senha", requestOptions)
@@ -153,15 +155,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         const data = await res.json();
 
         if (res.status !== 200) {
-          alert(data.error);
+          toast.error(data.error);
           return;
         }
 
-        navigate("/login")
-
-        alert("Salve esse código: " + data.codigoRecuperacao);
-
-        alert(data.message);
+        navigate("/login");
+        setCodigoRecuperacao(data.codigoRecuperacao);
       })
       .catch((err) => {
         console.log(err);
@@ -182,10 +181,60 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     verificaCodigoRecuperacao,
     setAlterarSenha,
     alterarSenha,
-    salvaNovaSenha
+    salvaNovaSenha,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+
+      <Dialog
+        open={codigoRecuperacao !== null}
+        onOpenChange={(open) => { if (!open) setCodigoRecuperacao(null); }}
+      >
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Guarde seu código de recuperação</DialogTitle>
+            <DialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  Anote este código em um lugar seguro. Ele é a única forma de
+                  recuperar o acesso ao sistema caso você esqueça a senha.
+                </p>
+                <p className="font-semibold text-destructive">
+                  Se perder este código, perderá o acesso ao sistema permanentemente.
+                </p>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-3">
+            <code className="flex-1 font-mono text-sm tracking-widest select-all">
+              {codigoRecuperacao}
+            </code>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={copiarCodigo}
+              title="Copiar código"
+            >
+              {copiado ? (
+                <Check className="h-4 w-4 text-green-500" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
+
+          <DialogFooter>
+            <Button onClick={() => setCodigoRecuperacao(null)}>
+              Já salvei o código
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AuthContext.Provider>
+  );
 };
 
 export default AuthContext;

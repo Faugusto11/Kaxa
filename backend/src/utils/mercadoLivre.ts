@@ -1,6 +1,8 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
+import { descriptografarTexto } from "./criptografia.js";
 import { DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
 const mercadoLivreAuthUrl = "https://auth.mercadolivre.com.br/authorization";
@@ -12,14 +14,23 @@ const mercadoLivreAuthUrl = "https://auth.mercadolivre.com.br/authorization";
 // ======================= FUNÇÕES DE AUTENTICAÇÃO E CONFIGURAÇÃO =====================
 // ====================================================================================
 
-// Centraliza as credenciais do OAuth para evitar repetir acesso ao .env em cada chamada.
-const obterConfiguracaoToken = (): DadosTokenMercadoLivre => {
-  const clientId = process.env.ML_CLIENT_ID;
-  const clientSecret = process.env.ML_CLIENT_SECRET;
+const obterConfiguracaoToken = async (): Promise<DadosTokenMercadoLivre> => {
   const redirectUri = process.env.ML_REDIRECT_URI;
 
+  const linhas = (await db.query(
+    `select client_id_ml_configuracao_sistema, client_secret_ml_configuracao_sistema
+     from configuracao_sistema where id_configuracao_sistema = 1`,
+  )) as Pick<ConfiguracaoSistema, "client_id_ml_configuracao_sistema" | "client_secret_ml_configuracao_sistema">[];
+
+  const linha = linhas[0];
+  const clientId = linha?.client_id_ml_configuracao_sistema || process.env.ML_CLIENT_ID;
+  const secretCriptografado = linha?.client_secret_ml_configuracao_sistema || null;
+  const clientSecret = secretCriptografado
+    ? descriptografarTexto(secretCriptografado)
+    : process.env.ML_CLIENT_SECRET;
+
   if (!clientId || !clientSecret) {
-    throw new Error("Configure ML_CLIENT_ID e ML_CLIENT_SECRET no .env");
+    throw new Error("Configure ML_CLIENT_ID e ML_CLIENT_SECRET no .env ou nas configurações do sistema");
   }
 
   return { clientId, clientSecret, redirectUri };
@@ -127,7 +138,6 @@ export const salvarTokensMercadoLivre = async (tokens: TokensMercadoLivre) => {
   return { ...tokens, expires_at: expiresAt };
 };
 
-// Pega o token do banco pra usar quando precisa.
 export const buscarConfiguracaoMercadoLivre = async () => {
   const linhas = (await db.query(
     `select
@@ -148,9 +158,8 @@ export const buscarConfiguracaoMercadoLivre = async () => {
 };
 
 // Gera o link que o vendedor tem que abrir pra liberar a aplicação de usar sua conta através da api. ( A aplicação é configurada no ML, é lá também que o escopo de uso é definido, além dos endpoints que o mercado livre vai enviar os dados )
-export const gerarUrlAutorizacaoMercadoLivre = (state?: string) => {
-  // Gera o link de login do vendedor; o Mercado Livre devolve o code no redirect_uri.
-  const { clientId, redirectUri } = obterConfiguracaoToken();
+export const gerarUrlAutorizacaoMercadoLivre = async (state?: string) => {
+  const { clientId, redirectUri } = await obterConfiguracaoToken();
 
   if (!redirectUri) {
     throw new Error("Configure ML_REDIRECT_URI no .env");
@@ -173,8 +182,7 @@ export const gerarUrlAutorizacaoMercadoLivre = (state?: string) => {
 export const trocarCodigoPorTokenMercadoLivre = async (
   codigoAutorizacao: string,
 ) => {
-  // Troca o code temporário por access_token e refresh_token após o vendedor autorizar.
-  const { clientId, clientSecret, redirectUri } = obterConfiguracaoToken();
+  const { clientId, clientSecret, redirectUri } = await obterConfiguracaoToken();
 
   if (!redirectUri) {
     throw new Error("Configure ML_REDIRECT_URI no .env");
@@ -192,9 +200,8 @@ export const trocarCodigoPorTokenMercadoLivre = async (
   return salvarTokensMercadoLivre(tokens);
 };
 
-// Renova o access_token usando refresh_token, que deve ser salvo de novo após cada uso.
 export const renovarTokenMercadoLivre = async (refreshToken: string) => {
-  const { clientId, clientSecret } = obterConfiguracaoToken();
+  const { clientId, clientSecret } = await obterConfiguracaoToken();
 
   const corpo = criarCorpoFormulario({
     grant_type: "refresh_token",
@@ -234,7 +241,6 @@ export const obterTokenAcessoMercadoLivre = async (refreshToken?: string) => {
   return tokens.access_token;
 };
 
- // Busca o usuário autenticado para descobrir o seller id quando a rota não o recebe.
 export const buscarUsuarioMercadoLivre = async (accessToken: string) => {
   try {
     const resposta = await axios.get(`${mercadoLivreApiUrl}/users/me`, {
