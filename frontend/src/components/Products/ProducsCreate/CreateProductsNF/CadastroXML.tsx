@@ -1,5 +1,5 @@
 import { useProductContext } from "@/Context/ProductContext";
-import { FileUp, Loader2, Upload } from "lucide-react";
+import { FileArrowUp, CircleNotch, UploadSimple } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -39,12 +39,12 @@ function CadastroXML() {
   }
 
   return (
-    <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
+    <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
       <div className="px-6 py-4 border-b border-border">
-        <div className="text-base font-bold text-[#101828]">
+        <div className="text-base font-bold text-foreground">
           Importar NF-e via Arquivo XML
         </div>
-        <div className="text-sm text-[#6A7282] mt-0.5">
+        <div className="text-sm text-muted-foreground mt-0.5">
           Envie o arquivo .xml fornecido pelo seu fornecedor para extrair os
           itens e cadastrá-los no estoque
         </div>
@@ -65,29 +65,29 @@ function CadastroXML() {
           onDragLeave={() => setArrastando(false)}
           onDrop={onDrop}
           className={`border-2 border-dashed rounded-xl p-12 flex flex-col items-center justify-center gap-3 transition-colors
-            ${arrastando ? "border-blue-400 bg-blue-50" : "border-[#E5E7EB] hover:border-[#101828] hover:bg-[#FAFBFC]"}
+            ${arrastando ? "border-primary/60 bg-primary/10" : "border-border hover:border-[#101828] hover:bg-muted"}
             ${isConsultandoNFe ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
         >
           {isConsultandoNFe ? (
             <>
-              <Loader2 size={40} className="animate-spin text-[#6A7282]" />
-              <p className="text-sm font-semibold text-[#6A7282]">
+              <CircleNotch size={40} className="animate-spin text-muted-foreground" />
+              <p className="text-sm font-semibold text-muted-foreground">
                 Processando XML…
               </p>
             </>
           ) : nomeArquivo ? (
             <>
-              <FileUp size={40} className="text-[#00A63E]" />
-              <p className="text-base font-bold text-[#101828]">{nomeArquivo}</p>
-              <p className="text-sm text-[#6A7282]">Clique para trocar o arquivo</p>
+              <FileArrowUp size={40} className="text-primary" />
+              <p className="text-base font-bold text-foreground">{nomeArquivo}</p>
+              <p className="text-sm text-muted-foreground">Clique para trocar o arquivo</p>
             </>
           ) : (
             <>
-              <Upload size={40} className="text-[#6A7282]" />
-              <p className="text-base font-bold text-[#101828]">
+              <UploadSimple size={40} className="text-muted-foreground" />
+              <p className="text-base font-bold text-foreground">
                 Arraste o arquivo aqui ou clique para selecionar
               </p>
-              <p className="text-sm text-[#99A1AF]">Somente arquivos .xml de NF-e</p>
+              <p className="text-sm text-muted-foreground">Somente arquivos .xml de NF-e</p>
             </>
           )}
         </div>
@@ -99,7 +99,7 @@ function CadastroXML() {
           </div>
         )}
 
-        <p className="text-sm text-[#6A7282] mt-3">
+        <p className="text-sm text-muted-foreground mt-3">
           Prefere cadastrar manualmente?{" "}
           <Link to="/produtos/criar/manual" className="text-blue-500 underline">
             Cadastro manual

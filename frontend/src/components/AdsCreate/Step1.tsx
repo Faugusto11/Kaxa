@@ -21,7 +21,7 @@ const Step1 = ({ products, selected }: Step1Props) => {
   return (
     <div>
       {/* Info banner */}
-      <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-5 py-3.5 mb-5 text-sm">
+      <div className="flex items-start gap-3 bg-primary/10 border border-primary/30 text-primary rounded-xl px-5 py-3.5 mb-5 text-sm">
         <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
@@ -32,30 +32,30 @@ const Step1 = ({ products, selected }: Step1Props) => {
       </div>
 
       {/* Product list card */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-4">
-        <div className="px-5 py-4 border-b border-slate-100">
-          <div className="text-base font-bold text-slate-900">🔍 Selecionar Produto ou Família</div>
-          <div className="text-sm text-slate-400 mt-0.5">Escolha o item que deseja anunciar</div>
+      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-4">
+        <div className="px-5 py-4 border-b border-border">
+          <div className="text-base font-bold text-foreground">🔍 Selecionar Produto ou Família</div>
+          <div className="text-sm text-muted-foreground mt-0.5">Escolha o item que deseja anunciar</div>
         </div>
         <div className="p-5">
 
           {/* Search + filter row */}
           <div className="flex flex-col sm:flex-row gap-3 mb-4">
             <div className="relative flex-1">
-              <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
                 type="text"
                 readOnly
                 placeholder="Buscar por nome, SKU ou EAN..."
-                className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none cursor-default"
+                className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400 focus:outline-none cursor-default"
               />
             </div>
-            <div className="inline-flex bg-slate-100 rounded-lg p-1 flex-shrink-0">
-              <button className="px-3 py-1.5 rounded-md text-sm font-semibold bg-white text-slate-900 shadow-sm">Todos</button>
-              <button className="px-3 py-1.5 rounded-md text-sm font-semibold text-slate-500">Individuais</button>
-              <button className="px-3 py-1.5 rounded-md text-sm font-semibold text-slate-500">Famílias</button>
+            <div className="inline-flex bg-muted rounded-lg p-1 flex-shrink-0">
+              <button className="px-3 py-1.5 rounded-md text-sm font-semibold bg-card text-foreground shadow-sm">Todos</button>
+              <button className="px-3 py-1.5 rounded-md text-sm font-semibold text-muted-foreground">Individuais</button>
+              <button className="px-3 py-1.5 rounded-md text-sm font-semibold text-muted-foreground">Famílias</button>
             </div>
           </div>
 
@@ -69,13 +69,13 @@ const Step1 = ({ products, selected }: Step1Props) => {
                   key={p.id}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition-all ${
                     isSel
-                      ? "border-[#00A63E] bg-[#f0fdf4] shadow-[0_0_0_3px_rgba(0,166,62,.12)]"
-                      : "border-slate-100 bg-white"
+                      ? "border-primary bg-[#f0fdf4] shadow-[0_0_0_3px_rgba(0,166,62,.12)]"
+                      : "border-border bg-card"
                   }`}
                 >
                   {/* Thumb placeholder */}
-                  <div className="w-11 h-11 rounded-lg bg-slate-100 border border-slate-100 flex-shrink-0 flex items-center justify-center">
-                    <svg className="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <div className="w-11 h-11 rounded-lg bg-muted border border-border flex-shrink-0 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-border" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14" />
                     </svg>
                   </div>
@@ -83,15 +83,15 @@ const Step1 = ({ products, selected }: Step1Props) => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 leading-snug">{p.name}</p>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-sm font-semibold text-foreground leading-snug">{p.name}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {p.cat} · SKU: {p.sku}
                           {p.ean !== "—" ? ` · EAN: ${p.ean}` : ""}
                         </p>
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <p className="text-sm font-bold text-slate-900">{fmt(p.cost)}</p>
-                        <p className={`text-xs ${noStk ? "text-red-500 font-semibold" : "text-slate-400"}`}>
+                        <p className="text-sm font-bold text-foreground">{fmt(p.cost)}</p>
+                        <p className={`text-xs ${noStk ? "text-red-500 font-semibold" : "text-muted-foreground"}`}>
                           {noStk ? "Sem estoque" : `${p.stock} un.`}
                         </p>
                       </div>
@@ -102,7 +102,7 @@ const Step1 = ({ products, selected }: Step1Props) => {
                         <span className="px-2 py-0.5 bg-purple-50 text-purple-600 rounded-full border border-purple-100">Família</span>
                       )}
                       {p.mlId && (
-                        <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full border border-blue-100">ML: {p.mlId}</span>
+                        <span className="px-2 py-0.5 bg-primary/10 text-primary rounded-full border border-primary/20">ML: {p.mlId}</span>
                       )}
                       {noStk && (
                         <span className="px-2 py-0.5 bg-red-50 text-red-500 rounded-full border border-red-100">Sem estoque</span>
@@ -115,14 +115,14 @@ const Step1 = ({ products, selected }: Step1Props) => {
                     {p.vars && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {p.vars.map((v) => (
-                          <span key={v} className="px-2 py-0.5 bg-slate-50 border border-slate-100 rounded text-xs text-slate-500">{v}</span>
+                          <span key={v} className="px-2 py-0.5 bg-muted border border-border rounded text-xs text-muted-foreground">{v}</span>
                         ))}
                       </div>
                     )}
                   </div>
 
                   {/* Radio circle */}
-                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 flex-shrink-0 ${isSel ? "border-[#00A63E] bg-[#00A63E]" : "border-slate-200"}`}>
+                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 flex-shrink-0 ${isSel ? "border-primary bg-primary" : "border-border"}`}>
                     {isSel && <IconCheck />}
                   </div>
                 </div>
@@ -149,7 +149,7 @@ const Step1 = ({ products, selected }: Step1Props) => {
               </svg>
               Anunciar família completa
             </button>
-            <button className="px-3.5 py-1.5 bg-white border border-amber-300 text-amber-700 rounded-lg text-xs font-semibold hover:bg-amber-50 transition-all">
+            <button className="px-3.5 py-1.5 bg-card border border-amber-300 text-amber-700 rounded-lg text-xs font-semibold hover:bg-amber-50 transition-all">
               Anunciar só este produto
             </button>
           </div>
@@ -158,7 +158,7 @@ const Step1 = ({ products, selected }: Step1Props) => {
 
       {/* Next button */}
       <div className="flex justify-end">
-        <button className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#00A63E] text-white rounded-xl text-sm font-bold shadow-[0_4px_14px_rgba(0,166,62,.25)] hover:bg-[#009435] transition-all">
+        <button className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl text-sm font-bold shadow-[0_4px_14px_rgba(0,166,62,.25)] hover:bg-primary/90 transition-all">
           Configurar Anúncio
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 12h14m-7-7l7 7-7 7" />

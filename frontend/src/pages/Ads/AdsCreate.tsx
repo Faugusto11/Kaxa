@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "@phosphor-icons/react";
 import Step1 from "../../components/AdsCreate/Step1";
 import Step2 from "../../components/AdsCreate/Step2";
 import Step3 from "../../components/AdsCreate/Step3";
@@ -142,21 +142,21 @@ function StepBubble({ n, state }: { n: number; state: StepState }) {
     "w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0";
   if (state === "done")
     return (
-      <div className={`${base} bg-[#00A63E] text-white`}>
+      <div className={`${base} bg-primary text-white`}>
         <Check />
       </div>
     );
   if (state === "active")
     return (
       <div
-        className={`${base} bg-[#00A63E] text-white shadow-[0_0_0_4px_rgba(0,166,62,0.15)]`}
+        className={`${base} bg-primary text-white shadow-[0_0_0_4px_rgba(0,166,62,0.15)]`}
       >
         {n}
       </div>
     );
   return (
     <div
-      className={`${base} bg-[#F4F6F8] text-[#99A1AF] border-2 border-[#E5E7EB]`}
+      className={`${base} bg-muted text-muted-foreground border-2 border-border`}
     >
       {n}
     </div>
@@ -185,13 +185,13 @@ function Stepper({ step }: { step: number }) {
     return "pending";
   }
   return (
-    <div className="flex items-center bg-white border-[1.5px] border-[#E5E7EB] rounded-2xl px-6 py-[18px] mb-6 overflow-x-auto">
+    <div className="flex items-center bg-card border-[1.5px] border-border rounded-2xl px-6 py-[18px] mb-6 overflow-x-auto">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const state = getState(n);
         const isLast = i === STEPS.length - 1;
         const labelColor =
-          state === "pending" ? "text-[#99A1AF]" : "text-[#101828]";
+          state === "pending" ? "text-muted-foreground" : "text-foreground";
         return (
           <div key={n} className="flex items-center shrink-0" style={isLast ? {} : { flex: 1 }}>
             <div className="flex items-center gap-2.5" style={isLast ? {} : { flex: 1 }}>
@@ -214,15 +214,7 @@ const AdsCreate = () => {
   const [currentStep, setCurrentStep] = useState(1);
 
   return (
-    <div className="bg-slate-50 text-slate-900 min-h-screen">
-      <main className="flex-1 flex flex-col min-h-screen w-full overflow-hidden">
-        <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-          <header className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">
-              Cadastro de Produtos por NF
-            </h1>
-          </header>
-
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
           <Stepper step={currentStep} />
 
           {currentStep === 1 && (
@@ -233,8 +225,6 @@ const AdsCreate = () => {
           {currentStep === 4 && (
             <Step4 title={MOCK_AD.title} mlId={MOCK_AD.mlId} />
           )}
-        </div>
-      </main>
     </div>
   );
 };

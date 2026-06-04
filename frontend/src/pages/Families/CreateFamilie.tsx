@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, ArrowLeft, Info, TrashIcon } from "lucide-react";
+import { Plus, ArrowLeft, Trash } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -60,10 +60,10 @@ const CreateFamilie = () => {
   };
 
   const inputBase =
-    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
+    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
 
   return (
-    <div className="bg-slate-50 min-h-screen">
+    <div className="bg-background min-h-screen">
       <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
         <header className="mb-8 flex items-center gap-4">
           <Link to="/familias">
@@ -76,28 +76,22 @@ const CreateFamilie = () => {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
-              Cadastrar Família
-            </h1>
-            <p className="text-sm md:text-base text-slate-500 mt-1">
-              Crie uma nova família e associe produtos a ela.
-            </p>
           </div>
         </header>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden">
+          <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
             <div className="px-6 py-4 flex flex-col gap-2 border-b border-border">
-              <div className="text-base font-bold text-[#101828]">
+              <div className="text-base font-bold text-foreground">
                 Informações da Família
               </div>
-              <div className="text-sm text-[#6A7282]">
+              <div className="text-sm text-muted-foreground">
                 Defina o nome da família para agrupamento.
               </div>
             </div>
             <div className="px-6 py-5">
               <div className="space-y-1.5 max-w-md">
-                <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                   Nome da Família <span className="text-red-400">*</span>
                 </Label>
                 <input
@@ -111,13 +105,13 @@ const CreateFamilie = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border-[1.5px] border-border overflow-hidden">
+          <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
             <div className="px-6 py-4 flex items-center justify-between border-b border-border">
               <div>
-                <div className="text-base font-bold text-[#101828]">
+                <div className="text-base font-bold text-foreground">
                   Produtos da Família
                 </div>
-                <div className="text-sm text-[#6A7282] mt-0.5">
+                <div className="text-sm text-muted-foreground mt-0.5">
                   Vincule produtos existentes a esta família.
                 </div>
               </div>
@@ -135,17 +129,17 @@ const CreateFamilie = () => {
               {produtos.map((produto, index) => (
                 <div
                   key={produto.id}
-                  className="flex items-end gap-4 p-4 border border-slate-100 rounded-xl bg-slate-50/50"
+                  className="flex items-end gap-4 p-4 border border-border rounded-xl bg-muted/50"
                 >
                   <div className="flex-1 space-y-1.5">
-                    <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+                    <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                       Selecione o Produto {index + 1}
                     </Label>
                     <Select
                       value={produto.produtoId}
                       onValueChange={(val) => updateProductRow(produto.id, val)}
                     >
-                      <SelectTrigger className="w-full bg-white h-10">
+                      <SelectTrigger className="w-full bg-card h-10">
                         <SelectValue placeholder="Escolha um produto..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -165,26 +159,13 @@ const CreateFamilie = () => {
                       onClick={() => removeProductRow(produto.id)}
                       className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-10 px-3"
                     >
-                      <TrashIcon size={18} />
+                      <Trash size={18} />
                     </Button>
                 </div>
               ))}
-
-              <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mt-6">
-                <div className="shrink-0 mt-0.5">
-                  <Info size={18} />
-                </div>
-                <div>
-                  <div className="text-sm font-bold mb-0.5">Como funciona</div>
-                  <div className="text-sm opacity-85 leading-relaxed">
-                    Você pode adicionar múltiplos produtos à família. Se
-                    precisar de mais, clique no botão "Adicionar Produto" acima.
-                  </div>
-                </div>
-              </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-border bg-[#F9FAFB] flex justify-end">
+            <div className="px-6 py-4 border-t border-border bg-muted flex justify-end">
               <Button
                 type="submit"
                 disabled={salvando}

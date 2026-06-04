@@ -1,13 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  Search,
-  Plus,
-  PencilIcon,
-  TrashIcon,
-  ArrowLeft,
-  Package,
-} from "lucide-react";
+import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package,  } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -198,7 +191,7 @@ const ViewFamilie = () => {
   if (carregando) {
     return (
       <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
-        <div className="flex items-center justify-center h-40 text-slate-400 text-sm">
+        <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
           Carregando família...
         </div>
       </div>
@@ -215,10 +208,8 @@ const ViewFamilie = () => {
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900">
-              {familia?.nome_familia}
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-lg font-semibold text-foreground">{familia?.nome_familia}</p>
+            <p className="text-sm text-muted-foreground mt-1">
               {produtos.length} produto{produtos.length !== 1 ? "s" : ""} vinculado{produtos.length !== 1 ? "s" : ""}
             </p>
           </div>
@@ -226,7 +217,7 @@ const ViewFamilie = () => {
         <div className="flex items-center gap-2 flex-shrink-0">
           <Button
             variant="outline"
-            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+            className="text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
             onClick={() => setEditarNomeOpen(true)}
           >
             <PencilIcon size={16} className="mr-2" />
@@ -237,24 +228,24 @@ const ViewFamilie = () => {
             className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
             onClick={() => setDeleteFamiliaOpen(true)}
           >
-            <TrashIcon size={16} className="mr-2" />
+            <Trash size={16} className="mr-2" />
             Excluir família
           </Button>
         </div>
       </header>
 
       {/* Barra de busca e adicionar */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">
+      <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">
           <div className="relative w-full lg:max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-4 w-4 text-slate-400" />
+              <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
             </div>
             <input
               onChange={(e) => filtrarProdutos(e.target.value)}
               type="text"
               placeholder="Buscar produto nesta família..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
           </div>
           <Button
@@ -268,32 +259,32 @@ const ViewFamilie = () => {
       </div>
 
       {/* Tabela de produtos */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-100 w-full overflow-hidden">
-        <div className="px-4 md:px-6 py-4 border-b border-slate-100 bg-slate-50/40">
-          <h2 className="text-sm font-bold text-slate-900">Produtos da família</h2>
+      <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
+        <div className="px-4 md:px-6 py-4 border-b border-border bg-muted/40">
+          <h2 className="text-sm font-bold text-foreground">Produtos da família</h2>
         </div>
 
         <div className="overflow-x-auto w-full">
           <table className="w-full text-left border-collapse min-w-[560px] md:min-w-0">
-            <thead className="bg-slate-50/50 border-b border-slate-100">
+            <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Produto</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Quantidade</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Custo unit.</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Ações</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Quantidade</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {produtosFiltrados.map((product) => (
-                <tr key={product.id_produto} className="hover:bg-slate-50/50 transition-colors">
+                <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-100 flex items-center justify-center flex-shrink-0">
-                        <Package size={16} className="text-slate-400" />
+                      <div className="h-9 w-9 rounded-lg bg-muted border border-border flex items-center justify-center flex-shrink-0">
+                        <Package size={16} className="text-muted-foreground" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-slate-900 truncate">{product.nome_produto}</h3>
-                        <p className="text-[11px] text-slate-400 mt-0.5">SKU: {product.sku_produto}</p>
+                        <h3 className="text-sm font-semibold text-foreground truncate">{product.nome_produto}</h3>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">SKU: {product.sku_produto}</p>
                       </div>
                     </div>
                   </td>
@@ -307,7 +298,7 @@ const ViewFamilie = () => {
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-bold text-foreground">
                       {Number(product.custo_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </td>
@@ -321,7 +312,7 @@ const ViewFamilie = () => {
                         setDesvincularOpen(true);
                       }}
                     >
-                      <TrashIcon size={14} className="mr-1.5" />
+                      <Trash size={14} className="mr-1.5" />
                       <span className="text-[11px] font-medium">Remover</span>
                     </Button>
                   </td>
@@ -329,7 +320,7 @@ const ViewFamilie = () => {
               ))}
               {produtosFiltrados.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-slate-400">
+                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
                     {produtos.length === 0
                       ? "Nenhum produto vinculado a esta família."
                       : "Nenhum produto corresponde à busca."}
@@ -345,10 +336,10 @@ const ViewFamilie = () => {
       <Dialog open={deleteFamiliaOpen} onOpenChange={setDeleteFamiliaOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-slate-900">Excluir família</DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-foreground">Excluir família</DialogTitle>
           </DialogHeader>
           <div className="py-4">
-            <p className="text-slate-600">
+            <p className="text-muted-foreground">
               Tem certeza que deseja excluir <strong>{familia?.nome_familia}</strong>? Os produtos vinculados não serão excluídos, apenas desvinculados.
             </p>
           </div>
@@ -370,10 +361,10 @@ const ViewFamilie = () => {
       <Dialog open={desvincularOpen} onOpenChange={setDesvincularOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-slate-900">Remover produto</DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-foreground">Remover produto</DialogTitle>
           </DialogHeader>
           <div className="py-4">
-            <p className="text-slate-600">
+            <p className="text-muted-foreground">
               Deseja remover este produto da família? O produto não será excluído do sistema.
             </p>
           </div>
@@ -395,15 +386,15 @@ const ViewFamilie = () => {
       <Dialog open={editarNomeOpen} onOpenChange={setEditarNomeOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-slate-900">Renomear família</DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-foreground">Renomear família</DialogTitle>
           </DialogHeader>
           <form onSubmit={salvarNome}>
             <div className="py-4">
-              <Label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                 Novo nome
               </Label>
               <input
-                className="mt-1.5 w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+                className="mt-1.5 w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-2 focus:ring-ring transition-all"
                 value={novoNome}
                 onChange={(e) => setNovoNome(e.target.value)}
                 required
@@ -423,15 +414,15 @@ const ViewFamilie = () => {
       <Dialog open={adicionarOpen} onOpenChange={setAdicionarOpen}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-slate-900">Adicionar produto</DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-foreground">Adicionar produto</DialogTitle>
           </DialogHeader>
           <div className="py-4">
-            <Label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
+            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
               Selecionar produto
             </Label>
             <div className="mt-1.5">
               <Select value={produtoParaAdicionar} onValueChange={setProdutoParaAdicionar}>
-                <SelectTrigger className="w-full bg-white">
+                <SelectTrigger className="w-full bg-card">
                   <SelectValue placeholder="Escolha um produto..." />
                 </SelectTrigger>
                 <SelectContent>

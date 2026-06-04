@@ -42,9 +42,6 @@ const EditProducts = () => {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <h1 className="text-2xl md:text-3xl mt-4 font-bold text-slate-900">
-          Editar Produto: {actualProduct.nome_produto}
-        </h1>
       </header>
     </div>
   );

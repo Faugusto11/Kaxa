@@ -1,255 +1,617 @@
 import {
   AppWindow,
-  Boxes,
-  DollarSign,
-  LayoutDashboard,
-  Layers,
-  LogOut,
-  Plus,
-  Settings,
+  Cube,
+  CaretDown,
+  CurrencyDollar,
+  SquaresFour,
+  Stack,
+  SignOut,
+  DotsThree,
+  GearSix,
   Tag,
   X,
-} from "lucide-react";
-
+  ListBullets,
+  Plus,
+  PencilSimple,
+  FileArrowUp,
+} from "@phosphor-icons/react";
 import { useLocation, NavLink } from "react-router-dom";
-import { useEffect } from "react";
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useAuthContext } from "@/Context/AuthContext";
+import { useSidebar } from "@/Context/SidebarContext";
+import logoMin from "@/assets/modamym/logomin.png";
 
-import SidebarItem from "./SidebarItem";
-import {
-  navBaseClass,
-  navItemClass,
-  navSectionClass,
-} from "./sidebar.styles";
+// ─────────────────────────────────────────────────────────────────
+// DESKTOP: item direto
+// ─────────────────────────────────────────────────────────────────
+const DirectItem = ({
+  to,
+  icon,
+  label,
+}: {
+  to: string;
+  icon: ReactNode;
+  label: string;
+}) => (
+  <NavLink
+    to={to}
+    end
+    className={({ isActive }) =>
+      `flex items-center h-[50px] rounded-lg no-underline w-full
+       transition-colors duration-150 overflow-hidden
+       ${
+         isActive
+           ? "bg-[rgba(0,104,16,0.12)] text-[#006810]"
+           : "text-sidebar-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
+       }`
+    }
+  >
+    <span className="px-[17px] flex justify-center shrink-0">{icon}</span>
+    <span className="text-[17px] whitespace-nowrap">{label}</span>
+  </NavLink>
+);
 
-interface SidebarProps {
-  sidebarOpen?: boolean;
-  setSidebarOpen?: React.Dispatch<
-    React.SetStateAction<boolean>
-  >;
+// ─────────────────────────────────────────────────────────────────
+// DESKTOP: label de seção com animação
+// ─────────────────────────────────────────────────────────────────
+const SectionLabel = ({ children, isExpanded }: { children: ReactNode; isExpanded: boolean }) => (
+  <div
+    style={{
+      maxHeight: isExpanded ? 32 : 0,
+      opacity: isExpanded ? 1 : 0,
+      overflow: "hidden",
+      transition: "max-height 0.25s ease 0.1s, opacity 0.2s ease 0.15s",
+    }}
+  >
+    <span className="block px-[17px] pt-3 pb-0.5 text-[10px] font-semibold tracking-widest uppercase text-sidebar-foreground/50 whitespace-nowrap select-none">
+      {children}
+    </span>
+  </div>
+);
+
+// ─────────────────────────────────────────────────────────────────
+// DESKTOP: item colapsável
+// ─────────────────────────────────────────────────────────────────
+interface DesktopDropdownProps {
+  icon: ReactNode;
+  label: string;
+  isExpanded: boolean;
+  isActive: boolean;
+  isOpen: boolean;
+  onToggle: () => void;
+  children: ReactNode;
 }
 
-const Sidebar = ({
-  sidebarOpen = false,
-  setSidebarOpen,
-}: SidebarProps) => {
+const DesktopDropdown = ({
+  icon,
+  label,
+  isExpanded,
+  isActive,
+  isOpen,
+  onToggle,
+  children,
+}: DesktopDropdownProps) => (
+  <div
+    className="w-full rounded-lg"
+    style={{
+      backgroundColor: isOpen ? "rgba(0,104,16,0.07)" : "transparent",
+      transition: isOpen
+        ? "background-color 0.2s ease"
+        : "background-color 0.15s ease 0.3s",
+    }}
+  >
+    <button
+      onClick={onToggle}
+      className={`flex items-center h-[50px] rounded-lg w-full overflow-hidden
+        transition-colors duration-150 cursor-pointer
+        ${
+          isActive && !isOpen
+            ? "bg-[rgba(0,104,16,0.12)] text-[#006810]"
+            : isOpen
+            ? "text-[#006810]"
+            : "text-sidebar-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
+        }`}
+    >
+      <span className="px-[17px] flex justify-center shrink-0">{icon}</span>
+      <span className="text-[17px] whitespace-nowrap flex-1 text-left">{label}</span>
+      <span className="pr-[21px] flex items-center shrink-0">
+        <CaretDown
+          size={16}
+          className="transition-transform duration-300"
+          style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+        />
+      </span>
+    </button>
+
+    <div
+      className="overflow-hidden"
+      style={{
+        maxHeight: isOpen ? 400 : 0,
+        transition: "max-height 0.35s ease-in-out",
+      }}
+    >
+      <div className="space-y-1 pt-0.5 pb-1 px-1.5">
+        {children}
+      </div>
+    </div>
+  </div>
+);
+
+// ─────────────────────────────────────────────────────────────────
+// DESKTOP: sub-item com ícone
+// Quando collapsed: só o ícone aparece (texto clipado pelo overflow)
+// Quando expanded: ícone + texto
+// ─────────────────────────────────────────────────────────────────
+const SubItem = ({
+  to,
+  icon,
+  children,
+}: {
+  to: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) => (
+  <NavLink
+    to={to}
+    end
+    className={({ isActive }) =>
+      `flex items-center h-[44px] rounded-lg no-underline transition-colors overflow-hidden whitespace-nowrap
+       ${isActive ? "bg-[rgba(0,104,16,0.18)] text-[#006810]" : "text-[#4f7a55] dark:text-[#7ab880] hover:bg-[rgba(0,104,16,0.1)] hover:text-[#1a4a20] dark:hover:text-[#c0eac4]"}`
+    }
+  >
+    <span className="w-[60px] pl-[12px] flex items-center shrink-0">{icon}</span>
+    <span className="text-[14px] font-medium">{children}</span>
+  </NavLink>
+);
+
+// ─────────────────────────────────────────────────────────────────
+// MOBILE OVERLAY: item direto
+// ─────────────────────────────────────────────────────────────────
+const MobileItem = ({
+  to,
+  icon,
+  children,
+  onClose,
+}: {
+  to: string;
+  icon: ReactNode;
+  children: ReactNode;
+  onClose: () => void;
+}) => (
+  <NavLink
+    to={to}
+    end
+    onClick={onClose}
+    className={({ isActive }) =>
+      `flex items-center gap-5 h-[50px] px-3 rounded-lg text-[17px]
+       no-underline transition-colors whitespace-nowrap
+       ${isActive ? "text-[#4ade80]" : "text-white/80 hover:bg-white/[0.08]"}`
+    }
+  >
+    <span className="w-[22px] flex justify-center shrink-0">{icon}</span>
+    {children}
+  </NavLink>
+);
+
+// MOBILE OVERLAY: item colapsável
+const MobileDropdown = ({
+  icon,
+  label,
+  isOpen,
+  onToggle,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) => (
+  <div>
+    <button
+      onClick={onToggle}
+      className="flex items-center gap-5 h-[50px] px-3 rounded-lg w-full
+        text-[17px] text-white/80 hover:bg-white/[0.08] transition-colors cursor-pointer"
+    >
+      <span className="w-[22px] flex justify-center shrink-0">{icon}</span>
+      <span className="flex-1 text-left whitespace-nowrap">{label}</span>
+      <CaretDown
+        size={16}
+        className="shrink-0 transition-transform duration-300"
+        style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+      />
+    </button>
+    <div
+      className="overflow-hidden"
+      style={{
+        maxHeight: isOpen ? 400 : 0,
+        transition: "max-height 0.35s ease-in-out",
+      }}
+    >
+      {children}
+    </div>
+  </div>
+);
+
+// MOBILE OVERLAY: sub-item
+const MobileSubItem = ({
+  to,
+  children,
+  onClose,
+}: {
+  to: string;
+  children: ReactNode;
+  onClose: () => void;
+}) => (
+  <NavLink
+    to={to}
+    end
+    onClick={onClose}
+    className={({ isActive }) =>
+      `block pl-[54px] pr-4 py-[10px] text-[15px] rounded-lg
+       no-underline transition-colors whitespace-nowrap
+       ${isActive ? "text-[#4ade80]" : "text-white/55 hover:text-white"}`
+    }
+  >
+    {children}
+  </NavLink>
+);
+
+// ─────────────────────────────────────────────────────────────────
+// SIDEBAR PRINCIPAL
+// ─────────────────────────────────────────────────────────────────
+const Sidebar = () => {
   const { pathname } = useLocation();
   const { logout } = useAuthContext();
+  const { isExpanded, isPinned, collapse } = useSidebar();
 
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileProdutosOpen, setMobileProdutosOpen] = useState(false);
+  const [mobileAnunciosOpen, setMobileAnunciosOpen] = useState(false);
+
+  // Fecha ao mudar de rota — respeita isPinned no desktop
   useEffect(() => {
-    setSidebarOpen?.(false);
-  }, [pathname, setSidebarOpen]);
+    if (!isPinned) collapse();
+    setOpenDropdown(null);
+    setMobileOpen(false);
+    setMobileProdutosOpen(false);
+    setMobileAnunciosOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
-  const closeSidebar = () => {
-    setSidebarOpen?.(false);
+  // Bloqueia scroll do body quando overlay mobile está aberto
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileOpen]);
+
+  // Fecha o overlay se o viewport virar desktop (ex: rotação do celular)
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setMobileOpen(false);
+        setMobileProdutosOpen(false);
+        setMobileAnunciosOpen(false);
+      }
+    };
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
+  }, []);
+
+  // Sidebar comprimida: mostra sub-itens como ícones sem expandir
+  // Sidebar expandida: toggle normal do dropdown
+  const handleDropdown = (id: string) => {
+    setOpenDropdown((prev) => (prev === id ? null : id));
   };
+
+  const closeMobile = () => {
+    setMobileOpen(false);
+    setMobileProdutosOpen(false);
+    setMobileAnunciosOpen(false);
+  };
+
+  const isProdutosActive = pathname.startsWith("/produtos");
+  const isAnunciosActive = pathname.startsWith("/anuncios");
 
   return (
     <>
-      {sidebarOpen && (
+      {/* Backdrop — fecha sidebar expandida ao clicar fora (só quando não fixada) */}
+      {isExpanded && !isPinned && (
         <div
-          onClick={closeSidebar}
-          className="md:hidden fixed inset-0 z-40 bg-black/50 transition-opacity duration-300"
+          onClick={collapse}
+          className="hidden md:block fixed inset-0 z-40"
         />
       )}
 
+      {/* ══════════════════════════════════════════════════════════
+          DESKTOP SIDEBAR
+          Largura: 72px (colapsada) → 265px (expandida)
+      ══════════════════════════════════════════════════════════ */}
       <aside
-        className={`
-          fixed top-0 left-0 h-screen bg-[#101828]
-          text-white flex flex-col z-50
-          transition-transform duration-300 ease-in-out
-          w-64 md:translate-x-0
-          ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-        `}
+        style={{
+          width: isExpanded ? 265 : 72,
+          transition: "width 0.45s cubic-bezier(0.4, 0, 0.2, 1)",
+        }}
+        className="hidden md:flex fixed top-0 left-0 h-screen
+          bg-sidebar flex-col z-50 overflow-hidden
+          border-r border-black/8 dark:border-white/8"
       >
-        {/* Header */}
-        <div className="px-6 pt-7 pb-6 border-b border-white/8 flex items-center justify-between">
-          <div>
-            <div className="font-playfair text-[16px] font-bold text-white">
-              MODAMYM
-            </div>
+        {/* Logo */}
+        <div className="bg-[#2d2d2d] dark:bg-[#111318] flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.10]">
+          <span className="px-2 flex items-center justify-center shrink-0">
+            <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
+          </span>
+          <span
+            className="text-white text-[28px] mx-2 whitespace-nowrap"
+            style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
+          >
+            Modamym
+          </span>
+        </div>
 
-            <div className="text-[9px] text-white/35 font-medium tracking-[1px] uppercase">
-              Admin
-            </div>
+        {/* Links */}
+        <nav className="flex-1 px-2 pt-3 pb-2 overflow-y-auto overflow-x-hidden space-y-1">
+          <DirectItem
+            to="/"
+            icon={<SquaresFour size={22} />}
+            label="Dashboard"
+          />
+
+          <SectionLabel isExpanded={isExpanded}>Catálogo</SectionLabel>
+
+          <DesktopDropdown
+            icon={<Cube size={22} />}
+            label="Produtos"
+            isExpanded={isExpanded}
+            isOpen={openDropdown === "produtos"}
+            isActive={isProdutosActive}
+            onToggle={() => handleDropdown("produtos")}
+          >
+            <SubItem to="/produtos" icon={<ListBullets size={18} />}>
+              Ver Produtos
+            </SubItem>
+            <SubItem to="/produtos/criar/manual" icon={<Plus size={18} />}>
+              Cadastro Manual
+            </SubItem>
+            <SubItem to="/produtos/criar/xml" icon={<FileArrowUp size={18} />}>
+              Entrada por NF-e
+            </SubItem>
+          </DesktopDropdown>
+
+          <DirectItem
+            to="/categorias"
+            icon={<Tag size={22} />}
+            label="Categorias"
+          />
+
+          <DirectItem
+            to="/familias"
+            icon={<Stack size={22} />}
+            label="Famílias"
+          />
+
+          <SectionLabel isExpanded={isExpanded}>Vendas</SectionLabel>
+
+          <DesktopDropdown
+            icon={<AppWindow size={22} />}
+            label="Anúncios"
+            isExpanded={isExpanded}
+            isOpen={openDropdown === "anuncios"}
+            isActive={isAnunciosActive}
+            onToggle={() => handleDropdown("anuncios")}
+          >
+            <SubItem to="/anuncios" icon={<ListBullets size={18} />}>
+              Ver Anúncios
+            </SubItem>
+            <SubItem to="/anuncios/criar" icon={<Plus size={18} />}>
+              Criar Anúncio
+            </SubItem>
+          </DesktopDropdown>
+
+          <DirectItem
+            to="/financeiro"
+            icon={<CurrencyDollar size={22} />}
+            label="Financeiro"
+          />
+        </nav>
+
+        {/* Rodapé: configurações e logout */}
+        <div className="shrink-0 border-t border-black/[0.08] dark:border-white/[0.08] px-2 pt-1 pb-2">
+          <div className="space-y-1">
+            <DirectItem
+              to="/configuracoes"
+              icon={<GearSix size={22} />}
+              label="Configurações"
+            />
           </div>
 
+          <div className="border-t border-black/[0.08] dark:border-white/[0.08] mx-1 my-1" />
+
           <button
-            onClick={closeSidebar}
-            className="md:hidden text-slate-400 hover:text-white transition-colors p-1"
+            onClick={logout}
+            className="flex items-center h-[50px] rounded-lg w-full overflow-hidden
+              transition-colors duration-150 cursor-pointer text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
           >
-            <X size={20} />
+            <span className="px-[17px] flex justify-center shrink-0">
+              <SignOut size={22} />
+            </span>
+            <span className="text-[17px] whitespace-nowrap">Sair</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ══════════════════════════════════════════════════════════
+          MOBILE: BARRA INFERIOR
+      ══════════════════════════════════════════════════════════ */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 w-full bg-sidebar z-50
+        flex items-center justify-around border-t border-black/[0.08] dark:border-white/[0.08] px-2 py-1"
+      >
+        <NavLink
+          to="/"
+          end
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg transition-colors
+            ${isActive ? "text-[#006810]" : "text-sidebar-foreground"}`
+          }
+        >
+          <SquaresFour size={22} />
+          <span className="text-[10px] font-medium">Dashboard</span>
+        </NavLink>
+
+        <NavLink
+          to="/produtos"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg transition-colors
+            ${isActive ? "text-[#006810]" : "text-sidebar-foreground"}`
+          }
+        >
+          <Cube size={22} />
+          <span className="text-[10px] font-medium">Produtos</span>
+        </NavLink>
+
+        <NavLink
+          to="/anuncios"
+          end
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg transition-colors
+            ${isActive ? "text-[#006810]" : "text-sidebar-foreground"}`
+          }
+        >
+          <AppWindow size={22} />
+          <span className="text-[10px] font-medium">Anúncios</span>
+        </NavLink>
+
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg text-sidebar-foreground hover:text-[#006810] transition-colors"
+        >
+          <DotsThree size={22} />
+          <span className="text-[10px] font-medium">Mais</span>
+        </button>
+      </nav>
+
+      {/* ══════════════════════════════════════════════════════════
+          MOBILE: OVERLAY
+      ══════════════════════════════════════════════════════════ */}
+      <div
+        style={{
+          height: mobileOpen ? "100dvh" : 0,
+          transition: "height 0.38s cubic-bezier(0.4, 0, 0.2, 1)",
+        }}
+        className="md:hidden fixed bottom-0 left-0 w-full bg-[#1e1e1e] z-[60]
+          overflow-hidden flex flex-col"
+      >
+        <div className="flex justify-end px-4 pt-10 pb-2 shrink-0">
+          <button
+            onClick={closeMobile}
+            className="text-white/60 hover:text-white p-2 transition-colors"
+          >
+            <X size={32} />
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-4 overflow-y-auto">
+        <div className="flex-1 px-4 pb-24 space-y-0.5 overflow-y-auto overflow-x-hidden">
+          <MobileItem
+            to="/"
+            icon={<SquaresFour size={22} />}
+            onClose={closeMobile}
+          >
+            Dashboard
+          </MobileItem>
 
-          {/* Geral */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Geral
-            </div>
+          <div className="border-t border-white/[0.08] my-2" />
 
-            <SidebarItem
-              to="/"
-              icon={<LayoutDashboard size={18} />}
-            >
-              Dashboard
-            </SidebarItem>
-          </div>
+          <MobileDropdown
+            icon={<Cube size={22} />}
+            label="Produtos"
+            isOpen={mobileProdutosOpen}
+            onToggle={() => setMobileProdutosOpen((p) => !p)}
+          >
+            <MobileSubItem to="/produtos" onClose={closeMobile}>
+              Ver Produtos
+            </MobileSubItem>
+            <MobileSubItem to="/produtos/criar/manual" onClose={closeMobile}>
+              Criar Produto
+            </MobileSubItem>
+          </MobileDropdown>
 
-          {/* Produtos */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Produtos
-            </div>
+          <MobileItem
+            to="/categorias"
+            icon={<Tag size={22} />}
+            onClose={closeMobile}
+          >
+            Categorias
+          </MobileItem>
 
-            <SidebarItem
-              to="/produtos"
-              icon={<Boxes size={18} />}
-            >
-              Produtos
-            </SidebarItem>
+          <div className="border-t border-white/[0.08] my-2" />
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={`${navBaseClass} w-full text-white/75 hover:bg-white/[0.07] hover:text-white/90`}
-                >
-                  <Plus size={18} />
-                  Criar Produtos
-                </button>
-              </DropdownMenuTrigger>
+          <MobileItem
+            to="/familias"
+            icon={<Stack size={22} />}
+            onClose={closeMobile}
+          >
+            Famílias
+          </MobileItem>
 
-              <DropdownMenuContent
-                className="bg-[#101828] text-sidebar-primary-foreground border border-white/10"
-                side="right"
-                align="start"
-              >
-                <DropdownMenuGroup>
+          <div className="border-t border-white/[0.08] my-2" />
 
-                  <DropdownMenuItem asChild>
-                    <NavLink
-                      to="/produtos/criar/manual"
-                      className={navItemClass({
-                        isActive: pathname === "/produtos/criar/manual",
-                      })}
-                    >
-                      Criar Produtos Manualmente
-                    </NavLink>
-                  </DropdownMenuItem>
+          <MobileDropdown
+            icon={<AppWindow size={22} />}
+            label="Anúncios"
+            isOpen={mobileAnunciosOpen}
+            onToggle={() => setMobileAnunciosOpen((p) => !p)}
+          >
+            <MobileSubItem to="/anuncios" onClose={closeMobile}>
+              Ver Anúncios
+            </MobileSubItem>
+            <MobileSubItem to="/anuncios/criar" onClose={closeMobile}>
+              Criar Anúncio
+            </MobileSubItem>
+          </MobileDropdown>
 
-                  <DropdownMenuItem asChild>
-                    <NavLink
-                      to="/produtos/criar/xml"
-                      className={navItemClass({
-                        isActive: pathname === "/produtos/criar/xml",
-                      })}
-                    >
-                      Criar Produtos via XML
-                    </NavLink>
-                  </DropdownMenuItem>
+          <div className="border-t border-white/[0.08] my-2" />
 
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+          <MobileItem
+            to="/financeiro"
+            icon={<CurrencyDollar size={22} />}
+            onClose={closeMobile}
+          >
+            Financeiro
+          </MobileItem>
 
-            <SidebarItem
-              to="/categorias"
-              icon={<Tag size={18} />}
-            >
-              Categorias
-            </SidebarItem>
-          </div>
+          <div className="border-t border-white/[0.08] my-2" />
 
-          {/* Famílias */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Famílias
-            </div>
+          <MobileItem
+            to="/configuracoes"
+            icon={<GearSix size={22} />}
+            onClose={closeMobile}
+          >
+            Configurações
+          </MobileItem>
 
-            <SidebarItem
-              to="/familias"
-              icon={<Layers size={18} />}
-            >
-              Famílias
-            </SidebarItem>
-          </div>
+          <div className="border-t border-white/[0.08] my-2" />
 
-          {/* Anúncios */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Anúncios (WIP)
-            </div>
-
-            <SidebarItem
-              to="/anuncios"
-              icon={<AppWindow size={18} />}
-            >
-              Gestão de Anúncios
-            </SidebarItem>
-
-            <SidebarItem
-              to="/anuncios/criar"
-              icon={<Plus size={18} />}
-            >
-              Criar Anúncios
-            </SidebarItem>
-          </div>
-
-          {/* Análise Financeira */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Análise Financeira (WIP)
-            </div>
-
-            <SidebarItem
-              to="/financeiro"
-              icon={<DollarSign size={18} />}
-            >
-              Faturamento e Lucros
-            </SidebarItem>
-          </div>
-
-          {/* Configurações */}
-          <div className="mb-6">
-            <div className={navSectionClass}>
-              Configurações
-            </div>
-
-            <SidebarItem
-              to="/configuracoes"
-              icon={<Settings size={18} />}
-            >
-              Configurações
-            </SidebarItem>
-          </div>
-
-          {/* Logout */}
-          <div className="mt-auto">
-            <div className={navSectionClass}>
-              Sair
-            </div>
-
-            <button
-              onClick={logout}
-              className={`${navBaseClass} w-full text-white/75 hover:bg-red-500/10 hover:text-red-400`}
-            >
-              <LogOut size={18} />
-              Sair
-            </button>
-          </div>
-        </nav>
-      </aside>
+          <button
+            onClick={() => {
+              logout();
+              closeMobile();
+            }}
+            className="flex items-center gap-5 h-[50px] px-3 rounded-lg text-[17px]
+              text-red-400 hover:text-red-300 w-full transition-colors"
+          >
+            <span className="w-[22px] flex justify-center shrink-0">
+              <SignOut size={22} />
+            </span>
+            Sair
+          </button>
+        </div>
+      </div>
     </>
   );
 };

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -22,13 +22,13 @@ function ConclusaoManual() {
   }
 
   return (
-    <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden">
+    <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
       <div className="text-center px-10 py-[60px]">
         <div className="text-5xl mb-4">✅</div>
-        <div className="text-2xl font-bold text-[#101828] mb-2">
+        <div className="text-2xl font-bold text-foreground mb-2">
           Produtos registrados com sucesso!
         </div>
-        <div className="text-sm text-[#6A7282] max-w-[420px] mx-auto mb-7 leading-relaxed">
+        <div className="text-sm text-muted-foreground max-w-[420px] mx-auto mb-7 leading-relaxed">
           <strong>{produtosEmCadastro.length} produtos</strong> e{" "}
           <strong>{totalQtd} unidades</strong> foram adicionados ao estoque
           manualmente.

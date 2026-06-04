@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { useProductContext } from "@/Context/ProductContext";
 import { type ProductModel } from "@/model/productModel";
-import { Package } from "lucide-react";
+import { Package } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -30,7 +30,7 @@ interface ProductDialogProps {
 }
 
 const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
+  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const { setProdutosEmCadastro } = useProductContext();
@@ -92,12 +92,12 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
         {/* Dialog header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-[#E5E7EB]">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
             <div className="rounded-lg bg-primary/10 p-1.5">
               <Package className="size-4 text-primary" />
             </div>
-            <DialogTitle className="text-base font-semibold text-[#101828]">
+            <DialogTitle className="text-base font-semibold text-foreground">
               Cadastrar Produto
             </DialogTitle>
           </div>
@@ -108,7 +108,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 1: Nome + SKU */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 Nome do Produto <span className="text-red-400">*</span>
               </Label>
               <input
@@ -120,7 +120,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 SKU <span className="text-red-400">*</span>
               </Label>
               <input
@@ -136,7 +136,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 2: Qtd + Custo */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 Quantidade <span className="text-red-400">*</span>
               </Label>
               <input
@@ -154,11 +154,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 Custo Unitário <span className="text-red-400">*</span>
               </Label>
               <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#6A7282]">
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
                   R$
                 </span>
                 <input
@@ -177,7 +177,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 3: GTIN / EAN + NCM + CEST */}
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 GTIN / EAN
                 <Badge
                   variant="secondary"
@@ -195,7 +195,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 NCM
                 <Badge
                   variant="secondary"
@@ -213,7 +213,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 CEST
                 <Badge
                   variant="secondary"
@@ -235,7 +235,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 4: Família + Categoria */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 Família
                 <Badge
                   variant="secondary"
@@ -246,7 +246,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               </Label>
               <Select onValueChange={(value) => setFamilia(value)}>
                 <SelectTrigger
-                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
+                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
                 >
                   <SelectValue placeholder="Selecione uma família" />
                 </SelectTrigger>
@@ -263,13 +263,13 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#374151] uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 Categoria
                 <span className="text-red-400">*</span>
               </Label>
               <Select onValueChange={(value) => setCategoria(value)}>
                 <SelectTrigger
-                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent h-auto"
+                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
                 >
                   <SelectValue placeholder="Selecione uma categoria" />
                 </SelectTrigger>
@@ -288,11 +288,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
         </div>
 
         {/* Footer */}
-        <DialogFooter className="px-6 py-4 border-t border-[#E5E7EB] bg-[#F9FAFB] flex justify-between sm:justify-between gap-2">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
           <Button
             variant="ghost"
             onClick={onClose}
-            className="text-[#6A7282] hover:text-[#101828] hover:bg-[#F3F4F6]"
+            className="text-muted-foreground hover:text-foreground hover:bg-[#F3F4F6]"
           >
             Cancelar
           </Button>

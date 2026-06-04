@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, Plus, ExternalLink, Megaphone, Link2, Unlink, Search } from "lucide-react";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 
@@ -35,14 +35,14 @@ const STATUS_LABEL: Record<StatusAnuncio, string> = {
 };
 
 const STATUS_CLASS: Record<StatusAnuncio, string> = {
-  rascunho: "bg-slate-100 text-slate-500",
+  rascunho: "bg-muted text-muted-foreground",
   ativo: "bg-green-100 text-green-800",
   pausado: "bg-yellow-100 text-yellow-800",
-  encerrado: "bg-gray-100 text-gray-500",
+  encerrado: "bg-muted text-muted-foreground",
 };
 
 const TIPO_ANUNCIO_CLASS: Record<"classico" | "premium", string> = {
-  classico: "bg-slate-100 text-slate-600",
+  classico: "bg-muted text-muted-foreground",
   premium: "bg-amber-50 text-amber-700 border border-amber-200",
 };
 
@@ -53,7 +53,7 @@ const ORIGEM_LABEL: Record<TipoOrigem, string> = {
 };
 
 const ORIGEM_CLASS: Record<TipoOrigem, string> = {
-  produto: "bg-blue-50 text-blue-700",
+  produto: "bg-primary/10 text-primary",
   familia: "bg-purple-50 text-purple-700",
   importado: "bg-orange-50 text-orange-700",
 };
@@ -92,20 +92,20 @@ const ModalVincularFamilia = ({ anuncio, familias, onConfirm, onClose }: ModalVi
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-bold text-slate-900 mb-1">Vincular à Família</h2>
-        <p className="text-sm text-slate-500 mb-4 truncate" title={anuncio.titulo_anuncio}>
+      <div className="bg-card rounded-2xl shadow-xl w-full max-w-md p-6">
+        <h2 className="text-lg font-bold text-foreground mb-1">Vincular à Família</h2>
+        <p className="text-sm text-muted-foreground mb-4 truncate" title={anuncio.titulo_anuncio}>
           {anuncio.titulo_anuncio}
         </p>
 
         <div className="mb-5">
-          <label className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label className="block text-sm font-medium text-foreground/80 mb-1.5">
             Família
           </label>
           <select
             value={selecionada}
             onChange={(e) => setSelecionada(e.target.value === "" ? "" : Number(e.target.value))}
-            className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm bg-slate-50
+            className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted
                        focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green"
           >
             <option value="">— Sem vínculo —</option>
@@ -116,7 +116,7 @@ const ModalVincularFamilia = ({ anuncio, familias, onConfirm, onClose }: ModalVi
             ))}
           </select>
           {familias.length === 0 && (
-            <p className="text-xs text-slate-400 mt-1.5">
+            <p className="text-xs text-muted-foreground mt-1.5">
               Nenhuma família cadastrada. Crie uma em{" "}
               <Link to="/familias" className="underline text-modamym-green" onClick={onClose}>
                 Famílias
@@ -130,7 +130,7 @@ const ModalVincularFamilia = ({ anuncio, familias, onConfirm, onClose }: ModalVi
           <button
             onClick={onClose}
             disabled={salvando}
-            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
+            className="px-4 py-2 text-sm font-medium text-muted-foreground bg-muted rounded-lg hover:bg-muted transition-colors"
           >
             Cancelar
           </button>
@@ -297,24 +297,18 @@ const Ads = () => {
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <header className="mb-6 md:mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold text-slate-900">Anúncios</h1>
-        <p className="text-sm md:text-base text-slate-500 mt-1">
-          Gerencie seus anúncios e acompanhe estoque e preços em tempo real.
-        </p>
-      </header>
 
       {/* Stats */}
       {!carregando && anuncios.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Total", valor: anuncios.length, cor: "text-slate-900", bg: "bg-white border-slate-100" },
-            { label: "Ativos", valor: totalAtivos, cor: "text-green-700", bg: "bg-white border-slate-100" },
-            { label: "Pausados", valor: totalPausados, cor: "text-yellow-700", bg: "bg-white border-slate-100" },
-            { label: "Encerrados", valor: totalEncerrados, cor: "text-gray-500", bg: "bg-white border-slate-100" },
+            { label: "Total", valor: anuncios.length, cor: "text-foreground", bg: "bg-card border-border" },
+            { label: "Ativos", valor: totalAtivos, cor: "text-green-700", bg: "bg-card border-border" },
+            { label: "Pausados", valor: totalPausados, cor: "text-yellow-700", bg: "bg-card border-border" },
+            { label: "Encerrados", valor: totalEncerrados, cor: "text-muted-foreground", bg: "bg-card border-border" },
           ].map(({ label, valor, cor, bg }) => (
-            <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-slate-50 transition-colors ${bg}`}>
-              <p className="text-xs text-slate-500 font-medium">{label}</p>
+            <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-muted transition-colors ${bg}`}>
+              <p className="text-xs text-muted-foreground font-medium">{label}</p>
               <p className={`text-xl md:text-2xl font-bold mt-2 ${cor}`}>{valor}</p>
             </div>
           ))}
@@ -322,18 +316,18 @@ const Ads = () => {
       )}
 
       {/* Filtros e ações */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-4 mb-6">
+      <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col md:flex-row gap-y-4 gap-x-4 justify-between items-center">
           <div className="relative w-full md:max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-slate-400" />
+              <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
             </div>
             <input
               type="text"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar por título ou código MLB..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm placeholder-slate-400
+              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400
                          focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
           </div>
@@ -343,7 +337,7 @@ const Ads = () => {
               <select
                 value={filtroStatus}
                 onChange={(e) => setFiltroStatus(e.target.value as StatusAnuncio | "")}
-                className="appearance-none w-full md:w-40 pl-3 pr-8 py-2.5 border border-slate-200 rounded-lg bg-slate-50 text-sm
+                className="appearance-none w-full md:w-40 pl-3 pr-8 py-2.5 border border-border rounded-lg bg-muted text-sm
                            focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               >
                 <option value="">Todos os status</option>
@@ -353,7 +347,7 @@ const Ads = () => {
                 <option value="rascunho">Rascunhos</option>
               </select>
               <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
-                <svg className="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="h-3.5 w-3.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                 </svg>
               </div>
@@ -366,7 +360,7 @@ const Ads = () => {
               title="Sincronizar com Mercado Livre"
               className="rounded-xl py-5"
             >
-              <RefreshCw className={`h-4 w-4 flex-shrink-0 ${sincronizando ? "animate-spin" : ""}`} />
+              <ArrowClockwise className={`h-4 w-4 flex-shrink-0 ${sincronizando ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Sincronizar ML</span>
             </Button>
 
@@ -381,26 +375,26 @@ const Ads = () => {
       </div>
 
       {/* Tabela */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+      <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[700px] md:min-w-0">
-            <thead className="bg-slate-50/50 border-b border-slate-100">
+            <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Anúncio</th>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider hidden md:table-cell">Família</th>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Código ML</th>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Preço</th>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Qtd.</th>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Status</th>
-                <th className="px-4 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Link</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Anúncio</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Família</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Código ML</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Preço</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Status</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Link</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {carregando ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-14 text-center">
-                    <div className="flex flex-col items-center gap-2 text-slate-400">
-                      <RefreshCw className="h-6 w-6 animate-spin" />
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                      <ArrowClockwise className="h-6 w-6 animate-spin" />
                       <span className="text-sm">Carregando anúncios...</span>
                     </div>
                   </td>
@@ -408,18 +402,18 @@ const Ads = () => {
               ) : listaExibida.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-14 text-center">
-                    <div className="flex flex-col items-center gap-3 text-slate-400">
-                      <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center">
-                        <Megaphone className="h-5 w-5 text-slate-400" />
+                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                      <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                        <Megaphone className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-slate-600">
+                        <p className="text-sm font-medium text-muted-foreground">
                           {anuncios.length === 0
                             ? "Nenhum anúncio encontrado"
                             : "Nenhum resultado para os filtros aplicados"}
                         </p>
                         {anuncios.length === 0 && (
-                          <p className="text-xs text-slate-400 mt-1">
+                          <p className="text-xs text-muted-foreground mt-1">
                             Clique em <span className="font-medium">"Sincronizar ML"</span> para importar seus anúncios do Mercado Livre.
                           </p>
                         )}
@@ -431,14 +425,14 @@ const Ads = () => {
                 listaExibida.map((anuncio) => (
                   <tr
                     key={anuncio.id_anuncio}
-                    className={`hover:bg-slate-50/50 transition-colors ${
+                    className={`hover:bg-muted/50 transition-colors ${
                       anuncio.status_anuncio === "encerrado" ? "opacity-55" : ""
                     }`}
                   >
                     {/* Anúncio */}
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-11 w-11 rounded-lg bg-slate-100 border border-slate-100 flex-shrink-0 overflow-hidden">
+                        <div className="h-11 w-11 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
                           {anuncio.thumbnail ? (
                             <img
                               src={anuncio.thumbnail}
@@ -451,13 +445,13 @@ const Ads = () => {
                             />
                           ) : (
                             <div className="h-full w-full flex items-center justify-center">
-                              <Megaphone className="h-4 w-4 text-slate-300" />
+                              <Megaphone className="h-4 w-4 text-border" />
                             </div>
                           )}
                         </div>
                         <div className="min-w-0">
                           <p
-                            className="text-[13px] md:text-sm font-semibold text-slate-900 truncate max-w-[120px] md:max-w-[220px] leading-snug"
+                            className="text-[13px] md:text-sm font-semibold text-foreground truncate max-w-[120px] md:max-w-[220px] leading-snug"
                             title={anuncio.titulo_anuncio}
                           >
                             {anuncio.titulo_anuncio}
@@ -486,37 +480,37 @@ const Ads = () => {
                               <button
                                 onClick={() => abrirModal(anuncio)}
                                 title="Alterar família"
-                                className="p-1 rounded text-slate-400 hover:text-modamym-green hover:bg-green-50 transition-colors"
+                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors"
                               >
-                                <Link2 className="h-3.5 w-3.5" />
+                                <LinkIcon className="h-3.5 w-3.5" />
                               </button>
                             </>
                           ) : (
                             <button
                               onClick={() => abrirModal(anuncio)}
-                              className="flex items-center gap-1 text-xs text-slate-400 hover:text-modamym-green hover:bg-green-50 px-2 py-1 rounded transition-colors"
+                              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors"
                               title="Vincular à família"
                             >
-                              <Unlink className="h-3 w-3" />
+                              <LinkBreak className="h-3 w-3" />
                               <span>Vincular</span>
                             </button>
                           )}
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-300">—</span>
+                        <span className="text-xs text-border">—</span>
                       )}
                     </td>
 
                     {/* Código ML */}
                     <td className="px-4 py-4">
-                      <span className="font-mono text-[12px] text-slate-500">
+                      <span className="font-mono text-[12px] text-muted-foreground">
                         {anuncio.codigo_anuncio}
                       </span>
                     </td>
 
                     {/* Preço */}
                     <td className="px-4 py-4 text-right">
-                      <span className="text-[13px] md:text-sm font-bold text-slate-900">
+                      <span className="text-[13px] md:text-sm font-bold text-foreground">
                         {formatarPreco(anuncio.preco_minimo)}
                       </span>
                     </td>
@@ -547,14 +541,14 @@ const Ads = () => {
                           href={anuncio.permalink_anuncio}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-modamym-green transition-colors px-2 py-1 rounded hover:bg-green-50"
+                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green transition-colors px-2 py-1 rounded hover:bg-primary/10"
                           title="Ver no Mercado Livre"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ArrowSquareOut className="h-3.5 w-3.5" />
                           <span className="hidden md:inline">Ver no ML</span>
                         </a>
                       ) : (
-                        <span className="text-slate-200">—</span>
+                        <span className="text-border">—</span>
                       )}
                     </td>
                   </tr>
@@ -566,18 +560,18 @@ const Ads = () => {
 
         {/* Footer */}
         {!carregando && listaExibida.length > 0 && (
-          <div className="px-4 md:px-6 py-4 border-t border-slate-100 flex items-center justify-between text-sm bg-sidebar">
-            <span className="text-xs text-slate-500">
+          <div className="px-4 md:px-6 py-4 border-t border-border flex items-center justify-between text-sm bg-sidebar">
+            <span className="text-xs text-muted-foreground">
               Exibindo{" "}
-              <span className="font-semibold text-slate-700">{listaExibida.length}</span>{" "}
+              <span className="font-semibold text-foreground/80">{listaExibida.length}</span>{" "}
               de{" "}
-              <span className="font-semibold text-slate-700">{anuncios.length}</span>{" "}
+              <span className="font-semibold text-foreground/80">{anuncios.length}</span>{" "}
               anúncio{anuncios.length !== 1 ? "s" : ""}
             </span>
             {(busca || filtroStatus) && (
               <button
                 onClick={() => { setBusca(""); setFiltroStatus(""); }}
-                className="text-xs text-slate-500 hover:text-slate-800 underline underline-offset-2 transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
               >
                 Limpar filtros
               </button>

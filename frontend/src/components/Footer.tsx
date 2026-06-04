@@ -6,7 +6,7 @@ const footer = () => {
             <div className="max-w-[1280px] mx-auto flex flex-col md:flex-row justify-between items-center gap-8 text-[12.5px] text-white/50 text-center md:text-left">
                 <div>
                     <div className="mb-3 font-playfair text-[18px] font-black text-white flex items-center gap-2">
-                        <span className="w-[7px] h-[7px] bg-[#00A63E] rounded-full inline-block"></span>
+                        <span className="w-[7px] h-[7px] bg-primary rounded-full inline-block"></span>
                         MODAMYM
                     </div>
                     <div className="h-[30px] flex items-center justify-center">

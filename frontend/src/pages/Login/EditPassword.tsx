@@ -3,8 +3,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
-import { Eye, EyeOff, Lock, Save } from "lucide-react";
-import kanzasLogo from "@/assets/kanzas/kanzasGroup.png";
+import { Eye, EyeSlash, Lock, FloppyDisk } from "@phosphor-icons/react";
 import { useAuthContext } from "@/Context/AuthContext";
 
 function EditPassword() {
@@ -17,10 +16,9 @@ function EditPassword() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-between bg-muted/30 p-4">
       <div className="flex items-center justify-center pt-12 pb-4">
-        <img src={kanzasLogo} alt="Kanzas Group" className="h-14 object-contain" />
       </div>
 
-      <Card className="w-full max-w-md shadow-lg">
+      <Card className="w-full max-w-md">
         <CardHeader className="space-y-2 text-center pb-6">
           <div className="flex justify-center mb-2">
             <div className="rounded-full bg-primary/10 p-3">
@@ -53,7 +51,7 @@ function EditPassword() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                   tabIndex={-1}
                 >
-                  {mostrarNova ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {mostrarNova ? <EyeSlash className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
@@ -74,7 +72,7 @@ function EditPassword() {
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                   tabIndex={-1}
                 >
-                  {mostrarConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {mostrarConfirm ? <EyeSlash className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
@@ -82,7 +80,7 @@ function EditPassword() {
 
           <CardFooter className="pt-2">
             <Button type="submit" className="w-full text-base font-semibold h-11 gap-2">
-              <Save className="h-4 w-4" />
+              <FloppyDisk className="h-4 w-4" />
               Salvar Nova Senha
             </Button>
           </CardFooter>

@@ -38,66 +38,66 @@ const Step3 = ({ selected, ad }: Step3Props) => {
       </div>
 
       {/* Preview card */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-5">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <div className="text-sm font-bold text-slate-900">👁️ Prévia do Anúncio</div>
-            <div className="text-xs text-slate-400 mt-0.5">Como aparecerá no Mercado Livre</div>
+            <div className="text-sm font-bold text-foreground">👁️ Prévia do Anúncio</div>
+            <div className="text-xs text-muted-foreground mt-0.5">Como aparecerá no Mercado Livre</div>
           </div>
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${ad.adType === "premium" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${ad.adType === "premium" ? "bg-amber-100 text-amber-700" : "bg-muted text-muted-foreground"}`}>
             {ad.adType === "premium" ? "⭐ Premium" : "Clássico"}
           </span>
         </div>
         <div className="p-6">
           <div className="flex flex-col sm:flex-row gap-5 items-start">
             {/* Image placeholder */}
-            <div className="w-full sm:w-36 h-36 rounded-xl bg-slate-50 border border-slate-100 flex-shrink-0 flex items-center justify-center">
-              <svg className="w-10 h-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="w-full sm:w-36 h-36 rounded-xl bg-muted border border-border flex-shrink-0 flex items-center justify-center">
+              <svg className="w-10 h-10 text-border" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm font-semibold text-slate-900 leading-snug mb-2">{ad.title}</h3>
-              <div className="text-2xl font-black text-slate-900 mb-3">R$ {ad.price}</div>
+              <h3 className="text-sm font-semibold text-foreground leading-snug mb-2">{ad.title}</h3>
+              <div className="text-2xl font-black text-foreground mb-3">R$ {ad.price}</div>
               <div className="flex flex-wrap gap-2 mb-3">
-                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-100 rounded-lg text-xs text-slate-500">
-                  <svg className="w-3 h-3 text-[#00A63E]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <span className="flex items-center gap-1.5 px-2.5 py-1 bg-muted border border-border rounded-lg text-xs text-muted-foreground">
+                  <svg className="w-3 h-3 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                   </svg>
                   Frete grátis (simulado)
                 </span>
-                <span className="px-2.5 py-1 bg-slate-50 border border-slate-100 rounded-lg text-xs text-slate-500">
+                <span className="px-2.5 py-1 bg-muted border border-border rounded-lg text-xs text-muted-foreground">
                   {qtyNum} un. disponíveis
                 </span>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">{ad.desc}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">{ad.desc}</p>
             </div>
           </div>
         </div>
       </div>
 
       {/* Financial analysis */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-5">
-        <div className="px-5 py-4 border-b border-slate-100">
-          <div className="text-sm font-bold text-slate-900">💰 Análise Financeira Estimada</div>
-          <div className="text-xs text-slate-400 mt-0.5">Por unidade vendida, após comissão do ML</div>
+      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+        <div className="px-5 py-4 border-b border-border">
+          <div className="text-sm font-bold text-foreground">💰 Análise Financeira Estimada</div>
+          <div className="text-xs text-muted-foreground mt-0.5">Por unidade vendida, após comissão do ML</div>
         </div>
         <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-            <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Preço Venda</div>
-            <div className="text-lg font-black text-slate-900">R$ {ad.price}</div>
+          <div className="bg-muted rounded-xl p-4 border border-border">
+            <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Preço Venda</div>
+            <div className="text-lg font-black text-foreground">R$ {ad.price}</div>
           </div>
-          <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-            <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Custo Produto</div>
-            <div className="text-lg font-bold text-slate-600">{fmt(selected.cost)}</div>
+          <div className="bg-muted rounded-xl p-4 border border-border">
+            <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Custo Produto</div>
+            <div className="text-lg font-bold text-muted-foreground">{fmt(selected.cost)}</div>
           </div>
-          <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-            <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Tarifa ML</div>
-            <div className="text-lg font-bold text-slate-600">{fmt(fee)} ({(feeRate * 100).toFixed(0)}%)</div>
+          <div className="bg-muted rounded-xl p-4 border border-border">
+            <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Tarifa ML</div>
+            <div className="text-lg font-bold text-muted-foreground">{fmt(fee)} ({(feeRate * 100).toFixed(0)}%)</div>
           </div>
-          <div className="bg-green-50 rounded-xl p-4 border border-green-100">
-            <div className="text-xs text-[#00A63E] font-semibold uppercase tracking-wider mb-1">Margem Líquida</div>
-            <div className={`text-lg font-black ${margin > 0 ? "text-[#00A63E]" : "text-red-500"}`}>
+          <div className="bg-primary/10 rounded-xl p-4 border border-green-100">
+            <div className="text-xs text-primary font-semibold uppercase tracking-wider mb-1">Margem Líquida</div>
+            <div className={`text-lg font-black ${margin > 0 ? "text-primary" : "text-red-500"}`}>
               {fmt(margin)} ({marginPct}%)
             </div>
           </div>
@@ -106,13 +106,13 @@ const Step3 = ({ selected, ad }: Step3Props) => {
 
       {/* Navigation */}
       <div className="flex items-center justify-between">
-        <button className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white text-slate-600 border border-slate-200 rounded-xl text-sm font-semibold hover:border-slate-400 transition-all">
+        <button className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-card text-muted-foreground border border-border rounded-xl text-sm font-semibold hover:border-foreground/40 transition-all">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 12H5m7 7l-7-7 7-7" />
           </svg>
           Voltar e Editar
         </button>
-        <button className="inline-flex items-center gap-2 px-7 py-3 bg-[#00A63E] text-white rounded-xl text-sm font-bold hover:bg-[#009435] transition-all shadow-[0_4px_16px_rgba(0,166,62,.3)] hover:shadow-[0_6px_20px_rgba(0,166,62,.4)]">
+        <button className="inline-flex items-center gap-2 px-7 py-3 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all shadow-[0_4px_16px_rgba(0,166,62,.3)] hover:shadow-[0_6px_20px_rgba(0,166,62,.4)]">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
           </svg>

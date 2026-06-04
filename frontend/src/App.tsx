@@ -1,9 +1,8 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
-import { useState } from "react";
 
 import Sidebar from "./components/Sidebar/Sidebar";
-import Navbar from "./components/Navbar";
+import Header from "./components/Header";
 
 import Login from "./pages/Login/Login";
 import RecoverPassword from "./pages/Login/RecoverPassword";
@@ -28,31 +27,32 @@ import ViewFamilie from "./pages/Families/ViewFamilie";
 
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
+import { SidebarProvider, useSidebar } from "./Context/SidebarContext";
 import { ProtectedRoute } from "./middleware/middleware";
 
-function App() {
+function AppLayout() {
   const { session, alterarSenha } = useAuthContext();
+  const { isPinned } = useSidebar();
   const location = useLocation();
+
   const isAuthRoute = ["/login", "/recuperar-senha", "/alterar-senha"].includes(
     location.pathname,
   );
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
   const loadingSession = session === null;
+  const showShell = !isAuthRoute && !loadingSession;
 
   return (
-    <div className="bg-background text-foreground flex min-h-screen">
-      {!isAuthRoute && !loadingSession && (
-        <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
-      )}
+    <div className="bg-background text-foreground flex h-screen overflow-hidden">
+      {showShell && <Sidebar />}
 
       <main
-        className={`${!isAuthRoute && !loadingSession ? "md:ml-64" : ""} flex-1 flex flex-col min-h-screen transition-all duration-300 w-full overflow-hidden`}
+        className={`flex-1 flex flex-col overflow-hidden [transition:margin-left_0.45s_cubic-bezier(0.4,0,0.2,1)] ${
+          showShell ? (isPinned ? "md:ml-[265px]" : "md:ml-[72px]") : ""
+        }`}
       >
-        {!isAuthRoute && !loadingSession && (
-          <Navbar setSidebarOpen={setSidebarOpen} />
-        )}
+        {showShell && <Header />}
 
+        <div className={`flex-1 overflow-y-auto${showShell ? " pb-14 md:pb-0" : ""}`}>
         <Routes>
           {/* públicas */}
           <Route
@@ -94,9 +94,18 @@ function App() {
             <Route path="/configuracoes" element={<Config />} />
           </Route>
         </Routes>
+        </div>
       </main>
       <Toaster />
     </div>
+  );
+}
+
+function App() {
+  return (
+    <SidebarProvider>
+      <AppLayout />
+    </SidebarProvider>
   );
 }
 

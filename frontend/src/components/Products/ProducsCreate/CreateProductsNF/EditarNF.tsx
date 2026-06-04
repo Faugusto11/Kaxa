@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, RefreshCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
@@ -7,7 +7,7 @@ function EditableTable() {
   const { produtosEmCadastro, setProdutosEmCadastro } = useProductContext();
 
   const inputBase =
-    "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-[#101828] bg-transparent outline-none transition-all hover:border-[#E5E7EB] hover:bg-[#F4F6F8] focus:border-blue-500 focus:bg-white focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] border-transparent";
+    "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground bg-transparent outline-none transition-all hover:border-border hover:bg-muted focus:border-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
 
   function updateItem<K extends keyof ProductModel>(
     index: number,
@@ -23,7 +23,7 @@ function EditableTable() {
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="bg-[#F4F6F8]">
+          <tr className="bg-muted">
             {[
               "#",
               "Nome do Produto",
@@ -36,7 +36,7 @@ function EditableTable() {
             ].map((h, i) => (
               <th
                 key={h}
-                className={`px-3.5 py-2.5 text-xs font-bold text-[#6A7282] tracking-[0.4px] uppercase whitespace-nowrap border-b border-[#E5E7EB] ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
+                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
               >
                 {h}
               </th>
@@ -47,10 +47,10 @@ function EditableTable() {
           {produtosEmCadastro.map((item, idx) => (
             <tr
               key={idx}
-              className="border-b border-[#E5E7EB] last:border-b-0 hover:bg-[#FAFBFC]"
+              className="border-b border-border last:border-b-0 hover:bg-muted"
             >
               <td className="px-3.5 py-0">
-                <div className="py-2.5 text-[12px] font-semibold text-[#99A1AF]">
+                <div className="py-2.5 text-[12px] font-semibold text-muted-foreground">
                   {idx + 1}
                 </div>
               </td>
@@ -116,7 +116,7 @@ function EditableTable() {
                 ),
               )}
               <td>
-                <div className="pr-5 py-2.5 text-sm font-bold text-[#101828] whitespace-nowrap text-right">
+                <div className="pr-5 py-2.5 text-sm font-bold text-foreground whitespace-nowrap text-right">
                   {(item.custo_produto * item.quantidade_produto).toLocaleString(
                     "pt-BR",
                     { style: "currency", currency: "BRL" },
@@ -142,7 +142,7 @@ function EditarNF() {
 
   return (
     <div>
-      <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mb-5">
+      <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
         <div className="text-lg flex-shrink-0 mt-0.5">✏️</div>
         <div>
           <div className="text-sm font-bold mb-0.5">
@@ -155,13 +155,13 @@ function EditarNF() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
-        <div className="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
+        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
-            <div className="text-base font-bold text-[#101828]">
+            <div className="text-base font-bold text-foreground">
               📄 Informações da Nota
             </div>
-            <div className="text-sm text-[#6A7282] mt-0.5">
+            <div className="text-sm text-muted-foreground mt-0.5">
               Chave: {notaNFe?.codigo_nfe}
             </div>
           </div>
@@ -200,13 +200,13 @@ function EditarNF() {
             ].map(({ label, val, mono, green }) => (
               <div
                 key={label}
-                className="bg-[#F4F6F8] rounded-[10px] px-4 py-3.5"
+                className="bg-muted rounded-[10px] px-4 py-3.5"
               >
-                <div className="text-xs text-[#6A7282] font-medium uppercase tracking-[0.4px] mb-1">
+                <div className="text-xs text-muted-foreground font-medium uppercase tracking-[0.4px] mb-1">
                   {label}
                 </div>
                 <div
-                  className={`text-sm font-bold leading-snug ${green ? "text-[#00A63E]" : "text-[#101828]"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}
+                  className={`text-sm font-bold leading-snug ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}
                 >
                   {val}
                 </div>
@@ -216,21 +216,21 @@ function EditarNF() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
-        <div className="px-6 py-4 flex items-center justify-between border-b border-[#E5E7EB]">
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
+        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
-            <div className="text-base font-bold text-[#101828]">
+            <div className="text-base font-bold text-foreground">
               📦 Itens da Nota
             </div>
-            <div className="text-sm text-[#6A7282] mt-0.5">
+            <div className="text-sm text-muted-foreground mt-0.5">
               Edite diretamente na tabela para corrigir inconsistências
             </div>
           </div>
           <button
             onClick={restaurarItensNFe}
-            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-[#E5E7EB] bg-white rounded-[9px] text-sm font-semibold text-[#6A7282] hover:border-[#101828] hover:text-[#101828]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-border bg-card rounded-[9px] text-sm font-semibold text-muted-foreground hover:border-[#101828] hover:text-foreground"
           >
-            <RefreshCcw size={14} /> Restaurar Original
+            <ArrowCounterClockwise size={14} /> Restaurar Original
           </button>
         </div>
         <EditableTable />
@@ -241,7 +241,7 @@ function EditarNF() {
           onClick={() => setCurrentStep(1)}
           size={"lg"}
           variant={"destructive"}
-          className="text-sm font-semibold bg-white border-border"
+          className="text-sm font-semibold bg-card border-border"
         >
           <ArrowLeft /> Cancelar e Reconsultar
         </Button>

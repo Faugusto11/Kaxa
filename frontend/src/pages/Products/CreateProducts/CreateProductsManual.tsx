@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import CadastroManual from "@/components/Products/ProducsCreate/CreateProductsManual/Cadastro/CadastroManual";
 import Confirmacao from "@/components/Products/ProducsCreate/CreateProductsManual/Confirmacao";
@@ -13,21 +13,21 @@ function StepBubble({ n, state }: { n: number; state: StepState }) {
     "w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0";
   if (state === "done")
     return (
-      <div className={`${base} bg-[#00A63E] text-white`}>
+      <div className={`${base} bg-primary text-white`}>
         <Check />
       </div>
     );
   if (state === "active")
     return (
       <div
-        className={`${base} bg-[#00A63E] text-white shadow-[0_0_0_4px_rgba(0,166,62,0.15)]`}
+        className={`${base} bg-primary text-white shadow-[0_0_0_4px_rgba(0,166,62,0.15)]`}
       >
         {n}
       </div>
     );
   return (
     <div
-      className={`${base} bg-[#F4F6F8] text-[#99A1AF] border-2 border-[#E5E7EB]`}
+      className={`${base} bg-muted text-muted-foreground border-2 border-border`}
     >
       {n}
     </div>
@@ -57,12 +57,12 @@ function Stepper({ step }: { step: number }) {
   }
 
   return (
-    <div className="flex items-center bg-white border-[1.5px] border-[#E5E7EB] rounded-2xl px-6 py-[18px] mb-7">
+    <div className="flex items-center bg-card border-[1.5px] border-border rounded-2xl px-6 py-[18px] mb-7">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const state = getState(n);
         const labelColor =
-          state === "pending" ? "text-[#99A1AF]" : "text-[#101828]";
+          state === "pending" ? "text-muted-foreground" : "text-foreground";
         return (
           <div key={n} className="flex items-center" style={{ flex: 1 }}>
             <div className="flex items-center gap-2.5 flex-1">
@@ -86,20 +86,12 @@ const CreateProductsManual = () => {
   const {currentStep} = useProductContext()
 
   return (
-    <div className="bg-slate-50 min-h-screen">
-        <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-          <header className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900">
-              Cadastro de Produtos Manualmente
-            </h1>
-          </header>
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+      <Stepper step={currentStep} />
 
-          <Stepper step={currentStep} />
-
-          {currentStep === 1 && <CadastroManual />}
-          {currentStep === 2 && <Confirmacao />}
-          {currentStep === 3 && <Conclusao />}
-        </div>
+      {currentStep === 1 && <CadastroManual />}
+      {currentStep === 2 && <Confirmacao />}
+      {currentStep === 3 && <Conclusao />}
     </div>
   );
 };

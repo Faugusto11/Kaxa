@@ -1,4 +1,4 @@
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import { Link } from "react-router-dom";
 
@@ -16,13 +16,13 @@ function ConclusaoNF() {
   );
 
   return (
-    <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden">
+    <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
       <div className="text-center px-10 py-[60px]">
         <div className="text-5xl mb-4">✅</div>
-        <div className="text-2xl font-bold text-[#101828] mb-2">
+        <div className="text-2xl font-bold text-foreground mb-2">
           NF-e registrada com sucesso!
         </div>
-        <div className="text-sm text-[#6A7282] max-w-[420px] mx-auto mb-7 leading-relaxed">
+        <div className="text-sm text-muted-foreground max-w-[420px] mx-auto mb-7 leading-relaxed">
           <strong>{produtosEmCadastro.length} produtos</strong> e{" "}
           <strong>{totalQtd} unidades</strong> foram adicionados ao estoque.
           {notaNFe && (
@@ -43,13 +43,13 @@ function ConclusaoNF() {
         <div className="flex gap-2.5 justify-center">
           <button
             onClick={resetFluxoNFe}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold hover:bg-[#009435]"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-primary text-white rounded-[10px] text-sm font-bold hover:bg-primary/90"
           >
             <Plus size={16} /> Cadastrar Nova Nota
           </button>
           <Link
             to="/produtos"
-            className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828]"
+            className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-[#101828]"
           >
             Ver Estoque <ArrowRight size={16} />
           </Link>

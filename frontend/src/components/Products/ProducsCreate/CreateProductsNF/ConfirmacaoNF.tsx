@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, CircleNotch, UploadSimple } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 
 function ReadonlyTable() {
@@ -8,7 +8,7 @@ function ReadonlyTable() {
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="bg-[#F4F6F8]">
+          <tr className="bg-muted">
             {[
               "#",
               "Nome do Produto",
@@ -21,7 +21,7 @@ function ReadonlyTable() {
             ].map((h, i) => (
               <th
                 key={h}
-                className={`px-3.5 py-2.5 text-xs font-bold text-[#6A7282] tracking-[0.4px] uppercase border-b border-[#E5E7EB] ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
+                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase border-b border-border ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
               >
                 {h}
               </th>
@@ -32,33 +32,33 @@ function ReadonlyTable() {
           {produtosEmCadastro.map((item, idx) => (
             <tr
               key={idx}
-              className="border-b border-[#E5E7EB] last:border-b-0 hover:bg-[#FAFBFC]"
+              className="border-b border-border last:border-b-0 hover:bg-muted"
             >
-              <td className="px-3.5 py-3 text-sm font-semibold text-[#99A1AF]">
+              <td className="px-3.5 py-3 text-sm font-semibold text-muted-foreground">
                 {idx + 1}
               </td>
-              <td className="px-3.5 py-3 text-sm font-semibold text-[#101828]">
+              <td className="px-3.5 py-3 text-sm font-semibold text-foreground">
                 {item.nome_produto}
               </td>
-              <td className="px-3.5 py-3 text-sm font-bold text-[#101828] text-right">
+              <td className="px-3.5 py-3 text-sm font-bold text-foreground text-right">
                 {item.quantidade_produto}
               </td>
-              <td className="px-3.5 py-3 text-sm text-[#101828] text-right">
+              <td className="px-3.5 py-3 text-sm text-foreground text-right">
                 {item.custo_produto.toLocaleString("pt-BR", {
                   style: "currency",
                   currency: "BRL",
                 })}
               </td>
-              <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
+              <td className="px-3.5 py-3 font-mono text-sm text-muted-foreground">
                 {item.gtin_produto ?? "—"}
               </td>
-              <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
+              <td className="px-3.5 py-3 font-mono text-sm text-muted-foreground">
                 {item.ncm_produto ?? "—"}
               </td>
-              <td className="px-3.5 py-3 font-mono text-sm text-[#6A7282]">
+              <td className="px-3.5 py-3 font-mono text-sm text-muted-foreground">
                 {item.cest_produto ?? "—"}
               </td>
-              <td className="pr-5 py-3 text-[13px] font-bold text-[#101828] text-right">
+              <td className="pr-5 py-3 text-[13px] font-bold text-foreground text-right">
                 {(item.custo_produto * item.quantidade_produto).toLocaleString(
                   "pt-BR",
                   { style: "currency", currency: "BRL" },
@@ -92,7 +92,7 @@ function ConfirmacaoNF() {
 
   return (
     <div>
-      <div className="flex items-start gap-3 bg-blue-50 border-[1.5px] border-blue-200 text-blue-700 rounded-xl px-[18px] py-4 mb-5">
+      <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
         <div className="text-lg flex-shrink-0 mt-0.5">🔒</div>
         <div>
           <div className="text-sm font-bold mb-0.5">
@@ -105,12 +105,12 @@ function ConfirmacaoNF() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
-        <div className="px-6 py-4 border-b border-[#E5E7EB]">
-          <div className="text-base font-bold text-[#101828]">
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
+        <div className="px-6 py-4 border-b border-border">
+          <div className="text-base font-bold text-foreground">
             ✅ Resumo do Cadastro
           </div>
-          <div className="text-sm text-[#6A7282] mt-0.5">
+          <div className="text-sm text-muted-foreground mt-0.5">
             Confira os totais antes de confirmar
           </div>
         </div>
@@ -119,14 +119,14 @@ function ConfirmacaoNF() {
             {
               label: "Fornecedor",
               val: notaNFe?.fornecedor ?? "—",
-              color: "text-[#101828]",
+              color: "text-foreground",
             },
             {
               label: "Data de Emissão",
               val: notaNFe?.data_emissao
                 ? new Date(notaNFe.data_emissao + "T00:00:00").toLocaleDateString("pt-BR")
                 : "—",
-              color: "text-[#101828]",
+              color: "text-foreground",
             },
             {
               label: "Itens na Nota",
@@ -136,7 +136,7 @@ function ConfirmacaoNF() {
             {
               label: "Unidades Totais",
               val: `${totalQtd} un.`,
-              color: "text-[#101828]",
+              color: "text-foreground",
             },
             {
               label: "Valor Total da Nota",
@@ -144,15 +144,15 @@ function ConfirmacaoNF() {
                 style: "currency",
                 currency: "BRL",
               }),
-              color: "text-[#00A63E]",
+              color: "text-primary",
             },
           ].map(({ label, val, color }, i, arr) => (
             <div
               key={label}
-              className={`text-center px-4 ${i < arr.length - 1 ? "border-r border-[#E5E7EB]" : ""} ${i === 0 ? "pr-4 pl-0" : ""}`}
+              className={`text-center px-4 ${i < arr.length - 1 ? "border-r border-border" : ""} ${i === 0 ? "pr-4 pl-0" : ""}`}
             >
               <div className={`text-base font-bold ${color}`}>{val}</div>
-              <div className="text-sm text-[#6A7282] mt-0.5 font-medium">
+              <div className="text-sm text-muted-foreground mt-0.5 font-medium">
                 {label}
               </div>
             </div>
@@ -160,9 +160,9 @@ function ConfirmacaoNF() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border-[1.5px] border-[#E5E7EB] overflow-hidden mb-5">
-        <div className="px-6 py-4 border-b border-[#E5E7EB]">
-          <div className="text-base font-bold text-[#101828]">
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
+        <div className="px-6 py-4 border-b border-border">
+          <div className="text-base font-bold text-foreground">
             📋 Itens a Cadastrar
           </div>
         </div>
@@ -173,22 +173,22 @@ function ConfirmacaoNF() {
         <button
           onClick={() => setCurrentStep(2)}
           disabled={isCadastrandoNFe}
-          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-white text-[#101828] border-[1.5px] border-[#E5E7EB] rounded-[10px] text-sm font-semibold hover:border-[#101828] disabled:opacity-60 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-[#101828] disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <ArrowLeft /> Voltar e Editar
         </button>
         <button
           onClick={confirmarCadastroNFe}
           disabled={isCadastrandoNFe}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-[#00A63E] text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-[#009435] disabled:opacity-60 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isCadastrandoNFe ? (
             <>
-              <Loader2 size={16} className="animate-spin" /> Cadastrando…
+              <CircleNotch size={16} className="animate-spin" /> Cadastrando…
             </>
           ) : (
             <>
-              <Upload size={16} /> Cadastrar no Estoque
+              <UploadSimple size={16} /> Cadastrar no Estoque
             </>
           )}
         </button>

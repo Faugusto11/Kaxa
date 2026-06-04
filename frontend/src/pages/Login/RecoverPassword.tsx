@@ -2,8 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
-import kanzasLogo from "@/assets/kanzas/kanzasGroup.png";
+import { ArrowLeft, Key, ShieldCheck } from "@phosphor-icons/react";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useState } from "react";
 
@@ -17,14 +16,13 @@ function RecoverPassword() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-between bg-muted/30 p-4">
       <div className="flex items-center justify-center pt-12 pb-4">
-        <img src={kanzasLogo} alt="Kanzas Group" className="h-14 object-contain" />
       </div>
 
-      <Card className="w-full max-w-md shadow-lg">
+      <Card className="w-full max-w-md">
         <CardHeader className="space-y-2 text-center pb-6">
           <div className="flex justify-center mb-2">
             <div className="rounded-full bg-primary/10 p-3">
-              <KeyRound className="h-6 w-6 text-primary" />
+              <Key className="h-6 w-6 text-primary" />
             </div>
           </div>
           <CardTitle className="text-2xl font-bold tracking-tight">Recuperar Senha</CardTitle>
