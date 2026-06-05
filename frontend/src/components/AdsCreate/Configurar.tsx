@@ -1,4 +1,4 @@
-import { type Product } from "../../pages/Ads/AdsCreate";
+import { useAnuncioContext } from "@/Context/AdsContext";
 
 interface MockAd {
   title: string;
@@ -8,16 +8,10 @@ interface MockAd {
   adType: "classic" | "premium";
 }
 
-interface Step2Props {
-  selected: Product;
-  ad: MockAd;
-}
+const Configurar = () => {
 
-function fmt(n: number) {
-  return "R$ " + n.toFixed(2).replace(".", ",");
-}
+  const { anuncioSelecionado } = useAnuncioContext()
 
-const Step2 = ({ selected, ad }: Step2Props) => {
   const priceNum = parseFloat(ad.price.replace(",", "."));
   const feeRate = ad.adType === "premium" ? 0.16 : 0.11;
   const margin = priceNum - selected.cost - priceNum * feeRate;
@@ -179,4 +173,4 @@ const Step2 = ({ selected, ad }: Step2Props) => {
   );
 };
 
-export default Step2;
+export default Configurar;

@@ -22,8 +22,19 @@ export interface AnuncioItemModel {
 }
 
 export interface Imagem {
-    id_imagem: number,
-    id_anuncio_item: number
-    url_imagem: string
-    ordem_exibicao_imagem: number
+  id_imagem: number;
+  id_anuncio_item: number;
+  url_imagem: string;
+  ordem_exibicao_imagem: number;
+}
+
+export interface AnunciosContextModel {
+  allAnuncios: AnuncioModel[];
+  setAllAnuncios: React.Dispatch<React.SetStateAction<AnuncioModel[]>>;
+  currentStep: number;
+  setCurrentStep: React.Dispatch<React.SetStateAction<number>>;
+  setAnuncioSelecionado: React.Dispatch<
+    React.SetStateAction<AnuncioModel | undefined>
+  >;
+  anuncioSelecionado: AnuncioModel | undefined;
 }

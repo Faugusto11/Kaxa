@@ -32,13 +32,16 @@ import { ProtectedRoute } from "./middleware/middleware";
 import { ProductProvider } from "./Context/ProductContext";
 import { FamiliesProvider } from "./Context/FamiliesContext";
 import { CategoriesProvider } from "./Context/CategoriesContext";
+import { AnuncioProvider } from "./Context/AdsContext";
 
 function AuthenticatedApp() {
   return (
     <ProductProvider>
       <FamiliesProvider>
         <CategoriesProvider>
-          <AuthenticatedLayout />
+          <AnuncioProvider>
+            <AuthenticatedLayout />
+          </AnuncioProvider>
         </CategoriesProvider>
       </FamiliesProvider>
     </ProductProvider>

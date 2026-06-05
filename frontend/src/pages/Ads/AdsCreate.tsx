@@ -1,136 +1,19 @@
 import { Check } from "@phosphor-icons/react";
-import Step1 from "../../components/AdsCreate/Step1";
-import Step2 from "../../components/AdsCreate/Step2";
 import Step3 from "../../components/AdsCreate/Step3";
 import Step4 from "../../components/AdsCreate/Step4";
-import { useState } from "react";
+import { useAnuncioContext } from "@/Context/AdsContext";
+import Selecionar from "../../components/AdsCreate/Selecionar";
+import Configurar from "../../components/AdsCreate/Configurar";
 
 /* ── TYPES ── */
 type StepState = "done" | "active" | "pending";
 type ToastType = "success" | "error" | "loading";
-
-export interface Product {
-  id: number;
-  type: "individual" | "family";
-  name: string;
-  ean: string;
-  sku: string;
-  cat: string;
-  stock: number;
-  cost: number;
-  img: string;
-  famId: string | null;
-  mlId: string | null;
-  vars?: string[];
-}
 
 export interface Toast {
   id: number;
   msg: string;
   type: ToastType;
 }
-
-/* ── MOCK DATA ── */
-export const MOCK_PRODUCTS: Product[] = [
-  {
-    id: 1,
-    type: "individual",
-    name: "Sapato Beira Rio Salto Baixo Feminino",
-    ean: "7891234560001",
-    sku: "SAP-BR-01",
-    cat: "Calçados",
-    stock: 124,
-    cost: 89.9,
-    img: "",
-    famId: null,
-    mlId: null,
-  },
-  {
-    id: 2,
-    type: "individual",
-    name: "Parka Feminina Consciência Premium",
-    ean: "7891234560002",
-    sku: "PK-FEM-L",
-    cat: "Jaquetas",
-    stock: 38,
-    cost: 115.0,
-    img: "",
-    famId: "FAM-001",
-    mlId: null,
-  },
-  {
-    id: 3,
-    type: "individual",
-    name: "Bota Beira Rio Luxo Napa Elegante",
-    ean: "7891234560003",
-    sku: "BOT-BR-NP",
-    cat: "Calçados",
-    stock: 0,
-    cost: 120.4,
-    img: "",
-    famId: null,
-    mlId: "MLB429713695",
-  },
-  {
-    id: 4,
-    type: "individual",
-    name: "Sapato Feminino Ultraconforto Napa Suprema",
-    ean: "7891234560004",
-    sku: "SAP-UC-NS",
-    cat: "Calçados",
-    stock: 67,
-    cost: 92.15,
-    img: "",
-    famId: null,
-    mlId: null,
-  },
-  {
-    id: 5,
-    type: "family",
-    name: "Família Parka Consciência (P, M, G, GG)",
-    ean: "—",
-    sku: "FAM-001",
-    cat: "Jaquetas",
-    stock: 85,
-    cost: 115.0,
-    img: "",
-    famId: "FAM-001",
-    mlId: "MLB112233445",
-    vars: ["P (18 un.)", "M (25 un.)", "G (27 un.)", "GG (15 un.)"],
-  },
-  {
-    id: 6,
-    type: "family",
-    name: "Família Sapato Beira Rio (35-40)",
-    ean: "—",
-    sku: "FAM-002",
-    cat: "Calçados",
-    stock: 312,
-    cost: 89.9,
-    img: "",
-    famId: "FAM-002",
-    mlId: null,
-    vars: [
-      "Nº35 (52)",
-      "Nº36 (67)",
-      "Nº37 (71)",
-      "Nº38 (55)",
-      "Nº39 (42)",
-      "Nº40 (25)",
-    ],
-  },
-];
-
-export const MOCK_SELECTED: Product = MOCK_PRODUCTS[0];
-
-export const MOCK_AD = {
-  title: "Sapato Beira Rio Salto Baixo Feminino Bico Fino",
-  desc: "Sapato feminino em couro legítimo com salto de 3 cm, bico fino e palmilha anatômica. Disponível nos tamanhos 35 ao 40. Ideal para uso casual e executivo.",
-  price: "189,90",
-  qty: "50",
-  adType: "premium" as const,
-  mlId: "MLB512847392",
-};
 
 export const MOCK_TOASTS: Toast[] = [
   { id: 1, msg: "Anúncio publicado com sucesso!", type: "success" },
@@ -211,20 +94,17 @@ function Stepper({ step }: { step: number }) {
 }
 
 const AdsCreate = () => {
-  const [currentStep, setCurrentStep] = useState(1);
+
+  const { currentStep } = useAnuncioContext()
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-          <Stepper step={currentStep} />
+      <Stepper step={currentStep} />
 
-          {currentStep === 1 && (
-            <Step1 products={MOCK_PRODUCTS} selected={MOCK_SELECTED} />
-          )}
-          {currentStep === 2 && <Step2 selected={MOCK_SELECTED} ad={MOCK_AD} />}
-          {currentStep === 3 && <Step3 selected={MOCK_SELECTED} ad={MOCK_AD} />}
-          {currentStep === 4 && (
-            <Step4 title={MOCK_AD.title} mlId={MOCK_AD.mlId} />
-          )}
+      {currentStep === 1 && <Selecionar />}
+      {/* {currentStep === 2 && <Configurar />} */}
+      {/* {currentStep === 3 && <Step3 />}
+      {currentStep === 4 && <Step4 />} */}
     </div>
   );
 };
