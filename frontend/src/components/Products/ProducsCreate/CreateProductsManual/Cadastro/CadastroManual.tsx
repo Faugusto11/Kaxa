@@ -97,10 +97,11 @@ function CadastroManual() {
                   { label: "NCM", align: "left" },
                   { label: "CEST", align: "left" },
                   { label: "Total", align: "right" },
+                  { label: "", align: "right" },
                 ].map(({ label, align }, i) => (
                   <th
-                    key={label}
-                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-5" : ""}`}
+                    key={i}
+                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-2" : ""}`}
                   >
                     {label}
                   </th>
@@ -121,17 +122,18 @@ function CadastroManual() {
                     >
                       Total geral
                     </td>
-                    <td className="pr-5 py-2.5 text-sm font-bold text-primary text-right whitespace-nowrap">
+                    <td className="pr-2 py-2.5 text-sm font-bold text-primary text-right whitespace-nowrap">
                       {totalGeral.toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
                       })}
                     </td>
+                    <td className="pr-3" />
                   </tr>
                 </>
               ) : (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={9}>
                     <EmptyProductList />
                   </td>
                 </tr>
@@ -149,7 +151,7 @@ function CadastroManual() {
             Possui um arquivo XML?{" "}
             <Link
               to={"/produtos/criar/xml"}
-              className="text-blue-500 underline cursor-pointer hover:text-primary transition-colors"
+              className="text-primary underline cursor-pointer hover:text-primary/80 transition-colors"
             >
               Importar XML
             </Link>

@@ -279,6 +279,16 @@ export const deletarCategoria = async (req: Request, res: Response) => {
       }
     }
 
+    const atributosOrfaos = (await conn.query(
+      `SELECT a.id_atributo FROM atributo a
+       JOIN categoria_atributo ca ON ca.id_atributo = a.id_atributo
+       WHERE ca.id_categoria = ?
+         AND a.id_atributo NOT IN (
+           SELECT id_atributo FROM categoria_atributo WHERE id_categoria != ?
+         )`,
+      [id, id],
+    )) as { id_atributo: number }[];
+
     const resultado = (await conn.query(
       `DELETE FROM categoria WHERE id_categoria = ?`,
       [id],
@@ -287,6 +297,14 @@ export const deletarCategoria = async (req: Request, res: Response) => {
     if (Number(resultado.affectedRows) === 0) {
       await conn.rollback();
       return res.status(404).json({ error: "Categoria não encontrada" });
+    }
+
+    if (atributosOrfaos.length > 0) {
+      const ids = atributosOrfaos.map((a) => a.id_atributo);
+      await conn.query(
+        `DELETE FROM atributo WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
+        ids,
+      );
     }
 
     await conn.commit();

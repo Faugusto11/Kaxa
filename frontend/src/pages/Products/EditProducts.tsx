@@ -1,48 +1,374 @@
-import React, { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import { ArrowLeft, Package } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Link, useNavigate, useParams } from "react-router-dom";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useProductContext } from "@/Context/ProductContext";
+import { useCategorieContext } from "@/Context/CategoriesContext";
+import { useFamiliesContext } from "@/Context/FamiliesContext";
+import type { AtributoModel } from "@/model/categoriaModel";
+
+const inputBase =
+  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
+const noSpinner =
+  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 const EditProducts = () => {
-  const { actualProduct } = useProductContext();
+  const { actualProduct, editarProduto } = useProductContext();
+  const { allCategories } = useCategorieContext();
+  const { allFamilies } = useFamiliesContext();
+  const navigate = useNavigate();
 
-  const navigate = useNavigate()
-  
-  if (!actualProduct) {
-    navigate("/produtos")
-    return
+  const [nome, setNome] = useState("");
+  const [sku, setSku] = useState("");
+  const [quantidade, setQuantidade] = useState<number>(0);
+  const [custo, setCusto] = useState<number>(0);
+  const [gtin, setGtin] = useState("");
+  const [ncm, setNcm] = useState("");
+  const [cest, setCest] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [familia, setFamilia] = useState("");
+  const [atributosObrigatorios, setAtributosObrigatorios] = useState<AtributoModel[]>([]);
+  const [valoresAtributos, setValoresAtributos] = useState<Record<number, string>>({});
+  const [salvando, setSalvando] = useState(false);
+  const [categoriaInicial, setCategoriaInicial] = useState("");
+
+  useEffect(() => {
+    if (!actualProduct) {
+      navigate("/produtos");
+      return;
+    }
+    setNome(actualProduct.nome_produto);
+    setSku(actualProduct.sku_produto);
+    setQuantidade(actualProduct.quantidade_produto);
+    setCusto(actualProduct.custo_produto);
+    setGtin(actualProduct.gtin_produto ?? "");
+    setNcm(actualProduct.ncm_produto ?? "");
+    setCest(actualProduct.cest_produto ?? "");
+    const catId = String(actualProduct.id_categoria);
+    setCategoria(catId);
+    setCategoriaInicial(catId);
+    setFamilia(actualProduct.id_familia ? String(actualProduct.id_familia) : "");
+
+    Promise.all([
+      fetch(`/api/categorias/${actualProduct.id_categoria}`, { credentials: "include" }).then((r) => r.json()),
+      fetch(`/api/produtos/${actualProduct.id_produto}`, { credentials: "include" }).then((r) => r.json()),
+    ])
+      .then(([catData, prodData]) => {
+        const obrig: AtributoModel[] = (catData.atributos ?? []).filter(
+          (a: AtributoModel) => a.obrigatorio_categoria_atributo,
+        );
+        setAtributosObrigatorios(obrig);
+        const vals: Record<number, string> = {};
+        (prodData.atributos ?? []).forEach((a: { id_atributo: number; valor: string }) => {
+          vals[a.id_atributo] = a.valor;
+        });
+        setValoresAtributos(vals);
+      })
+      .catch(() => setAtributosObrigatorios([]));
+  }, [actualProduct]);
+
+  useEffect(() => {
+    if (!categoria || categoria === categoriaInicial) return;
+    fetch(`/api/categorias/${categoria}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        const obrig: AtributoModel[] = (d.atributos ?? []).filter(
+          (a: AtributoModel) => a.obrigatorio_categoria_atributo,
+        );
+        setAtributosObrigatorios(obrig);
+        setValoresAtributos({});
+      })
+      .catch(() => setAtributosObrigatorios([]));
+  }, [categoria]);
+
+  if (!actualProduct) return null;
+
+  async function handleSalvar() {
+    if (!nome || !sku || !categoria) {
+      toast.error("Preencha os campos obrigatórios.");
+      return;
+    }
+    const atributosFaltando = atributosObrigatorios.some(
+      (a) => !valoresAtributos[a.id_atributo]?.trim(),
+    );
+    if (atributosFaltando) {
+      toast.error("Preencha todos os atributos obrigatórios da categoria.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      await editarProduto({
+        id_produto: actualProduct.id_produto,
+        id_familia: Number(familia) || null,
+        id_categoria: Number(categoria),
+        nome_produto: nome,
+        quantidade_produto: quantidade,
+        custo_produto: custo,
+        sku_produto: sku,
+        gtin_produto: gtin || undefined,
+        ncm_produto: ncm || undefined,
+        cest_produto: cest || undefined,
+        atributos: atributosObrigatorios
+          .filter((a) => valoresAtributos[a.id_atributo]?.trim())
+          .map((a) => ({ id_atributo: a.id_atributo, valor: valoresAtributos[a.id_atributo].trim() })),
+      });
+      toast.success("Produto atualizado com sucesso!");
+      navigate("/produtos");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Erro ao salvar produto.");
+    } finally {
+      setSalvando(false);
+    }
   }
-  
+
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <header className="mb-6 md:mb-8">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link to="/">Dashboard</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link to="/produtos">Produtos</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>Editar Produtos</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </header>
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-4xl">
+      {/* Back button */}
+      <div className="mb-4">
+        <Link to="/produtos">
+          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+            <ArrowLeft size={18} />
+          </Button>
+        </Link>
+      </div>
+
+      {/* Card */}
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-border flex items-center gap-2.5">
+          <div className="rounded-lg bg-primary/10 p-1.5">
+            <Package className="size-4 text-primary" />
+          </div>
+          <div>
+            <div className="text-base font-bold text-foreground">Editar Produto</div>
+            <div className="text-sm text-muted-foreground mt-0.5 truncate max-w-md">
+              {actualProduct.nome_produto}
+            </div>
+          </div>
+        </div>
+
+        {/* Form */}
+        <div className="px-6 py-5 space-y-5">
+          {/* Nome + SKU */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                Nome do Produto <span className="text-red-400">*</span>
+              </Label>
+              <input
+                className={inputBase}
+                placeholder="Ex: Camiseta Básica Branca"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                maxLength={255}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                SKU <span className="text-red-400">*</span>
+              </Label>
+              <input
+                className={inputBase}
+                placeholder="Ex: CAM-BRN-M"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                maxLength={80}
+              />
+            </div>
+          </div>
+
+          {/* Quantidade + Custo */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                Quantidade <span className="text-red-400">*</span>
+              </Label>
+              <input
+                className={`${inputBase} ${noSpinner} text-right`}
+                type="number"
+                min={0}
+                step={1}
+                value={quantidade}
+                onChange={(e) => setQuantidade(Math.max(0, Math.floor(e.target.valueAsNumber || 0)))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                Custo Unitário <span className="text-red-400">*</span>
+              </Label>
+              <div className="relative">
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                  R$
+                </span>
+                <input
+                  className={`${inputBase} ${noSpinner} pl-8 text-right`}
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  value={custo}
+                  onChange={(e) => setCusto(e.target.valueAsNumber || 0)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* GTIN / NCM / CEST */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                GTIN / EAN
+                <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                  opcional
+                </Badge>
+              </Label>
+              <input
+                className={`${inputBase} font-mono`}
+                placeholder="0000000000000"
+                maxLength={14}
+                value={gtin}
+                onChange={(e) => setGtin(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                NCM
+                <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                  opcional
+                </Badge>
+              </Label>
+              <input
+                className={`${inputBase} font-mono`}
+                placeholder="0000.00.00"
+                maxLength={8}
+                value={ncm}
+                onChange={(e) => setNcm(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                CEST
+                <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                  opcional
+                </Badge>
+              </Label>
+              <input
+                className={`${inputBase} font-mono`}
+                placeholder="00.000.00"
+                maxLength={7}
+                value={cest}
+                onChange={(e) => setCest(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Família + Categoria */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                Família
+                <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                  opcional
+                </Badge>
+              </Label>
+              <Select value={familia} onValueChange={setFamilia}>
+                <SelectTrigger className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto">
+                  <SelectValue placeholder="Selecione uma família" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {allFamilies.map((f) => (
+                      <SelectItem key={f.id_familia} value={String(f.id_familia)}>
+                        {f.nome_familia}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                Categoria <span className="text-red-400">*</span>
+              </Label>
+              <Select value={categoria} onValueChange={setCategoria}>
+                <SelectTrigger className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto">
+                  <SelectValue placeholder="Selecione uma categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {allCategories.map((c) => (
+                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                        {c.nome_categoria}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Atributos obrigatórios */}
+          {atributosObrigatorios.length > 0 && (
+            <div className="border-t border-border pt-4">
+              <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
+                Atributos obrigatórios da categoria
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {atributosObrigatorios.map((a) => (
+                  <div key={a.id_atributo} className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                      {a.nome_atributo}
+                      {a.nome_unidade && (
+                        <span className="ml-1 normal-case font-normal text-muted-foreground">
+                          ({a.nome_unidade})
+                        </span>
+                      )}
+                      <span className="text-red-400 ml-1">*</span>
+                    </Label>
+                    <input
+                      className={inputBase}
+                      placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                      value={valoresAtributos[a.id_atributo] ?? ""}
+                      onChange={(e) =>
+                        setValoresAtributos((prev) => ({
+                          ...prev,
+                          [a.id_atributo]: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-between gap-2">
+          <Link to="/produtos">
+            <Button variant="ghost" className="text-muted-foreground hover:text-foreground">
+              Cancelar
+            </Button>
+          </Link>
+          <Button
+            onClick={handleSalvar}
+            disabled={salvando}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
+          >
+            {salvando ? "Salvando..." : "Salvar alterações"}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 };

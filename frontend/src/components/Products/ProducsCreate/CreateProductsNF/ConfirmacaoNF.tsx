@@ -1,4 +1,5 @@
-import { ArrowLeft, CircleNotch, UploadSimple } from "@phosphor-icons/react";
+import { ArrowLeft, CircleNotch, UploadSimple, Lock } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 
 function ReadonlyTable() {
@@ -93,7 +94,7 @@ function ConfirmacaoNF() {
   return (
     <div>
       <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
-        <div className="text-lg flex-shrink-0 mt-0.5">🔒</div>
+        <Lock size={18} className="flex-shrink-0 mt-0.5" />
         <div>
           <div className="text-sm font-bold mb-0.5">
             Revisão final antes do cadastro
@@ -108,7 +109,7 @@ function ConfirmacaoNF() {
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 border-b border-border">
           <div className="text-base font-bold text-foreground">
-            ✅ Resumo do Cadastro
+            Resumo do Cadastro
           </div>
           <div className="text-sm text-muted-foreground mt-0.5">
             Confira os totais antes de confirmar
@@ -131,7 +132,7 @@ function ConfirmacaoNF() {
             {
               label: "Itens na Nota",
               val: String(produtosEmCadastro.length),
-              color: "text-blue-500",
+              color: "text-foreground",
             },
             {
               label: "Unidades Totais",
@@ -163,24 +164,17 @@ function ConfirmacaoNF() {
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 border-b border-border">
           <div className="text-base font-bold text-foreground">
-            📋 Itens a Cadastrar
+            Itens a Cadastrar
           </div>
         </div>
         <ReadonlyTable />
       </div>
 
-      <div className="flex gap-2.5 items-center mb-5">
-        <button
-          onClick={() => setCurrentStep(2)}
-          disabled={isCadastrandoNFe}
-          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-foreground disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          <ArrowLeft /> Voltar e Editar
-        </button>
-        <button
+      <div className="flex w-full items-center justify-end gap-3 mb-5">
+        <Button
           onClick={confirmarCadastroNFe}
           disabled={isCadastrandoNFe}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="gap-2"
         >
           {isCadastrandoNFe ? (
             <>
@@ -191,7 +185,14 @@ function ConfirmacaoNF() {
               <UploadSimple size={16} /> Cadastrar no Estoque
             </>
           )}
-        </button>
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setCurrentStep(2)}
+          disabled={isCadastrandoNFe}
+        >
+          <ArrowLeft /> Voltar e Editar
+        </Button>
       </div>
     </div>
   );

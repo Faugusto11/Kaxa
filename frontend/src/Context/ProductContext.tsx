@@ -151,17 +151,13 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   }
 
   async function deletarProduto(id: number) {
-    try {
-      const res = await fetch(`/api/produtos/deletar/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Erro ao deletar produto.");
-      buscaTodosProdutos();
-    } catch (err: any) {
-      alert(err?.message ?? "Erro ao deletar produto.");
-    }
+    const res = await fetch(`/api/produtos/deletar/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "Erro ao deletar produto.");
+    buscaTodosProdutos();
   }
 
   // ── Cadastro manual ─────────────────────────────────────────────────────────
@@ -182,6 +178,18 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao cadastrar produtos.");
     }
+  }
+
+  async function editarProduto(produto: ProductModel) {
+    const res = await fetch(`/api/produtos/editar/${produto.id_produto}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ produto }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "Erro ao editar produto.");
+    buscaTodosProdutos();
   }
 
   function buscaTodosProdutos() {
@@ -221,6 +229,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     confirmarCadastroManual,
     deletarProduto,
     buscaTodosProdutos,
+    editarProduto,
   };
 
   return (

@@ -5,6 +5,54 @@ import { ProductModel } from "../models/produtos.js";
 import { serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 
+export const buscarProduto = async (req: Request, res: Response) => {
+  let conn;
+  try {
+    const { id } = req.params;
+    conn = await db.getConnection();
+
+    const produtos = (await conn.query(
+      `SELECT p.*, c.nome_categoria, f.nome_familia
+       FROM produto p
+       JOIN categoria c ON c.id_categoria = p.id_categoria
+       LEFT JOIN familia f ON f.id_familia = p.id_familia
+       WHERE p.id_produto = ?`,
+      [id],
+    )) as any[];
+
+    if (produtos.length === 0) {
+      return res.status(404).json({ error: "Produto não encontrado" });
+    }
+
+    const atributos = await conn.query(
+      `SELECT a.id_atributo, a.nome_atributo, pao.valor_produto_atributo_opcao AS valor
+       FROM produto_atributo_opcao pao
+       JOIN atributo a ON a.id_atributo = pao.id_atributo
+       WHERE pao.id_produto = ?
+       ORDER BY a.nome_atributo ASC`,
+      [id],
+    );
+
+    const entradas = await conn.query(
+      `SELECT e.id_entrada_estoque, e.origem_entrada_estoque, e.chave_nfe_entrada_estoque,
+              e.fornecedor_entrada_estoque, e.data_entrada_estoque, e.observacao_entrada_estoque,
+              ei.quantidade_entrada_estoque_item, ei.custo_unitario_entrada_item
+       FROM entrada_estoque_item ei
+       JOIN entrada_estoque e ON e.id_entrada_estoque = ei.id_entrada_estoque
+       WHERE ei.id_produto = ?
+       ORDER BY e.data_entrada_estoque DESC`,
+      [id],
+    );
+
+    return res.status(200).json({ produto: produtos[0], atributos, entradas });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
+  }
+};
+
 export const buscaTodosProdutos = async (req: Request, res: Response) => {
   let conn;
   try {
@@ -198,21 +246,89 @@ export const editarProduto = async (req: Request, res: Response) => {
   }
 };
 
-export const deletarProduto = async (req: Request, res: Response) => {
+export const buscarDependentesProduto = async (req: Request, res: Response) => {
+  let conn;
   try {
     const { id } = req.params;
+    conn = await db.getConnection();
 
-    const resultado = (await db.query(
-      `delete from produto where id_produto = ?`,
+    const familias = (await conn.query(
+      `SELECT f.id_familia, f.nome_familia
+       FROM produto p
+       JOIN familia f ON f.id_familia = p.id_familia
+       WHERE p.id_produto = ?`,
+      [id],
+    )) as any[];
+
+    const anunciosIndividuais = (await conn.query(
+      `SELECT id_anuncio, titulo_anuncio, status_anuncio, codigo_anuncio
+       FROM anuncio
+       WHERE id_produto = ? AND tipo_origem_anuncio = 'produto'`,
+      [id],
+    )) as any[];
+
+    const variacoes = (await conn.query(
+      `SELECT a.id_anuncio, a.titulo_anuncio, a.status_anuncio, a.codigo_anuncio,
+              ai.id_anuncio_item
+       FROM anuncio_item ai
+       JOIN anuncio a ON a.id_anuncio = ai.id_anuncio
+       WHERE ai.id_produto = ?`,
+      [id],
+    )) as any[];
+
+    return res.status(200).json({
+      familia: familias[0] ?? null,
+      anuncios_individuais: anunciosIndividuais,
+      variacoes_anuncio: variacoes,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
+  }
+};
+
+export const deletarProduto = async (req: Request, res: Response) => {
+  let conn;
+  try {
+    const { id } = req.params;
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    const anunciosAtivos = (await conn.query(
+      `SELECT id_anuncio FROM anuncio
+       WHERE id_produto = ? AND tipo_origem_anuncio = 'produto'
+         AND status_anuncio IN ('rascunho', 'ativo', 'pausado')`,
+      [id],
+    )) as any[];
+
+    if (anunciosAtivos.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: "Produto possui anúncios individuais ativos. Encerre-os antes de excluir.",
+      });
+    }
+
+    await conn.query(`DELETE FROM anuncio_item WHERE id_produto = ?`, [id]);
+
+    const resultado = (await conn.query(
+      `DELETE FROM produto WHERE id_produto = ?`,
       [id],
     )) as { affectedRows: number | bigint };
 
     if (Number(resultado.affectedRows) === 0) {
+      await conn.rollback();
       return res.status(404).json({ error: "Produto não encontrado" });
     }
 
+    await conn.commit();
     return res.status(200).json({ message: "Produto deletado com sucesso" });
   } catch (error) {
+    await conn?.rollback();
     console.error(error);
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
   }
 };

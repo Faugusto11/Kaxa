@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, MagnifyingGlass, Eye, Trash, Tag } from "@phosphor-icons/react";
+import { Plus, MagnifyingGlass, Eye, Trash, Tag, X } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +26,13 @@ const Families = () => {
 
   const [familiasPesquisadas, setFamiliasPesquisadas] =
     useState<FamilieModel[]>(allFamilies);
+  const [busca, setBusca] = useState("");
+  const [paginaAtual, setPaginaAtual] = useState(0);
+  const [familiasPorPagina, setFamiliasPorPagina] = useState("20");
+
+  const offsetFam = paginaAtual * parseInt(familiasPorPagina);
+  const limitFam = offsetFam + parseInt(familiasPorPagina);
+  const familiasPaginadas = familiasPesquisadas.slice(offsetFam, limitFam);
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [familyToDelete, setFamilyToDelete] = useState<number | null>(null);
@@ -48,6 +63,7 @@ const Families = () => {
       p.nome_familia.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
     );
     setFamiliasPesquisadas(novasFamilias);
+    setPaginaAtual(0);
   }
 
   return (
@@ -60,11 +76,20 @@ const Families = () => {
               <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
             </div>
             <input
-              onChange={(e) => handleSearchFamilie(e.target.value)}
+              value={busca}
+              onChange={(e) => { setBusca(e.target.value); handleSearchFamilie(e.target.value); }}
               type="text"
               placeholder="Buscar família..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
+            {busca && (
+              <button
+                onClick={() => { setBusca(""); handleSearchFamilie(""); }}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
 
           <div className="flex w-full lg:w-auto gap-3 items-center">
@@ -79,14 +104,6 @@ const Families = () => {
       </div>
 
       <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
-        <div className="px-4 md:px-6 py-4 border-b border-border flex items-center justify-between gap-4 bg-muted/40">
-          <div>
-            <h2 className="text-sm font-bold text-foreground">
-              Lista de famílias
-            </h2>
-          </div>
-        </div>
-
         <div className="overflow-x-auto w-full">
           <table className="w-full text-left border-collapse min-w-155 md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
@@ -103,7 +120,7 @@ const Families = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {familiasPesquisadas.map((family) => (
+              {familiasPaginadas.map((family) => (
                 <tr
                   key={family.id_familia}
                   className="hover:bg-muted/50 transition-colors"
@@ -144,7 +161,7 @@ const Families = () => {
                       <Button
                         variant="outline"
                         size="icon"
-                        className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
                         onClick={() => {
                           setFamilyToDelete(family.id_familia);
                           setDeleteModalOpen(true);
@@ -169,6 +186,41 @@ const Families = () => {
             </tbody>
           </table>
         </div>
+        {familiasPesquisadas.length > parseInt(familiasPorPagina) && (
+          <div className="px-4 md:px-6 py-4 border-t border-border flex items-center text-sm bg-sidebar">
+            <div className="flex items-center justify-between gap-4 w-full">
+              <Field orientation="horizontal" className="w-fit">
+                <FieldLabel htmlFor="select-fam-per-page">Por página</FieldLabel>
+                <select
+                  id="select-fam-per-page"
+                  value={familiasPorPagina}
+                  onChange={(e) => { setFamiliasPorPagina(e.target.value); setPaginaAtual(0); }}
+                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                >
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </Field>
+              <Pagination className="mx-0 w-auto">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious text="Anterior"
+                      className={`${offsetFam === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                    />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext text="Próximo"
+                      className={`${limitFam >= familiasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (limitFam < familiasPesquisadas.length) setPaginaAtual((p) => p + 1); }}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          </div>
+        )}
       </div>
 
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
@@ -185,15 +237,15 @@ const Families = () => {
             </p>
           </div>
           <DialogFooter className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
-              Cancelar
-            </Button>
             <Button
               variant="destructive"
               onClick={confirmDelete}
               className="bg-red-600 hover:bg-red-700 text-white"
             >
               Excluir
+            </Button>
+            <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
+              Cancelar
             </Button>
           </DialogFooter>
         </DialogContent>

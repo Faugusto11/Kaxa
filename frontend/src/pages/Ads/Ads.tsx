@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass } from "@phosphor-icons/react";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -287,9 +295,17 @@ const Ads = () => {
     }
 
     setFiltrados(resultado);
+    setPaginaAtual(0);
   }
 
   const listaExibida = busca || filtroStatus ? filtrados : anuncios;
+
+  const [paginaAtual, setPaginaAtual] = useState(0);
+  const [anunciosPorPagina, setAnunciosPorPagina] = useState("20");
+
+  const offsetAd = paginaAtual * parseInt(anunciosPorPagina);
+  const limitAd = offsetAd + parseInt(anunciosPorPagina);
+  const listaExibidaPaginada = listaExibida.slice(offsetAd, limitAd);
 
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
   const totalPausados = anuncios.filter((a) => a.status_anuncio === "pausado").length;
@@ -327,9 +343,17 @@ const Ads = () => {
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar por título ou código MLB..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground
+              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground
                          focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
+            {busca && (
+              <button
+                onClick={() => setBusca("")}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
 
           <div className="flex flex-col md:flex-row w-full md:w-auto gap-y-4 gap-x-3 items-stretch md:items-center">
@@ -346,11 +370,20 @@ const Ads = () => {
                 <option value="encerrado">Encerrados</option>
                 <option value="rascunho">Rascunhos</option>
               </select>
-              <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
-                <svg className="h-3.5 w-3.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                </svg>
-              </div>
+              {filtroStatus ? (
+                <button
+                  onClick={() => setFiltroStatus("")}
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              ) : (
+                <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+                  <svg className="h-3.5 w-3.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              )}
             </div>
 
             <Button
@@ -367,7 +400,7 @@ const Ads = () => {
             <Link to="/anuncios/criar">
               <Button className="rounded-xl py-5 w-full">
                 <Plus size={18} />
-                Cadastrar
+                Novo Anúncio
               </Button>
             </Link>
           </div>
@@ -422,7 +455,7 @@ const Ads = () => {
                   </td>
                 </tr>
               ) : (
-                listaExibida.map((anuncio) => (
+                listaExibidaPaginada.map((anuncio) => (
                   <tr
                     key={anuncio.id_anuncio}
                     className={`hover:bg-muted/50 transition-colors ${
@@ -559,23 +592,39 @@ const Ads = () => {
         </div>
 
         {/* Footer */}
-        {!carregando && listaExibida.length > 0 && (
-          <div className="px-4 md:px-6 py-4 border-t border-border flex items-center justify-between text-sm bg-sidebar">
-            <span className="text-xs text-muted-foreground">
-              Exibindo{" "}
-              <span className="font-semibold text-foreground/80">{listaExibida.length}</span>{" "}
-              de{" "}
-              <span className="font-semibold text-foreground/80">{anuncios.length}</span>{" "}
-              anúncio{anuncios.length !== 1 ? "s" : ""}
-            </span>
-            {(busca || filtroStatus) && (
-              <button
-                onClick={() => { setBusca(""); setFiltroStatus(""); }}
-                className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
-              >
-                Limpar filtros
-              </button>
-            )}
+        {!carregando && listaExibida.length > parseInt(anunciosPorPagina) && (
+          <div className="px-4 md:px-6 py-4 border-t border-border flex items-center text-sm bg-sidebar">
+            <div className="flex items-center justify-between gap-4 w-full">
+              <Field orientation="horizontal" className="w-fit">
+                <FieldLabel htmlFor="select-ad-per-page">Por página</FieldLabel>
+                <select
+                  id="select-ad-per-page"
+                  value={anunciosPorPagina}
+                  onChange={(e) => { setAnunciosPorPagina(e.target.value); setPaginaAtual(0); }}
+                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                >
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </Field>
+              <Pagination className="mx-0 w-auto">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious text="Anterior"
+                      className={`${offsetAd === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                    />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext text="Próximo"
+                      className={`${limitAd >= listaExibida.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (limitAd < listaExibida.length) setPaginaAtual((p) => p + 1); }}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
           </div>
         )}
       </div>

@@ -1,8 +1,16 @@
 import { useState, useEffect } from "react";
-import { Plus, MagnifyingGlass, Tag, PencilIcon, Trash, Warning, Package, ListBullets } from "@phosphor-icons/react";
+import { Plus, MagnifyingGlass, Tag, PencilIcon, Trash, Warning, Package, ListBullets, X } from "@phosphor-icons/react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +35,13 @@ const Categories = () => {
   const { allCategories, deletarCategoria, buscarDependentes } = useCategorieContext();
 
   const [categoriasPesquisadas, setCategoriasPesquisadas] = useState<CategoriaModel[]>(allCategories);
+  const [busca, setBusca] = useState("");
+  const [paginaAtual, setPaginaAtual] = useState(0);
+  const [categoriasPorPagina, setCategoriasPorPagina] = useState("20");
+
+  const offsetCat = paginaAtual * parseInt(categoriasPorPagina);
+  const limitCat = offsetCat + parseInt(categoriasPorPagina);
+  const categoriasPaginadas = categoriasPesquisadas.slice(offsetCat, limitCat);
 
   // delete modal state
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -63,6 +78,7 @@ const Categories = () => {
 
   useEffect(() => {
     setCategoriasPesquisadas(allCategories);
+    setPaginaAtual(0);
   }, [allCategories]);
 
   function handleSearchCategorie(value: string) {
@@ -70,6 +86,7 @@ const Categories = () => {
     setCategoriasPesquisadas(
       value === "" ? allCategories : allCategories.filter((c) => c.nome_categoria.toLocaleLowerCase().includes(lower)),
     );
+    setPaginaAtual(0);
   }
 
   async function abrirDeleteModal(categoria: CategoriaModel) {
@@ -142,20 +159,25 @@ const Categories = () => {
       <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">
           <div className="relative w-full lg:max-w-2xl">
-            <label htmlFor="category-search" className="block text-sm font-semibold text-foreground/80 mb-2">
-              Pesquisar
-            </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
               </div>
               <input
-                onChange={(e) => handleSearchCategorie(e.target.value)}
-                id="category-search"
+                value={busca}
+                onChange={(e) => { setBusca(e.target.value); handleSearchCategorie(e.target.value); }}
                 type="text"
                 placeholder="Buscar por nome..."
-                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
+              {busca && (
+                <button
+                  onClick={() => { setBusca(""); handleSearchCategorie(""); }}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -171,31 +193,18 @@ const Categories = () => {
       </div>
 
       <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
-        <div className="px-4 md:px-6 py-4 border-b border-border flex items-center justify-between gap-4 bg-muted/40">
-          <div>
-            <h2 className="text-sm font-bold text-foreground">Lista de categorias</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Nome, ID e quantidade de atributos cadastrados.</p>
-          </div>
-        </div>
-
         <div className="overflow-x-auto w-full">
           <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">ID</th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Categoria</th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Atributos</th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {categoriasPesquisadas.map((category) => (
+              {categoriasPaginadas.map((category) => (
                 <tr key={category.id_categoria} className="hover:bg-muted/50 transition-colors">
-                  <td className="px-4 md:px-6 py-4">
-                    <span className="font-mono text-[12px] text-muted-foreground bg-muted px-2 py-1 rounded">
-                      #{category.id_categoria}
-                    </span>
-                  </td>
                   <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20 flex-shrink-0">
@@ -246,7 +255,7 @@ const Categories = () => {
               ))}
               {categoriasPesquisadas.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                  <td colSpan={3} className="px-4 py-8 text-center text-sm text-muted-foreground">
                     Nenhuma categoria encontrada.
                   </td>
                 </tr>
@@ -254,6 +263,41 @@ const Categories = () => {
             </tbody>
           </table>
         </div>
+        {categoriasPesquisadas.length > parseInt(categoriasPorPagina) && (
+          <div className="px-4 md:px-6 py-4 border-t border-border flex items-center text-sm bg-sidebar">
+            <div className="flex items-center justify-between gap-4 w-full">
+              <Field orientation="horizontal" className="w-fit">
+                <FieldLabel htmlFor="select-cat-per-page">Por página</FieldLabel>
+                <select
+                  id="select-cat-per-page"
+                  value={categoriasPorPagina}
+                  onChange={(e) => { setCategoriasPorPagina(e.target.value); setPaginaAtual(0); }}
+                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                >
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </Field>
+              <Pagination className="mx-0 w-auto">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious text="Anterior"
+                      className={`${offsetCat === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                    />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext text="Próximo"
+                      className={`${limitCat >= categoriasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (limitCat < categoriasPesquisadas.length) setPaginaAtual((p) => p + 1); }}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modal de atributos da categoria */}
@@ -413,7 +457,7 @@ const Categories = () => {
                     <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-xl px-4 py-3">
                       <Warning size={16} className="text-blue-600 flex-shrink-0" />
                       <p className="text-sm text-blue-700 font-medium">
-                        {dependentes!.atributos_orfaos.length} atributo{dependentes!.atributos_orfaos.length !== 1 ? "s" : ""} ficará{dependentes!.atributos_orfaos.length !== 1 ? "ão" : ""} sem categoria
+                        {dependentes!.atributos_orfaos.length} atributo{dependentes!.atributos_orfaos.length !== 1 ? "s" : ""} exclusivo{dependentes!.atributos_orfaos.length !== 1 ? "s" : ""} desta categoria {dependentes!.atributos_orfaos.length !== 1 ? "serão excluídos" : "será excluído"}
                       </p>
                     </div>
                     <div className="border border-border rounded-xl overflow-hidden">
@@ -430,7 +474,7 @@ const Categories = () => {
                       </div>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                      Esses atributos permanecerão no sistema mas não estarão vinculados a nenhuma categoria.
+                      Esses atributos não pertencem a nenhuma outra categoria e serão excluídos permanentemente.
                     </p>
                   </div>
                 )}
@@ -444,10 +488,7 @@ const Categories = () => {
             )}
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
-            <Button variant="ghost" onClick={() => setDeleteOpen(false)} disabled={deletando}>
-              Cancelar
-            </Button>
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
             <Button
               variant="destructive"
               disabled={
@@ -459,6 +500,9 @@ const Categories = () => {
               className="bg-red-600 hover:bg-red-700 text-white"
             >
               {deletando ? "Excluindo..." : "Excluir categoria"}
+            </Button>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={deletando}>
+              Cancelar
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -49,6 +49,7 @@ export interface ProductContextModel {
   resetFluxoNFe: () => void,
   deletarProduto: (id: number) => void,
   buscaTodosProdutos: () => void,
+  editarProduto: (produto: ProductModel) => Promise<void>,
 }
 
 // export interface ProductModel {

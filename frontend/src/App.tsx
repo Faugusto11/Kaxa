@@ -11,6 +11,7 @@ import Home from "./pages/Home/Home";
 
 import Products from "./pages/Products/Products";
 import EditProducts from "./pages/Products/EditProducts";
+import ViewProduct from "./pages/Products/ViewProduct";
 import CreateProductsManual from "./pages/Products/CreateProducts/CreateProductsManual";
 import CreateProductsXML from "./pages/Products/CreateProducts/CreateProductsXML";
 
@@ -69,6 +70,7 @@ function AuthenticatedLayout() {
               <Route path="/" element={<Home />} />
 
               <Route path="/produtos" element={<Products />} />
+              <Route path="/produtos/view/:id" element={<ViewProduct />} />
               <Route path="/produtos/criar/manual" element={<CreateProductsManual />} />
               <Route path="/produtos/criar/xml" element={<CreateProductsXML />} />
               <Route path="/produtos/editar" element={<EditProducts />} />

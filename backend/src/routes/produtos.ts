@@ -1,10 +1,12 @@
 import { Router } from "express";
-import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos, cadastrarPorNFe, uploadXmlNFe } from "../controllers/produtos.js";
+import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos, buscarProduto, buscarDependentesProduto, cadastrarPorNFe, uploadXmlNFe } from "../controllers/produtos.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();
 
 route.get("/", exigirAutenticacao, buscaTodosProdutos);
+route.get("/:id/dependentes", exigirAutenticacao, buscarDependentesProduto);
+route.get("/:id", exigirAutenticacao, buscarProduto);
 
 route.post("/cadastrar", exigirAutenticacao, cadastrarProduto);
 

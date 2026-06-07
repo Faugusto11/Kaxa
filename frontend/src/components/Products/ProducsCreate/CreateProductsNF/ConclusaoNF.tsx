@@ -1,4 +1,5 @@
-import { ArrowRight, Plus } from "@phosphor-icons/react";
+import { ArrowRight, Plus, CheckCircle } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import { Link } from "react-router-dom";
 
@@ -18,7 +19,7 @@ function ConclusaoNF() {
   return (
     <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
       <div className="text-center px-10 py-[60px]">
-        <div className="text-5xl mb-4">✅</div>
+        <CheckCircle size={56} className="text-primary mx-auto mb-4" weight="duotone" />
         <div className="text-2xl font-bold text-foreground mb-2">
           NF-e registrada com sucesso!
         </div>
@@ -61,18 +62,14 @@ function ConclusaoNF() {
           </div>
         )}
 
-        <div className="flex gap-2.5 justify-center">
-          <button
-            onClick={resetFluxoNFe}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-primary text-white rounded-[10px] text-sm font-bold hover:bg-primary/90"
-          >
+        <div className="flex gap-3 justify-center">
+          <Button onClick={resetFluxoNFe} className="gap-2">
             <Plus size={16} /> Cadastrar Nova Nota
-          </button>
-          <Link
-            to="/produtos"
-            className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-foreground"
-          >
-            Ver Estoque <ArrowRight size={16} />
+          </Button>
+          <Link to="/produtos">
+            <Button variant="outline" className="gap-2">
+              Ver Estoque <ArrowRight size={16} />
+            </Button>
           </Link>
         </div>
       </div>

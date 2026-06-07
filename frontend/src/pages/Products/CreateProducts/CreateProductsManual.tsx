@@ -1,81 +1,28 @@
-import { useState } from "react";
-import { Check } from "@phosphor-icons/react";
+import { useEffect } from "react";
+import { ArrowLeft } from "@phosphor-icons/react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import CadastroManual from "@/components/Products/ProducsCreate/CreateProductsManual/Cadastro/CadastroManual";
 import Confirmacao from "@/components/Products/ProducsCreate/CreateProductsManual/Confirmacao";
 import Conclusao from "@/components/Products/ProducsCreate/CreateProductsManual/Conclusao";
 
-/* ── STEPPER ── */
-type StepState = "done" | "active" | "pending";
-
-function StepBubble({ n, state }: { n: number; state: StepState }) {
-  const base =
-    "w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0";
-  if (state === "done")
-    return (
-      <div className={`${base} bg-primary text-white`}>
-        <Check />
-      </div>
-    );
-  if (state === "active")
-    return (
-      <div
-        className={`${base} bg-primary text-white shadow-[0_0_0_4px_rgba(0,166,62,0.15)]`}
-      >
-        {n}
-      </div>
-    );
-  return (
-    <div
-      className={`${base} bg-muted text-muted-foreground border-2 border-border`}
-    >
-      {n}
-    </div>
-  );
-}
-
-
-const STEPS = ["Cadastro / Editar", "Confirmação"];
-
-function Stepper({ step }: { step: number }) {
-  function getState(n: number): StepState {
-    if (n < step) return "done";
-    if (n === step) return "active";
-    return "pending";
-  }
-
-  return (
-    <div className="flex items-center bg-card border-[1.5px] border-border rounded-2xl px-6 py-[18px] mb-7">
-      {STEPS.map((label, i) => {
-        const n = i + 1;
-        const state = getState(n);
-        const labelColor =
-          state === "pending" ? "text-muted-foreground" : "text-foreground";
-        return (
-          <div key={n} className="flex items-center" style={{ flex: 1 }}>
-            <div className="flex items-center gap-2.5 flex-1">
-              <StepBubble n={n} state={state} />
-              <div>
-                <div className={`text-[13px] font-bold ${labelColor}`}>
-                  {label}
-                </div>
-              </div>
-            </div>
-
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 const CreateProductsManual = () => {
+  const { currentStep, resetFluxoNFe } = useProductContext();
 
-  const {currentStep} = useProductContext()
+  useEffect(() => {
+    resetFluxoNFe();
+  }, []);
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <Stepper step={currentStep} />
+      <div className="mb-4">
+        <Link to="/produtos">
+          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+            <ArrowLeft size={18} />
+          </Button>
+        </Link>
+      </div>
 
       {currentStep === 1 && <CadastroManual />}
       {currentStep === 2 && <Confirmacao />}

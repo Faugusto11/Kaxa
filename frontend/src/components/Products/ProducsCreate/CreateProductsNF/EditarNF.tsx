@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise, Tag, Warning } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise, Tag, Warning, PencilSimple, Trash } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -111,7 +111,7 @@ function EditarNF() {
   return (
     <div>
       <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
-        <div className="text-lg flex-shrink-0 mt-0.5">✏️</div>
+        <PencilSimple size={18} className="flex-shrink-0 mt-0.5" />
         <div>
           <div className="text-sm font-bold mb-0.5">Revise antes de confirmar</div>
           <div className="text-sm opacity-85 leading-relaxed">
@@ -124,10 +124,10 @@ function EditarNF() {
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
-            <div className="text-base font-bold text-foreground">📄 Informações da Nota</div>
+            <div className="text-base font-bold text-foreground">Informações da Nota</div>
             <div className="text-sm text-muted-foreground mt-0.5">Chave: {notaNFe?.codigo_nfe}</div>
           </div>
-          <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-700 rounded-full px-2.5 py-1 text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary rounded-full px-2.5 py-1 text-xs font-bold">
             <Check size={12} /> Nota Válida
           </span>
         </div>
@@ -154,7 +154,7 @@ function EditarNF() {
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
-            <div className="text-base font-bold text-foreground">📦 Itens da Nota</div>
+            <div className="text-base font-bold text-foreground">Itens da Nota</div>
             <div className="text-sm text-muted-foreground mt-0.5">
               Edite na tabela. Defina a categoria e preencha atributos obrigatórios de cada produto.
             </div>
@@ -171,10 +171,10 @@ function EditarNF() {
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-muted">
-                {["#", "Nome do Produto", "Categoria", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total"].map((h, i) => (
+                {["#", "Nome do Produto", "Categoria", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total", ""].map((h, i) => (
                   <th
-                    key={h}
-                    className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-5" : ""}`}
+                    key={i}
+                    className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-2" : ""}`}
                   >
                     {h}
                   </th>
@@ -226,7 +226,7 @@ function EditarNF() {
                             className={`shrink-0 h-8 w-8 rounded-md flex items-center justify-center border transition-colors ${
                               attrStatus === "ok"
                                 ? "border-primary/30 bg-primary/10 text-primary"
-                                : "border-amber-400/50 bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400"
+                                : "border-border bg-muted text-muted-foreground"
                             }`}
                           >
                             {attrStatus === "ok" ? <Tag size={14} /> : <Warning size={14} />}
@@ -269,9 +269,18 @@ function EditarNF() {
                       </td>
                     ))}
                     <td>
-                      <div className="pr-5 py-2.5 text-sm font-bold text-foreground whitespace-nowrap text-right">
+                      <div className="pr-2 py-2.5 text-sm font-bold text-foreground whitespace-nowrap text-right">
                         {(item.custo_produto * item.quantidade_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                       </div>
+                    </td>
+                    <td className="pr-3 py-2">
+                      <button
+                        onClick={() => setProdutosEmCadastro((prev) => prev.filter((_, i) => i !== idx))}
+                        className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        title="Remover item"
+                      >
+                        <Trash size={14} />
+                      </button>
                     </td>
                   </tr>
                 );
@@ -281,15 +290,10 @@ function EditarNF() {
         </div>
       </div>
 
-      <div className="flex gap-2.5 mb-5">
-        <Button onClick={() => setCurrentStep(1)} size="lg" variant="destructive" className="text-sm font-semibold bg-card border-border">
-          <ArrowLeft /> Cancelar e Reconsultar
-        </Button>
+      <div className="flex w-full items-center justify-end gap-3 mb-5">
         <Button
           onClick={() => setCurrentStep(3)}
-          size="lg"
           disabled={!todosComCategoria || algumAtributoFaltando}
-          className="text-sm font-semibold border-border"
           title={
             !todosComCategoria
               ? "Selecione a categoria de todos os produtos"
@@ -297,8 +301,12 @@ function EditarNF() {
               ? "Preencha os atributos obrigatórios de todos os produtos"
               : undefined
           }
+          className="gap-2"
         >
           Prosseguir para Confirmação <ArrowRight />
+        </Button>
+        <Button variant="outline" onClick={() => setCurrentStep(1)}>
+          <ArrowLeft /> Voltar
         </Button>
       </div>
 

@@ -1,4 +1,5 @@
-import { ArrowLeft, Package } from "@phosphor-icons/react";
+import { ArrowLeft, Package, Lock } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
 import { useCategorieContext } from "@/Context/CategoriesContext";
@@ -93,8 +94,8 @@ function ConfirmacaoManual() {
   return (
     <div>
       {/* Banner de aviso */}
-      <div className="flex items-start gap-3 bg-amber-50 border-[1.5px] border-amber-200 text-amber-700 rounded-xl px-[18px] py-4 mb-5">
-        <div className="text-lg flex-shrink-0 mt-0.5">⚠️</div>
+      <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
+        <Lock size={18} className="flex-shrink-0 mt-0.5" />
         <div>
           <div className="text-sm font-bold mb-0.5">
             Revisão final antes do cadastro
@@ -111,7 +112,7 @@ function ConfirmacaoManual() {
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 border-b border-border">
           <div className="text-base font-bold text-foreground">
-            ✅ Resumo do Cadastro
+            Resumo do Cadastro
           </div>
           <div className="text-sm text-muted-foreground mt-0.5">
             Confira os totais antes de confirmar
@@ -132,7 +133,7 @@ function ConfirmacaoManual() {
             {
               label: "Itens Cadastrados",
               val: String(produtosEmCadastro.length),
-              color: "text-blue-500",
+              color: "text-foreground",
             },
             {
               label: "Unidades Totais",
@@ -167,26 +168,20 @@ function ConfirmacaoManual() {
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 border-b border-border">
           <div className="text-base font-bold text-foreground">
-            📋 Produtos a Cadastrar
+            Produtos a Cadastrar
           </div>
         </div>
         <ReadonlyTableManual produtos={produtosEmCadastro} />
       </div>
 
       {/* Ações */}
-      <div className="flex gap-2.5 items-center mb-5">
-        <button
-          onClick={() => setCurrentStep(1)}
-          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-foreground"
-        >
-          <ArrowLeft size={16} /> Voltar e Editar
-        </button>
-        <button
-          onClick={() => confirmarCadastroManual()}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-[10px] text-sm font-bold shadow-[0_4px_16px_rgba(0,166,62,0.3)] hover:bg-primary/90"
-        >
+      <div className="flex w-full items-center justify-end gap-3 mb-5">
+        <Button onClick={() => confirmarCadastroManual()} className="gap-2">
           <Package size={16} /> Confirmar Cadastro
-        </button>
+        </Button>
+        <Button variant="outline" onClick={() => setCurrentStep(1)}>
+          <ArrowLeft size={16} /> Voltar e Editar
+        </Button>
       </div>
     </div>
   );

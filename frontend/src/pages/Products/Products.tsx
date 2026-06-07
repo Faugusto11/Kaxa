@@ -17,14 +17,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DotsThreeVertical, PencilIcon, Trash, FileArrowUp } from "@phosphor-icons/react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { PencilIcon, Trash, FileArrowUp, X, Eye, Warning } from "@phosphor-icons/react";
+import toast from "react-hot-toast";
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -33,12 +34,64 @@ import type { ProductModel } from "../../model/productModel";
 import { Plus, MagnifyingGlass } from "@phosphor-icons/react";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 
+type DependentesExclusao = {
+  familia: { id_familia: number; nome_familia: string } | null;
+  anuncios_individuais: { id_anuncio: number; titulo_anuncio: string; status_anuncio: string }[];
+  variacoes_anuncio: { id_anuncio: number; titulo_anuncio: string; status_anuncio: string }[];
+};
+
+const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado"];
+
 const Products = () => {
   const { allProducts, setActualProduct, deletarProduto, buscaTodosProdutos } = useProductContext();
   const { allCategories } = useCategorieContext();
 
   const [currentPage, setCurrentPage] = useState(0);
-  const [produtosPorPagina, setProdutosPorPagina] = useState("5");
+  const [produtosPorPagina, setProdutosPorPagina] = useState("20");
+  const [busca, setBusca] = useState("");
+  const [categoriaFiltro, setCategoriaFiltro] = useState("todos");
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [produtoParaExcluir, setProdutoParaExcluir] = useState<{ id: number; nome: string } | null>(null);
+  const [dependentes, setDependentes] = useState<DependentesExclusao | null>(null);
+  const [carregandoDeps, setCarregandoDeps] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+
+  async function abrirModalExclusao(product: { id_produto: number; nome_produto: string }) {
+    setProdutoParaExcluir({ id: product.id_produto, nome: product.nome_produto });
+    setDependentes(null);
+    setDeleteOpen(true);
+    setCarregandoDeps(true);
+    try {
+      const res = await fetch(`/api/produtos/${product.id_produto}/dependentes`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) setDependentes(data);
+      else toast.error(data.error || "Erro ao verificar dependências.");
+    } catch {
+      toast.error("Erro ao verificar dependências.");
+      setDeleteOpen(false);
+    } finally {
+      setCarregandoDeps(false);
+    }
+  }
+
+  async function confirmarExclusao() {
+    if (!produtoParaExcluir) return;
+    setExcluindo(true);
+    try {
+      await deletarProduto(produtoParaExcluir.id);
+      toast.success("Produto excluído com sucesso.");
+      setDeleteOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message ?? "Erro ao excluir produto.");
+    } finally {
+      setExcluindo(false);
+    }
+  }
+
+  const anunciosBloqueantes = dependentes?.anuncios_individuais.filter(
+    (a) => STATUS_BLOQUEIO.includes(a.status_anuncio),
+  ) ?? [];
 
   const offset = currentPage * parseInt(produtosPorPagina);
   const limit = offset + parseInt(produtosPorPagina);
@@ -84,51 +137,59 @@ const Products = () => {
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <div className="bg-card rounded-xl shadow-sm border border-border p-4 shrink-0 hover:bg-muted transition-colors">
-          <p className="text-xs text-muted-foreground font-medium">Total de Itens</p>
-          <p className="text-xl md:text-2xl font-bold text-foreground mt-2">
-            {allProducts.length}
-          </p>
-        </div>
-        <div className="bg-card rounded-xl shadow-sm border border-border p-4 shrink-0 hover:bg-muted transition-colors">
-          <p className="text-xs text-muted-foreground font-medium">
-            Produtos Sem Estoque
-          </p>
-          <p className="text-xl md:text-2xl font-bold text-red-500 mt-2">{allProducts.filter((p) => p.quantidade_produto === 0).length || 0}</p>
-        </div>
-      </div>
-      <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
+<div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col md:flex-row gap-y-4 gap-x-4 justify-between items-center">
           <div className="relative w-full md:max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
             </div>
             <input
-              onChange={(e) => handleSearchProduct(e.target.value)}
+              value={busca}
+              onChange={(e) => { setBusca(e.target.value); handleSearchProduct(e.target.value); }}
               type="text"
               placeholder="Buscar produto..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
+            {busca && (
+              <button
+                onClick={() => { setBusca(""); handleSearchProduct(""); }}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
           <div className="flex flex-col md:flex-row w-full md:w-auto gap-y-4 gap-x-3 items-stretch md:items-center">
-            <Select
-              onValueChange={(value) => handleSearchProductByCategory(value)}
-            >
-              <SelectTrigger className="w-full bg-background border-border">
-                <SelectValue placeholder="Selecione uma categoria"></SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start">
-                <SelectGroup>
-                  <SelectLabel>Categorias</SelectLabel>
-                  {...allCategories.map((c) => (
-                    <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
-                      {c.nome_categoria}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-1.5">
+              <Select
+                value={categoriaFiltro}
+                onValueChange={(value) => { setCategoriaFiltro(value); handleSearchProductByCategory(value); }}
+              >
+                <SelectTrigger className="w-full bg-background border-border">
+                  <SelectValue placeholder="Todas as categorias" />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectGroup>
+                    <SelectLabel>Categorias</SelectLabel>
+                    <SelectItem value="todos">Todas as categorias</SelectItem>
+                    {...allCategories.map((c) => (
+                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                        {c.nome_categoria}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              {categoriaFiltro !== "todos" && (
+                <button
+                  onClick={() => { setCategoriaFiltro("todos"); handleSearchProductByCategory("todos"); }}
+                  className="shrink-0 h-9 w-9 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  title="Remover filtro de categoria"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
             <Link to={"/produtos/criar/xml"}>
               <Button variant="outline" className="rounded-xl py-5">
                 <FileArrowUp size={18} />
@@ -138,7 +199,7 @@ const Products = () => {
             <Link to={"/produtos/criar/manual"}>
               <Button className="rounded-xl py-5">
                 <Plus size={18} />
-                Adicionar Produto
+                Novo Produto
               </Button>
             </Link>
           </div>
@@ -207,35 +268,34 @@ const Products = () => {
                       {product.quantidade_produto}
                     </span>
                   </td>
-                  <td className="text-right pr-7">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild className="inline-block">
-                        <DotsThreeVertical />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent>
-                        <DropdownMenuGroup>
-                          <Link
-                            onClick={() => setActualProduct(product)}
-                            to={`editar`}
-                          >
-                            <DropdownMenuItem className="hover:bg-secondary! text-foreground!">
-                              <PencilIcon color="black" />
-                              Edit
-                            </DropdownMenuItem>
-                          </Link>
-                          <DropdownMenuItem onClick={() => deletarProduto(product.id_produto)} variant="destructive">
-                            <Trash />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <td className="px-4 py-4 text-right">
+                    <div className="flex justify-end gap-2">
+                      <Link to={`/produtos/view/${product.id_produto}`}>
+                        <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
+                          <Eye size={15} />
+                        </Button>
+                      </Link>
+                      <Link onClick={() => setActualProduct(product)} to={`editar`}>
+                        <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
+                          <PencilIcon size={15} />
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+                        onClick={() => abrirModalExclusao(product)}
+                      >
+                        <Trash size={15} />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {produtosPesquisados.length > parseInt(produtosPorPagina) && (
         <div className="px-4 md:px-6 py-4 border-t border-border flex items-center text-sm bg-sidebar">
           <div className="flex items-center justify-between gap-4 w-full">
             <Field orientation="horizontal" className="w-fit">
@@ -254,10 +314,10 @@ const Products = () => {
                 </SelectTrigger>
                 <SelectContent align="start">
                   <SelectGroup>
-                    <SelectItem value="5">5</SelectItem>
                     <SelectItem value="10">10</SelectItem>
-                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
                     <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -265,7 +325,7 @@ const Products = () => {
             <Pagination className="mx-0 w-auto">
               <PaginationContent>
                 <PaginationItem>
-                  <PaginationPrevious
+                  <PaginationPrevious text="Anterior"
                     className={`${offset === 0 && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
                     onClick={() => {
                       if (currentPage > 0) {
@@ -275,7 +335,7 @@ const Products = () => {
                   />
                 </PaginationItem>
                 <PaginationItem>
-                  <PaginationNext
+                  <PaginationNext text="Próximo"
                     className={`${limit >= (allProducts.length ?? 0) &&
                       "hover:none cursor-not-allowed pointer-events-none border-none"
                       } border border-ring cursor-pointer`}
@@ -290,7 +350,116 @@ const Products = () => {
             </Pagination>
           </div>
         </div>
+        )}
       </div>
+
+      <Dialog open={deleteOpen} onOpenChange={(v) => { if (!excluindo) setDeleteOpen(v); }}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Trash size={16} className="text-destructive" />
+              Excluir produto
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="px-6 py-5 space-y-4 max-h-[60vh] overflow-y-auto">
+            {carregandoDeps ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Você está prestes a excluir{" "}
+                  <span className="font-semibold text-foreground">{produtoParaExcluir?.nome}</span>.
+                </p>
+
+                {anunciosBloqueantes.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-4 py-3">
+                      <Warning size={16} className="text-destructive flex-shrink-0 mt-0.5" />
+                      <p className="text-sm text-destructive font-medium">
+                        Este produto possui {anunciosBloqueantes.length} anúncio{anunciosBloqueantes.length !== 1 ? "s" : ""} individual{anunciosBloqueantes.length !== 1 ? "is" : ""} ativo{anunciosBloqueantes.length !== 1 ? "s" : ""}. Encerre-{anunciosBloqueantes.length !== 1 ? "os" : "o"} antes de excluir.
+                      </p>
+                    </div>
+                    <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="divide-y divide-border">
+                        {anunciosBloqueantes.map((a) => (
+                          <div key={a.id_anuncio} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                            <span className="text-sm text-foreground truncate">{a.titulo_anuncio}</span>
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 flex-shrink-0">
+                              {a.status_anuncio}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {anunciosBloqueantes.length === 0 && (
+                  <>
+                    {dependentes?.familia && (
+                      <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                        <Warning size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                        <p className="text-sm text-amber-700">
+                          Produto será desvinculado da família{" "}
+                          <span className="font-semibold">{dependentes.familia.nome_familia}</span>.
+                        </p>
+                      </div>
+                    )}
+
+                    {(dependentes?.variacoes_anuncio.length ?? 0) > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                          <Warning size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                          <p className="text-sm text-amber-700">
+                            Produto será removido como variação de {dependentes!.variacoes_anuncio.length} anúncio{dependentes!.variacoes_anuncio.length !== 1 ? "s" : ""} de família.
+                          </p>
+                        </div>
+                        <div className="border border-border rounded-xl overflow-hidden">
+                          <div className="divide-y divide-border">
+                            {dependentes!.variacoes_anuncio.map((a) => (
+                              <div key={a.id_anuncio} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                                <span className="text-sm text-foreground truncate">{a.titulo_anuncio}</span>
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">
+                                  {a.status_anuncio}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {!dependentes?.familia && (dependentes?.variacoes_anuncio.length ?? 0) === 0 && (
+                      <p className="text-sm text-muted-foreground bg-muted rounded-xl px-4 py-3">
+                        Nenhuma dependência encontrada. A exclusão é segura.
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            {anunciosBloqueantes.length === 0 && !carregandoDeps && (
+              <Button
+                variant="destructive"
+                disabled={excluindo}
+                onClick={confirmarExclusao}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {excluindo ? "Excluindo..." : "Excluir produto"}
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={excluindo}>
+              {anunciosBloqueantes.length > 0 ? "Fechar" : "Cancelar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

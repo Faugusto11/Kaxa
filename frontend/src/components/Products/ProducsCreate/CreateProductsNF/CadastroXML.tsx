@@ -103,12 +103,12 @@ function CadastroXML() {
         <div className="flex items-center justify-between mt-3">
           <p className="text-sm text-muted-foreground">
             Prefere cadastrar manualmente?{" "}
-            <Link to="/produtos/criar/manual" className="text-blue-500 underline">
+            <Link to="/produtos/criar/manual" className="text-primary underline hover:text-primary/80">
               Cadastro manual
             </Link>
           </p>
           <Link to="/produtos">
-            <Button variant="outline" size="sm" type="button">Cancelar</Button>
+            <Button variant="outline" type="button">Cancelar</Button>
           </Link>
         </div>
       </div>

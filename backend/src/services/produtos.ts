@@ -104,6 +104,17 @@ export async function serviceEditarProduto(p: ProductModel) {
       message = "Erro ao encontrar produto";
       status = 404;
     } else {
+      if (p.atributos?.length) {
+        for (const attr of p.atributos) {
+          if (!attr.valor?.trim()) continue;
+          await db.query(
+            `INSERT INTO produto_atributo_opcao (id_produto, id_atributo, valor_produto_atributo_opcao)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
+            [p.id_produto, attr.id_atributo, attr.valor.trim()],
+          );
+        }
+      }
       message = "Produto editado com sucesso";
       status = 200;
     }

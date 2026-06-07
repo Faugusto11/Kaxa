@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package,  } from "@phosphor-icons/react";
+import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package, X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,6 +55,7 @@ const ViewFamilie = () => {
   const [salvandoNome, setSalvandoNome] = useState(false);
 
   // Modal — adicionar produto
+  const [buscaProduto, setBuscaProduto] = useState("");
   const [adicionarOpen, setAdicionarOpen] = useState(false);
   const [produtoParaAdicionar, setProdutoParaAdicionar] = useState("");
   const [adicionando, setAdicionando] = useState(false);
@@ -225,7 +226,7 @@ const ViewFamilie = () => {
           </Button>
           <Button
             variant="outline"
-            className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+            className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
             onClick={() => setDeleteFamiliaOpen(true)}
           >
             <Trash size={16} className="mr-2" />
@@ -242,11 +243,20 @@ const ViewFamilie = () => {
               <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
             </div>
             <input
-              onChange={(e) => filtrarProdutos(e.target.value)}
+              value={buscaProduto}
+              onChange={(e) => { setBuscaProduto(e.target.value); filtrarProdutos(e.target.value); }}
               type="text"
               placeholder="Buscar produto nesta família..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
+            {buscaProduto && (
+              <button
+                onClick={() => { setBuscaProduto(""); filtrarProdutos(""); }}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
           <Button
             className="w-full lg:w-auto rounded-xl py-5"
@@ -304,16 +314,15 @@ const ViewFamilie = () => {
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 px-2 text-red-500 hover:text-red-700 hover:bg-red-50"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
                       onClick={() => {
                         setProdutoParaDesvincular(product.id_produto);
                         setDesvincularOpen(true);
                       }}
                     >
-                      <Trash size={14} className="mr-1.5" />
-                      <span className="text-[11px] font-medium">Remover</span>
+                      <Trash size={15} />
                     </Button>
                   </td>
                 </tr>
@@ -349,7 +358,6 @@ const ViewFamilie = () => {
               variant="destructive"
               disabled={deletandoFamilia}
               onClick={confirmarExcluirFamilia}
-              className="bg-red-600 hover:bg-red-700 text-white"
             >
               {deletandoFamilia ? "Excluindo..." : "Excluir"}
             </Button>
@@ -374,7 +382,6 @@ const ViewFamilie = () => {
               variant="destructive"
               disabled={desvinculando}
               onClick={confirmarDesvincular}
-              className="bg-red-600 hover:bg-red-700 text-white"
             >
               {desvinculando ? "Removendo..." : "Remover"}
             </Button>
