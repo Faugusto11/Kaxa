@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DotsThreeVertical, PencilIcon, Trash } from "@phosphor-icons/react";
+import { DotsThreeVertical, PencilIcon, Trash, FileArrowUp } from "@phosphor-icons/react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -108,14 +108,14 @@ const Products = () => {
               onChange={(e) => handleSearchProduct(e.target.value)}
               type="text"
               placeholder="Buscar produto..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
           </div>
           <div className="flex flex-col md:flex-row w-full md:w-auto gap-y-4 gap-x-3 items-stretch md:items-center">
             <Select
               onValueChange={(value) => handleSearchProductByCategory(value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full bg-background border-border">
                 <SelectValue placeholder="Selecione uma categoria"></SelectValue>
               </SelectTrigger>
               <SelectContent align="start">
@@ -129,6 +129,12 @@ const Products = () => {
                 </SelectGroup>
               </SelectContent>
             </Select>
+            <Link to={"/produtos/criar/xml"}>
+              <Button variant="outline" className="rounded-xl py-5">
+                <FileArrowUp size={18} />
+                Importar NF-e
+              </Button>
+            </Link>
             <Link to={"/produtos/criar/manual"}>
               <Button className="rounded-xl py-5">
                 <Plus size={18} />
@@ -164,7 +170,7 @@ const Products = () => {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {produtosPesquisados?.slice(offset, limit).map((product) => (
                 <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 py-4">
@@ -197,7 +203,7 @@ const Products = () => {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-center">
-                    <span className="text-[12px] md:text-xs font-medium text-emerald-600 bg-emerald-50 px-2 flex w-max mx-auto py-0.5 rounded-full">
+                    <span className="text-[12px] md:text-xs font-medium text-primary bg-primary/10 px-2 flex w-max mx-auto py-0.5 rounded-full">
                       {product.quantidade_produto}
                     </span>
                   </td>

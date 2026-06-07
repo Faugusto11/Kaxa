@@ -68,11 +68,6 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
     conn = await db.getConnection();
     await conn.beginTransaction();
 
-    const catRows = (await conn.query(
-      "SELECT id_categoria FROM categoria ORDER BY id_categoria LIMIT 1",
-    )) as any[];
-    const defaultCategoria: number = catRows[0]?.id_categoria ?? 1;
-
     const entradaResult = (await conn.query(
       `INSERT INTO entrada_estoque
                 (origem_entrada_estoque, chave_nfe_entrada_estoque, fornecedor_entrada_estoque, data_entrada_estoque, observacao_entrada_estoque)
@@ -111,12 +106,17 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
           ? `NFE-${String(item.gtin).substring(0, 13)}`
           : `NFE-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
 
+        if (!item.id_categoria) {
+          await conn.rollback();
+          return res.status(400).json({ error: `Item "${item.nome_produto}" sem categoria definida.` });
+        }
+
         const insResult = (await conn.query(
           `INSERT INTO produto
                         (id_categoria, nome_produto, quantidade_produto, custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto)
                      VALUES (?, ?, 0, ?, ?, ?, ?, ?)`,
           [
-            defaultCategoria,
+            Number(item.id_categoria),
             item.nome_produto,
             Number(item.custo_unitario ?? 0),
             sku,
@@ -131,6 +131,18 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
           nome: item.nome_produto,
           novo: true,
         });
+
+        if (item.atributos?.length) {
+          for (const attr of item.atributos as { id_atributo: number; valor: string }[]) {
+            if (!attr.valor?.trim()) continue;
+            await conn.query(
+              `INSERT INTO produto_atributo_opcao (id_produto, id_atributo, valor_produto_atributo_opcao)
+               VALUES (?, ?, ?)
+               ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
+              [idProduto, attr.id_atributo, attr.valor.trim()],
+            );
+          }
+        }
       } else {
         produtosProcessados.push({
           id_produto: idProduto,

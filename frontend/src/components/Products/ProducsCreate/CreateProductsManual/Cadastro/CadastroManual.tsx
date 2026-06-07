@@ -159,8 +159,8 @@ function CadastroManual() {
 
 
       {/* ── Botão próximo passo ── */}
-      {hasProducts && (
-        <div className="flex justify-end">
+      <div className="flex w-full items-center justify-end gap-3">
+        {hasProducts && (
           <Button
             onClick={() => setCurrentStep(2)}
             className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2 px-6"
@@ -168,8 +168,11 @@ function CadastroManual() {
             Próximo passo
             <ArrowRight className="size-4" />
           </Button>
-        </div>
-      )}
+        )}
+        <Link to="/produtos">
+          <Button variant="outline">Cancelar</Button>
+        </Link>
+      </div>
 
       {produtoEmEdicao ? (
         <EditProductDialog

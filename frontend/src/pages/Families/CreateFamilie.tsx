@@ -60,7 +60,7 @@ const CreateFamilie = () => {
   };
 
   const inputBase =
-    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
+    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
 
   return (
     <div className="bg-background min-h-screen">
@@ -165,13 +165,21 @@ const CreateFamilie = () => {
               ))}
             </div>
 
-            <div className="px-6 py-4 border-t border-border bg-muted flex justify-end">
+            <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
               <Button
                 type="submit"
                 disabled={salvando}
                 className="bg-primary text-primary-foreground hover:bg-primary/90 px-8 disabled:opacity-60"
               >
                 {salvando ? "Cadastrando..." : "Cadastrar Família"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate("/familias")}
+                disabled={salvando}
+              >
+                Cancelar
               </Button>
             </div>
           </div>

@@ -245,7 +245,7 @@ const ViewFamilie = () => {
               onChange={(e) => filtrarProdutos(e.target.value)}
               type="text"
               placeholder="Buscar produto nesta família..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
           </div>
           <Button
@@ -274,7 +274,7 @@ const ViewFamilie = () => {
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {produtosFiltrados.map((product) => (
                 <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
@@ -291,8 +291,8 @@ const ViewFamilie = () => {
                   <td className="px-4 md:px-6 py-4 text-center">
                     <span className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${
                       product.quantidade_produto === 0
-                        ? "bg-red-50 text-red-600"
-                        : "bg-emerald-50 text-emerald-700"
+                        ? "bg-destructive/10 text-destructive"
+                        : "bg-primary/10 text-primary"
                     }`}>
                       {product.quantidade_produto}
                     </span>

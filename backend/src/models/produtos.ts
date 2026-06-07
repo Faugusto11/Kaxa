@@ -11,5 +11,6 @@ export interface ProductModel {
     sku_produto: string,
     gtin_produto: string | undefined,
     ncm_produto: string | undefined,
-    cest_produto: string | undefined
+    cest_produto: string | undefined,
+    atributos?: { id_atributo: number; valor: string }[],
 }

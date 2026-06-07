@@ -177,7 +177,7 @@ function ConfirmacaoManual() {
       <div className="flex gap-2.5 items-center mb-5">
         <button
           onClick={() => setCurrentStep(1)}
-          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-[#101828]"
+          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-foreground"
         >
           <ArrowLeft size={16} /> Voltar e Editar
         </button>

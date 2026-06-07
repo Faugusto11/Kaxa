@@ -3,7 +3,7 @@ import { useProductContext } from "@/Context/ProductContext";
 import { Link } from "react-router-dom";
 
 function ConclusaoNF() {
-  const { notaNFe, produtosEmCadastro, resetFluxoNFe } =
+  const { notaNFe, produtosEmCadastro, resetFluxoNFe, resultadoNFe } =
     useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -22,7 +22,7 @@ function ConclusaoNF() {
         <div className="text-2xl font-bold text-foreground mb-2">
           NF-e registrada com sucesso!
         </div>
-        <div className="text-sm text-muted-foreground max-w-[420px] mx-auto mb-7 leading-relaxed">
+        <div className="text-sm text-muted-foreground max-w-[420px] mx-auto mb-5 leading-relaxed">
           <strong>{produtosEmCadastro.length} produtos</strong> e{" "}
           <strong>{totalQtd} unidades</strong> foram adicionados ao estoque.
           {notaNFe && (
@@ -40,6 +40,27 @@ function ConclusaoNF() {
             </>
           )}
         </div>
+
+        {resultadoNFe && (
+          <div className="inline-flex gap-4 mb-7 bg-muted rounded-xl px-5 py-3 border border-border">
+            {resultadoNFe.novos > 0 && (
+              <div className="text-center">
+                <div className="text-lg font-bold text-primary">{resultadoNFe.novos}</div>
+                <div className="text-xs text-muted-foreground font-medium">novo{resultadoNFe.novos !== 1 ? "s" : ""}</div>
+              </div>
+            )}
+            {resultadoNFe.novos > 0 && resultadoNFe.atualizados > 0 && (
+              <div className="w-px bg-border" />
+            )}
+            {resultadoNFe.atualizados > 0 && (
+              <div className="text-center">
+                <div className="text-lg font-bold text-foreground">{resultadoNFe.atualizados}</div>
+                <div className="text-xs text-muted-foreground font-medium">reposto{resultadoNFe.atualizados !== 1 ? "s" : ""}</div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex gap-2.5 justify-center">
           <button
             onClick={resetFluxoNFe}
@@ -49,7 +70,7 @@ function ConclusaoNF() {
           </button>
           <Link
             to="/produtos"
-            className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-[#101828]"
+            className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-foreground"
           >
             Ver Estoque <ArrowRight size={16} />
           </Link>

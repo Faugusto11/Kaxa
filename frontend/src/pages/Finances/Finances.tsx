@@ -12,7 +12,7 @@ export default function FaturamentoLucro() {
             <div className="inline-flex bg-card rounded-xl shadow-sm border border-border p-1">
               <button className="px-3.5 py-2 text-sm font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">Hoje</button>
               <button className="px-3.5 py-2 text-sm font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">Esta semana</button>
-              <button className="px-3.5 py-2 text-sm font-medium rounded-lg bg-emerald-800 text-white shadow-sm transition-colors">Este mês</button>
+              <button className="px-3.5 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground shadow-sm transition-colors">Este mês</button>
               <button className="px-3.5 py-2 text-sm font-medium rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">Este ano</button>
             </div>
 
@@ -72,7 +72,7 @@ export default function FaturamentoLucro() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Card 1 (Sucesso) */}
           <div className="bg-card rounded-xl shadow-sm border border-border p-4 flex items-start gap-4 hover:bg-muted transition-colors">
-            <div className="bg-emerald-100 text-emerald-600 p-2.5 rounded-full shrink-0">
+            <div className="bg-primary/10 text-primary p-2.5 rounded-full shrink-0">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
               </svg>
@@ -81,7 +81,7 @@ export default function FaturamentoLucro() {
               <h4 className="text-sm font-semibold text-foreground">Produto mais lucrativo</h4>
               <p className="text-xs text-muted-foreground mt-0.5">Fone de Ouvido Bluetooth Premium</p>
               <div className="mt-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-700">Margem: +45%</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-primary/10 text-primary">Margem: +45%</span>
               </div>
             </div>
           </div>
@@ -139,7 +139,7 @@ export default function FaturamentoLucro() {
               <input
                 type="text"
                 placeholder="Buscar produto..."
-                className="w-full pl-9 pr-4 py-2 bg-muted border border-border rounded-lg text-sm text-foreground/80 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-colors"
+                className="w-full pl-9 pr-4 py-2 bg-muted border border-border rounded-lg text-sm text-foreground/80 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
               />
             </div>
           </div>
@@ -176,7 +176,7 @@ export default function FaturamentoLucro() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {/* Linha 1 */}
                 <tr className="hover:bg-muted transition-colors">
                   <td className="px-6 py-4">
@@ -196,9 +196,9 @@ export default function FaturamentoLucro() {
                   <td className="px-6 py-4 font-semibold text-foreground">R$ 15.000,00</td>
                   <td className="px-6 py-4 text-muted-foreground">R$ 5.000,00</td>
                   <td className="px-6 py-4 text-muted-foreground">R$ 3.250,00</td>
-                  <td className="px-6 py-4 font-bold text-emerald-600 bg-muted/30">R$ 6.750,00</td>
+                  <td className="px-6 py-4 font-bold text-primary bg-muted/30">R$ 6.750,00</td>
                   <td className="px-6 py-4">
-                    <span className="px-2.5 py-1 inline-flex items-center bg-emerald-100 text-emerald-700 rounded-md text-xs font-bold">+45%</span>
+                    <span className="px-2.5 py-1 inline-flex items-center bg-primary/10 text-primary rounded-md text-xs font-bold">+45%</span>
                   </td>
                 </tr>
 
@@ -221,9 +221,9 @@ export default function FaturamentoLucro() {
                   <td className="px-6 py-4 font-semibold text-foreground">R$ 8.000,00</td>
                   <td className="px-6 py-4 text-muted-foreground">R$ 4.000,00</td>
                   <td className="px-6 py-4 text-muted-foreground">R$ 1.600,00</td>
-                  <td className="px-6 py-4 font-bold text-emerald-600 bg-muted/30">R$ 2.400,00</td>
+                  <td className="px-6 py-4 font-bold text-primary bg-muted/30">R$ 2.400,00</td>
                   <td className="px-6 py-4">
-                    <span className="px-2.5 py-1 inline-flex items-center bg-emerald-100 text-emerald-700 rounded-md text-xs font-bold">+30%</span>
+                    <span className="px-2.5 py-1 inline-flex items-center bg-primary/10 text-primary rounded-md text-xs font-bold">+30%</span>
                   </td>
                 </tr>
 
@@ -246,9 +246,9 @@ export default function FaturamentoLucro() {
                   <td className="px-6 py-4 font-semibold text-foreground">R$ 4.000,00</td>
                   <td className="px-6 py-4 text-muted-foreground">R$ 1.000,00</td>
                   <td className="px-6 py-4 text-muted-foreground">R$ 1.800,00</td>
-                  <td className="px-6 py-4 font-bold text-emerald-600 bg-muted/30">R$ 1.200,00</td>
+                  <td className="px-6 py-4 font-bold text-primary bg-muted/30">R$ 1.200,00</td>
                   <td className="px-6 py-4">
-                    <span className="px-2.5 py-1 inline-flex items-center bg-emerald-100 text-emerald-700 rounded-md text-xs font-bold">+30%</span>
+                    <span className="px-2.5 py-1 inline-flex items-center bg-primary/10 text-primary rounded-md text-xs font-bold">+30%</span>
                   </td>
                 </tr>
 

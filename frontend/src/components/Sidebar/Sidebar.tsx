@@ -346,12 +346,17 @@ const Sidebar = () => {
           <span className="px-2 flex items-center justify-center shrink-0">
             <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
           </span>
-          <span
-            className="text-white text-[28px] mx-2 whitespace-nowrap"
-            style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
-          >
-            Modamym
-          </span>
+          <div className="flex flex-col mx-2 whitespace-nowrap">
+            <span
+              className="text-white text-[28px] leading-tight"
+              style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
+            >
+              Modamym
+            </span>
+            <span className="text-white/45 text-[10px] font-medium tracking-widest uppercase">
+              Controle de Estoque
+            </span>
+          </div>
         </div>
 
         {/* Links */}
@@ -489,7 +494,7 @@ const Sidebar = () => {
 
         <button
           onClick={() => setMobileOpen(true)}
-          className="flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg text-sidebar-foreground hover:text-[#006810] transition-colors"
+          className="flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg text-sidebar-foreground hover:text-primary transition-colors"
         >
           <DotsThree size={22} />
           <span className="text-[10px] font-medium">Mais</span>
@@ -504,7 +509,7 @@ const Sidebar = () => {
           height: mobileOpen ? "100dvh" : 0,
           transition: "height 0.38s cubic-bezier(0.4, 0, 0.2, 1)",
         }}
-        className="md:hidden fixed bottom-0 left-0 w-full bg-[#1e1e1e] z-[60]
+        className="md:hidden fixed bottom-0 left-0 w-full bg-sidebar z-[60]
           overflow-hidden flex flex-col"
       >
         <div className="flex justify-end px-4 pt-10 pb-2 shrink-0">

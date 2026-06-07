@@ -5,11 +5,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import toast from "react-hot-toast";
 
 import {
   type NFeParsedModel,
   type ProductContextModel,
   type ProductModel,
+  type ResultadoNFeModel,
 } from "../model/productModel";
 
 type ProductProviderProps = {
@@ -57,6 +59,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [isConsultandoNFe, setIsConsultandoNFe] = useState(false);
   const [erroConsultaNFe, setErroConsultaNFe] = useState<string | null>(null);
   const [isCadastrandoNFe, setIsCadastrandoNFe] = useState(false);
+  const [categoriaIdNFe, setCategoriaIdNFe] = useState<number | null>(null);
+  const [resultadoNFe, setResultadoNFe] = useState<ResultadoNFeModel | null>(null);
 
   // Processa dados de uma NF-e recebidos do backend
   function aplicarNFe(data: NFeParsedModel) {
@@ -105,9 +109,11 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
             nome_produto: p.nome_produto,
             quantidade: p.quantidade_produto,
             custo_unitario: p.custo_produto,
+            id_categoria: p.id_categoria || null,
             gtin: p.gtin_produto ?? null,
             ncm: p.ncm_produto ?? null,
             cest: p.cest_produto ?? null,
+            atributos: p.atributos ?? [],
           })),
         }),
       });
@@ -115,11 +121,14 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar no estoque.");
 
-      // Recarrega a lista de produtos após o cadastro
+      const novos = (data.produtos as any[]).filter((p) => p.novo).length;
+      const atualizados = (data.produtos as any[]).filter((p) => !p.novo).length;
+      setResultadoNFe({ novos, atualizados });
+
       buscaTodosProdutos();
       setCurrentStep(4);
     } catch (err: any) {
-      alert(err?.message ?? "Erro ao salvar a NF-e.");
+      toast.error(err?.message ?? "Erro ao salvar a NF-e.");
     } finally {
       setIsCadastrandoNFe(false);
     }
@@ -137,6 +146,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     setNotaNFe(null);
     setProdutosEmCadastro([]);
     setErroConsultaNFe(null);
+    setCategoriaIdNFe(null);
+    setResultadoNFe(null);
   }
 
   async function deletarProduto(id: number) {
@@ -169,7 +180,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       buscaTodosProdutos();
       setCurrentStep(3);
     } catch (err: any) {
-      alert(err?.message ?? "Erro ao cadastrar produtos.");
+      toast.error(err?.message ?? "Erro ao cadastrar produtos.");
     }
   }
 
@@ -191,6 +202,9 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     uploadXmlNFe,
     confirmarCadastroNFe,
     restaurarItensNFe,
+    categoriaIdNFe,
+    setCategoriaIdNFe,
+    resultadoNFe,
     resetFluxoNFe,
     allProducts,
     setActualProduct,

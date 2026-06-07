@@ -34,18 +34,6 @@ function StepBubble({ n, state }: { n: number; state: StepState }) {
   );
 }
 
-function Connector({ active }: { active: boolean }) {
-  return (
-    <div
-      className="h-0.5 mx-3 transition-all duration-300 flex-shrink-0"
-      style={{
-        width: 48,
-        minWidth: 48,
-        background: active ? "#00A63E" : "#E5E7EB",
-      }}
-    />
-  );
-}
 
 const STEPS = ["Cadastro / Editar", "Confirmação"];
 
@@ -73,7 +61,7 @@ function Stepper({ step }: { step: number }) {
                 </div>
               </div>
             </div>
-            {i < STEPS.length - 1 && <Connector active={step > n} />}
+
           </div>
         );
       })}

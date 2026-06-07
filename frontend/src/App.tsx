@@ -15,6 +15,8 @@ import CreateProductsManual from "./pages/Products/CreateProducts/CreateProducts
 import CreateProductsXML from "./pages/Products/CreateProducts/CreateProductsXML";
 
 import Categories from "./pages/Categories/Categories";
+import CreateCategorie from "./pages/Categories/CreateCategorie";
+import EditCategorie from "./pages/Categories/EditCategorie";
 
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
@@ -72,6 +74,8 @@ function AuthenticatedLayout() {
               <Route path="/produtos/editar" element={<EditProducts />} />
 
               <Route path="/categorias" element={<Categories />} />
+              <Route path="/categorias/criar" element={<CreateCategorie />} />
+              <Route path="/categorias/editar/:id" element={<EditCategorie />} />
 
               <Route path="/anuncios" element={<Ads />} />
               <Route path="/anuncios/criar" element={<AdsCreate />} />

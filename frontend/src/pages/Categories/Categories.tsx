@@ -1,33 +1,140 @@
-import { CaretDown, Plus, MagnifyingGlass, SlidersHorizontal, Tag } from "@phosphor-icons/react";
+import { useState, useEffect } from "react";
+import { Plus, MagnifyingGlass, Tag, PencilIcon, Trash, Warning, Package, ListBullets } from "@phosphor-icons/react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useCategorieContext } from "@/Context/CategoriesContext";
-import { useEffect, useState } from "react";
+import type { AtributoModel, CategoriaModel, DependentesModel } from "@/model/categoriaModel";
+import toast from "react-hot-toast";
 
 const Categories = () => {
+  const navigate = useNavigate();
+  const { allCategories, deletarCategoria, buscarDependentes } = useCategorieContext();
 
-  const { allCategories } = useCategorieContext()
+  const [categoriasPesquisadas, setCategoriasPesquisadas] = useState<CategoriaModel[]>(allCategories);
 
-  const [categoriasPesquisadas, setCategoriasPesquisadas] = useState(allCategories);
+  // delete modal state
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [categoriaPendente, setCategoriaPendente] = useState<CategoriaModel | null>(null);
+  const [dependentes, setDependentes] = useState<DependentesModel | null>(null);
+  const [carregandoDeps, setCarregandoDeps] = useState(false);
+  const [categoriaDestino, setCategoriaDestino] = useState("");
+  const [deletando, setDeletando] = useState(false);
+  const [modoMigracao, setModoMigracao] = useState<"bulk" | "individual">("bulk");
+  const [migracaoIndividual, setMigracaoIndividual] = useState<Record<number, string>>({});
+
+  // atributos dialog state
+  const [atributosOpen, setAtributosOpen] = useState(false);
+  const [atributosNomeCategoria, setAtributosNomeCategoria] = useState("");
+  const [atributosLista, setAtributosLista] = useState<AtributoModel[]>([]);
+  const [carregandoAtributos, setCarregandoAtributos] = useState(false);
+
+  async function abrirAtributos(categoria: CategoriaModel) {
+    setAtributosNomeCategoria(categoria.nome_categoria);
+    setAtributosLista([]);
+    setAtributosOpen(true);
+    setCarregandoAtributos(true);
+    try {
+      const res = await fetch(`/api/categorias/${categoria.id_categoria}`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) setAtributosLista(data.atributos ?? []);
+      else toast.error(data.error || "Erro ao carregar atributos.");
+    } catch {
+      toast.error("Erro ao carregar atributos.");
+    } finally {
+      setCarregandoAtributos(false);
+    }
+  }
 
   useEffect(() => {
-      getAllCategories()
-    }, [allCategories])
-  
-    function getAllCategories() {
-      setCategoriasPesquisadas(allCategories);
+    setCategoriasPesquisadas(allCategories);
+  }, [allCategories]);
+
+  function handleSearchCategorie(value: string) {
+    const lower = value.toLocaleLowerCase();
+    setCategoriasPesquisadas(
+      value === "" ? allCategories : allCategories.filter((c) => c.nome_categoria.toLocaleLowerCase().includes(lower)),
+    );
+  }
+
+  async function abrirDeleteModal(categoria: CategoriaModel) {
+    setCategoriaPendente(categoria);
+    setDependentes(null);
+    setCategoriaDestino("");
+    setModoMigracao("bulk");
+    setMigracaoIndividual({});
+    setDeleteOpen(true);
+    setCarregandoDeps(true);
+    try {
+      const deps = await buscarDependentes(categoria.id_categoria);
+      setDependentes(deps);
+    } catch {
+      toast.error("Erro ao carregar dependentes.");
+      setDeleteOpen(false);
+    } finally {
+      setCarregandoDeps(false);
     }
-  
-    function handleSearchCategorie(value: string) {
-      const novosProdutos = allCategories.filter((c) =>
-        c.nome_categoria.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
-      );
-      setCategoriasPesquisadas(novosProdutos);
-  
-      if (value === "") {
-        getAllCategories();
+  }
+
+  async function confirmarDelete() {
+    if (!categoriaPendente) return;
+
+    const temProdutos = (dependentes?.produtos.length ?? 0) > 0;
+    if (temProdutos) {
+      if (modoMigracao === "bulk" && !categoriaDestino) {
+        toast.error("Selecione a categoria de destino para os produtos.");
+        return;
+      }
+      if (modoMigracao === "individual") {
+        const faltando = dependentes!.produtos.some((p) => !migracaoIndividual[p.id_produto]);
+        if (faltando) {
+          toast.error("Selecione a categoria de destino para todos os produtos.");
+          return;
+        }
       }
     }
+
+    setDeletando(true);
+    try {
+      if (!temProdutos || modoMigracao === "bulk") {
+        await deletarCategoria(
+          categoriaPendente.id_categoria,
+          categoriaDestino ? Number(categoriaDestino) : undefined,
+        );
+      } else {
+        const migracoes = dependentes!.produtos.map((p) => ({
+          id_produto: p.id_produto,
+          id_categoria_destino: Number(migracaoIndividual[p.id_produto]),
+        }));
+        await deletarCategoria(categoriaPendente.id_categoria, undefined, migracoes);
+      }
+      toast.success("Categoria excluída com sucesso.");
+      setDeleteOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir categoria.");
+    } finally {
+      setDeletando(false);
+    }
+  }
+
+  const categoriasDestino = allCategories.filter(
+    (c) => c.id_categoria !== categoriaPendente?.id_categoria,
+  );
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -35,10 +142,7 @@ const Categories = () => {
       <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">
           <div className="relative w-full lg:max-w-2xl">
-            <label
-              htmlFor="category-search"
-              className="block text-sm font-semibold text-foreground/80 mb-2"
-            >
+            <label htmlFor="category-search" className="block text-sm font-semibold text-foreground/80 mb-2">
               Pesquisar
             </label>
             <div className="relative">
@@ -49,24 +153,19 @@ const Categories = () => {
                 onChange={(e) => handleSearchCategorie(e.target.value)}
                 id="category-search"
                 type="text"
-                placeholder="Buscar por nome ou ID..."
-                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                placeholder="Buscar por nome..."
+                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
             </div>
           </div>
 
           <div className="flex w-full lg:w-auto gap-3 items-center">
-            {/* <Button
-              variant="outline"
-              className="flex-1 lg:flex-none rounded-xl py-5"
-            >
-              <SlidersHorizontal size={18} />
-              Filtrar
-            </Button> */}
-            <Button className="flex-1 lg:flex-none rounded-xl py-5">
-              <Plus size={18} />
-              Nova Categoria
-            </Button>
+            <Link to="/categorias/criar" className="flex-1 lg:flex-none">
+              <Button className="w-full rounded-xl py-5">
+                <Plus size={18} className="mr-2" />
+                Nova Categoria
+              </Button>
+            </Link>
           </div>
         </div>
       </div>
@@ -74,12 +173,8 @@ const Categories = () => {
       <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
         <div className="px-4 md:px-6 py-4 border-b border-border flex items-center justify-between gap-4 bg-muted/40">
           <div>
-            <h2 className="text-sm font-bold text-foreground">
-              Lista de categorias
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Nome, ID e quantidade de atributos cadastrados.
-            </p>
+            <h2 className="text-sm font-bold text-foreground">Lista de categorias</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Nome, ID e quantidade de atributos cadastrados.</p>
           </div>
         </div>
 
@@ -87,54 +182,287 @@ const Categories = () => {
           <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  Categoria
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  ID
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
-                  Atributos
-                </th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">ID</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Categoria</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Atributos</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {categoriasPesquisadas.map((category, index) => (
-                <tr
-                  key={index}
-                  className="hover:bg-muted/50 transition-colors"
-                >
+            <tbody className="divide-y divide-border">
+              {categoriasPesquisadas.map((category) => (
+                <tr key={category.id_categoria} className="hover:bg-muted/50 transition-colors">
+                  <td className="px-4 md:px-6 py-4">
+                    <span className="font-mono text-[12px] text-muted-foreground bg-muted px-2 py-1 rounded">
+                      #{category.id_categoria}
+                    </span>
+                  </td>
                   <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                      <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20 flex-shrink-0">
                         <Tag size={18} />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-foreground">
-                          {category.nome_categoria}
-                        </h3>
+                        <h3 className="text-sm font-semibold text-foreground">{category.nome_categoria}</h3>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Categoria Mercado Livre
+                          {category.codigo_categoria_ml ? `ML: ${category.codigo_categoria_ml}` : "Sem vínculo ML"}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 md:px-6 py-4">
-                    <span className="font-mono text-[12px] text-muted-foreground bg-muted px-2 py-1 rounded">
-                      {category.codigo_categoria_ml}
-                    </span>
-                  </td>
                   <td className="px-4 md:px-6 py-4 text-center">
-                    <span className="text-[12px] font-medium text-muted-foreground">
-                      {/* {category} atributos */}
-                    </span>
+                    {(category.total_atributos ?? 0) > 0 ? (
+                      <button
+                        onClick={() => abrirAtributos(category)}
+                        className="inline-flex items-center gap-1.5 text-[12px] font-medium text-foreground bg-muted hover:bg-muted/70 border border-border px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <ListBullets size={13} className="text-muted-foreground" />
+                        {category.total_atributos}
+                      </button>
+                    ) : (
+                      <span className="text-[12px] font-medium text-muted-foreground">0</span>
+                    )}
+                  </td>
+                  <td className="px-4 md:px-6 py-4 text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
+                        onClick={() => navigate(`/categorias/editar/${category.id_categoria}`)}
+                      >
+                        <PencilIcon size={15} />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+                        onClick={() => abrirDeleteModal(category)}
+                      >
+                        <Trash size={15} />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
+              {categoriasPesquisadas.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    Nenhuma categoria encontrada.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Modal de atributos da categoria */}
+      <Dialog open={atributosOpen} onOpenChange={setAtributosOpen}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <ListBullets size={18} className="text-primary" />
+              Atributos — {atributosNomeCategoria}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-5 max-h-[60vh] overflow-y-auto">
+            {carregandoAtributos ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : atributosLista.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">Nenhum atributo cadastrado.</p>
+            ) : (
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="divide-y divide-border">
+                  {atributosLista.map((a) => (
+                    <div key={a.id_atributo} className="px-4 py-2.5 flex items-center gap-2">
+                      <span className="text-sm font-medium text-foreground">{a.nome_atributo}</span>
+                      {a.nome_unidade && (
+                        <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{a.nome_unidade}</span>
+                      )}
+                      <span className="text-[11px] text-muted-foreground font-mono ml-auto">#{a.id_atributo}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted">
+            <Button variant="ghost" onClick={() => setAtributosOpen(false)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de exclusão com dependentes */}
+      <Dialog open={deleteOpen} onOpenChange={(v) => { if (!deletando) setDeleteOpen(v); }}>
+        <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Trash size={18} className="text-red-500" />
+              Excluir categoria
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="px-6 py-5 space-y-4 max-h-[60vh] overflow-y-auto">
+            {carregandoDeps ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Você está prestes a excluir{" "}
+                  <span className="font-semibold text-foreground">{categoriaPendente?.nome_categoria}</span>.
+                </p>
+
+                {/* Produtos vinculados */}
+                {(dependentes?.produtos.length ?? 0) > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
+                      <Warning size={16} className="text-amber-600 flex-shrink-0" />
+                      <p className="text-sm text-amber-700 font-medium">
+                        {dependentes!.produtos.length} produto{dependentes!.produtos.length !== 1 ? "s" : ""} vinculado{dependentes!.produtos.length !== 1 ? "s" : ""} a esta categoria
+                      </p>
+                    </div>
+
+                    <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="px-4 py-2.5 bg-muted/50 border-b border-border">
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Produtos afetados</p>
+                      </div>
+                      <div className="divide-y divide-border max-h-40 overflow-y-auto">
+                        {dependentes!.produtos.map((p) => (
+                          <div key={p.id_produto} className="px-4 py-2.5 flex items-center gap-2">
+                            <Package size={14} className="text-muted-foreground flex-shrink-0" />
+                            <span className="text-sm font-medium text-foreground truncate">{p.nome_produto}</span>
+                            <span className="text-[11px] text-muted-foreground font-mono ml-auto flex-shrink-0">{p.sku_produto}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setModoMigracao("bulk")}
+                          className={`flex-1 text-xs font-semibold py-2 px-3 rounded-lg border transition-colors ${modoMigracao === "bulk" ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border hover:border-primary/50"}`}
+                        >
+                          Todos para uma categoria
+                        </button>
+                        <button
+                          onClick={() => setModoMigracao("individual")}
+                          className={`flex-1 text-xs font-semibold py-2 px-3 rounded-lg border transition-colors ${modoMigracao === "individual" ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border hover:border-primary/50"}`}
+                        >
+                          Escolher individualmente
+                        </button>
+                      </div>
+
+                      {modoMigracao === "bulk" ? (
+                        <Select value={categoriaDestino} onValueChange={setCategoriaDestino}>
+                          <SelectTrigger className="w-full bg-background border-border">
+                            <SelectValue placeholder="Selecione a categoria de destino..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {categoriasDestino.map((c) => (
+                                <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                                  {c.nome_categoria}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="border border-border rounded-xl overflow-hidden">
+                          <div className="divide-y divide-border">
+                            {dependentes!.produtos.map((p) => (
+                              <div key={p.id_produto} className="px-3 py-2.5 flex items-center gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-medium text-foreground truncate">{p.nome_produto}</p>
+                                  <p className="text-[11px] text-muted-foreground font-mono">{p.sku_produto}</p>
+                                </div>
+                                <Select
+                                  value={migracaoIndividual[p.id_produto] ?? ""}
+                                  onValueChange={(v) => setMigracaoIndividual((prev) => ({ ...prev, [p.id_produto]: v }))}
+                                >
+                                  <SelectTrigger className="w-40 bg-background border-border text-xs h-8 shrink-0">
+                                    <SelectValue placeholder="Destino..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectGroup>
+                                      {categoriasDestino.map((c) => (
+                                        <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                                          {c.nome_categoria}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Atributos órfãos */}
+                {(dependentes?.atributos_orfaos.length ?? 0) > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-xl px-4 py-3">
+                      <Warning size={16} className="text-blue-600 flex-shrink-0" />
+                      <p className="text-sm text-blue-700 font-medium">
+                        {dependentes!.atributos_orfaos.length} atributo{dependentes!.atributos_orfaos.length !== 1 ? "s" : ""} ficará{dependentes!.atributos_orfaos.length !== 1 ? "ão" : ""} sem categoria
+                      </p>
+                    </div>
+                    <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="px-4 py-2.5 bg-muted/50 border-b border-border">
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Atributos órfãos</p>
+                      </div>
+                      <div className="divide-y divide-border">
+                        {dependentes!.atributos_orfaos.map((a) => (
+                          <div key={a.id_atributo} className="px-4 py-2.5 flex items-center gap-2">
+                            <span className="text-sm font-medium text-foreground">{a.nome_atributo}</span>
+                            <span className="text-[11px] text-muted-foreground font-mono ml-auto">#{a.id_atributo}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Esses atributos permanecerão no sistema mas não estarão vinculados a nenhuma categoria.
+                    </p>
+                  </div>
+                )}
+
+                {dependentes?.produtos.length === 0 && dependentes?.atributos_orfaos.length === 0 && (
+                  <p className="text-sm text-muted-foreground bg-muted rounded-xl px-4 py-3">
+                    Nenhum produto ou atributo depende desta categoria. A exclusão é segura.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+            <Button variant="ghost" onClick={() => setDeleteOpen(false)} disabled={deletando}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={
+                deletando ||
+                carregandoDeps ||
+                ((dependentes?.produtos.length ?? 0) > 0 && !categoriaDestino)
+              }
+              onClick={confirmarDelete}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deletando ? "Excluindo..." : "Excluir categoria"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

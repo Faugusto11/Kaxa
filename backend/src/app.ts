@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import routerProdutos from "./routes/produtos.js";
 import routerFamilias from "./routes/familias.js";
 import routerCategorias from "./routes/categorias.js";
+import routerAtributos from "./routes/atributos.js";
 import routerAnuncios from "./routes/anuncios.js";
 import routerFinancas from "./routes/financeiro.js";
 import routerConfiguracoes from "./routes/config.js";
@@ -35,6 +36,7 @@ const createApp = () => {
   app.use("/api/autenticacao", routerAutenticacao);
   app.use("/api/produtos", routerProdutos);
   app.use("/api/categorias", routerCategorias);
+  app.use("/api/atributos", routerAtributos);
   app.use("/api/familias", routerFamilias);
   app.use("/api/anuncios", routerAnuncios);
   app.use("/api/financeiro", routerFinancas);

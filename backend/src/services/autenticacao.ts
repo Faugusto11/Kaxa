@@ -1,5 +1,5 @@
 import argon2 from "argon2";
-import { jwtVerify, SignJWT } from "jose";
+import jwt from "jsonwebtoken";
 import {
   DadosAlteracaoSenha,
   DadosLogin,
@@ -22,7 +22,7 @@ export const obterJwtSecret = () => {
     throw new Error("Configure JWT_SECRET no .env");
   }
 
-  return new TextEncoder().encode(secret);
+  return secret;
 };
 
 const removerDadosSensiveis = async (): Promise<UsuarioAutenticado> => {
@@ -36,7 +36,7 @@ const removerDadosSensiveis = async (): Promise<UsuarioAutenticado> => {
   };
 };
 
-const gerarToken = async (usuario: UsuarioAutenticado) => {
+const gerarToken = (usuario: UsuarioAutenticado) => {
   const payload: PayloadAutenticacao = {
     sub: usuario.id,
     nome: usuario.nome,
@@ -44,11 +44,10 @@ const gerarToken = async (usuario: UsuarioAutenticado) => {
     perfil: usuario.perfil,
   };
 
-  return new SignJWT(payload)
-    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setIssuedAt()
-    .setExpirationTime(tempoExpiracaoToken)
-    .sign(obterJwtSecret());
+  return jwt.sign(payload, obterJwtSecret(), {
+    expiresIn: tempoExpiracaoToken as jwt.SignOptions["expiresIn"],
+    algorithm: "HS256",
+  });
 };
 
 export const autenticarUsuario = async ({ senha }: DadosLogin) => {
@@ -68,7 +67,7 @@ export const autenticarUsuario = async ({ senha }: DadosLogin) => {
   }
 
   const usuarioAutenticado = await removerDadosSensiveis();
-  const token = await gerarToken(usuarioAutenticado);
+  const token = gerarToken(usuarioAutenticado);
 
   return {
     usuario: usuarioAutenticado,
@@ -88,7 +87,7 @@ export const validarTokenAutenticacao = async (token?: string) => {
   const tokenLimpo = token.startsWith("token=")
     ? token.replace("token=", "")
     : token;
-  const { payload } = await jwtVerify(tokenLimpo, obterJwtSecret());
+  const payload = jwt.verify(tokenLimpo, obterJwtSecret()) as jwt.JwtPayload;
 
   return {
     id: payload.sub,

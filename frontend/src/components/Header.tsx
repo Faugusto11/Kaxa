@@ -36,7 +36,7 @@ const Header = () => {
         className="hidden md:flex items-center justify-center w-9 h-9 rounded-lg text-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07] transition-colors duration-150 shrink-0"
         aria-label={isPinned ? "Recolher menu" : "Fixar menu"}
       >
-        <SidebarSimple size={20} />
+        <SidebarSimple size={20} weight={isPinned ? "fill" : "regular"} />
       </button>
       <h1
         className="absolute left-1/2 -translate-x-1/2 text-[24px] text-foreground truncate pointer-events-none"

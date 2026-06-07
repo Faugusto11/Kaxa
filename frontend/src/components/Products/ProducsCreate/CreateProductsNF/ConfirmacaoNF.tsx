@@ -173,7 +173,7 @@ function ConfirmacaoNF() {
         <button
           onClick={() => setCurrentStep(2)}
           disabled={isCadastrandoNFe}
-          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-[#101828] disabled:opacity-60 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 px-[18px] py-2.5 bg-card text-foreground border-[1.5px] border-border rounded-[10px] text-sm font-semibold hover:border-foreground disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <ArrowLeft /> Voltar e Editar
         </button>

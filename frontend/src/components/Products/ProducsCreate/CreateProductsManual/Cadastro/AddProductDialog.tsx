@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
+import type { AtributoModel } from "@/model/categoriaModel";
 
 interface ProductDialogProps {
   open: boolean;
@@ -30,7 +31,9 @@ interface ProductDialogProps {
 }
 
 const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
+  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
+const noSpinner =
+  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const { setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
@@ -46,6 +49,22 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [CEST, setCEST] = useState<string>("");
   const [categoria, setCategoria] = useState<string>("");
   const [familia, setFamilia] = useState<string>("");
+  const [atributosObrigatorios, setAtributosObrigatorios] = useState<AtributoModel[]>([]);
+  const [valoresAtributos, setValoresAtributos] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    if (!categoria) { setAtributosObrigatorios([]); setValoresAtributos({}); return; }
+    fetch(`/api/categorias/${categoria}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        const obrig: AtributoModel[] = (d.atributos ?? []).filter(
+          (a: AtributoModel) => a.obrigatorio_categoria_atributo,
+        );
+        setAtributosObrigatorios(obrig);
+        setValoresAtributos({});
+      })
+      .catch(() => setAtributosObrigatorios([]));
+  }, [categoria]);
 
   function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
     e.preventDefault();
@@ -60,6 +79,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       return;
     }
 
+    const atributosFaltando = atributosObrigatorios.some(
+      (a) => !valoresAtributos[a.id_atributo]?.trim(),
+    );
+    if (atributosFaltando) return;
+
     const product: ProductModel = {
       id_produto: produtosEmCadastro.length,
       id_familia: Number(familia) || null,
@@ -71,7 +95,9 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       gtin_produto: GTIN,
       ncm_produto: NCM,
       cest_produto: CEST,
-
+      atributos: atributosObrigatorios
+        .filter((a) => valoresAtributos[a.id_atributo]?.trim())
+        .map((a) => ({ id_atributo: a.id_atributo, valor: valoresAtributos[a.id_atributo].trim() })),
     };
     setProdutosEmCadastro((prev) => [...prev, product]);
 
@@ -84,6 +110,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     setCustoUnit(undefined);
     setCategoria("");
     setFamilia("");
+    setAtributosObrigatorios([]);
+    setValoresAtributos({});
 
     onClose();
   }
@@ -140,7 +168,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 Quantidade <span className="text-red-400">*</span>
               </Label>
               <input
-                className={`${inputBase} text-right`}
+                className={`${inputBase} ${noSpinner} text-right`}
                 type="number"
                 placeholder="1"
                 min={0}
@@ -162,7 +190,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   R$
                 </span>
                 <input
-                  className={`${inputBase} pl-8 text-right`}
+                  className={`${inputBase} ${noSpinner} pl-8 text-right`}
                   type="number"
                   placeholder="0.00"
                   min={0.1}
@@ -285,6 +313,42 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               </Select>
             </div>
           </div>
+          {/* Atributos obrigatórios da categoria */}
+          {atributosObrigatorios.length > 0 && (
+            <div className="space-y-2">
+              <div className="border-t border-border pt-3">
+                <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
+                  Atributos obrigatórios da categoria
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  {atributosObrigatorios.map((a) => (
+                    <div key={a.id_atributo} className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                        {a.nome_atributo}
+                        {a.nome_unidade && (
+                          <span className="ml-1 normal-case font-normal text-muted-foreground">
+                            ({a.nome_unidade})
+                          </span>
+                        )}
+                        <span className="text-red-400 ml-1">*</span>
+                      </Label>
+                      <input
+                        className={inputBase}
+                        placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                        value={valoresAtributos[a.id_atributo] ?? ""}
+                        onChange={(e) =>
+                          setValoresAtributos((prev) => ({
+                            ...prev,
+                            [a.id_atributo]: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
@@ -292,7 +356,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           <Button
             variant="ghost"
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground hover:bg-[#F3F4F6]"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted"
           >
             Cancelar
           </Button>

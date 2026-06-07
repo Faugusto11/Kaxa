@@ -17,6 +17,11 @@ export interface NFeParsedModel {
   itens: NFeItemModel[];
 }
 
+export interface ResultadoNFeModel {
+  novos: number;
+  atualizados: number;
+}
+
 export interface ProductContextModel {
   notaNFe: NFeParsedModel | null;
   isConsultandoNFe: boolean;
@@ -25,6 +30,9 @@ export interface ProductContextModel {
   uploadXmlNFe: (xmlString: string) => Promise<void>;
   confirmarCadastroNFe: () => Promise<void>;
   restaurarItensNFe: () => void;
+  categoriaIdNFe: number | null;
+  setCategoriaIdNFe: React.Dispatch<React.SetStateAction<number | null>>;
+  resultadoNFe: ResultadoNFeModel | null;
   allProducts: ProductModel[],
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   setActualProduct: React.Dispatch<React.SetStateAction<ProductModel | null>>,
@@ -62,5 +70,6 @@ export interface ProductModel {
   sku_produto: string,
   gtin_produto: string | undefined,
   ncm_produto: string | undefined,
-  cest_produto: string | undefined
+  cest_produto: string | undefined,
+  atributos?: { id_atributo: number; valor: string }[],
 }

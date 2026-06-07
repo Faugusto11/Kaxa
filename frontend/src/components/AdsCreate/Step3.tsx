@@ -28,7 +28,7 @@ const Step3 = ({ selected, ad }: Step3Props) => {
   return (
     <div>
       {/* Confirmation banner */}
-      <div className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl px-5 py-3.5 mb-5 text-sm">
+      <div className="flex items-start gap-3 bg-primary/10 border border-primary/30 text-primary rounded-xl px-5 py-3.5 mb-5 text-sm">
         <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>

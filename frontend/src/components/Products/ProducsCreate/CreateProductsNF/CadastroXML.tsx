@@ -2,6 +2,7 @@ import { useProductContext } from "@/Context/ProductContext";
 import { FileArrowUp, CircleNotch, UploadSimple } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 
 function CadastroXML() {
   const { uploadXmlNFe, isConsultandoNFe } = useProductContext();
@@ -65,7 +66,7 @@ function CadastroXML() {
           onDragLeave={() => setArrastando(false)}
           onDrop={onDrop}
           className={`border-2 border-dashed rounded-xl p-12 flex flex-col items-center justify-center gap-3 transition-colors
-            ${arrastando ? "border-primary/60 bg-primary/10" : "border-border hover:border-[#101828] hover:bg-muted"}
+            ${arrastando ? "border-primary/60 bg-primary/10" : "border-border hover:border-foreground hover:bg-muted"}
             ${isConsultandoNFe ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
         >
           {isConsultandoNFe ? (
@@ -99,12 +100,17 @@ function CadastroXML() {
           </div>
         )}
 
-        <p className="text-sm text-muted-foreground mt-3">
-          Prefere cadastrar manualmente?{" "}
-          <Link to="/produtos/criar/manual" className="text-blue-500 underline">
-            Cadastro manual
+        <div className="flex items-center justify-between mt-3">
+          <p className="text-sm text-muted-foreground">
+            Prefere cadastrar manualmente?{" "}
+            <Link to="/produtos/criar/manual" className="text-blue-500 underline">
+              Cadastro manual
+            </Link>
+          </p>
+          <Link to="/produtos">
+            <Button variant="outline" size="sm" type="button">Cancelar</Button>
           </Link>
-        </p>
+        </div>
       </div>
     </div>
   );

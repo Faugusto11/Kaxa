@@ -87,13 +87,30 @@ create table produto (
 -- Atributos de produto
 -- ==========================================
 
+-- Unidade padroniza medidas usadas em opções ou valores livres, como ml e kg.
+create table unidade (
+    id_unidade int auto_increment primary key,
+    nome_unidade varchar(40) not null,
+
+    unique key uk_unidade_nome (nome_unidade)
+);
+
 -- Atributo é uma característica reutilizável, como Cor, Tamanho ou Volume.
+-- id_unidade define a unidade de medida padrão do atributo quando aplicável.
 create table atributo (
     id_atributo int auto_increment primary key,
     codigo_atributo_ml varchar(40) null,
     nome_atributo varchar(120) not null,
+    id_unidade int null,
 
-    unique key uk_atributo_nome (nome_atributo)
+    unique key uk_atributo_nome (nome_atributo),
+    key idx_atributo_unidade (id_unidade),
+
+    constraint fk_atributo_unidade
+        foreign key (id_unidade)
+        references unidade(id_unidade)
+        on delete set null
+        on update cascade
 );
 
 -- Liga categorias a atributos e define regras de preenchimento/exibição.
@@ -119,14 +136,6 @@ create table categoria_atributo (
         references atributo(id_atributo)
         on delete restrict
         on update cascade
-);
-
--- Unidade padroniza medidas usadas em opções ou valores livres, como ml e kg.
-create table unidade (
-    id_unidade int auto_increment primary key,
-    nome_unidade varchar(40) not null,
-
-    unique key uk_unidade_nome (nome_unidade)
 );
 
 -- Opção cadastrada de um atributo, como Azul, Preto, 40 ou 75 ml.

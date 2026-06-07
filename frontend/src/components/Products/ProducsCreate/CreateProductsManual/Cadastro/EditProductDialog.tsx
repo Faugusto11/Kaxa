@@ -30,7 +30,9 @@ interface ProductDialogProps {
 }
 
 const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
+  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
+const noSpinner =
+  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
   const { produtoEmEdicao, setProdutoEmEdicao, setProdutosEmCadastro } = useProductContext();
@@ -148,7 +150,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 Quantidade <span className="text-red-400">*</span>
               </Label>
               <input
-                className={`${inputBase} text-right`}
+                className={`${inputBase} ${noSpinner} text-right`}
                 type="number"
                 placeholder="0"
                 value={produtoEmEdicao?.quantidade_produto}
@@ -168,7 +170,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                   R$
                 </span>
                 <input
-                  className={`${inputBase} pl-8 text-right`}
+                  className={`${inputBase} ${noSpinner} pl-8 text-right`}
                   type="number"
                   placeholder="0,00"
                   min={0.1}
@@ -312,7 +314,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
           <Button
             variant="ghost"
             onClick={fechaDialogoEdicao}
-            className="text-muted-foreground hover:text-foreground hover:bg-[#F3F4F6]"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted"
           >
             Cancelar
           </Button>

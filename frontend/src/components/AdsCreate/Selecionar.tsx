@@ -50,7 +50,7 @@ const Selecionar = () => {
               <input
                 type="text"
                 placeholder="Buscar produto..."
-                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
             </div>
             <ToggleGroup type="single" defaultValue="todos" className="bg-muted rounded-lg p-1 flex-shrink-0 h-auto">

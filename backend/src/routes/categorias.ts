@@ -1,15 +1,19 @@
 import { Router } from "express";
 import {
-  cadastrarCategoria,
-  deletarCategoria,
-  editarCategoria,
   buscaTodasCategorias,
+  buscarCategoria,
+  buscarDependentes,
+  cadastrarCategoria,
+  editarCategoria,
+  deletarCategoria,
 } from "../controllers/categorias.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();
 
 route.get("/", exigirAutenticacao, buscaTodasCategorias);
+route.get("/:id/dependentes", exigirAutenticacao, buscarDependentes);
+route.get("/:id", exigirAutenticacao, buscarCategoria);
 route.post("/cadastrar", exigirAutenticacao, cadastrarCategoria);
 route.put("/editar/:id", exigirAutenticacao, editarCategoria);
 route.delete("/deletar/:id", exigirAutenticacao, deletarCategoria);

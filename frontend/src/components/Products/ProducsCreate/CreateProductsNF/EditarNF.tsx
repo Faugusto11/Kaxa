@@ -1,139 +1,107 @@
-import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise, Tag, Warning } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useProductContext } from "@/Context/ProductContext";
+import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { ProductModel } from "@/model/productModel";
+import type { AtributoModel } from "@/model/categoriaModel";
+import { useState } from "react";
 
-function EditableTable() {
-  const { produtosEmCadastro, setProdutosEmCadastro } = useProductContext();
+function EditarNF() {
+  const { notaNFe, produtosEmCadastro, setProdutosEmCadastro, setCurrentStep, restaurarItensNFe } =
+    useProductContext();
+  const { allCategories } = useCategorieContext();
+
+  // cache: id_categoria → required attrs
+  const [atributosCache, setAtributosCache] = useState<Record<number, AtributoModel[]>>({});
+
+  // modal state for per-product required attributes
+  const [atributosModalIdx, setAtributosModalIdx] = useState<number | null>(null);
+  const [atributosModalLista, setAtributosModalLista] = useState<AtributoModel[]>([]);
+  const [atributosModalValores, setAtributosModalValores] = useState<Record<number, string>>({});
 
   const inputBase =
     "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground bg-transparent outline-none transition-all hover:border-border hover:bg-muted focus:border-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
+  const noSpinner =
+    "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
-  function updateItem<K extends keyof ProductModel>(
-    index: number,
-    field: K,
-    value: ProductModel[K],
-  ) {
+  function updateItem<K extends keyof ProductModel>(index: number, field: K, value: ProductModel[K]) {
     setProdutosEmCadastro((prev) =>
       prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)),
     );
   }
 
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="bg-muted">
-            {[
-              "#",
-              "Nome do Produto",
-              "Qtd.",
-              "Valor Unit.",
-              "EAN",
-              "NCM",
-              "CEST",
-              "Total",
-            ].map((h, i) => (
-              <th
-                key={h}
-                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {produtosEmCadastro.map((item, idx) => (
-            <tr
-              key={idx}
-              className="border-b border-border last:border-b-0 hover:bg-muted"
-            >
-              <td className="px-3.5 py-0">
-                <div className="py-2.5 text-[12px] font-semibold text-muted-foreground">
-                  {idx + 1}
-                </div>
-              </td>
-              <td>
-                <div className="px-3.5 py-2 flex items-center min-w-[200px]">
-                  <input
-                    className={inputBase}
-                    value={item.nome_produto}
-                    onChange={(e) =>
-                      updateItem(idx, "nome_produto", e.target.value)
-                    }
-                  />
-                </div>
-              </td>
-              <td>
-                <div className="py-2 flex items-center justify-end">
-                  <input
-                    className={`${inputBase} text-right max-w-[72px]`}
-                    type="number"
-                    min={1}
-                    value={item.quantidade_produto}
-                    onChange={(e) =>
-                      updateItem(
-                        idx,
-                        "quantidade_produto",
-                        Math.max(1, Number(e.target.value)),
-                      )
-                    }
-                  />
-                </div>
-              </td>
-              <td>
-                <div className="px-3.5 py-2 flex items-center justify-end">
-                  <input
-                    className={`${inputBase} text-right max-w-[90px]`}
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    value={item.custo_produto}
-                    onChange={(e) =>
-                      updateItem(idx, "custo_produto", Number(e.target.value))
-                    }
-                  />
-                </div>
-              </td>
-              {(["gtin_produto", "ncm_produto", "cest_produto"] as const).map(
-                (field) => (
-                  <td key={field}>
-                    <div className="px-3.5 py-2 flex items-center">
-                      <input
-                        className={`${inputBase} font-mono text-sm min-w-[100px]`}
-                        value={item[field] ?? ""}
-                        onChange={(e) =>
-                          updateItem(
-                            idx,
-                            field,
-                            e.target.value || undefined,
-                          )
-                        }
-                      />
-                    </div>
-                  </td>
-                ),
-              )}
-              <td>
-                <div className="pr-5 py-2.5 text-sm font-bold text-foreground whitespace-nowrap text-right">
-                  {(item.custo_produto * item.quantidade_produto).toLocaleString(
-                    "pt-BR",
-                    { style: "currency", currency: "BRL" },
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
+  async function handleCategoriaChange(idx: number, categoriaId: number) {
+    updateItem(idx, "id_categoria", categoriaId);
+    updateItem(idx, "atributos", []);
 
-function EditarNF() {
-  const { notaNFe, setCurrentStep, restaurarItensNFe } =
-    useProductContext();
+    if (!atributosCache[categoriaId]) {
+      try {
+        const res = await fetch(`/api/categorias/${categoriaId}`, { credentials: "include" });
+        const d = await res.json();
+        const obrig: AtributoModel[] = (d.atributos ?? []).filter(
+          (a: AtributoModel) => a.obrigatorio_categoria_atributo,
+        );
+        setAtributosCache((prev) => ({ ...prev, [categoriaId]: obrig }));
+      } catch {
+        setAtributosCache((prev) => ({ ...prev, [categoriaId]: [] }));
+      }
+    }
+  }
+
+  function abrirAtributosModal(idx: number) {
+    const produto = produtosEmCadastro[idx];
+    if (!produto.id_categoria) return;
+
+    const lista = atributosCache[produto.id_categoria] ?? [];
+    const valoresAtuais: Record<number, string> = {};
+    for (const a of produto.atributos ?? []) {
+      valoresAtuais[a.id_atributo] = a.valor;
+    }
+
+    setAtributosModalIdx(idx);
+    setAtributosModalLista(lista);
+    setAtributosModalValores(valoresAtuais);
+  }
+
+  function salvarAtributosModal() {
+    if (atributosModalIdx === null) return;
+    const atributos = atributosModalLista
+      .filter((a) => atributosModalValores[a.id_atributo]?.trim())
+      .map((a) => ({ id_atributo: a.id_atributo, valor: atributosModalValores[a.id_atributo].trim() }));
+    updateItem(atributosModalIdx, "atributos", atributos);
+    setAtributosModalIdx(null);
+  }
+
+  // per-product required attr status
+  function getAtributosStatus(produto: ProductModel): "ok" | "pending" | "none" {
+    if (!produto.id_categoria) return "none";
+    const lista = atributosCache[produto.id_categoria];
+    if (!lista) return "none"; // not loaded yet
+    if (lista.length === 0) return "none";
+    const filled = lista.every((a) =>
+      (produto.atributos ?? []).some((pa) => pa.id_atributo === a.id_atributo && pa.valor.trim()),
+    );
+    return filled ? "ok" : "pending";
+  }
+
+  const todosComCategoria = produtosEmCadastro.every((p) => p.id_categoria > 0);
+  const algumAtributoFaltando = produtosEmCadastro.some((p) => getAtributosStatus(p) === "pending");
 
   const valorFormatado = notaNFe?.valor_total?.toLocaleString("pt-BR", {
     style: "currency",
@@ -145,25 +113,19 @@ function EditarNF() {
       <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
         <div className="text-lg flex-shrink-0 mt-0.5">✏️</div>
         <div>
-          <div className="text-sm font-bold mb-0.5">
-            Revise antes de confirmar
-          </div>
+          <div className="text-sm font-bold mb-0.5">Revise antes de confirmar</div>
           <div className="text-sm opacity-85 leading-relaxed">
-            Todos os campos dos itens são editáveis. Clique em qualquer célula
-            para corrigir dados da nota antes de cadastrar no estoque.
+            Todos os campos são editáveis. Defina a categoria de cada produto e preencha os atributos obrigatórios antes de prosseguir.
           </div>
         </div>
       </div>
 
+      {/* Informações da nota */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
-            <div className="text-base font-bold text-foreground">
-              📄 Informações da Nota
-            </div>
-            <div className="text-sm text-muted-foreground mt-0.5">
-              Chave: {notaNFe?.codigo_nfe}
-            </div>
+            <div className="text-base font-bold text-foreground">📄 Informações da Nota</div>
+            <div className="text-sm text-muted-foreground mt-0.5">Chave: {notaNFe?.codigo_nfe}</div>
           </div>
           <span className="inline-flex items-center gap-1.5 bg-green-100 text-green-700 rounded-full px-2.5 py-1 text-xs font-bold">
             <Check size={12} /> Nota Válida
@@ -172,87 +134,217 @@ function EditarNF() {
         <div className="p-6">
           <div className="grid grid-cols-3 gap-3.5">
             {[
-              {
-                label: "Razão Social do Fornecedor",
-                val: notaNFe?.fornecedor ?? "—",
-              },
-              {
-                label: "CNPJ Emissor",
-                val: notaNFe?.cnpj_fornecedor ?? "—",
-                mono: true,
-              },
-              {
-                label: "Data de Emissão",
-                val: notaNFe?.data_emissao
-                  ? new Date(notaNFe.data_emissao + "T00:00:00").toLocaleDateString("pt-BR")
-                  : "—",
-              },
-              {
-                label: "Número da Nota",
-                val: notaNFe?.numero_nota ?? "—",
-                mono: true,
-              },
+              { label: "Razão Social do Fornecedor", val: notaNFe?.fornecedor ?? "—" },
+              { label: "CNPJ Emissor", val: notaNFe?.cnpj_fornecedor ?? "—", mono: true },
+              { label: "Data de Emissão", val: notaNFe?.data_emissao ? new Date(notaNFe.data_emissao + "T00:00:00").toLocaleDateString("pt-BR") : "—" },
+              { label: "Número da Nota", val: notaNFe?.numero_nota ?? "—", mono: true },
               { label: "Valor Total", val: valorFormatado ?? "—", green: true },
-              {
-                label: "Qtd. de Itens",
-                val: `${notaNFe?.itens?.length ?? 0} itens`,
-              },
+              { label: "Qtd. de Itens", val: `${notaNFe?.itens?.length ?? 0} itens` },
             ].map(({ label, val, mono, green }) => (
-              <div
-                key={label}
-                className="bg-muted rounded-[10px] px-4 py-3.5"
-              >
-                <div className="text-xs text-muted-foreground font-medium uppercase tracking-[0.4px] mb-1">
-                  {label}
-                </div>
-                <div
-                  className={`text-sm font-bold leading-snug ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}
-                >
-                  {val}
-                </div>
+              <div key={label} className="bg-muted rounded-[10px] px-4 py-3.5">
+                <div className="text-xs text-muted-foreground font-medium uppercase tracking-[0.4px] mb-1">{label}</div>
+                <div className={`text-sm font-bold leading-snug ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}>{val}</div>
               </div>
             ))}
           </div>
         </div>
       </div>
 
+      {/* Tabela de itens */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
-            <div className="text-base font-bold text-foreground">
-              📦 Itens da Nota
-            </div>
+            <div className="text-base font-bold text-foreground">📦 Itens da Nota</div>
             <div className="text-sm text-muted-foreground mt-0.5">
-              Edite diretamente na tabela para corrigir inconsistências
+              Edite na tabela. Defina a categoria e preencha atributos obrigatórios de cada produto.
             </div>
           </div>
           <button
             onClick={restaurarItensNFe}
-            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-border bg-card rounded-[9px] text-sm font-semibold text-muted-foreground hover:border-[#101828] hover:text-foreground"
+            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-border bg-card rounded-[9px] text-sm font-semibold text-muted-foreground hover:border-foreground hover:text-foreground"
           >
             <ArrowCounterClockwise size={14} /> Restaurar Original
           </button>
         </div>
-        <EditableTable />
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-muted">
+                {["#", "Nome do Produto", "Categoria", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total"].map((h, i) => (
+                  <th
+                    key={h}
+                    className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-5" : ""}`}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {produtosEmCadastro.map((item, idx) => {
+                const attrStatus = getAtributosStatus(item);
+                const temAtributosObrigatorios = item.id_categoria && (atributosCache[item.id_categoria]?.length ?? 0) > 0;
+
+                return (
+                  <tr key={idx} className="border-b border-border last:border-b-0 hover:bg-muted/50">
+                    <td className="px-3.5 py-0">
+                      <div className="py-2.5 text-[12px] font-semibold text-muted-foreground">{idx + 1}</div>
+                    </td>
+                    <td>
+                      <div className="px-3.5 py-2 flex items-center min-w-[180px]">
+                        <input
+                          className={inputBase}
+                          value={item.nome_produto}
+                          onChange={(e) => updateItem(idx, "nome_produto", e.target.value)}
+                        />
+                      </div>
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <div className="flex items-center gap-1 min-w-[160px]">
+                        <Select
+                          value={item.id_categoria ? String(item.id_categoria) : ""}
+                          onValueChange={(v) => handleCategoriaChange(idx, Number(v))}
+                        >
+                          <SelectTrigger className="h-8 text-xs bg-muted border-transparent hover:border-border flex-1">
+                            <SelectValue placeholder="Selecionar..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {allCategories.map((c) => (
+                                <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                                  {c.nome_categoria}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        {temAtributosObrigatorios && (
+                          <button
+                            onClick={() => abrirAtributosModal(idx)}
+                            title={attrStatus === "ok" ? "Atributos preenchidos" : "Preencher atributos obrigatórios"}
+                            className={`shrink-0 h-8 w-8 rounded-md flex items-center justify-center border transition-colors ${
+                              attrStatus === "ok"
+                                ? "border-primary/30 bg-primary/10 text-primary"
+                                : "border-amber-400/50 bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400"
+                            }`}
+                          >
+                            {attrStatus === "ok" ? <Tag size={14} /> : <Warning size={14} />}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="py-2 flex items-center justify-end">
+                        <input
+                          className={`${inputBase} ${noSpinner} text-right max-w-[72px]`}
+                          type="number"
+                          min={1}
+                          value={item.quantidade_produto}
+                          onChange={(e) => updateItem(idx, "quantidade_produto", Math.max(1, Number(e.target.value)))}
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <div className="px-3.5 py-2 flex items-center justify-end">
+                        <input
+                          className={`${inputBase} ${noSpinner} text-right max-w-[90px]`}
+                          type="number"
+                          min={0}
+                          step={0.01}
+                          value={item.custo_produto}
+                          onChange={(e) => updateItem(idx, "custo_produto", Number(e.target.value))}
+                        />
+                      </div>
+                    </td>
+                    {(["gtin_produto", "ncm_produto", "cest_produto"] as const).map((field) => (
+                      <td key={field}>
+                        <div className="px-3.5 py-2 flex items-center">
+                          <input
+                            className={`${inputBase} font-mono text-sm min-w-[90px]`}
+                            value={item[field] ?? ""}
+                            onChange={(e) => updateItem(idx, field, e.target.value || undefined)}
+                          />
+                        </div>
+                      </td>
+                    ))}
+                    <td>
+                      <div className="pr-5 py-2.5 text-sm font-bold text-foreground whitespace-nowrap text-right">
+                        {(item.custo_produto * item.quantidade_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="flex gap-2.5 mb-5">
-        <Button
-          onClick={() => setCurrentStep(1)}
-          size={"lg"}
-          variant={"destructive"}
-          className="text-sm font-semibold bg-card border-border"
-        >
+        <Button onClick={() => setCurrentStep(1)} size="lg" variant="destructive" className="text-sm font-semibold bg-card border-border">
           <ArrowLeft /> Cancelar e Reconsultar
         </Button>
         <Button
           onClick={() => setCurrentStep(3)}
-          size={"lg"}
+          size="lg"
+          disabled={!todosComCategoria || algumAtributoFaltando}
           className="text-sm font-semibold border-border"
+          title={
+            !todosComCategoria
+              ? "Selecione a categoria de todos os produtos"
+              : algumAtributoFaltando
+              ? "Preencha os atributos obrigatórios de todos os produtos"
+              : undefined
+          }
         >
           Prosseguir para Confirmação <ArrowRight />
         </Button>
       </div>
+
+      {/* Modal de atributos obrigatórios por produto */}
+      <Dialog open={atributosModalIdx !== null} onOpenChange={(v) => { if (!v) setAtributosModalIdx(null); }}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Tag size={18} className="text-primary" />
+              Atributos obrigatórios
+              {atributosModalIdx !== null && (
+                <span className="text-muted-foreground font-normal text-sm">
+                  — {produtosEmCadastro[atributosModalIdx]?.nome_produto}
+                </span>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-5 space-y-4">
+            {atributosModalLista.map((a) => (
+              <div key={a.id_atributo} className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                  {a.nome_atributo}
+                  {a.nome_unidade && (
+                    <span className="ml-1 normal-case font-normal text-muted-foreground">({a.nome_unidade})</span>
+                  )}
+                  <span className="text-red-400 ml-1">*</span>
+                </Label>
+                <input
+                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border"
+                  placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                  value={atributosModalValores[a.id_atributo] ?? ""}
+                  onChange={(e) =>
+                    setAtributosModalValores((prev) => ({ ...prev, [a.id_atributo]: e.target.value }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+            <Button variant="ghost" onClick={() => setAtributosModalIdx(null)}>Cancelar</Button>
+            <Button onClick={salvarAtributosModal} className="bg-primary text-primary-foreground hover:bg-primary/90">
+              Salvar atributos
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -11,6 +11,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
       - ./banco de dados/kanzas-bd.sql:/docker-entrypoint-initdb.d/01-kanzas-bd.sql:ro
+      - ./banco de dados/kanzas-seed.sql:/docker-entrypoint-initdb.d/02-kanzas-seed.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s

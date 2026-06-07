@@ -20,7 +20,7 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
 
     for (const p of produtos) {
       if (!p.id_categoria || !p.nome_produto || !p.sku_produto) {
-        status = StatusCode.OK
+        status = StatusCode.badRequest
         message = "Produto manual exige id_categoria, nome_produto e sku_produto"
         return { status, message }
       }
@@ -38,8 +38,22 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       ];
 
       const resultado = (await db.query(query, values)) as {
-      affectedRows: number | bigint;
-    };
+        affectedRows: number | bigint;
+        insertId: number | bigint;
+      };
+
+      const idProduto = Number(resultado.insertId);
+      if (idProduto && p.atributos?.length) {
+        for (const attr of p.atributos) {
+          if (!attr.valor?.trim()) continue;
+          await db.query(
+            `INSERT INTO produto_atributo_opcao (id_produto, id_atributo, valor_produto_atributo_opcao)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
+            [idProduto, attr.id_atributo, attr.valor.trim()],
+          );
+        }
+      }
     }
 
     status = StatusCode.created

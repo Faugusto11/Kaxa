@@ -327,7 +327,7 @@ const Ads = () => {
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar por título ou código MLB..."
-              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-slate-400
+              className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground
                          focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
           </div>
@@ -389,7 +389,7 @@ const Ads = () => {
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Link</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {carregando ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-14 text-center">
@@ -517,7 +517,7 @@ const Ads = () => {
 
                     {/* Quantidade */}
                     <td className="px-4 py-4 text-center">
-                      <span className={`text-[12px] md:text-xs font-medium ${anuncio.quantidade_total === 0 ? "text-red-500" : "text-emerald-600"} bg-emerald-50 px-2 flex w-max mx-auto py-0.5 rounded-full`}>
+                      <span className={`text-[12px] md:text-xs font-medium ${anuncio.quantidade_total === 0 ? "text-destructive bg-destructive/10" : "text-primary bg-primary/10"} px-2 flex w-max mx-auto py-0.5 rounded-full`}>
                         {anuncio.quantidade_total} un.
                       </span>
                     </td>

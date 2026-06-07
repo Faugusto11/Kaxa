@@ -1,89 +1,116 @@
-import type { CategoriaModel, CategoriesContextModel } from "@/model/categoriaModel";
+import type {
+  AtributoInput,
+  CategoriaModel,
+  CategoriesContextModel,
+  DependentesModel,
+} from "@/model/categoriaModel";
 import {
-    createContext,
-    useContext,
-    useEffect,
-    useState,
-    type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
 } from "react";
-import { toast } from "react-hot-toast/headless";
-import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 
 type CategoriesProviderProps = {
-    children: ReactNode;
+  children: ReactNode;
 };
 
 const CategorieContext = createContext<CategoriesContextModel | null>(null);
 
 export const useCategorieContext = () => {
-    const ctx = useContext(CategorieContext);
-    if (!ctx) {
-        throw new Error(
-            "useCategorieContext deve ser usado dentro de <CategoriesProvider>.",
-        );
-    }
-    return ctx;
+  const ctx = useContext(CategorieContext);
+  if (!ctx) {
+    throw new Error(
+      "useCategorieContext deve ser usado dentro de <CategoriesProvider>.",
+    );
+  }
+  return ctx;
 };
 
 export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
-    const navigate = useNavigate();
+  const [allCategories, setAllCategories] = useState<CategoriaModel[]>([]);
 
-    const [allCategories, setAllCategories] = useState<CategoriaModel[]>([]);
-
-    const [nomeFamilia, setNomeFamilia] = useState("");
-
-    // function adicionarFamilia(e: React.FormEvent<Element>) {
-    //     e.preventDefault();
-
-    //     const requestOptions = {
-    //         method: "POST",
-    //         headers: { "Content-Type": "application/json" },
-    //         body: JSON.stringify({
-    //             nomeFamilia: nomeFamilia,
-    //         }),
-    //     };
-
-    //     fetch("/api/familias/cadastrar", requestOptions).then(async (res) => {
-    //         const data = await res.json();
-
-    //         if (res.status !== 201) {
-    //             console.log(data);
-    //             return;
-    //         }
-    //         console.log(data);
-
-    //         await buscaTodasFamilias();
-
-    //         navigate("/familias");
-    //     });
-    // }
-
-    async function buscaTodasCategorias() {
-        try {
-            const res = await fetch("/api/categorias/", { credentials: "include" });
-            const data = await res.json();
-            if (res.ok) {
-                setAllCategories(data.categorias ?? []);
-            }
-        } catch {
-            toast.error("Erro ao carregar categorias.");
-        }
+  async function buscaTodasCategorias() {
+    try {
+      const res = await fetch("/api/categorias/", { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) setAllCategories(data.categorias ?? []);
+    } catch {
+      toast.error("Erro ao carregar categorias.");
     }
+  }
 
-    useEffect(() => {
-        buscaTodasCategorias();
-    }, []);
+  async function adicionarCategoria(nome: string, atributos: AtributoInput[]) {
+    const res = await fetch("/api/categorias/cadastrar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ categoria: nome, atributos }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erro ao cadastrar categoria.");
+    await buscaTodasCategorias();
+  }
 
-    const value: CategoriesContextModel = {
-        allCategories,
-        setAllCategories
-    };
+  async function editarCategoria(id: number, nome: string, atributos: AtributoInput[]) {
+    const res = await fetch(`/api/categorias/editar/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ nome_categoria: nome, atributos }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erro ao editar categoria.");
+    await buscaTodasCategorias();
+  }
 
-    return (
-        <CategorieContext.Provider value={value}>
-            {children}
-        </CategorieContext.Provider>
-    );
+  async function deletarCategoria(
+    id: number,
+    idCategoriaDestino?: number,
+    migracoes?: { id_produto: number; id_categoria_destino: number }[],
+  ) {
+    const body: Record<string, unknown> = {};
+    if (idCategoriaDestino) body.id_categoria_destino = idCategoriaDestino;
+    if (migracoes?.length) body.migracoes = migracoes;
+
+    const res = await fetch(`/api/categorias/deletar/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erro ao deletar categoria.");
+    await buscaTodasCategorias();
+  }
+
+  async function buscarDependentes(id: number): Promise<DependentesModel> {
+    const res = await fetch(`/api/categorias/${id}/dependentes`, { credentials: "include" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Erro ao buscar dependentes.");
+    return data as DependentesModel;
+  }
+
+  useEffect(() => {
+    buscaTodasCategorias();
+  }, []);
+
+  const value: CategoriesContextModel = {
+    allCategories,
+    setAllCategories,
+    adicionarCategoria,
+    editarCategoria,
+    deletarCategoria,
+    buscarDependentes,
+  };
+
+  return (
+    <CategorieContext.Provider value={value}>
+      {children}
+    </CategorieContext.Provider>
+  );
 };
 
 export default CategorieContext;

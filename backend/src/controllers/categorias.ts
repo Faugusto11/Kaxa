@@ -1,88 +1,301 @@
 import { Request, Response } from "express";
 import { db } from "../utils/banco.js";
-import { AtributoModel } from "../models/categorias.js";
 
 export const buscaTodasCategorias = async (req: Request, res: Response) => {
   let conn;
   try {
     conn = await db.getConnection();
-    const rows = await conn.query("SELECT * from categoria");
+    const rows = await conn.query(
+      `SELECT c.id_categoria, c.codigo_categoria_ml, c.nome_categoria,
+              COUNT(ca.id_atributo) as total_atributos
+       FROM categoria c
+       LEFT JOIN categoria_atributo ca ON ca.id_categoria = c.id_categoria
+       GROUP BY c.id_categoria
+       ORDER BY c.nome_categoria ASC`,
+    );
     res.status(200).json({ categorias: rows });
   } catch (error) {
     console.error(error);
+    res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
+  }
+};
+
+export const buscarCategoria = async (req: Request, res: Response) => {
+  let conn;
+  try {
+    const { id } = req.params;
+    conn = await db.getConnection();
+
+    const cats = (await conn.query(
+      `SELECT id_categoria, codigo_categoria_ml, nome_categoria FROM categoria WHERE id_categoria = ?`,
+      [id],
+    )) as any[];
+
+    if (cats.length === 0) {
+      return res.status(404).json({ error: "Categoria não encontrada" });
+    }
+
+    const atributos = await conn.query(
+      `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, a.id_unidade, u.nome_unidade,
+              ca.obrigatorio_categoria_atributo, ca.variante_categoria_atributo, ca.ordem_categoria_atributo
+       FROM categoria_atributo ca
+       JOIN atributo a ON a.id_atributo = ca.id_atributo
+       LEFT JOIN unidade u ON u.id_unidade = a.id_unidade
+       WHERE ca.id_categoria = ?
+       ORDER BY ca.ordem_categoria_atributo ASC`,
+      [id],
+    );
+
+    return res.status(200).json({ categoria: cats[0], atributos });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Erro interno" });
   } finally {
     conn?.release();
   }
 };
 
 export const cadastrarCategoria = async (req: Request, res: Response) => {
-  let conn
+  let conn;
   try {
-    const body: { categoria: string, atributos: AtributoModel[] } = req.body
+    const body: {
+      categoria: string;
+      atributos?: {
+        nome_atributo: string;
+        id_atributo?: number | null;
+        id_unidade?: number | null;
+        variante?: boolean;
+        obrigatorio?: boolean;
+      }[];
+    } = req.body;
+
+    if (!body.categoria?.trim()) {
+      return res.status(400).json({ error: "Categoria exige nome_categoria" });
+    }
 
     conn = await db.getConnection();
+    await conn.beginTransaction();
 
-    const query = `INSERT INTO categoria (nome_categoria) VALUES (?)`;
+    const catResult = (await conn.query(
+      `INSERT INTO categoria (nome_categoria) VALUES (?)`,
+      [body.categoria.trim()],
+    )) as any;
+    const idCategoria = Number(catResult.insertId);
 
-    if (!body.categoria) {
-      return res.status(400).json({
-        error: "Categoria exige nome_categoria",
-      });
-    }
+    if (body.atributos && body.atributos.length > 0) {
+      for (let i = 0; i < body.atributos.length; i++) {
+        const attr = body.atributos[i];
 
-    const values = [body.categoria];
-    const result = await conn.query(query, values);
+        if (!attr.nome_atributo?.trim()) continue;
 
-    console.log(result)
+        let idAtributo: number;
 
-    if (result && body.atributos) {
-      const query = `INSERT INTO categoria_atributo (
-            id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo,
-            ordem_categoria_atributo
-        ) VALUES (?, ?, ?, ?, ?)`;
+        if (attr.id_atributo) {
+          idAtributo = attr.id_atributo;
+        } else {
+          const existing = (await conn.query(
+            `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
+            [attr.nome_atributo.trim()],
+          )) as any[];
 
-      for (const atributo of body.atributos) {
-        if (!atributo.id_atributo || !atributo.id_categoria) {
-          return res.status(400).json({
-            error: "Categoria exige id_categoria, id_atributo",
-          });
+          if (existing.length > 0) {
+            idAtributo = Number(existing[0].id_atributo);
+          } else {
+            const attrResult = (await conn.query(
+              `INSERT INTO atributo (nome_atributo, id_unidade) VALUES (?, ?)`,
+              [attr.nome_atributo.trim(), attr.id_unidade ?? null],
+            )) as any;
+            idAtributo = Number(attrResult.insertId);
+          }
         }
 
-        const values = [
-          atributo.id_atributo,
-          atributo.id_categoria,
-          atributo.obrigatorio_categoria_atributo ?? false,
-          atributo.variante_categoria_atributo ?? false,
-          atributo.ordem_categoria_atributo ?? 0,
-        ];
-        const result = await conn.query(query, values);
+        await conn.query(
+          `INSERT INTO categoria_atributo
+             (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
+           VALUES (?, ?, ?, ?, ?)`,
+          [idCategoria, idAtributo, attr.obrigatorio ?? false, attr.variante ?? false, i + 1],
+        );
       }
-
-    } else {
-      return res.status(400).json({
-        message: "Forneça atributos para cadastrar uma categoria",
-      });
     }
-    return res.status(201).json({
-      message: "Categoria adicionada com sucesso",
-    });
+
+    await conn.commit();
+
+    return res.status(201).json({ message: "Categoria adicionada com sucesso", idCategoria });
+  } catch (error: any) {
+    await conn?.rollback();
+    console.error(error);
+    if (error.errno === 1062) {
+      return res.status(409).json({ error: "Já existe uma categoria com esse nome." });
+    }
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
+  }
+};
+
+export const buscarDependentes = async (req: Request, res: Response) => {
+  let conn;
+  try {
+    const { id } = req.params;
+    conn = await db.getConnection();
+
+    const produtos = await conn.query(
+      `SELECT id_produto, nome_produto, sku_produto FROM produto WHERE id_categoria = ? ORDER BY nome_produto ASC`,
+      [id],
+    );
+
+    const atributosOrfaos = await conn.query(
+      `SELECT a.id_atributo, a.nome_atributo
+       FROM atributo a
+       JOIN categoria_atributo ca ON ca.id_atributo = a.id_atributo
+       WHERE ca.id_categoria = ?
+         AND a.id_atributo NOT IN (
+           SELECT id_atributo FROM categoria_atributo WHERE id_categoria != ?
+         )
+       ORDER BY a.nome_atributo ASC`,
+      [id, id],
+    );
+
+    return res.status(200).json({ produtos, atributos_orfaos: atributosOrfaos });
   } catch (error) {
     console.error(error);
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
   }
 };
 
 export const editarCategoria = async (req: Request, res: Response) => {
+  let conn;
   try {
-    // Lógica para editar uma categoria
-  } catch (error) {
+    const { id } = req.params;
+    const body: {
+      nome_categoria?: string;
+      atributos?: {
+        nome_atributo: string;
+        id_atributo?: number | null;
+        id_unidade?: number | null;
+        variante?: boolean;
+        obrigatorio?: boolean;
+      }[];
+    } = req.body;
+
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    if (body.nome_categoria?.trim()) {
+      await conn.query(
+        `UPDATE categoria SET nome_categoria = ? WHERE id_categoria = ?`,
+        [body.nome_categoria.trim(), id],
+      );
+    }
+
+    if (body.atributos !== undefined) {
+      await conn.query(`DELETE FROM categoria_atributo WHERE id_categoria = ?`, [id]);
+
+      for (let i = 0; i < body.atributos.length; i++) {
+        const attr = body.atributos[i];
+        if (!attr.nome_atributo?.trim()) continue;
+
+        let idAtributo: number;
+
+        if (attr.id_atributo) {
+          idAtributo = attr.id_atributo;
+        } else {
+          const existing = (await conn.query(
+            `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
+            [attr.nome_atributo.trim()],
+          )) as any[];
+
+          if (existing.length > 0) {
+            idAtributo = Number(existing[0].id_atributo);
+          } else {
+            const attrResult = (await conn.query(
+              `INSERT INTO atributo (nome_atributo, id_unidade) VALUES (?, ?)`,
+              [attr.nome_atributo.trim(), attr.id_unidade ?? null],
+            )) as any;
+            idAtributo = Number(attrResult.insertId);
+          }
+        }
+
+        await conn.query(
+          `INSERT INTO categoria_atributo
+             (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
+           VALUES (?, ?, ?, ?, ?)`,
+          [id, idAtributo, attr.obrigatorio ?? false, attr.variante ?? false, i + 1],
+        );
+      }
+    }
+
+    await conn.commit();
+    return res.status(200).json({ message: "Categoria atualizada com sucesso" });
+  } catch (error: any) {
+    await conn?.rollback();
     console.error(error);
+    if (error.errno === 1062) {
+      return res.status(409).json({ error: "Já existe uma categoria com esse nome." });
+    }
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
   }
 };
 
 export const deletarCategoria = async (req: Request, res: Response) => {
+  let conn;
   try {
-    // Lógica para deletar uma categoria
-  } catch (error) {
+    const { id } = req.params;
+    const { id_categoria_destino, migracoes } = req.body as {
+      id_categoria_destino?: number;
+      migracoes?: { id_produto: number; id_categoria_destino: number }[];
+    };
+
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    const produtos = (await conn.query(
+      `SELECT id_produto FROM produto WHERE id_categoria = ?`,
+      [id],
+    )) as any[];
+
+    if (produtos.length > 0) {
+      if (migracoes && migracoes.length > 0) {
+        for (const m of migracoes) {
+          await conn.query(
+            `UPDATE produto SET id_categoria = ? WHERE id_produto = ? AND id_categoria = ?`,
+            [m.id_categoria_destino, m.id_produto, id],
+          );
+        }
+      } else if (id_categoria_destino) {
+        await conn.query(
+          `UPDATE produto SET id_categoria = ? WHERE id_categoria = ?`,
+          [id_categoria_destino, id],
+        );
+      } else {
+        await conn.rollback();
+        return res.status(400).json({ error: "Informe id_categoria_destino para migrar os produtos." });
+      }
+    }
+
+    const resultado = (await conn.query(
+      `DELETE FROM categoria WHERE id_categoria = ?`,
+      [id],
+    )) as { affectedRows: number | bigint };
+
+    if (Number(resultado.affectedRows) === 0) {
+      await conn.rollback();
+      return res.status(404).json({ error: "Categoria não encontrada" });
+    }
+
+    await conn.commit();
+    return res.status(200).json({ message: "Categoria deletada com sucesso" });
+  } catch (error: any) {
+    await conn?.rollback();
     console.error(error);
+    return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
   }
 };
