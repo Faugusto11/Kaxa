@@ -23,8 +23,51 @@ import {
 } from "@/components/ui/select";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
-import type { AtributoModel } from "@/model/categoriaModel";
+import type { AtributoModel, AtributoOpcaoModel } from "@/model/categoriaModel";
 import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface OpcaoComboboxProps {
+  opcoes: AtributoOpcaoModel[];
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  inputClassName?: string;
+}
+
+function OpcaoCombobox({ opcoes, value, onChange, placeholder, inputClassName }: OpcaoComboboxProps) {
+  const [open, setOpen] = useState(false);
+
+  const normalizado = value.trim().toLowerCase();
+  const filtradas = opcoes.filter((o) => o.valor_atributo_opcao.toLowerCase().includes(normalizado));
+
+  return (
+    <div className="relative">
+      <input
+        className={inputClassName}
+        placeholder={placeholder}
+        value={value}
+        autoComplete="off"
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+      />
+      {open && filtradas.length > 0 && (
+        <div className="absolute z-10 mt-1 w-full rounded-xl border border-border bg-card shadow-lg overflow-hidden max-h-[130px] overflow-y-auto">
+          {filtradas.map((o) => (
+            <button
+              key={o.id_atributo_opcao}
+              type="button"
+              className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted/60 font-medium text-foreground"
+              onMouseDown={(e) => { e.preventDefault(); onChange(o.valor_atributo_opcao); setOpen(false); }}
+            >
+              {o.valor_atributo_opcao}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface ProductDialogProps {
   open: boolean;
@@ -50,9 +93,25 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [CEST, setCEST] = useState<string>("");
   const [categoria, setCategoria] = useState<string>("");
   const [familia, setFamilia] = useState<string>("");
-  const [atributosObrigatorios, setAtributosObrigatorios] = useState<AtributoModel[]>([]);
   const [atributos, setAtributos] = useState<AtributoModel[]>([]);
   const [valoresAtributos, setValoresAtributos] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    if (!open) {
+      setNome("");
+      setSKU("");
+      setGTIN("");
+      setNCM("");
+      setCEST("");
+      setQuantidade(undefined);
+      setCustoUnit(undefined);
+      setCategoria("");
+      setFamilia("");
+      setAtributos([]);
+
+      setValoresAtributos({});
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!categoria) { setAtributos([]); setValoresAtributos({}); return; }
@@ -79,9 +138,9 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       return;
     }
 
-    const atributosFaltando = atributosObrigatorios.some(
-      (a) => !valoresAtributos[a.id_atributo]?.trim(),
-    );
+    const atributosFaltando = atributos
+      .filter((a) => a.obrigatorio_categoria_atributo)
+      .some((a) => !valoresAtributos[a.id_atributo]?.trim());
     if (atributosFaltando) return;
 
     const product: ProductModel = {
@@ -95,7 +154,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       gtin_produto: GTIN,
       ncm_produto: NCM,
       cest_produto: CEST,
-      atributos: atributosObrigatorios
+      atributos: atributos
         .filter((a) => valoresAtributos[a.id_atributo]?.trim())
         .map((a) => ({ id_atributo: a.id_atributo, valor: valoresAtributos[a.id_atributo].trim() })),
     };
@@ -110,7 +169,6 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     setCustoUnit(undefined);
     setCategoria("");
     setFamilia("");
-    setAtributosObrigatorios([]);
     setValoresAtributos({});
 
     onClose();
@@ -118,7 +176,10 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]">
+      <DialogContent
+        className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]"
+        onPointerDownOutside={(e) => e.preventDefault()}
+      >
         {/* Dialog header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
@@ -137,7 +198,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Nome do Produto <span className="text-red-400">*</span>
+                Nome do Produto <span className="text-destructive">*</span>
               </Label>
               <input
                 className={inputBase}
@@ -149,7 +210,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                SKU <span className="text-red-400">*</span>
+                SKU <span className="text-destructive">*</span>
               </Label>
               <input
                 maxLength={80}
@@ -164,7 +225,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Quantidade <span className="text-red-400">*</span>
+                Quantidade <span className="text-destructive">*</span>
               </Label>
               <input
                 className={`${inputBase} ${noSpinner} text-right`}
@@ -182,7 +243,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Custo Unitário <span className="text-red-400">*</span>
+                Custo Unitário <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
@@ -260,7 +321,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 4: Família + Categoria */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1 min-h-5">
                 Família
                 <Badge
                   variant="secondary"
@@ -269,7 +330,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   opcional
                 </Badge>
               </Label>
-              <Select onValueChange={(value) => setFamilia(value)}>
+              <Select value={familia} onValueChange={(value) => setFamilia(value)}>
                 <SelectTrigger
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
                 >
@@ -287,11 +348,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1 min-h-5">
                 Categoria
-                <span className="text-red-400">*</span>
+                <span className="text-destructive">*</span>
               </Label>
-              <Select onValueChange={(value) => setCategoria(value)}>
+              <Select value={categoria} onValueChange={(value) => setCategoria(value)}>
                 <SelectTrigger
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
                 >
@@ -326,24 +387,32 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                             ({a.nome_unidade})
                           </span>
                         )}
-                        {a.obrigatorio_categoria_atributo ? <span className="text-red-400 ml-1">*</span> : <Badge
-                          variant="secondary"
-                          className="text-[11x] px-1 py-0 font-normal normal-case tracking-normal"
-                        >
-                          opcional
-                        </Badge>}
+                        {a.obrigatorio_categoria_atributo ? (
+                          <span className="text-destructive ml-1">*</span>
+                        ) : (
+                          <Badge variant="secondary" className="text-[11px] px-1 py-0 font-normal normal-case tracking-normal">
+                            opcional
+                          </Badge>
+                        )}
                       </Label>
-                      <input
-                        className={inputBase}
-                        placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
-                        value={valoresAtributos[a.id_atributo] ?? ""}
-                        onChange={(e) =>
-                          setValoresAtributos((prev) => ({
-                            ...prev,
-                            [a.id_atributo]: e.target.value,
-                          }))
-                        }
-                      />
+                      {a.opcoes && a.opcoes.length > 0 ? (
+                        <OpcaoCombobox
+                          opcoes={a.opcoes}
+                          value={valoresAtributos[a.id_atributo] ?? ""}
+                          onChange={(v) => setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v }))}
+                          placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                          inputClassName={inputBase}
+                        />
+                      ) : (
+                        <input
+                          className={inputBase}
+                          placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                          value={valoresAtributos[a.id_atributo] ?? ""}
+                          onChange={(e) =>
+                            setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: e.target.value }))
+                          }
+                        />
+                      )}
                     </div>
                   ))}
                 </div>

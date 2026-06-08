@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, ArrowLeft, Trash, Check } from "@phosphor-icons/react";
+import { Plus, ArrowLeft, Trash, Check, X } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { AtributoInput, AtributoModel, UnidadeModel } from "@/model/categoriaModel";
 
@@ -21,14 +13,16 @@ type AtributoRow = {
   id_atributo: number | null;
   nome_atributo: string;
   id_unidade: number | null;
+  nome_unidade: string;
   variante: boolean;
   obrigatorio: boolean;
+  opcoes: { rowId: number; valor: string }[];
 };
 
 interface AtributoComboboxProps {
   value: { id_atributo: number | null; nome_atributo: string };
   atributosDisponiveis: AtributoModel[];
-  onChange: (val: { id_atributo: number | null; nome_atributo: string; id_unidade: number | null }) => void;
+  onChange: (val: { id_atributo: number | null; nome_atributo: string; id_unidade: number | null; nome_unidade: string | null }) => void;
   inputClassName?: string;
 }
 
@@ -75,7 +69,7 @@ function AtributoCombobox({ value, atributosDisponiveis, onChange, inputClassNam
       {filtrados.map((a) => (
         <button key={a.id_atributo} type="button"
           className="w-full text-left px-3 py-2.5 text-sm hover:border-ring/60 flex items-center justify-between gap-2"
-          onMouseDown={(e) => { e.preventDefault(); setQuery(a.nome_atributo); setOpen(false); onChange({ id_atributo: a.id_atributo, nome_atributo: a.nome_atributo, id_unidade: a.id_unidade }); }}
+          onMouseDown={(e) => { e.preventDefault(); setQuery(a.nome_atributo); setOpen(false); onChange({ id_atributo: a.id_atributo, nome_atributo: a.nome_atributo, id_unidade: a.id_unidade, nome_unidade: a.nome_unidade }); }}
         >
           <span className="font-medium text-foreground">{a.nome_atributo}</span>
           <div className="flex items-center gap-2">
@@ -87,7 +81,7 @@ function AtributoCombobox({ value, atributosDisponiveis, onChange, inputClassNam
       {mostrarCriar && (
         <button type="button"
           className="w-full text-left px-3 py-2.5 text-sm hover:bg-primary/5 border-t border-border flex items-center gap-2"
-          onMouseDown={(e) => { e.preventDefault(); const nome = query.trim(); setOpen(false); onChange({ id_atributo: null, nome_atributo: nome, id_unidade: null }); }}
+          onMouseDown={(e) => { e.preventDefault(); const nome = query.trim(); setOpen(false); onChange({ id_atributo: null, nome_atributo: nome, id_unidade: null, nome_unidade: null }); }}
         >
           <Plus size={14} className="text-primary flex-shrink-0" />
           <span className="text-primary font-medium">Criar &ldquo;{query.trim()}&rdquo;</span>
@@ -100,8 +94,95 @@ function AtributoCombobox({ value, atributosDisponiveis, onChange, inputClassNam
     <div ref={containerRef} className="relative">
       <input ref={inputRef} className={inputClassName} placeholder="Ex: Cor, Tamanho, Volume..."
         value={query} autoComplete="off"
-        onChange={(e) => { setQuery(e.target.value); updateDropdownPosition(); setOpen(true); if (e.target.value !== value.nome_atributo) onChange({ id_atributo: null, nome_atributo: e.target.value, id_unidade: null }); }}
+        onChange={(e) => { setQuery(e.target.value); updateDropdownPosition(); setOpen(true); if (e.target.value !== value.nome_atributo) onChange({ id_atributo: null, nome_atributo: e.target.value, id_unidade: null, nome_unidade: null }); }}
         onFocus={() => { updateDropdownPosition(); setOpen(true); }}
+      />
+      {dropdown && createPortal(dropdown, document.body)}
+    </div>
+  );
+}
+
+interface UnidadeComboboxProps {
+  value: string;
+  unidades: UnidadeModel[];
+  onChange: (val: { id_unidade: number | null; nome_unidade: string }) => void;
+  inputClassName?: string;
+}
+
+function UnidadeCombobox({ value, unidades, onChange, inputClassName }: UnidadeComboboxProps) {
+  const [query, setQuery] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setQuery(value); }, [value]);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        if (query.trim() && query !== value) setQuery(value);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [query, value]);
+
+  function updatePos() {
+    if (inputRef.current) {
+      const rect = inputRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < 130) {
+        setDropdownStyle({ position: "fixed", bottom: window.innerHeight - rect.top + 4, left: rect.left, width: rect.width, zIndex: 9999 });
+      } else {
+        setDropdownStyle({ position: "fixed", top: rect.bottom + 4, left: rect.left, width: rect.width, zIndex: 9999 });
+      }
+    }
+  }
+
+  const normalizado = query.trim().toLowerCase();
+  const filtradas = unidades.filter((u) => u.nome_unidade.toLowerCase().includes(normalizado));
+  const matchExata = unidades.find((u) => u.nome_unidade.toLowerCase() === normalizado);
+  const mostrarCriar = query.trim() !== "" && !matchExata;
+
+  const dropdown = open && (filtradas.length > 0 || mostrarCriar) && (
+    <div style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[122px] overflow-y-auto">
+      {query.trim() !== "" && (
+        <button type="button"
+          className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted/60"
+          onMouseDown={(e) => { e.preventDefault(); setQuery(""); setOpen(false); onChange({ id_unidade: null, nome_unidade: "" }); }}
+        >
+          <span className="text-muted-foreground">Nenhuma</span>
+        </button>
+      )}
+      {filtradas.map((u) => (
+        <button key={u.id_unidade} type="button"
+          className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted/60 flex items-center justify-between gap-2"
+          onMouseDown={(e) => { e.preventDefault(); setQuery(u.nome_unidade); setOpen(false); onChange({ id_unidade: u.id_unidade, nome_unidade: u.nome_unidade }); }}
+        >
+          <span className="font-medium text-foreground">{u.nome_unidade}</span>
+          {value === u.nome_unidade && <Check size={14} className="text-primary flex-shrink-0" />}
+        </button>
+      ))}
+      {mostrarCriar && (
+        <button type="button"
+          className="w-full text-left px-3 py-2.5 text-sm hover:bg-primary/5 border-t border-border flex items-center gap-2"
+          onMouseDown={(e) => { e.preventDefault(); const nome = query.trim(); setOpen(false); onChange({ id_unidade: null, nome_unidade: nome }); }}
+        >
+          <Plus size={14} className="text-primary flex-shrink-0" />
+          <span className="text-primary font-medium">Criar &ldquo;{query.trim()}&rdquo;</span>
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <div ref={containerRef} className="relative">
+      <input ref={inputRef} className={inputClassName} placeholder="Ex: ml, kg, cm..."
+        value={query} autoComplete="off"
+        onChange={(e) => { setQuery(e.target.value); updatePos(); setOpen(true); onChange({ id_unidade: null, nome_unidade: e.target.value }); }}
+        onFocus={() => { updatePos(); setOpen(true); }}
       />
       {dropdown && createPortal(dropdown, document.body)}
     </div>
@@ -119,6 +200,7 @@ const EditCategorie = () => {
   const [unidades, setUnidades] = useState<UnidadeModel[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [opcaoInputs, setOpcaoInputs] = useState<Record<number, string>>({});
 
   useEffect(() => {
     async function carregar() {
@@ -139,8 +221,10 @@ const EditCategorie = () => {
             id_atributo: a.id_atributo,
             nome_atributo: a.nome_atributo,
             id_unidade: a.id_unidade ?? null,
+            nome_unidade: a.nome_unidade ?? "",
             variante: a.variante_categoria_atributo ?? false,
             obrigatorio: a.obrigatorio_categoria_atributo ?? false,
+            opcoes: (a.opcoes ?? []).map((o: any, j: number) => ({ rowId: j, valor: o.valor_atributo_opcao })),
           })),
         );
         setAtributosDisponiveis(attrData.atributos ?? []);
@@ -156,7 +240,26 @@ const EditCategorie = () => {
   }, [id]);
 
   function addAtributoRow() {
-    setAtributos((prev) => [...prev, { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, variante: false, obrigatorio: false }]);
+    setAtributos((prev) => [...prev, { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", variante: false, obrigatorio: false, opcoes: [] }]);
+  }
+
+  function addOpcao(rowId: number) {
+    const valor = (opcaoInputs[rowId] ?? "").trim();
+    if (!valor) return;
+    setAtributos((prev) =>
+      prev.map((a) =>
+        a.rowId === rowId ? { ...a, opcoes: [...a.opcoes, { rowId: Date.now(), valor }] } : a,
+      ),
+    );
+    setOpcaoInputs((prev) => ({ ...prev, [rowId]: "" }));
+  }
+
+  function removeOpcao(rowId: number, opcaoRowId: number) {
+    setAtributos((prev) =>
+      prev.map((a) =>
+        a.rowId === rowId ? { ...a, opcoes: a.opcoes.filter((o) => o.rowId !== opcaoRowId) } : a,
+      ),
+    );
   }
 
   function removeAtributoRow(rowId: number) {
@@ -167,9 +270,19 @@ const EditCategorie = () => {
     setAtributos((prev) => prev.map((a) => (a.rowId === rowId ? { ...a, [field]: val } : a)));
   }
 
-  function updateAtributoNome(rowId: number, val: { id_atributo: number | null; nome_atributo: string; id_unidade: number | null }) {
+  function updateAtributoNome(rowId: number, val: { id_atributo: number | null; nome_atributo: string; id_unidade: number | null; nome_unidade: string | null }) {
     setAtributos((prev) =>
-      prev.map((a) => a.rowId === rowId ? { ...a, id_atributo: val.id_atributo, nome_atributo: val.nome_atributo, id_unidade: val.id_unidade ?? a.id_unidade } : a),
+      prev.map((a) =>
+        a.rowId === rowId
+          ? {
+              ...a,
+              id_atributo: val.id_atributo,
+              nome_atributo: val.nome_atributo,
+              id_unidade: val.id_unidade ?? a.id_unidade,
+              nome_unidade: val.nome_unidade ?? a.nome_unidade,
+            }
+          : a,
+      ),
     );
   }
 
@@ -184,8 +297,10 @@ const EditCategorie = () => {
         nome_atributo: a.nome_atributo.trim(),
         id_atributo: a.id_atributo,
         id_unidade: a.id_unidade,
+        nome_unidade: a.nome_unidade || null,
         variante: a.variante,
         obrigatorio: a.obrigatorio,
+        opcoes: a.opcoes.map((o) => ({ valor: o.valor })),
       }));
       await editarCategoria(Number(id), nomeCategoria.trim(), payload);
       toast.success("Categoria atualizada com sucesso!");
@@ -228,7 +343,7 @@ const EditCategorie = () => {
             <div className="px-6 py-5">
               <div className="space-y-1.5 max-w-md">
                 <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                  Nome da Categoria <span className="text-red-400">*</span>
+                  Nome da Categoria <span className="text-destructive">*</span>
                 </Label>
                 <input className={inputBase} placeholder="Ex: Calçados, Cosméticos" value={nomeCategoria} onChange={(e) => setNomeCategoria(e.target.value)} required />
               </div>
@@ -252,48 +367,71 @@ const EditCategorie = () => {
                 <p className="text-sm text-muted-foreground text-center py-4">Nenhum atributo vinculado.</p>
               )}
               {atributos.map((row, index) => (
-                <div key={row.rowId} className="flex flex-col sm:flex-row items-start sm:items-end gap-3 p-4 border border-border rounded-xl bg-muted/40">
-                  <div className="flex-1 space-y-1.5 min-w-0 w-full sm:w-auto">
-                    <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Atributo {index + 1}</Label>
-                    <AtributoCombobox
-                      value={{ id_atributo: row.id_atributo, nome_atributo: row.nome_atributo }}
-                      atributosDisponiveis={atributosDisponiveis}
-                      onChange={(val) => updateAtributoNome(row.rowId, val)}
-                      inputClassName={inputBase}
-                    />
+                <div key={row.rowId} className="flex flex-col gap-3 p-4 border border-border rounded-xl bg-muted/40">
+                  {/* Linha principal */}
+                  <div className="flex flex-col sm:flex-row items-start sm:items-end gap-3">
+                    <div className="flex-1 space-y-1.5 min-w-0 w-full sm:w-auto">
+                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Atributo {index + 1}</Label>
+                      <AtributoCombobox
+                        value={{ id_atributo: row.id_atributo, nome_atributo: row.nome_atributo }}
+                        atributosDisponiveis={atributosDisponiveis}
+                        onChange={(val) => updateAtributoNome(row.rowId, val)}
+                        inputClassName={inputBase}
+                      />
+                    </div>
+                    <div className="space-y-1.5 w-full sm:w-36">
+                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Unidade</Label>
+                      <UnidadeCombobox
+                        value={row.nome_unidade}
+                        unidades={unidades}
+                        onChange={(u) => setAtributos((prev) =>
+                          prev.map((a) => a.rowId === row.rowId ? { ...a, id_unidade: u.id_unidade, nome_unidade: u.nome_unidade } : a)
+                        )}
+                        inputClassName={inputBase}
+                      />
+                    </div>
+                    <div className="flex gap-4 pb-1.5">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" className="accent-primary w-4 h-4" checked={row.variante} onChange={(e) => updateAtributoField(row.rowId, "variante", e.target.checked)} />
+                        <span className="text-sm font-medium text-foreground">Variante</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" className="accent-primary w-4 h-4" checked={row.obrigatorio} onChange={(e) => updateAtributoField(row.rowId, "obrigatorio", e.target.checked)} />
+                        <span className="text-sm font-medium text-foreground">Obrigatório</span>
+                      </label>
+                    </div>
+                    <Button type="button" variant="outline" onClick={() => removeAtributoRow(row.rowId)} className="text-destructive hover:text-destructive/80 hover:bg-destructive/10 border-destructive/30 h-[38px] px-3 flex-shrink-0">
+                      <Trash size={16} />
+                    </Button>
                   </div>
-                  <div className="space-y-1.5 w-full sm:w-36">
-                    <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Unidade</Label>
-                    <Select
-                      value={row.id_unidade !== null ? String(row.id_unidade) : "__nenhuma"}
-                      onValueChange={(v) => updateAtributoField(row.rowId, "id_unidade", v === "__nenhuma" ? null : Number(v))}
-                    >
-                      <SelectTrigger className="w-full bg-muted border-transparent h-[38px] text-sm font-medium hover:border-ring/60 focus:ring-1 focus:ring-ring">
-                        <SelectValue placeholder="Nenhuma" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="__nenhuma"><span className="text-muted-foreground">Nenhuma</span></SelectItem>
-                          {unidades.map((u) => (
-                            <SelectItem key={u.id_unidade} value={String(u.id_unidade)}>{u.nome_unidade}</SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+
+                  {/* Opções predefinidas */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
+                    <span className="text-[11px] font-semibold text-foreground/40 uppercase tracking-wide shrink-0 mr-0.5">
+                      Opções:
+                    </span>
+                    {row.opcoes.map((op) => (
+                      <span key={op.rowId} className="inline-flex items-center gap-1 bg-primary/10 text-primary text-xs font-medium px-2 py-0.5 rounded-full">
+                        {op.valor}
+                        <button type="button" onClick={() => removeOpcao(row.rowId, op.rowId)} className="hover:text-primary/60 transition-colors">
+                          <X size={10} />
+                        </button>
+                      </span>
+                    ))}
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        placeholder="Nova opção..."
+                        value={opcaoInputs[row.rowId] ?? ""}
+                        onChange={(e) => setOpcaoInputs((prev) => ({ ...prev, [row.rowId]: e.target.value }))}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOpcao(row.rowId); } }}
+                        className="text-xs border-b border-border bg-transparent outline-none w-28 py-0.5 text-foreground placeholder:text-muted-foreground/60"
+                      />
+                      <button type="button" onClick={() => addOpcao(row.rowId)} className="text-primary hover:text-primary/70 transition-colors">
+                        <Plus size={13} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-4 pb-1.5">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" className="accent-primary w-4 h-4" checked={row.variante} onChange={(e) => updateAtributoField(row.rowId, "variante", e.target.checked)} />
-                      <span className="text-sm font-medium text-foreground">Variante</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" className="accent-primary w-4 h-4" checked={row.obrigatorio} onChange={(e) => updateAtributoField(row.rowId, "obrigatorio", e.target.checked)} />
-                      <span className="text-sm font-medium text-foreground">Obrigatório</span>
-                    </label>
-                  </div>
-                  <Button type="button" variant="outline" onClick={() => removeAtributoRow(row.rowId)} className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-[38px] px-3 flex-shrink-0">
-                    <Trash size={16} />
-                  </Button>
                 </div>
               ))}
             </div>

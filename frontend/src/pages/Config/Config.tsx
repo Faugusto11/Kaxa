@@ -161,9 +161,9 @@ const Config = () => {
   }
 
   const badgeML = {
-    conectado: "bg-green-100 text-green-800",
+    conectado: "bg-primary/15 text-primary",
     desconectado: "bg-muted text-muted-foreground",
-    erro: "bg-red-100 text-red-700",
+    erro: "bg-destructive/15 text-destructive",
   }[statusML];
 
   const labelML = {
@@ -223,7 +223,7 @@ const Config = () => {
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                 Client Secret
                 {clientSecretConfigurado && (
-                  <span className="ml-2 normal-case font-normal text-green-600">(já configurado)</span>
+                  <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
                 )}
               </label>
               <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
@@ -249,8 +249,8 @@ const Config = () => {
             <button
               type="submit"
               disabled={salvandoCredenciais}
-              className="bg-modamym-green text-white px-5 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-green-700 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {salvandoCredenciais ? "Salvando..." : "Salvar credenciais"}
             </button>
@@ -303,7 +303,7 @@ const Config = () => {
         )}
 
         {statusML === "erro" && (
-          <p className="mt-3 text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2.5">
+          <p className="mt-3 text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-2.5">
             O token de acesso está inválido ou expirou. Reconecte para restaurar
             a integração.
           </p>
@@ -316,8 +316,8 @@ const Config = () => {
                 onClick={conectarML}
                 disabled={conectandoML || !clientId.trim() || !clientSecretConfigurado}
                 title={!clientId.trim() || !clientSecretConfigurado ? "Configure e salve o Client ID e Client Secret primeiro" : undefined}
-                className="flex items-center gap-2 bg-modamym-green text-white px-5 py-2.5 rounded-lg text-sm font-semibold
-                           hover:bg-green-700 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                           hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Link size={16} />
                 {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
@@ -332,8 +332,8 @@ const Config = () => {
             <button
               onClick={desconectarML}
               disabled={desconectandoML}
-              className="flex items-center gap-2 bg-card text-red-600 border border-red-200 px-5 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-red-50 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-card text-destructive border border-destructive/30 px-5 py-2.5 rounded-lg text-sm font-semibold
+                         hover:bg-destructive/10 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <LinkBreak size={16} />
               {desconectandoML ? "Desconectando..." : "Desconectar"}

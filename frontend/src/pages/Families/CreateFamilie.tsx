@@ -92,7 +92,7 @@ const CreateFamilie = () => {
             <div className="px-6 py-5">
               <div className="space-y-1.5 max-w-md">
                 <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                  Nome da Família <span className="text-red-400">*</span>
+                  Nome da Família <span className="text-destructive">*</span>
                 </Label>
                 <input
                   className={inputBase}
@@ -157,7 +157,7 @@ const CreateFamilie = () => {
                       type="button"
                       variant="outline"
                       onClick={() => removeProductRow(produto.id)}
-                      className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 h-10 px-3"
+                      className="text-destructive hover:text-destructive/80 hover:bg-destructive/10 border-destructive/30 h-10 px-3"
                     >
                       <Trash size={18} />
                     </Button>

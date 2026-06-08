@@ -41,6 +41,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [alterarSenha, setAlterarSenha] = useState<boolean>(false);
   const [codigoRecuperacao, setCodigoRecuperacao] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+  const [pendingNavigate, setPendingNavigate] = useState(false);
 
   function copiarCodigo() {
     if (!codigoRecuperacao) return;
@@ -48,6 +49,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setCopiado(true);
       setTimeout(() => setCopiado(false), 2000);
     });
+  }
+
+  function fecharDialogCodigo() {
+    setCodigoRecuperacao(null);
+    if (pendingNavigate) {
+      setPendingNavigate(false);
+      setSession(true);
+      navigate("/");
+    }
   }
 
   async function logout() {
@@ -82,13 +92,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           return;
         }
 
-        setSession(true);
         sessionStorage.setItem("id", data.usuario.id);
-        navigate("/");
 
         if (data.codigoRecuperacao !== null) {
+          // Mostra o dialog do código ANTES de redirecionar ao dashboard
           setCodigoRecuperacao(data.codigoRecuperacao);
+          setPendingNavigate(true);
         } else {
+          setSession(true);
+          navigate("/");
           toast.success(data.message);
         }
       })
@@ -190,7 +202,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
       <Dialog
         open={codigoRecuperacao !== null}
-        onOpenChange={(open) => { if (!open) setCodigoRecuperacao(null); }}
+        onOpenChange={(open) => { if (!open) fecharDialogCodigo(); }}
       >
         <DialogContent showCloseButton={false}>
           <DialogHeader>
@@ -227,7 +239,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           </div>
 
           <DialogFooter>
-            <Button onClick={() => setCodigoRecuperacao(null)}>
+            <Button onClick={fecharDialogCodigo}>
               Já salvei o código
             </Button>
           </DialogFooter>

@@ -5,6 +5,11 @@ export interface CategoriaModel {
   total_atributos?: number;
 }
 
+export interface AtributoOpcaoModel {
+  id_atributo_opcao: number;
+  valor_atributo_opcao: string;
+}
+
 export interface AtributoModel {
   id_atributo: number;
   nome_atributo: string;
@@ -12,6 +17,7 @@ export interface AtributoModel {
   id_unidade: number | null;
   nome_unidade: string | null;
   obrigatorio_categoria_atributo?: boolean;
+  opcoes?: AtributoOpcaoModel[];
 }
 
 export interface UnidadeModel {
@@ -23,8 +29,10 @@ export interface AtributoInput {
   nome_atributo: string;
   id_atributo?: number | null;
   id_unidade?: number | null;
+  nome_unidade?: string | null;
   variante: boolean;
   obrigatorio: boolean;
+  opcoes?: { valor: string }[];
 }
 
 export interface DependentesModel {

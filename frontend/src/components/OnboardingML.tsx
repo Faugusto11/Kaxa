@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 
 const STORAGE_KEY = "onboarding_ml_dispensado";
+const EVER_CONNECTED_KEY = "onboarding_ml_ever_connected";
 
 const PASSOS = ["Boas-vindas", "Criar aplicação", "Credenciais", "Autorizar"] as const;
 
@@ -50,7 +51,16 @@ export function OnboardingML() {
       const config = await resConfig.json();
       const cred = await resCred.json();
 
-      if (config.mercadoLivre.status === "conectado") return;
+      if (config.mercadoLivre.status === "conectado") {
+        localStorage.setItem(EVER_CONNECTED_KEY, "1");
+        return;
+      }
+
+      // OAuth não está conectado. Se já esteve conectado antes, ignora o dismiss
+      // (credenciais removidas ou sessão OAuth revogada — precisa reconfigurar).
+      const everConnected = !!localStorage.getItem(EVER_CONNECTED_KEY);
+      if (!everConnected && localStorage.getItem(STORAGE_KEY)) return;
+      if (everConnected) localStorage.removeItem(STORAGE_KEY);
 
       setClientId(cred.clientId ?? "");
       setClientSecretConfigurado(cred.clientSecretConfigurado);
@@ -72,7 +82,6 @@ export function OnboardingML() {
   };
 
   useEffect(() => {
-    if (localStorage.getItem(STORAGE_KEY)) return;
     verificarEstado(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
 

@@ -46,9 +46,31 @@ export const buscarCategoria = async (req: Request, res: Response) => {
        WHERE ca.id_categoria = ?
        ORDER BY ca.ordem_categoria_atributo ASC`,
       [id],
-    );
+    ) as any[];
 
-    return res.status(200).json({ categoria: cats[0], atributos });
+    const opcoesPorAtributo: Record<number, { id_atributo_opcao: number; valor_atributo_opcao: string }[]> = {};
+    if (atributos.length > 0) {
+      const ids = atributos.map((a: any) => a.id_atributo);
+      const opcoes = await conn.query(
+        `SELECT id_atributo, id_atributo_opcao, valor_atributo_opcao
+         FROM atributo_opcao
+         WHERE id_atributo IN (${ids.map(() => "?").join(",")})
+         ORDER BY valor_atributo_opcao ASC`,
+        ids,
+      ) as any[];
+      for (const o of opcoes) {
+        const key = Number(o.id_atributo);
+        if (!opcoesPorAtributo[key]) opcoesPorAtributo[key] = [];
+        opcoesPorAtributo[key].push({ id_atributo_opcao: Number(o.id_atributo_opcao), valor_atributo_opcao: o.valor_atributo_opcao });
+      }
+    }
+
+    const atributosComOpcoes = atributos.map((a: any) => ({
+      ...a,
+      opcoes: opcoesPorAtributo[Number(a.id_atributo)] ?? [],
+    }));
+
+    return res.status(200).json({ categoria: cats[0], atributos: atributosComOpcoes });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: "Erro interno" });
@@ -66,8 +88,10 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
         nome_atributo: string;
         id_atributo?: number | null;
         id_unidade?: number | null;
+        nome_unidade?: string | null;
         variante?: boolean;
         obrigatorio?: boolean;
+        opcoes?: { valor: string }[];
       }[];
     } = req.body;
 
@@ -95,6 +119,8 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
         if (attr.id_atributo) {
           idAtributo = attr.id_atributo;
         } else {
+          const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
+
           const existing = (await conn.query(
             `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
             [attr.nome_atributo.trim()],
@@ -105,7 +131,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
           } else {
             const attrResult = (await conn.query(
               `INSERT INTO atributo (nome_atributo, id_unidade) VALUES (?, ?)`,
-              [attr.nome_atributo.trim(), attr.id_unidade ?? null],
+              [attr.nome_atributo.trim(), idUnidade],
             )) as any;
             idAtributo = Number(attrResult.insertId);
           }
@@ -117,9 +143,21 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
            VALUES (?, ?, ?, ?, ?)`,
           [idCategoria, idAtributo, attr.obrigatorio ?? false, attr.variante ?? false, i + 1],
         );
+
+        if (attr.opcoes !== undefined) {
+          await conn.query(`DELETE FROM atributo_opcao WHERE id_atributo = ?`, [idAtributo]);
+          for (const op of attr.opcoes) {
+            if (!op.valor?.trim()) continue;
+            await conn.query(
+              `INSERT INTO atributo_opcao (id_atributo, valor_atributo_opcao) VALUES (?, ?)`,
+              [idAtributo, op.valor.trim()],
+            );
+          }
+        }
       }
     }
 
+    await limparUnidadesOrfas(conn);
     await conn.commit();
 
     return res.status(201).json({ message: "Categoria adicionada com sucesso", idCategoria });
@@ -177,8 +215,10 @@ export const editarCategoria = async (req: Request, res: Response) => {
         nome_atributo: string;
         id_atributo?: number | null;
         id_unidade?: number | null;
+        nome_unidade?: string | null;
         variante?: boolean;
         obrigatorio?: boolean;
+        opcoes?: { valor: string }[];
       }[];
     } = req.body;
 
@@ -204,6 +244,8 @@ export const editarCategoria = async (req: Request, res: Response) => {
         if (attr.id_atributo) {
           idAtributo = attr.id_atributo;
         } else {
+          const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
+
           const existing = (await conn.query(
             `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
             [attr.nome_atributo.trim()],
@@ -214,7 +256,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
           } else {
             const attrResult = (await conn.query(
               `INSERT INTO atributo (nome_atributo, id_unidade) VALUES (?, ?)`,
-              [attr.nome_atributo.trim(), attr.id_unidade ?? null],
+              [attr.nome_atributo.trim(), idUnidade],
             )) as any;
             idAtributo = Number(attrResult.insertId);
           }
@@ -226,9 +268,21 @@ export const editarCategoria = async (req: Request, res: Response) => {
            VALUES (?, ?, ?, ?, ?)`,
           [id, idAtributo, attr.obrigatorio ?? false, attr.variante ?? false, i + 1],
         );
+
+        if (attr.opcoes !== undefined) {
+          await conn.query(`DELETE FROM atributo_opcao WHERE id_atributo = ?`, [idAtributo]);
+          for (const op of attr.opcoes) {
+            if (!op.valor?.trim()) continue;
+            await conn.query(
+              `INSERT INTO atributo_opcao (id_atributo, valor_atributo_opcao) VALUES (?, ?)`,
+              [idAtributo, op.valor.trim()],
+            );
+          }
+        }
       }
     }
 
+    await limparUnidadesOrfas(conn);
     await conn.commit();
     return res.status(200).json({ message: "Categoria atualizada com sucesso" });
   } catch (error: any) {
@@ -307,6 +361,7 @@ export const deletarCategoria = async (req: Request, res: Response) => {
       );
     }
 
+    await limparUnidadesOrfas(conn);
     await conn.commit();
     return res.status(200).json({ message: "Categoria deletada com sucesso" });
   } catch (error: any) {
@@ -317,3 +372,31 @@ export const deletarCategoria = async (req: Request, res: Response) => {
     conn?.release();
   }
 };
+
+async function resolverUnidade(conn: any, idUnidade: number | null, nomeUnidade: string | null): Promise<number | null> {
+  if (idUnidade) return idUnidade;
+  if (!nomeUnidade?.trim()) return null;
+  const existing = (await conn.query(
+    `SELECT id_unidade FROM unidade WHERE nome_unidade = ?`,
+    [nomeUnidade.trim()],
+  )) as any[];
+  if (existing.length > 0) return Number(existing[0].id_unidade);
+  const result = (await conn.query(
+    `INSERT INTO unidade (nome_unidade) VALUES (?)`,
+    [nomeUnidade.trim()],
+  )) as any;
+  return Number(result.insertId);
+}
+
+async function limparUnidadesOrfas(conn: any): Promise<void> {
+  await conn.query(`
+    DELETE FROM unidade
+    WHERE id_unidade NOT IN (
+      SELECT id_unidade FROM atributo WHERE id_unidade IS NOT NULL
+      UNION
+      SELECT id_unidade FROM atributo_opcao WHERE id_unidade IS NOT NULL
+      UNION
+      SELECT id_unidade FROM produto_atributo_opcao WHERE id_unidade IS NOT NULL
+    )
+  `);
+}
