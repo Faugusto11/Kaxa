@@ -95,7 +95,7 @@ const DesktopDropdown = ({
   <div
     className="w-full rounded-lg"
     style={{
-      backgroundColor: isOpen ? "var(--color-primary-light)" : "transparent",
+      backgroundColor: isOpen ? "color-mix(in oklch, var(--color-primary) 10%, transparent)" : "transparent",
       transition: isOpen
         ? "background-color 0.2s ease"
         : "background-color 0.15s ease 0.3s",
