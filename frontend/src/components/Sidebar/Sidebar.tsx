@@ -42,7 +42,7 @@ const DirectItem = ({
        transition-colors duration-150 overflow-hidden
        ${
          isActive
-           ? "bg-[rgba(0,104,16,0.12)] text-[#006810]"
+           ? "bg-primary/15 text-primary"
            : "text-sidebar-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
        }`
     }
@@ -95,7 +95,7 @@ const DesktopDropdown = ({
   <div
     className="w-full rounded-lg"
     style={{
-      backgroundColor: isOpen ? "rgba(0,104,16,0.07)" : "transparent",
+      backgroundColor: isOpen ? "var(--color-primary-light)" : "transparent",
       transition: isOpen
         ? "background-color 0.2s ease"
         : "background-color 0.15s ease 0.3s",
@@ -107,9 +107,9 @@ const DesktopDropdown = ({
         transition-colors duration-150 cursor-pointer
         ${
           isActive && !isOpen
-            ? "bg-[rgba(0,104,16,0.12)] text-[#006810]"
+            ? "bg-primary/15 text-primary"
             : isOpen
-            ? "text-[#006810]"
+            ? "text-primary"
             : "text-sidebar-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
         }`}
     >
@@ -157,7 +157,7 @@ const SubItem = ({
     end
     className={({ isActive }) =>
       `flex items-center h-[44px] rounded-lg no-underline transition-colors overflow-hidden whitespace-nowrap
-       ${isActive ? "bg-[rgba(0,104,16,0.18)] text-[#006810]" : "text-[#4f7a55] dark:text-[#7ab880] hover:bg-[rgba(0,104,16,0.1)] hover:text-[#1a4a20] dark:hover:text-[#c0eac4]"}`
+       ${isActive ? "bg-primary/18 text-primary" : "text-muted-foreground dark:text-primary/60 hover:bg-primary/10 hover:text-primary dark:hover:text-primary"}`
     }
   >
     <span className="w-[60px] pl-[12px] flex items-center shrink-0">{icon}</span>
@@ -186,7 +186,7 @@ const MobileItem = ({
     className={({ isActive }) =>
       `flex items-center gap-5 h-[50px] px-3 rounded-lg text-[17px]
        no-underline transition-colors whitespace-nowrap
-       ${isActive ? "text-[#4ade80]" : "text-white/80 hover:bg-white/[0.08]"}`
+       ${isActive ? "text-primary" : "text-muted-foreground hover:bg-white/[0.08]"}`
     }
   >
     <span className="w-[22px] flex justify-center shrink-0">{icon}</span>
@@ -212,7 +212,7 @@ const MobileDropdown = ({
     <button
       onClick={onToggle}
       className="flex items-center gap-5 h-[50px] px-3 rounded-lg w-full
-        text-[17px] text-white/80 hover:bg-white/[0.08] transition-colors cursor-pointer"
+        text-[17px] text-muted-foreground hover:bg-white/[0.08] transition-colors cursor-pointer"
     >
       <span className="w-[22px] flex justify-center shrink-0">{icon}</span>
       <span className="flex-1 text-left whitespace-nowrap">{label}</span>
@@ -251,7 +251,7 @@ const MobileSubItem = ({
     className={({ isActive }) =>
       `block pl-[54px] pr-4 py-[10px] text-[15px] rounded-lg
        no-underline transition-colors whitespace-nowrap
-       ${isActive ? "text-[#4ade80]" : "text-white/55 hover:text-white"}`
+       ${isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"}`
     }
   >
     {children}
@@ -342,18 +342,18 @@ const Sidebar = () => {
           border-r border-black/8 dark:border-white/8"
       >
         {/* Logo */}
-        <div className="bg-[#2d2d2d] dark:bg-[#111318] flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.10]">
+        <div className="bg-slate-800 dark:bg-slate-950 flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.10]">
           <span className="px-2 flex items-center justify-center shrink-0">
             <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
           </span>
           <div className="flex flex-col mx-2 whitespace-nowrap">
             <span
-              className="text-white text-[28px] leading-tight"
+              className="text-foreground text-[28px] leading-tight"
               style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
             >
               Modamym
             </span>
-            <span className="text-white/45 text-[10px] font-medium tracking-widest uppercase">
+            <span className="text-muted-foreground text-[10px] font-medium tracking-widest uppercase">
               Controle de Estoque
             </span>
           </div>
@@ -462,7 +462,7 @@ const Sidebar = () => {
           end
           className={({ isActive }) =>
             `flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg transition-colors
-            ${isActive ? "text-[#006810]" : "text-sidebar-foreground"}`
+            ${isActive ? "text-primary" : "text-sidebar-foreground"}`
           }
         >
           <SquaresFour size={22} />
@@ -473,7 +473,7 @@ const Sidebar = () => {
           to="/produtos"
           className={({ isActive }) =>
             `flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg transition-colors
-            ${isActive ? "text-[#006810]" : "text-sidebar-foreground"}`
+            ${isActive ? "text-primary" : "text-sidebar-foreground"}`
           }
         >
           <Cube size={22} />
@@ -485,7 +485,7 @@ const Sidebar = () => {
           end
           className={({ isActive }) =>
             `flex flex-col items-center gap-0.5 px-4 py-2 rounded-lg transition-colors
-            ${isActive ? "text-[#006810]" : "text-sidebar-foreground"}`
+            ${isActive ? "text-primary" : "text-sidebar-foreground"}`
           }
         >
           <AppWindow size={22} />
@@ -515,7 +515,7 @@ const Sidebar = () => {
         <div className="flex justify-end px-4 pt-10 pb-2 shrink-0">
           <button
             onClick={closeMobile}
-            className="text-white/60 hover:text-white p-2 transition-colors"
+            className="text-muted-foreground hover:text-foreground p-2 transition-colors"
           >
             <X size={32} />
           </button>
@@ -608,7 +608,7 @@ const Sidebar = () => {
               closeMobile();
             }}
             className="flex items-center gap-5 h-[50px] px-3 rounded-lg text-[17px]
-              text-red-400 hover:text-red-300 w-full transition-colors"
+              text-destructive hover:text-red-300 w-full transition-colors"
           >
             <span className="w-[22px] flex justify-center shrink-0">
               <SignOut size={22} />

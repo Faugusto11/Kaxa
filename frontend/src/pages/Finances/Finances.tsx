@@ -21,7 +21,7 @@ export default function FaturamentoLucro() {
               <input type="date" defaultValue="2023-11-01" className="text-sm text-muted-foreground focus:outline-none bg-transparent font-medium cursor-pointer" />
               <span className="text-muted-foreground text-sm mx-2">até</span>
               <input type="date" defaultValue="2023-11-30" className="text-sm text-muted-foreground focus:outline-none bg-transparent font-medium cursor-pointer" />
-              <button className="ml-2 px-4 py-2 text-sm font-medium bg-foreground text-white rounded-lg hover:bg-foreground/80 transition-colors">Aplicar</button>
+              <button className="ml-2 px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/80 transition-colors">Aplicar</button>
             </div>
 
             {/* Exportar CSV */}
@@ -287,7 +287,7 @@ export default function FaturamentoLucro() {
             </span>
             <div className="flex items-center gap-2">
               <button className="px-3 py-1.5 border border-border text-muted-foreground bg-muted rounded-lg cursor-not-allowed">Anterior</button>
-              <button className="px-3 py-1.5 border border-foreground bg-foreground text-white rounded-lg font-medium hover:bg-foreground/80 transition-colors">1</button>
+              <button className="px-3 py-1.5 border border-primary bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/80 transition-colors">1</button>
               <button className="px-3 py-1.5 border border-border text-muted-foreground bg-card rounded-lg font-medium hover:bg-muted transition-colors">2</button>
               <button className="px-3 py-1.5 border border-border text-muted-foreground bg-card rounded-lg font-medium hover:bg-muted transition-colors">3</button>
               <span className="text-muted-foreground">...</span>

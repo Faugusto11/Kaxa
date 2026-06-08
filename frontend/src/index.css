@@ -29,7 +29,7 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #E5E7EB;
+    background: var(--color-border);
     border-radius: 100px;
 }
 
