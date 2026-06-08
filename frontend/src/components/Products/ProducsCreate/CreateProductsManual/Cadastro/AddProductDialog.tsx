@@ -24,6 +24,7 @@ import {
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import type { AtributoModel } from "@/model/categoriaModel";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ProductDialogProps {
   open: boolean;
@@ -117,258 +118,255 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
-        {/* Dialog header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
-          <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-primary/10 p-1.5">
-              <Package className="size-4 text-primary" />
+      <Dialog open={open} onOpenChange={onClose}>
+        <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]">
+          {/* Dialog header */}
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <div className="flex items-center gap-2.5">
+              <div className="rounded-lg bg-primary/10 p-1.5">
+                <Package className="size-4 text-primary" />
+              </div>
+              <DialogTitle className="text-base font-semibold text-foreground">
+                Cadastrar Produto
+              </DialogTitle>
             </div>
-            <DialogTitle className="text-base font-semibold text-foreground">
-              Cadastrar Produto
-            </DialogTitle>
-          </div>
-        </DialogHeader>
+          </DialogHeader>
 
-        {/* Form body */}
-        <div className="px-6 py-5 space-y-4">
-          {/* Row 1: Nome + SKU */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Nome do Produto <span className="text-red-400">*</span>
-              </Label>
-              <input
-                className={inputBase}
-                placeholder="Ex: Camiseta Básica Branca"
-                onChange={(e) => setNome(e.target.value)}
-                value={nome}
-                maxLength={255}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                SKU <span className="text-red-400">*</span>
-              </Label>
-              <input
-                maxLength={80}
-                className={inputBase}
-                placeholder="Ex: CAM-BRN-M"
-                onChange={(e) => setSKU(e.target.value)}
-                value={SKU}
-              />
-            </div>
-          </div>
-
-          {/* Row 2: Qtd + Custo */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Quantidade <span className="text-red-400">*</span>
-              </Label>
-              <input
-                className={`${inputBase} ${noSpinner} text-right`}
-                type="number"
-                placeholder="1"
-                min={0}
-                step={1}
-                onChange={(e) =>
-                  setQuantidade(
-                    Math.max(1, Math.floor(e.target.valueAsNumber || 1)),
-                  )
-                }
-                value={quantidade}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Custo Unitário <span className="text-red-400">*</span>
-              </Label>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
-                  R$
-                </span>
+          {/* Form body */}
+          <div className="px-6 py-5 space-y-4 overflow-y-auto">
+            {/* Row 1: Nome + SKU */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                  Nome do Produto <span className="text-red-400">*</span>
+                </Label>
                 <input
-                  className={`${inputBase} ${noSpinner} pl-8 text-right`}
-                  type="number"
-                  placeholder="0.00"
-                  min={0.1}
-                  step={0.1}
-                  onChange={(e) => setCustoUnit(e.target.valueAsNumber)}
-                  value={custoUnit}
+                  className={inputBase}
+                  placeholder="Ex: Camiseta Básica Branca"
+                  onChange={(e) => setNome(e.target.value)}
+                  value={nome}
+                  maxLength={255}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                  SKU <span className="text-red-400">*</span>
+                </Label>
+                <input
+                  maxLength={80}
+                  className={inputBase}
+                  placeholder="Ex: CAM-BRN-M"
+                  onChange={(e) => setSKU(e.target.value)}
+                  value={SKU}
                 />
               </div>
             </div>
-          </div>
-
-          {/* Row 3: GTIN / EAN + NCM + CEST */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
-                GTIN / EAN
-                <Badge
-                  variant="secondary"
-                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
-                >
-                  opcional
-                </Badge>
-              </Label>
-              <input
-                className={`${inputBase} font-mono`}
-                placeholder="0000000000000"
-                maxLength={14}
-                onChange={(e) => setGTIN(e.target.value)}
-                value={GTIN}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
-                NCM
-                <Badge
-                  variant="secondary"
-                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
-                >
-                  opcional
-                </Badge>
-              </Label>
-              <input
-                className={`${inputBase} font-mono`}
-                placeholder="0000.00.00"
-                maxLength={8}
-                onChange={(e) => setNCM(e.target.value)}
-                value={NCM}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
-                CEST
-                <Badge
-                  variant="secondary"
-                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
-                >
-                  opcional
-                </Badge>
-              </Label>
-              <input
-                className={`${inputBase} font-mono`}
-                placeholder="00.000.00"
-                maxLength={7}
-                onChange={(e) => setCEST(e.target.value)}
-                value={CEST}
-              />
-            </div>
-          </div>
-
-          {/* Row 4: Família + Categoria */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
-                Família
-                <Badge
-                  variant="secondary"
-                  className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
-                >
-                  opcional
-                </Badge>
-              </Label>
-              <Select onValueChange={(value) => setFamilia(value)}>
-                <SelectTrigger
-                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
-                >
-                  <SelectValue placeholder="Selecione uma família" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {...allFamilies.map((f) => (
-                      <SelectItem key={f.id_familia} value={String(f.id_familia)}>
-                        {f.nome_familia}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
-                Categoria
-                <span className="text-red-400">*</span>
-              </Label>
-              <Select onValueChange={(value) => setCategoria(value)}>
-                <SelectTrigger
-                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
-                >
-                  <SelectValue placeholder="Selecione uma categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {...allCategories.map((c) => (
-                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
-                        {c.nome_categoria}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          {/* Atributos obrigatórios da categoria */}
-          {atributosObrigatorios.length > 0 && (
-            <div className="space-y-2">
-              <div className="border-t border-border pt-3">
-                <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
-                  Atributos obrigatórios da categoria
-                </p>
-                <div className="grid grid-cols-2 gap-4">
-                  {atributosObrigatorios.map((a) => (
-                    <div key={a.id_atributo} className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                        {a.nome_atributo}
-                        {a.nome_unidade && (
-                          <span className="ml-1 normal-case font-normal text-muted-foreground">
-                            ({a.nome_unidade})
-                          </span>
-                        )}
-                        <span className="text-red-400 ml-1">*</span>
-                      </Label>
-                      <input
-                        className={inputBase}
-                        placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
-                        value={valoresAtributos[a.id_atributo] ?? ""}
-                        onChange={(e) =>
-                          setValoresAtributos((prev) => ({
-                            ...prev,
-                            [a.id_atributo]: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                  ))}
+            {/* Row 2: Qtd + Custo */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                  Quantidade <span className="text-red-400">*</span>
+                </Label>
+                <input
+                  className={`${inputBase} ${noSpinner} text-right`}
+                  type="number"
+                  placeholder="1"
+                  min={0}
+                  step={1}
+                  onChange={(e) =>
+                    setQuantidade(
+                      Math.max(1, Math.floor(e.target.valueAsNumber || 1)),
+                    )
+                  }
+                  value={quantidade}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                  Custo Unitário <span className="text-red-400">*</span>
+                </Label>
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                    R$
+                  </span>
+                  <input
+                    className={`${inputBase} ${noSpinner} pl-8 text-right`}
+                    type="number"
+                    placeholder="0.00"
+                    min={0.1}
+                    step={0.1}
+                    onChange={(e) => setCustoUnit(e.target.valueAsNumber)}
+                    value={custoUnit}
+                  />
                 </div>
               </div>
             </div>
-          )}
-        </div>
+            {/* Row 3: GTIN / EAN + NCM + CEST */}
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                  GTIN / EAN
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                  >
+                    opcional
+                  </Badge>
+                </Label>
+                <input
+                  className={`${inputBase} font-mono`}
+                  placeholder="0000000000000"
+                  maxLength={14}
+                  onChange={(e) => setGTIN(e.target.value)}
+                  value={GTIN}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                  NCM
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                  >
+                    opcional
+                  </Badge>
+                </Label>
+                <input
+                  className={`${inputBase} font-mono`}
+                  placeholder="0000.00.00"
+                  maxLength={8}
+                  onChange={(e) => setNCM(e.target.value)}
+                  value={NCM}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                  CEST
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                  >
+                    opcional
+                  </Badge>
+                </Label>
+                <input
+                  className={`${inputBase} font-mono`}
+                  placeholder="00.000.00"
+                  maxLength={7}
+                  onChange={(e) => setCEST(e.target.value)}
+                  value={CEST}
+                />
+              </div>
+            </div>
+            {/* Row 4: Família + Categoria */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                  Família
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                  >
+                    opcional
+                  </Badge>
+                </Label>
+                <Select onValueChange={(value) => setFamilia(value)}>
+                  <SelectTrigger
+                    className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
+                  >
+                    <SelectValue placeholder="Selecione uma família" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {...allFamilies.map((f) => (
+                        <SelectItem key={f.id_familia} value={String(f.id_familia)}>
+                          {f.nome_familia}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                  Categoria
+                  <span className="text-red-400">*</span>
+                </Label>
+                <Select onValueChange={(value) => setCategoria(value)}>
+                  <SelectTrigger
+                    className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
+                  >
+                    <SelectValue placeholder="Selecione uma categoria" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {...allCategories.map((c) => (
+                        <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                          {c.nome_categoria}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {/* Atributos obrigatórios da categoria */}
+            {atributosObrigatorios.length > 0 && (
+              <div className="space-y-2">
+                <div className="border-t border-border pt-3">
+                  <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
+                    Atributos obrigatórios da categoria
+                  </p>
+                  <div className="grid grid-cols-2 gap-4">
+                    {atributosObrigatorios.map((a) => (
+                      <div key={a.id_atributo} className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                          {a.nome_atributo}
+                          {a.nome_unidade && (
+                            <span className="ml-1 normal-case font-normal text-muted-foreground">
+                              ({a.nome_unidade})
+                            </span>
+                          )}
+                          <span className="text-red-400 ml-1">*</span>
+                        </Label>
+                        <input
+                          className={inputBase}
+                          placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                          value={valoresAtributos[a.id_atributo] ?? ""}
+                          onChange={(e) =>
+                            setValoresAtributos((prev) => ({
+                              ...prev,
+                              [a.id_atributo]: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+            
+          </div>
 
-        {/* Footer */}
-        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground hover:bg-muted"
-          >
-            Cancelar
-          </Button>
-          <Button
-            onClick={(e) => saveProduct(e)}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
-          >
-            Salvar produto
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          {/* Footer */}
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+            <Button
+              onClick={(e) => saveProduct(e)}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
+            >
+              Salvar produto
+            </Button>
+             <Button
+              variant="ghost"
+              onClick={onClose}
+              className="text-muted-foreground hover:text-foreground hover:bg-muted"
+            >
+              Cancelar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
   );
 }
 

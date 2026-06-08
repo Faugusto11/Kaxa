@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, Plus } from "@phosphor-icons/react";
+import { ArrowRight, CheckCircleIcon, Plus } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -24,7 +24,9 @@ function ConclusaoManual() {
   return (
     <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
       <div className="text-center px-10 py-[60px]">
-        <div className="text-5xl mb-4">✅</div>
+        <div className="flex itens-center justify-center mb-2">
+          <CheckCircleIcon size={48} color="oklch(0.527 0.154 150.069)"/>
+        </div>
         <div className="text-2xl font-bold text-foreground mb-2">
           Produtos registrados com sucesso!
         </div>
