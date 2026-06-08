@@ -54,10 +54,8 @@ function EditarNF() {
       try {
         const res = await fetch(`/api/categorias/${categoriaId}`, { credentials: "include" });
         const d = await res.json();
-        const obrig: AtributoModel[] = (d.atributos ?? []).filter(
-          (a: AtributoModel) => a.obrigatorio_categoria_atributo,
-        );
-        setAtributosCache((prev) => ({ ...prev, [categoriaId]: obrig }));
+        const todos: AtributoModel[] = d.atributos ?? [];
+        setAtributosCache((prev) => ({ ...prev, [categoriaId]: todos }));
       } catch {
         setAtributosCache((prev) => ({ ...prev, [categoriaId]: [] }));
       }
@@ -94,7 +92,9 @@ function EditarNF() {
     const lista = atributosCache[produto.id_categoria];
     if (!lista) return "none"; // not loaded yet
     if (lista.length === 0) return "none";
-    const filled = lista.every((a) =>
+    const obrigatorios = lista.filter((a) => a.obrigatorio_categoria_atributo);
+    if (obrigatorios.length === 0) return "none";
+    const filled = obrigatorios.every((a) =>
       (produto.atributos ?? []).some((pa) => pa.id_atributo === a.id_atributo && pa.valor.trim()),
     );
     return filled ? "ok" : "pending";
@@ -184,7 +184,7 @@ function EditarNF() {
             <tbody>
               {produtosEmCadastro.map((item, idx) => {
                 const attrStatus = getAtributosStatus(item);
-                const temAtributosObrigatorios = item.id_categoria && (atributosCache[item.id_categoria]?.length ?? 0) > 0;
+                const temAtributos = item.id_categoria && (atributosCache[item.id_categoria]?.length ?? 0) > 0;
 
                 return (
                   <tr key={idx} className="border-b border-border last:border-b-0 hover:bg-muted/50">
@@ -219,7 +219,7 @@ function EditarNF() {
                             </SelectGroup>
                           </SelectContent>
                         </Select>
-                        {temAtributosObrigatorios && (
+                        {temAtributos && (
                           <button
                             onClick={() => abrirAtributosModal(idx)}
                             title={attrStatus === "ok" ? "Atributos preenchidos" : "Preencher atributos obrigatórios"}
@@ -316,7 +316,7 @@ function EditarNF() {
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Tag size={18} className="text-primary" />
-              Atributos obrigatórios
+              Atributos
               {atributosModalIdx !== null && (
                 <span className="text-muted-foreground font-normal text-sm">
                   — {produtosEmCadastro[atributosModalIdx]?.nome_produto}
@@ -332,7 +332,7 @@ function EditarNF() {
                   {a.nome_unidade && (
                     <span className="ml-1 normal-case font-normal text-muted-foreground">({a.nome_unidade})</span>
                   )}
-                  <span className="text-red-400 ml-1">*</span>
+                  {a.obrigatorio_categoria_atributo && <span className="text-red-400 ml-1">*</span>}
                 </Label>
                 <input
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border"

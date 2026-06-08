@@ -224,7 +224,7 @@ const Products = () => {
                   Preço
                 </th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
-                  Estoque
+                  Qtd.
                 </th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
                   Ações
@@ -273,8 +273,8 @@ const Products = () => {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-center">
-                    <span className="text-[12px] md:text-xs font-medium text-primary bg-primary/10 px-2 flex w-max mx-auto py-0.5 rounded-full">
-                      {product.quantidade_produto}
+                    <span className={`text-sm font-medium ${product.quantidade_produto === 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                      {product.quantidade_produto} un.
                     </span>
                   </td>
                   <td className="px-4 py-4 text-right">

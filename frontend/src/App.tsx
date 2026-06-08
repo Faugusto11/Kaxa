@@ -26,7 +26,7 @@ import Finances from "./pages/Finances/Finances";
 
 import Families from "./pages/Families/Families";
 import CreateFamilie from "./pages/Families/CreateFamilie";
-import ViewFamilie from "./pages/Families/ViewFamilie";
+import EditFamilie from "./pages/Families/EditFamilie";
 
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
@@ -86,7 +86,7 @@ function AuthenticatedLayout() {
 
               <Route path="/familias" element={<Families />} />
               <Route path="/familias/criar" element={<CreateFamilie />} />
-              <Route path="/familias/view/:id" element={<ViewFamilie />} />
+              <Route path="/familias/editar/:id" element={<EditFamilie />} />
 
               <Route path="/configuracoes" element={<Config />} />
             </Route>
