@@ -44,14 +44,14 @@ const STATUS_LABEL: Record<StatusAnuncio, string> = {
 
 const STATUS_CLASS: Record<StatusAnuncio, string> = {
   rascunho: "bg-muted text-muted-foreground",
-  ativo: "bg-green-100 text-green-800",
-  pausado: "bg-yellow-100 text-yellow-800",
+  ativo: "bg-primary/15 text-primary",
+  pausado: "bg-warning text-warning-foreground",
   encerrado: "bg-muted text-muted-foreground",
 };
 
 const TIPO_ANUNCIO_CLASS: Record<"classico" | "premium", string> = {
   classico: "bg-muted text-muted-foreground",
-  premium: "bg-amber-50 text-amber-700 border border-amber-200",
+  premium: "bg-warning text-warning-foreground border border-warning-foreground/20",
 };
 
 const ORIGEM_LABEL: Record<TipoOrigem, string> = {
@@ -61,9 +61,9 @@ const ORIGEM_LABEL: Record<TipoOrigem, string> = {
 };
 
 const ORIGEM_CLASS: Record<TipoOrigem, string> = {
-  produto: "bg-primary/10 text-primary",
-  familia: "bg-purple-50 text-purple-700",
-  importado: "bg-orange-50 text-orange-700",
+  produto: "bg-primary/15 text-primary",
+  familia: "bg-info text-info-foreground",
+  importado: "bg-warning text-warning-foreground",
 };
 
 const formatarPreco = (valor: number | null) => {
@@ -319,8 +319,8 @@ const Ads = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           {[
             { label: "Total", valor: anuncios.length, cor: "text-foreground", bg: "bg-card border-border" },
-            { label: "Ativos", valor: totalAtivos, cor: "text-green-700", bg: "bg-card border-border" },
-            { label: "Pausados", valor: totalPausados, cor: "text-yellow-700", bg: "bg-card border-border" },
+            { label: "Ativos", valor: totalAtivos, cor: "text-primary", bg: "bg-card border-border" },
+            { label: "Pausados", valor: totalPausados, cor: "text-warning-foreground", bg: "bg-card border-border" },
             { label: "Encerrados", valor: totalEncerrados, cor: "text-muted-foreground", bg: "bg-card border-border" },
           ].map(({ label, valor, cor, bg }) => (
             <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-muted transition-colors ${bg}`}>
@@ -507,7 +507,7 @@ const Ads = () => {
                         <div className="flex items-center gap-1.5">
                           {anuncio.nome_familia ? (
                             <>
-                              <span className="text-xs text-purple-700 bg-purple-50 px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_familia}>
+                              <span className="text-xs text-info-foreground bg-info px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_familia}>
                                 {anuncio.nome_familia}
                               </span>
                               <button
@@ -550,7 +550,7 @@ const Ads = () => {
 
                     {/* Quantidade */}
                     <td className="px-4 py-4 text-center">
-                      <span className={`text-[12px] md:text-xs font-medium ${anuncio.quantidade_total === 0 ? "text-destructive bg-destructive/10" : "text-primary bg-primary/10"} px-2 flex w-max mx-auto py-0.5 rounded-full`}>
+                      <span className={`text-sm font-medium ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
                         {anuncio.quantidade_total} un.
                       </span>
                     </td>
@@ -562,7 +562,7 @@ const Ads = () => {
                           {STATUS_LABEL[anuncio.status_anuncio]}
                         </span>
                         {anuncio.quantidade_total === 0 && anuncio.status_anuncio === "pausado" && (
-                          <span className="text-[10px] text-red-500 font-medium">Sem estoque</span>
+                          <span className="text-[10px] text-destructive font-medium">Sem estoque</span>
                         )}
                       </div>
                     </td>

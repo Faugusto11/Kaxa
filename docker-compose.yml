@@ -41,6 +41,7 @@ services:
       ML_CLIENT_ID: "${ML_CLIENT_ID:-}"
       ML_CLIENT_SECRET: "${ML_CLIENT_SECRET:-}"
       ML_REDIRECT_URI: "${ML_REDIRECT_URI:-https://dev.modamym.com.br/api/anuncios/callback}"
+      FRONTEND_URL: "${FRONTEND_URL:-http://127.0.0.1:5173}"
       CHOKIDAR_USEPOLLING: "true"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3000}:${BACKEND_PORT:-3000}"

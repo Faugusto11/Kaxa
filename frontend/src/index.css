@@ -89,6 +89,10 @@ html {
     --color-modamym-navy: #1e293b;
     --font-heading: 'Josefin Sans Variable', sans-serif;
     --font-sans: 'Inter Variable', sans-serif;
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -176,6 +180,11 @@ html {
     /* Border-radius base: 5px */
     --radius: 0.3125rem;
 
+    --warning: oklch(0.94 0.08 85);
+    --warning-foreground: oklch(0.42 0.13 65);
+    --info: oklch(0.93 0.04 290);
+    --info-foreground: oklch(0.38 0.14 285);
+
     /* Header: entre branco (fundo) e sidebar */
     --header: oklch(0.991 0.001 80);
 
@@ -210,6 +219,10 @@ html {
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.56 0.021 213.5);
+    --warning: oklch(0.3 0.06 75);
+    --warning-foreground: oklch(0.88 0.1 85);
+    --info: oklch(0.28 0.05 285);
+    --info-foreground: oklch(0.80 0.1 290);
     --chart-1: oklch(0.845 0.143 164.978);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.596 0.145 163.225);
