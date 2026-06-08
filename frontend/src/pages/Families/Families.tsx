@@ -173,13 +173,15 @@ const Families = () => {
                   </td>
                 </tr>
               ))}
-              {allFamilies.length === 0 && (
+              {familiasPesquisadas.length === 0 && (
                 <tr>
                   <td
                     colSpan={3}
-                    className="px-4 py-8 text-center text-muted-foreground"
+                    className="px-4 py-8 text-center text-muted-foreground text-sm"
                   >
-                    Nenhuma família encontrada.
+                    {allFamilies.length === 0
+                      ? "Nenhuma família cadastrada."
+                      : "Nenhum resultado para os filtros aplicados."}
                   </td>
                 </tr>
               )}

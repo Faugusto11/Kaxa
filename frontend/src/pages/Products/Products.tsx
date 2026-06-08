@@ -232,6 +232,15 @@ const Products = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
+              {produtosPesquisados.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground text-sm">
+                    {allProducts.length === 0
+                      ? "Nenhum produto cadastrado."
+                      : "Nenhum resultado para os filtros aplicados."}
+                  </td>
+                </tr>
+              )}
               {produtosPesquisados?.slice(offset, limit).map((product) => (
                 <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 py-4">

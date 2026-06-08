@@ -256,7 +256,9 @@ const Categories = () => {
               {categoriasPesquisadas.length === 0 && (
                 <tr>
                   <td colSpan={3} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                    Nenhuma categoria encontrada.
+                    {allCategories.length === 0
+                      ? "Nenhuma categoria cadastrada."
+                      : "Nenhum resultado para os filtros aplicados."}
                   </td>
                 </tr>
               )}
