@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PencilSimple, Trash, DotsThreeVertical } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -11,6 +11,13 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -49,21 +56,9 @@ const STATUS_CLASS: Record<StatusAnuncio, string> = {
   encerrado: "bg-muted text-muted-foreground",
 };
 
-const TIPO_ANUNCIO_CLASS: Record<"classico" | "premium", string> = {
-  classico: "bg-muted text-muted-foreground",
-  premium: "bg-warning text-warning-foreground border border-warning-foreground/20",
-};
-
-const ORIGEM_LABEL: Record<TipoOrigem, string> = {
-  produto: "Produto",
-  familia: "Família",
-  importado: "Importado",
-};
-
-const ORIGEM_CLASS: Record<TipoOrigem, string> = {
-  produto: "bg-primary/15 text-primary",
-  familia: "bg-info text-info-foreground",
-  importado: "bg-warning text-warning-foreground",
+const TIPO_ANUNCIO_LABEL: Record<"classico" | "premium", string> = {
+  classico: "Clássico",
+  premium: "Premium",
 };
 
 const formatarPreco = (valor: number | null) => {
@@ -410,22 +405,23 @@ const Ads = () => {
       {/* Tabela */}
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[700px] md:min-w-0">
+          <table className="w-full text-left border-collapse min-w-[800px]">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Anúncio</th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Família</th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Código ML</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tipo</th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Preço</th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
                 <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Status</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Link</th>
+                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {carregando ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-14 text-center">
+                  <td colSpan={8} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
                       <ArrowClockwise className="h-6 w-6 animate-spin" />
                       <span className="text-sm">Carregando anúncios...</span>
@@ -434,7 +430,7 @@ const Ads = () => {
                 </tr>
               ) : listaExibida.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-14 text-center">
+                  <td colSpan={8} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-3 text-muted-foreground">
                       <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
                         <Megaphone className="h-5 w-5 text-muted-foreground" />
@@ -482,22 +478,12 @@ const Ads = () => {
                             </div>
                           )}
                         </div>
-                        <div className="min-w-0">
-                          <p
-                            className="text-[13px] md:text-sm font-semibold text-foreground truncate max-w-[120px] md:max-w-[220px] leading-snug"
-                            title={anuncio.titulo_anuncio}
-                          >
-                            {anuncio.titulo_anuncio}
-                          </p>
-                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                            <span className={`inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded ${TIPO_ANUNCIO_CLASS[anuncio.tipo_anuncio]}`}>
-                              {anuncio.tipo_anuncio === "premium" ? "★ Premium" : "Clássico"}
-                            </span>
-                            <span className={`inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded ${ORIGEM_CLASS[anuncio.tipo_origem_anuncio]}`}>
-                              {ORIGEM_LABEL[anuncio.tipo_origem_anuncio]}
-                            </span>
-                          </div>
-                        </div>
+                        <p
+                          className="text-[13px] md:text-sm font-semibold text-foreground truncate max-w-[140px] md:max-w-[260px] leading-snug"
+                          title={anuncio.titulo_anuncio}
+                        >
+                          {anuncio.titulo_anuncio}
+                        </p>
                       </div>
                     </td>
 
@@ -541,6 +527,13 @@ const Ads = () => {
                       </span>
                     </td>
 
+                    {/* Tipo */}
+                    <td className="px-4 py-4">
+                      <span className={`text-[12px] font-medium ${anuncio.tipo_anuncio === "premium" ? "text-warning-foreground" : "text-muted-foreground"}`}>
+                        {TIPO_ANUNCIO_LABEL[anuncio.tipo_anuncio]}
+                      </span>
+                    </td>
+
                     {/* Preço */}
                     <td className="px-4 py-4 text-right">
                       <span className="text-[13px] md:text-sm font-bold text-foreground">
@@ -567,22 +560,50 @@ const Ads = () => {
                       </div>
                     </td>
 
-                    {/* Link ML */}
+                    {/* Ações */}
                     <td className="px-4 py-4 text-right">
-                      {anuncio.permalink_anuncio ? (
-                        <a
-                          href={anuncio.permalink_anuncio}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green transition-colors px-2 py-1 rounded hover:bg-primary/10"
-                          title="Ver no Mercado Livre"
-                        >
-                          <ArrowSquareOut className="h-3.5 w-3.5" />
-                          <span className="hidden md:inline">Ver no ML</span>
-                        </a>
-                      ) : (
-                        <span className="text-border">—</span>
-                      )}
+                      <div className="flex justify-end items-center gap-1.5">
+                        <Link to={`/anuncios/view/${anuncio.id_anuncio}`}>
+                          <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30" title="Ver detalhes">
+                            <Eye size={15} />
+                          </Button>
+                        </Link>
+
+                        {anuncio.permalink_anuncio ? (
+                          <a href={anuncio.permalink_anuncio} target="_blank" rel="noopener noreferrer">
+                            <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border" title="Ver no Mercado Livre">
+                              <ArrowSquareOut size={15} />
+                            </Button>
+                          </a>
+                        ) : (
+                          <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground/40 border-border/50 cursor-not-allowed" disabled title="Sem link disponível">
+                            <ArrowSquareOut size={15} />
+                          </Button>
+                        )}
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border">
+                              <DotsThreeVertical size={15} />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem className="gap-2 cursor-pointer">
+                              <PauseCircle size={14} />
+                              Pausar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="gap-2 cursor-pointer">
+                              <PencilSimple size={14} />
+                              Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10">
+                              <Trash size={14} />
+                              Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </td>
                   </tr>
                 ))

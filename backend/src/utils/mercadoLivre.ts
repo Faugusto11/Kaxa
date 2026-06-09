@@ -257,24 +257,51 @@ export const buscarUsuarioMercadoLivre = async (accessToken: string) => {
 // ======================= FUNÇÕES DE AÇÃO =====================
 // =============================================================
 
-// Lista anúncios ativos do vendedor; por enquanto limita a primeira página para manter a chamada simples. (são 50 anuncios no maximo por requisição, dá pra usar paginação com o parametro de requisição "offset")
+// Busca todos os IDs de anúncios do vendedor para um dado status, com paginação automática.
+const listarIdsPorStatus = async (
+  accessToken: string,
+  idUsuario: string | number,
+  status: "active" | "paused" | "closed",
+): Promise<string[]> => {
+  const ids: string[] = [];
+  const LIMITE = 50;
+  let offset = 0;
+
+  while (true) {
+    const resposta = await axios.get(
+      `${mercadoLivreApiUrl}/users/${idUsuario}/items/search`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { status, limit: LIMITE, offset },
+      },
+    );
+
+    const resultados: string[] = resposta.data?.results ?? [];
+    ids.push(...resultados);
+
+    const total: number = resposta.data?.paging?.total ?? 0;
+    offset += LIMITE;
+
+    if (offset >= total || resultados.length === 0) break;
+  }
+
+  return ids;
+};
+
+// Lista todos os anúncios do vendedor (ativos, pausados e encerrados) com paginação completa.
 export const listarAnunciosMercadoLivre = async (
   accessToken: string,
   idUsuario: string | number,
 ) => {
   try {
-    const resposta = await axios.get(
-      `${mercadoLivreApiUrl}/users/${idUsuario}/items/search`,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: {
-          status: "active",
-          limit: 50,
-        },
-      },
-    );
+    const [ativos, pausados, encerrados] = await Promise.all([
+      listarIdsPorStatus(accessToken, idUsuario, "active"),
+      listarIdsPorStatus(accessToken, idUsuario, "paused"),
+      listarIdsPorStatus(accessToken, idUsuario, "closed"),
+    ]);
 
-    return resposta.data;
+    const todos = [...ativos, ...pausados, ...encerrados];
+    return { results: todos };
   } catch (error) {
     tratarErroMercadoLivre(error);
   }

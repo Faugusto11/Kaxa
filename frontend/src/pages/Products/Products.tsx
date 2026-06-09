@@ -269,7 +269,7 @@ const Products = () => {
                   </td>
                   <td className="px-4 py-4 text-right">
                     <span className="text-[13px] md:text-sm font-bold text-foreground">
-                      {product.custo_produto}
+                      {product.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </td>
                   <td className="px-4 py-4 text-center">
