@@ -6,6 +6,11 @@ import {
 } from "../services/autenticacao.js";
 import { ErroController } from "../models/utils.js";
 import { alterarSenhaAdmin } from "../services/configuracao.js";
+import {
+  verificarRateLimit,
+  registrarFalha,
+  registrarSucesso,
+} from "../utils/loginRateLimit.js";
 
 const responderErro = (res: Response, error: unknown) => {
   const erro = error as ErroController;
@@ -52,7 +57,11 @@ export const validarSessaoUsuario = async (req: Request, res: Response) => {
 };
 
 export const loginUsuario = async (req: Request, res: Response) => {
+  const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0].trim() ?? req.ip ?? "unknown";
+
   try {
+    verificarRateLimit(ip);
+
     const autenticacao = await autenticarUsuario(req.body);
 
     // seta os cookies
@@ -70,12 +79,18 @@ export const loginUsuario = async (req: Request, res: Response) => {
     //   maxAge: 1000 * 60 * 60 * 8, // 8 horas
     // });
 
+    registrarSucesso(ip);
+
     return res.status(200).json({
       success: true,
       message: "Autenticacao realizada com sucesso",
       ...autenticacao,
     })
   } catch (error) {
+    const erro = error as ErroController;
+    if (erro.status === 401) {
+      registrarFalha(ip);
+    }
     return responderErro(res, error);
   }
 };

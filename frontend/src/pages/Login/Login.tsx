@@ -8,11 +8,12 @@ import { Eye, EyeSlash, Lock, SignIn } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 
 function Login() {
-  const { handleLogin, senha, setSenha } = useAuthContext();
+  const { handleLogin, senha, setSenha, tempoEspera } = useAuthContext();
   const [mostrarSenha, setMostrarSenha] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<Element>) {
     e.preventDefault();
+    if (tempoEspera > 0) return;
     if (!senha) {
       toast.error("Insira uma senha");
       return;
@@ -72,11 +73,20 @@ function Login() {
             </div>
           </CardContent>
 
-          <CardFooter className="pt-2">
-            <Button type="submit" className="w-full text-base font-semibold h-11 gap-2">
+          <CardFooter className="pt-2 flex-col gap-3">
+            <Button
+              type="submit"
+              disabled={tempoEspera > 0}
+              className="w-full text-base font-semibold h-11 gap-2"
+            >
               <SignIn className="h-4 w-4" />
-              Entrar
+              {tempoEspera > 0 ? `Aguarde ${tempoEspera}s` : "Entrar"}
             </Button>
+            {tempoEspera > 0 && (
+              <p className="text-sm text-muted-foreground text-center">
+                Muitas tentativas incorretas. Tente novamente em {tempoEspera} segundo{tempoEspera !== 1 ? "s" : ""}.
+              </p>
+            )}
           </CardFooter>
         </form>
       </Card>

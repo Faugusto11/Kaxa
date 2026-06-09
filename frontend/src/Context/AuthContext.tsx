@@ -42,6 +42,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [codigoRecuperacao, setCodigoRecuperacao] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState(false);
+  const [tempoEspera, setTempoEspera] = useState<number>(0);
+
+  useEffect(() => {
+    if (tempoEspera <= 0) return;
+    const id = setTimeout(() => setTempoEspera((t) => Math.max(0, t - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [tempoEspera]);
 
   function copiarCodigo() {
     if (!codigoRecuperacao) return;
@@ -86,6 +93,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     fetch("/api/autenticacao/login", requestOptions)
       .then(async (res) => {
         const data = await res.json();
+
+        if (res.status === 429) {
+          const segundos = data.details?.aguardeSegundos ?? 30;
+          setTempoEspera(segundos);
+          toast.error(data.error);
+          return;
+        }
 
         if (res.status !== 200) {
           toast.error(data.error);
@@ -194,6 +208,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     setAlterarSenha,
     alterarSenha,
     salvaNovaSenha,
+    tempoEspera,
   };
 
   return (
