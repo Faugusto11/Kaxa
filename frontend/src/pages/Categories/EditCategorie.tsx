@@ -232,8 +232,8 @@ const EditCategorie = () => {
             nome_atributo: a.nome_atributo,
             id_unidade: a.id_unidade ?? null,
             nome_unidade: a.nome_unidade ?? "",
-            variante: a.variante_categoria_atributo ?? false,
-            obrigatorio: a.obrigatorio_categoria_atributo ?? false,
+            variante: !!a.variante_categoria_atributo,
+            obrigatorio: !!a.obrigatorio_categoria_atributo,
             opcoes: (a.opcoes ?? []).map((o: any, j: number) => ({ rowId: j, valor: o.valor_atributo_opcao })),
           })),
         );

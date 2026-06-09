@@ -371,6 +371,10 @@ export const deletarCategoria = async (req: Request, res: Response) => {
     if (atributosOrfaos.length > 0) {
       const ids = atributosOrfaos.map((a) => a.id_atributo);
       await conn.query(
+        `DELETE FROM produto_atributo_opcao WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
+        ids,
+      );
+      await conn.query(
         `DELETE FROM atributo WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
         ids,
       );
@@ -411,7 +415,7 @@ async function limparAtributosOrfaos(conn: any): Promise<void> {
   if (orfaos.length === 0) return;
   const ids = orfaos.map((a) => a.id_atributo);
   await conn.query(
-    `DELETE FROM atributo_opcao WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
+    `DELETE FROM produto_atributo_opcao WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
     ids,
   );
   await conn.query(

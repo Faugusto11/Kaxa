@@ -458,7 +458,7 @@ const Categories = () => {
                                       {(atributosPorCategoria[Number(categoriaDestino)] ?? []).map((a) => (
                                         <div key={a.id_atributo} className="flex items-center gap-2">
                                           <label className="text-[11px] text-muted-foreground w-28 shrink-0 truncate">
-                                            {a.nome_atributo}{a.obrigatorio_categoria_atributo && <span className="text-destructive ml-0.5">*</span>}
+                                            {a.nome_atributo}{!!a.obrigatorio_categoria_atributo && <span className="text-destructive ml-0.5">*</span>}
                                           </label>
                                           {a.opcoes?.length ? (
                                             <select
@@ -525,7 +525,7 @@ const Categories = () => {
                                       {atrsDestino.map((a) => (
                                         <div key={a.id_atributo} className="flex items-center gap-2">
                                           <label className="text-[11px] text-muted-foreground w-28 shrink-0 truncate">
-                                            {a.nome_atributo}{a.obrigatorio_categoria_atributo && <span className="text-destructive ml-0.5">*</span>}
+                                            {a.nome_atributo}{!!a.obrigatorio_categoria_atributo && <span className="text-destructive ml-0.5">*</span>}
                                           </label>
                                           {a.opcoes?.length ? (
                                             <select
