@@ -393,61 +393,63 @@ const Config = () => {
         <p className="text-sm text-muted-foreground mb-5">
           Confirme a senha atual antes de definir a nova.
         </p>
-        <form onSubmit={handleAlterarSenha} className="space-y-4 max-w-sm">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
-            <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
-              <input
-                type={mostrarSenhaAtual ? "text" : "password"}
-                value={senhaAtual}
-                onChange={(e) => setSenhaAtual(e.target.value)}
-                placeholder="••••••••"
-                className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                required
-              />
-              <button type="button" onClick={() => setMostrarSenhaAtual((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
-                {mostrarSenhaAtual ? <EyeSlash size={16} /> : <Eye size={16} />}
-              </button>
+        <form onSubmit={handleAlterarSenha} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
+              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                <input
+                  type={mostrarSenhaAtual ? "text" : "password"}
+                  value={senhaAtual}
+                  onChange={(e) => setSenhaAtual(e.target.value)}
+                  placeholder="••••••••"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  required
+                />
+                <button type="button" onClick={() => setMostrarSenhaAtual((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
+                  {mostrarSenhaAtual ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
+              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                <input
+                  type={mostrarNovaSenha ? "text" : "password"}
+                  value={novaSenha}
+                  onChange={(e) => setNovaSenha(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  required
+                />
+                <button type="button" onClick={() => setMostrarNovaSenha((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
+                  {mostrarNovaSenha ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
+              <div className={`flex items-center bg-muted border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
+                confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-border"
+              }`}>
+                <input
+                  type="password"
+                  value={confirmarSenha}
+                  onChange={(e) => setConfirmarSenha(e.target.value)}
+                  placeholder="Repita a nova senha"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  required
+                />
+              </div>
+              {confirmarSenha && novaSenha !== confirmarSenha && (
+                <p className="text-xs text-destructive">As senhas não conferem.</p>
+              )}
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
-            <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
-              <input
-                type={mostrarNovaSenha ? "text" : "password"}
-                value={novaSenha}
-                onChange={(e) => setNovaSenha(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                required
-              />
-              <button type="button" onClick={() => setMostrarNovaSenha((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
-                {mostrarNovaSenha ? <EyeSlash size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
-            <div className={`flex items-center bg-muted border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
-              confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-border"
-            }`}>
-              <input
-                type="password"
-                value={confirmarSenha}
-                onChange={(e) => setConfirmarSenha(e.target.value)}
-                placeholder="Repita a nova senha"
-                className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                required
-              />
-            </div>
-            {confirmarSenha && novaSenha !== confirmarSenha && (
-              <p className="text-xs text-destructive">As senhas não conferem.</p>
-            )}
-          </div>
-
-          <div className="flex justify-start">
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={salvandoSenha || (!!confirmarSenha && novaSenha !== confirmarSenha)}
