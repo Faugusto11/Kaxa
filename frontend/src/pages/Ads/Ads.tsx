@@ -409,14 +409,14 @@ const Ads = () => {
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Anúncio</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Família</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Código ML</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tipo</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Preço</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Status</th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Anúncio</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Família</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Código ML</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tipo</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Preço</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Status</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -460,9 +460,9 @@ const Ads = () => {
                     }`}
                   >
                     {/* Anúncio */}
-                    <td className="px-4 py-4">
+                    <td className="px-4 md:px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-11 w-11 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
+                        <div className="h-10 w-10 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
                           {anuncio.thumbnail ? (
                             <img
                               src={anuncio.thumbnail}
@@ -480,7 +480,7 @@ const Ads = () => {
                           )}
                         </div>
                         <p
-                          className="text-[13px] md:text-sm font-semibold text-foreground truncate max-w-[140px] md:max-w-[260px] leading-snug"
+                          className="text-sm font-semibold text-foreground truncate max-w-[160px] md:max-w-[280px]"
                           title={anuncio.titulo_anuncio}
                         >
                           {anuncio.titulo_anuncio}
@@ -489,7 +489,7 @@ const Ads = () => {
                     </td>
 
                     {/* Família */}
-                    <td className="px-4 py-4 hidden md:table-cell">
+                    <td className="px-4 md:px-6 py-4 hidden md:table-cell">
                       {anuncio.tipo_origem_anuncio === "importado" ? (
                         <div className="flex items-center gap-1.5">
                           {anuncio.nome_familia ? (
@@ -517,40 +517,40 @@ const Ads = () => {
                           )}
                         </div>
                       ) : (
-                        <span className="text-xs text-border">—</span>
+                        <span className="text-[12px] text-muted-foreground">—</span>
                       )}
                     </td>
 
                     {/* Código ML */}
-                    <td className="px-4 py-4">
+                    <td className="px-4 md:px-6 py-4">
                       <span className="font-mono text-[12px] text-muted-foreground">
                         <Redacted>{anuncio.codigo_anuncio}</Redacted>
                       </span>
                     </td>
 
                     {/* Tipo */}
-                    <td className="px-4 py-4">
+                    <td className="px-4 md:px-6 py-4">
                       <span className={`text-[12px] font-medium ${anuncio.tipo_anuncio === "premium" ? "text-warning-foreground" : "text-muted-foreground"}`}>
                         {TIPO_ANUNCIO_LABEL[anuncio.tipo_anuncio]}
                       </span>
                     </td>
 
                     {/* Preço */}
-                    <td className="px-4 py-4 text-right">
+                    <td className="px-4 md:px-6 py-4 text-right">
                       <span className="text-[13px] md:text-sm font-bold text-foreground">
                         {formatarPreco(anuncio.preco_minimo)}
                       </span>
                     </td>
 
                     {/* Quantidade */}
-                    <td className="px-4 py-4 text-center">
-                      <span className={`text-sm font-medium ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                    <td className="px-4 md:px-6 py-4 text-center">
+                      <span className={`text-[12px] font-semibold ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
                         {anuncio.quantidade_total} un.
                       </span>
                     </td>
 
                     {/* Status */}
-                    <td className="px-4 py-4 text-center">
+                    <td className="px-4 md:px-6 py-4 text-center">
                       <div className="flex flex-col items-center gap-1">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CLASS[anuncio.status_anuncio]}`}>
                           {STATUS_LABEL[anuncio.status_anuncio]}
@@ -562,7 +562,7 @@ const Ads = () => {
                     </td>
 
                     {/* Ações */}
-                    <td className="px-4 py-4 text-right">
+                    <td className="px-4 md:px-6 py-4 text-right">
                       <div className="flex justify-end items-center gap-1.5">
                         <Link to={`/anuncios/view/${anuncio.id_anuncio}`}>
                           <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30" title="Ver detalhes">

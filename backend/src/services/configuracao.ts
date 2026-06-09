@@ -197,3 +197,27 @@ export const recuperarSenhaAdmin = async (codigoRecuperacao: string, novaSenha: 
     };
 };
 
+export const alterarSenhaComVerificacao = async (senhaAtual: string, novaSenha: string) => {
+    const configuracao = await buscarConfiguracaoExistente();
+
+    if (!configuracao) {
+        throw { status: 500, message: "Configuração do sistema não encontrada" };
+    }
+
+    const senhaValida = await argon2.verify(
+        configuracao.admin_senha_configuracao_sistema,
+        senhaAtual,
+    );
+
+    if (!senhaValida) {
+        throw { status: 401, message: "Senha atual incorreta" };
+    }
+
+    const novoHash = await argon2.hash(novaSenha);
+
+    await db.query(
+        `update configuracao_sistema set admin_senha_configuracao_sistema = ? where id_configuracao_sistema = ?`,
+        [novoHash, idConfiguracaoSistema],
+    );
+};
+

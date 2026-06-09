@@ -9,5 +9,6 @@ export const db = createPool({
   connectionLimit: 5,
   bigIntAsNumber: true,
   insertIdAsNumber: true,
+  decimalAsNumber: true,
   multipleStatements: true
 });

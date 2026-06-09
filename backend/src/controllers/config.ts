@@ -4,6 +4,7 @@ import {
   obterConfiguracaoPublicaSistema,
   obterCredenciaisMLPublicas,
   salvarCredenciaisML,
+  alterarSenhaComVerificacao,
 } from "../services/configuracao.js";
 import { ErroController } from "../models/utils.js";
 
@@ -42,6 +43,25 @@ export const listarCredenciaisML = async (req: Request, res: Response) => {
   try {
     const credenciais = await obterCredenciaisMLPublicas();
     return res.json(credenciais);
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const alterarSenha = async (req: Request, res: Response) => {
+  try {
+    const { senhaAtual, novaSenha } = req.body as { senhaAtual?: string; novaSenha?: string };
+
+    if (!senhaAtual || !novaSenha) {
+      return res.status(400).json({ error: "senhaAtual e novaSenha são obrigatórios" });
+    }
+
+    if (novaSenha.length < 6) {
+      return res.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres" });
+    }
+
+    await alterarSenhaComVerificacao(senhaAtual, novaSenha);
+    return res.json({ message: "Senha alterada com sucesso" });
   } catch (error) {
     return responderErro(res, error);
   }

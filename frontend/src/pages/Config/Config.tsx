@@ -1,4 +1,4 @@
-import { Link, LinkBreak, Key, Eye, EyeSlash } from "@phosphor-icons/react";
+import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -47,6 +47,13 @@ const Config = () => {
   const [salvandoCredenciais, setSalvandoCredenciais] = useState(false);
   const [mostrarClientId, setMostrarClientId] = useState(false);
   const [mostrarClientSecret, setMostrarClientSecret] = useState(false);
+
+  const [senhaAtual, setSenhaAtual] = useState("");
+  const [novaSenha, setNovaSenha] = useState("");
+  const [confirmarSenha, setConfirmarSenha] = useState("");
+  const [mostrarSenhaAtual, setMostrarSenhaAtual] = useState(false);
+  const [mostrarNovaSenha, setMostrarNovaSenha] = useState(false);
+  const [salvandoSenha, setSalvandoSenha] = useState(false);
 
   const fetchingRef = useRef(false);
 
@@ -158,6 +165,40 @@ const Config = () => {
       toast.error("Erro ao desconectar.");
     } finally {
       setDesconectandoML(false);
+    }
+  }
+
+  async function handleAlterarSenha(e: React.FormEvent) {
+    e.preventDefault();
+    if (novaSenha !== confirmarSenha) {
+      toast.error("A confirmação da senha não confere.");
+      return;
+    }
+    if (novaSenha.length < 6) {
+      toast.error("A nova senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+    setSalvandoSenha(true);
+    try {
+      const res = await fetch("/api/configuracoes/senha", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ senhaAtual, novaSenha }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Erro ao alterar senha.");
+        return;
+      }
+      toast.success("Senha alterada com sucesso.");
+      setSenhaAtual("");
+      setNovaSenha("");
+      setConfirmarSenha("");
+    } catch {
+      toast.error("Erro ao alterar senha.");
+    } finally {
+      setSalvandoSenha(false);
     }
   }
 
@@ -340,6 +381,86 @@ const Config = () => {
               {desconectandoML ? "Desconectando..." : "Desconectar"}
             </button>
           )}
+        </div>
+      </section>
+
+      {/* Alterar senha */}
+      <section className="bg-card rounded-2xl border border-border overflow-hidden">
+        <div className="px-6 py-5 border-b border-border flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <LockKey size={16} className="text-primary" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-foreground">Alterar Senha</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Confirme a senha atual antes de definir a nova</p>
+          </div>
+        </div>
+        <div className="p-6">
+          <form onSubmit={handleAlterarSenha} className="space-y-4 max-w-sm">
+            {/* Senha atual */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
+              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                <input
+                  type={mostrarSenhaAtual ? "text" : "password"}
+                  value={senhaAtual}
+                  onChange={(e) => setSenhaAtual(e.target.value)}
+                  placeholder="••••••••"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  required
+                />
+                <button type="button" onClick={() => setMostrarSenhaAtual((v) => !v)} className="px-3 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
+                  {mostrarSenhaAtual ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            {/* Nova senha */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
+              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                <input
+                  type={mostrarNovaSenha ? "text" : "password"}
+                  value={novaSenha}
+                  onChange={(e) => setNovaSenha(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  required
+                />
+                <button type="button" onClick={() => setMostrarNovaSenha((v) => !v)} className="px-3 text-muted-foreground hover:text-foreground transition-colors" tabIndex={-1}>
+                  {mostrarNovaSenha ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            {/* Confirmar nova senha */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
+              <div className={`flex items-center bg-muted border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
+                confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-border"
+              }`}>
+                <input
+                  type="password"
+                  value={confirmarSenha}
+                  onChange={(e) => setConfirmarSenha(e.target.value)}
+                  placeholder="Repita a nova senha"
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  required
+                />
+              </div>
+              {confirmarSenha && novaSenha !== confirmarSenha && (
+                <p className="text-xs text-destructive">As senhas não conferem.</p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={salvandoSenha || (!!confirmarSenha && novaSenha !== confirmarSenha)}
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-modamym-green rounded-lg hover:bg-green-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {salvandoSenha ? "Salvando..." : "Alterar senha"}
+            </button>
+          </form>
         </div>
       </section>
     </div>
