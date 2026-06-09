@@ -157,6 +157,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
       }
     }
 
+    await limparAtributosOrfaos(conn);
     await limparUnidadesOrfas(conn);
     await conn.commit();
 
@@ -243,6 +244,8 @@ export const editarCategoria = async (req: Request, res: Response) => {
 
         if (attr.id_atributo) {
           idAtributo = attr.id_atributo;
+          const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
+          await conn.query(`UPDATE atributo SET id_unidade = ? WHERE id_atributo = ?`, [idUnidade, idAtributo]);
         } else {
           const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
 
@@ -282,6 +285,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
       }
     }
 
+    await limparAtributosOrfaos(conn);
     await limparUnidadesOrfas(conn);
     await conn.commit();
     return res.status(200).json({ message: "Categoria atualizada com sucesso" });
@@ -386,6 +390,23 @@ async function resolverUnidade(conn: any, idUnidade: number | null, nomeUnidade:
     [nomeUnidade.trim()],
   )) as any;
   return Number(result.insertId);
+}
+
+async function limparAtributosOrfaos(conn: any): Promise<void> {
+  const orfaos = (await conn.query(
+    `SELECT id_atributo FROM atributo
+     WHERE id_atributo NOT IN (SELECT id_atributo FROM categoria_atributo)`,
+  )) as { id_atributo: number }[];
+  if (orfaos.length === 0) return;
+  const ids = orfaos.map((a) => a.id_atributo);
+  await conn.query(
+    `DELETE FROM atributo_opcao WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
+    ids,
+  );
+  await conn.query(
+    `DELETE FROM atributo WHERE id_atributo IN (${ids.map(() => "?").join(",")})`,
+    ids,
+  );
 }
 
 async function limparUnidadesOrfas(conn: any): Promise<void> {

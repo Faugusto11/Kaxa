@@ -282,17 +282,22 @@ const EditCategorie = () => {
 
   function updateAtributoNome(rowId: number, val: { id_atributo: number | null; nome_atributo: string; id_unidade: number | null; nome_unidade: string | null }) {
     setAtributos((prev) =>
-      prev.map((a) =>
-        a.rowId === rowId
-          ? {
-              ...a,
-              id_atributo: val.id_atributo,
-              nome_atributo: val.nome_atributo,
-              id_unidade: val.id_unidade ?? a.id_unidade,
-              nome_unidade: val.nome_unidade ?? a.nome_unidade,
-            }
-          : a,
-      ),
+      prev.map((a) => {
+        if (a.rowId !== rowId) return a;
+        const atributoCompleto = val.id_atributo
+          ? atributosDisponiveis.find((x) => x.id_atributo === val.id_atributo)
+          : null;
+        return {
+          ...a,
+          id_atributo: val.id_atributo,
+          nome_atributo: val.nome_atributo,
+          id_unidade: val.id_unidade ?? a.id_unidade,
+          nome_unidade: val.nome_unidade ?? a.nome_unidade,
+          ...(atributoCompleto?.opcoes?.length
+            ? { opcoes: atributoCompleto.opcoes.map((o, i) => ({ rowId: i, valor: o.valor_atributo_opcao })) }
+            : {}),
+        };
+      }),
     );
   }
 
