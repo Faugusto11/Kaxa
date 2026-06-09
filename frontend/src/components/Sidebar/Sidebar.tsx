@@ -342,21 +342,16 @@ const Sidebar = () => {
           border-r border-black/8 dark:border-white/8"
       >
         {/* Logo */}
-        <div className="bg-slate-800 dark:bg-slate-950 flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.10]">
+        <div className="flex items-center h-17.5 shrink-0 overflow-hidden border-b border-black/[0.08] dark:border-white/[0.08]">
           <span className="px-2 flex items-center justify-center shrink-0">
             <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
           </span>
-          <div className="flex flex-col mx-2 whitespace-nowrap">
-            <span
-              className="text-foreground text-[28px] leading-tight"
-              style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
-            >
-              Modamym
-            </span>
-            <span className="text-muted-foreground text-[10px] font-medium tracking-widest uppercase">
-              Controle de Estoque
-            </span>
-          </div>
+          <span
+            className="mx-2 text-sidebar-foreground text-[28px] leading-tight whitespace-nowrap"
+            style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
+          >
+            Modamym
+          </span>
         </div>
 
         {/* Links */}
