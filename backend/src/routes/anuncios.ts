@@ -6,9 +6,10 @@ import {
     iniciarLoginMercadoLivre,
     listarAnuncios,
     listarAnunciosML,
+    listarVinculosDisponiveis,
     renovarAutenticacaoMercadoLivre,
     sincronizarML,
-    vincularFamilia,
+    vincular,
 } from "../controllers/anuncios.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
@@ -22,11 +23,12 @@ route.post("/token/renovar", exigirAutenticacao, renovarAutenticacaoMercadoLivre
 
 // Anúncios locais (banco)
 route.get("/", exigirAutenticacao, listarAnuncios);
+route.get("/vinculos-disponiveis", exigirAutenticacao, listarVinculosDisponiveis);
 
 // Integração ML
 route.get("/ml", exigirAutenticacao, listarAnunciosML);
 route.post("/sincronizar-ml", exigirAutenticacao, sincronizarML);
-route.patch("/:id/vincular-familia", exigirAutenticacao, vincularFamilia);
+route.patch("/:id/vincular", exigirAutenticacao, vincular);
 route.get("/:id", exigirAutenticacao, buscarAnuncio);
 
 export default route;

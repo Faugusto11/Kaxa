@@ -37,6 +37,8 @@ export type AnuncioListagem = {
     tipo_origem_anuncio: "produto" | "familia" | "importado";
     id_familia: number | null;
     nome_familia: string | null;
+    id_produto: number | null;
+    nome_produto: string | null;
     preco_minimo: number | null;
     quantidade_total: number;
     thumbnail: string | null;

@@ -56,6 +56,8 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             a.tipo_origem_anuncio,
             a.id_familia,
             f.nome_familia,
+            a.id_produto,
+            p.nome_produto,
             min(ai.valor_venda_anuncio_item) as preco_minimo,
             coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total,
             (
@@ -68,12 +70,52 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             ) as thumbnail
         from anuncio a
         left join familia f on f.id_familia = a.id_familia
+        left join produto p on p.id_produto = a.id_produto
         left join anuncio_item ai on ai.id_anuncio = a.id_anuncio
         group by a.id_anuncio
         order by a.id_anuncio desc`,
     )) as AnuncioListagem[];
 
     return linhas;
+};
+
+export const buscarVinculosDisponiveis = async () => {
+    const familias = (await db.query(
+        `select id_familia, nome_familia from familia order by nome_familia`,
+    )) as { id_familia: number; nome_familia: string }[];
+
+    const produtos = (await db.query(
+        `select id_produto, nome_produto, sku_produto from produto where id_familia is null order by nome_produto`,
+    )) as { id_produto: number; nome_produto: string; sku_produto: string }[];
+
+    return { familias, produtos };
+};
+
+export const vincularAnuncio = async (
+    idAnuncio: number,
+    tipo: "familia" | "produto" | "desvincular",
+    idVinculo: number | null,
+) => {
+    let resultado: { affectedRows: number | bigint };
+    if (tipo === "familia") {
+        resultado = (await db.query(
+            `update anuncio set id_familia = ?, id_produto = null where id_anuncio = ?`,
+            [idVinculo, idAnuncio],
+        )) as { affectedRows: number | bigint };
+    } else if (tipo === "produto") {
+        resultado = (await db.query(
+            `update anuncio set id_produto = ?, id_familia = null where id_anuncio = ?`,
+            [idVinculo, idAnuncio],
+        )) as { affectedRows: number | bigint };
+    } else {
+        resultado = (await db.query(
+            `update anuncio set id_familia = null, id_produto = null where id_anuncio = ?`,
+            [idAnuncio],
+        )) as { affectedRows: number | bigint };
+    }
+    if (Number(resultado.affectedRows) === 0) {
+        throw { status: 404, message: "Anúncio não encontrado" };
+    }
 };
 
 export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> => {

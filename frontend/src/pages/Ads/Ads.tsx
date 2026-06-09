@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Redacted } from "@/Context/DemoModeContext";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PencilSimple, Trash, DotsThreeVertical } from "@phosphor-icons/react";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PencilSimple, Trash, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -19,6 +19,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -33,14 +40,16 @@ type AnuncioListagem = {
   tipo_origem_anuncio: TipoOrigem;
   id_familia: number | null;
   nome_familia: string | null;
+  id_produto: number | null;
+  nome_produto: string | null;
   preco_minimo: number | null;
   quantidade_total: number;
   thumbnail: string | null;
 };
 
-type FamiliaOpcao = {
-  id_familia: number;
-  nome_familia: string;
+type VinculosDisponiveis = {
+  familias: { id_familia: number; nome_familia: string }[];
+  produtos: { id_produto: number; nome_produto: string; sku_produto: string }[];
 };
 
 const STATUS_LABEL: Record<StatusAnuncio, string> = {
@@ -69,85 +78,102 @@ const formatarPreco = (valor: number | null) => {
 
 type ModalVincularProps = {
   anuncio: AnuncioListagem;
-  familias: FamiliaOpcao[];
-  onConfirm: (idFamilia: number | null) => Promise<void>;
+  vinculos: VinculosDisponiveis;
+  onConfirm: (tipo: "familia" | "produto" | "desvincular", id: number | null) => Promise<void>;
   onClose: () => void;
 };
 
-const ModalVincularFamilia = ({ anuncio, familias, onConfirm, onClose }: ModalVincularProps) => {
-  const [selecionada, setSelecionada] = useState<number | "">(anuncio.id_familia ?? "");
+const valorInicial = (anuncio: AnuncioListagem): string => {
+  if (anuncio.id_familia) return `familia:${anuncio.id_familia}`;
+  if (anuncio.id_produto) return `produto:${anuncio.id_produto}`;
+  return "";
+};
+
+const ModalVincularFamilia = ({ anuncio, vinculos, onConfirm, onClose }: ModalVincularProps) => {
+  const [selecionado, setSelecionado] = useState<string>(valorInicial(anuncio));
   const [salvando, setSalvando] = useState(false);
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   const handleConfirm = async () => {
     setSalvando(true);
     try {
-      await onConfirm(selecionada === "" ? null : selecionada);
+      if (selecionado === "") {
+        await onConfirm("desvincular", null);
+      } else {
+        const [tipo, idStr] = selecionado.split(":");
+        await onConfirm(tipo as "familia" | "produto", Number(idStr));
+      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao vincular família.");
+      toast.error(err instanceof Error ? err.message : "Erro ao vincular.");
     } finally {
       setSalvando(false);
     }
   };
 
-  return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
-    >
-      <div className="bg-card rounded-2xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-bold text-foreground mb-1">Vincular à Família</h2>
-        <p className="text-sm text-muted-foreground mb-4 truncate" title={anuncio.titulo_anuncio}>
-          {anuncio.titulo_anuncio}
-        </p>
+  const semOpcoes = vinculos.familias.length === 0 && vinculos.produtos.length === 0;
 
-        <div className="mb-5">
-          <label className="block text-sm font-medium text-foreground/80 mb-1.5">
-            Família
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v && !salvando) onClose(); }}>
+      <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+          <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+            <LinkIcon size={16} className="text-primary" />
+            Vincular Anúncio
+          </DialogTitle>
+          <p className="text-sm text-muted-foreground truncate mt-1" title={anuncio.titulo_anuncio}>
+            {anuncio.titulo_anuncio}
+          </p>
+        </DialogHeader>
+
+        <div className="px-6 py-5">
+          <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+            Família ou Produto
           </label>
           <select
-            value={selecionada}
-            onChange={(e) => setSelecionada(e.target.value === "" ? "" : Number(e.target.value))}
+            value={selecionado}
+            onChange={(e) => setSelecionado(e.target.value)}
             className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted
                        focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green"
           >
             <option value="">— Sem vínculo —</option>
-            {familias.map((f) => (
-              <option key={f.id_familia} value={f.id_familia}>
-                {f.nome_familia}
-              </option>
-            ))}
+            {vinculos.familias.length > 0 && (
+              <optgroup label="Famílias">
+                {vinculos.familias.map((f) => (
+                  <option key={`familia:${f.id_familia}`} value={`familia:${f.id_familia}`}>
+                    {f.nome_familia}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {vinculos.produtos.length > 0 && (
+              <optgroup label="Produtos individuais">
+                {vinculos.produtos.map((p) => (
+                  <option key={`produto:${p.id_produto}`} value={`produto:${p.id_produto}`}>
+                    {p.nome_produto}{p.sku_produto ? ` — ${p.sku_produto}` : ""}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
-          {familias.length === 0 && (
+          {semOpcoes && (
             <p className="text-xs text-muted-foreground mt-1.5">
-              Nenhuma família cadastrada. Crie uma em{" "}
-              <Link to="/familias" className="underline text-modamym-green" onClick={onClose}>
-                Famílias
-              </Link>
-              .
+              Nenhuma família ou produto individual disponível. Crie em{" "}
+              <Link to="/familias" className="underline text-primary" onClick={onClose}>Famílias</Link>{" "}
+              ou{" "}
+              <Link to="/produtos" className="underline text-primary" onClick={onClose}>Produtos</Link>.
             </p>
           )}
         </div>
 
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onClose}
-            disabled={salvando}
-            className="px-4 py-2 text-sm font-medium text-muted-foreground bg-muted rounded-lg hover:bg-muted transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={handleConfirm}
-            disabled={salvando}
-            className="px-4 py-2 text-sm font-semibold text-white bg-modamym-green rounded-lg hover:bg-green-700 transition-colors disabled:opacity-60"
-          >
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+          <Button onClick={handleConfirm} disabled={salvando}>
             {salvando ? "Salvando..." : "Confirmar"}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+          <Button variant="outline" onClick={onClose} disabled={salvando}>
+            Cancelar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -159,18 +185,21 @@ const Ads = () => {
 
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<StatusAnuncio | "">("");
+  const [filtroTipo, setFiltroTipo] = useState<"classico" | "premium" | "">("");
+  const [sortColuna, setSortColuna] = useState<string | null>(null);
+  const [sortDirecao, setSortDirecao] = useState<"asc" | "desc">("asc");
 
   const [modalAnuncio, setModalAnuncio] = useState<AnuncioListagem | null>(null);
-  const [familias, setFamilias] = useState<FamiliaOpcao[]>([]);
+  const [vinculosDisponiveis, setVinculosDisponiveis] = useState<VinculosDisponiveis>({ familias: [], produtos: [] });
 
   useEffect(() => {
     carregarAnuncios();
-    carregarFamilias();
+    carregarVinculos();
   }, []);
 
   useEffect(() => {
-    aplicarFiltros(anuncios, busca, filtroStatus);
-  }, [busca, filtroStatus, anuncios]);
+    aplicarFiltros(anuncios, busca, filtroStatus, filtroTipo);
+  }, [busca, filtroStatus, filtroTipo, anuncios]);
 
   async function carregarAnuncios() {
     try {
@@ -191,24 +220,14 @@ const Ads = () => {
     }
   }
 
-  async function carregarFamilias() {
+  async function carregarVinculos() {
     try {
-      const res = await fetch("/api/familias/", { credentials: "include" });
+      const res = await fetch("/api/anuncios/vinculos-disponiveis", { credentials: "include" });
       if (!res.ok) return;
       const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error || "Erro ao carregar famílias.");
-        return;
-      }
-      setFamilias(
-        (data.families ?? []).map((f: { id_familia: number; nome_familia: string }) => ({
-          id_familia: f.id_familia,
-          nome_familia: f.nome_familia,
-        })),
-      );
+      setVinculosDisponiveis({ familias: data.familias ?? [], produtos: data.produtos ?? [] });
     } catch (err) {
-      toast.error("Erro ao carregar famílias para vinculação.");
-      console.error(err);
+      console.error("Erro ao carregar vínculos:", err);
     }
   }
 
@@ -240,41 +259,49 @@ const Ads = () => {
   }
 
   async function abrirModal(anuncio: AnuncioListagem) {
-    await carregarFamilias();
+    await carregarVinculos();
     setModalAnuncio(anuncio);
   }
 
-  async function vincularFamilia(idAnuncio: number, idFamilia: number | null) {
-    const res = await fetch(`/api/anuncios/${idAnuncio}/vincular-familia`, {
+  async function vincular(idAnuncio: number, tipo: "familia" | "produto" | "desvincular", id: number | null) {
+    const body =
+      tipo === "familia" ? { tipo, idFamilia: id } :
+      tipo === "produto" ? { tipo, idProduto: id } :
+      { tipo };
+
+    const res = await fetch(`/api/anuncios/${idAnuncio}/vincular`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idFamilia }),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
 
     if (!res.ok) {
-      throw new Error(data.error || "Erro ao vincular família.");
+      throw new Error(data.error || "Erro ao vincular.");
     }
 
-    const acao = idFamilia ? "vinculado" : "desvinculado";
+    const acao = tipo === "desvincular" ? "desvinculado" : "vinculado";
     toast.success(`Anúncio ${acao} com sucesso.`);
 
     setAnuncios((prev) =>
-      prev.map((a) =>
-        a.id_anuncio === idAnuncio
-          ? {
-              ...a,
-              id_familia: idFamilia,
-              nome_familia: familias.find((f) => f.id_familia === idFamilia)?.nome_familia ?? null,
-            }
-          : a,
-      ),
+      prev.map((a) => {
+        if (a.id_anuncio !== idAnuncio) return a;
+        if (tipo === "familia") {
+          const familia = vinculosDisponiveis.familias.find((f) => f.id_familia === id);
+          return { ...a, id_familia: id, nome_familia: familia?.nome_familia ?? null, id_produto: null, nome_produto: null };
+        }
+        if (tipo === "produto") {
+          const produto = vinculosDisponiveis.produtos.find((p) => p.id_produto === id);
+          return { ...a, id_produto: id, nome_produto: produto?.nome_produto ?? null, id_familia: null, nome_familia: null };
+        }
+        return { ...a, id_familia: null, nome_familia: null, id_produto: null, nome_produto: null };
+      }),
     );
     setModalAnuncio(null);
   }
 
-  function aplicarFiltros(lista: AnuncioListagem[], texto: string, status: StatusAnuncio | "") {
+  function aplicarFiltros(lista: AnuncioListagem[], texto: string, status: StatusAnuncio | "", tipo: "classico" | "premium" | "") {
     let resultado = lista;
 
     if (texto.trim()) {
@@ -290,11 +317,56 @@ const Ads = () => {
       resultado = resultado.filter((a) => a.status_anuncio === status);
     }
 
+    if (tipo) {
+      resultado = resultado.filter((a) => a.tipo_anuncio === tipo);
+    }
+
     setFiltrados(resultado);
     setPaginaAtual(0);
   }
 
-  const listaExibida = busca || filtroStatus ? filtrados : anuncios;
+  function toggleSort(coluna: string) {
+    if (sortColuna === coluna) {
+      if (sortDirecao === "asc") {
+        setSortDirecao("desc");
+      } else {
+        setSortColuna(null);
+      }
+    } else {
+      setSortColuna(coluna);
+      setSortDirecao("asc");
+    }
+    setPaginaAtual(0);
+  }
+
+  function forcarSort(coluna: string, direcao: "asc" | "desc") {
+    setSortColuna(coluna);
+    setSortDirecao(direcao);
+    setPaginaAtual(0);
+  }
+
+  function aplicarOrdenacao(lista: AnuncioListagem[]): AnuncioListagem[] {
+    if (!sortColuna) return lista;
+    return [...lista].sort((a, b) => {
+      let va: string | number, vb: string | number;
+      switch (sortColuna) {
+        case "titulo": va = a.titulo_anuncio.toLowerCase(); vb = b.titulo_anuncio.toLowerCase(); break;
+        case "codigo": va = a.codigo_anuncio.toLowerCase(); vb = b.codigo_anuncio.toLowerCase(); break;
+        case "familia": va = (a.nome_familia ?? a.nome_produto ?? "").toLowerCase(); vb = (b.nome_familia ?? b.nome_produto ?? "").toLowerCase(); break;
+        case "tipo": va = a.tipo_anuncio; vb = b.tipo_anuncio; break;
+        case "preco": va = a.preco_minimo ?? -1; vb = b.preco_minimo ?? -1; break;
+        case "quantidade": va = a.quantidade_total; vb = b.quantidade_total; break;
+        case "status": va = a.status_anuncio; vb = b.status_anuncio; break;
+        default: return 0;
+      }
+      if (va < vb) return sortDirecao === "asc" ? -1 : 1;
+      if (va > vb) return sortDirecao === "asc" ? 1 : -1;
+      return 0;
+    });
+  }
+
+  const listaBase = busca || filtroStatus || filtroTipo ? filtrados : anuncios;
+  const listaExibida = aplicarOrdenacao(listaBase);
 
   const [paginaAtual, setPaginaAtual] = useState(0);
   const [anunciosPorPagina, setAnunciosPorPagina] = useState("20");
@@ -306,6 +378,13 @@ const Ads = () => {
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
   const totalPausados = anuncios.filter((a) => a.status_anuncio === "pausado").length;
   const totalEncerrados = anuncios.filter((a) => a.status_anuncio === "encerrado").length;
+
+  const SortIcon = ({ coluna }: { coluna: string }) => {
+    if (sortColuna !== coluna) return <ArrowsDownUp size={11} className="opacity-30 flex-shrink-0" />;
+    return sortDirecao === "asc"
+      ? <ArrowUp size={11} className="text-primary flex-shrink-0" />
+      : <ArrowDown size={11} className="text-primary flex-shrink-0" />;
+  };
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -409,13 +488,122 @@ const Ads = () => {
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Anúncio</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Família</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Código ML</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Tipo</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Preço</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Status</th>
+                {/* Anúncio — sort por nome */}
+                <th className="px-4 md:px-6 py-4">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
+                        Anúncio <SortIcon coluna="titulo" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-44">
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "titulo" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("titulo", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "titulo" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("titulo", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
+                      {sortColuna === "titulo" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
+                {/* Família — sort por nome */}
+                <th className="px-4 md:px-6 py-4 hidden md:table-cell">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
+                        Família <SortIcon coluna="familia" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-44">
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "familia" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("familia", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "familia" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("familia", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
+                      {sortColuna === "familia" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
+                {/* Código ML — sort */}
+                <th className="px-4 md:px-6 py-4">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
+                        Código ML <SortIcon coluna="codigo" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-44">
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "codigo" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("codigo", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "codigo" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("codigo", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
+                      {sortColuna === "codigo" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
+                {/* Tipo — filtro + sort */}
+                <th className="px-4 md:px-6 py-4">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
+                        Tipo
+                        {filtroTipo ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="tipo" />}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-44">
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${filtroTipo === "classico" ? "text-primary" : ""}`} onClick={() => { setFiltroTipo(filtroTipo === "classico" ? "" : "classico"); setPaginaAtual(0); }}>Clássico</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${filtroTipo === "premium" ? "text-primary" : ""}`} onClick={() => { setFiltroTipo(filtroTipo === "premium" ? "" : "premium"); setPaginaAtual(0); }}>Premium</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "tipo" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("tipo", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "tipo" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("tipo", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
+                      {(filtroTipo || sortColuna === "tipo") && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setFiltroTipo(""); setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar tudo</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
+                {/* Preço — sort numérico */}
+                <th className="px-4 md:px-6 py-4 text-right">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors ml-auto">
+                        Preço <SortIcon coluna="preco" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44">
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "preco" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("preco", "asc")}><ArrowUp size={13} />Menor → Maior</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "preco" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("preco", "desc")}><ArrowDown size={13} />Maior → Menor</DropdownMenuItem>
+                      {sortColuna === "preco" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
+                {/* Qtd. — sort numérico */}
+                <th className="px-4 md:px-6 py-4 text-center">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
+                        Qtd. <SortIcon coluna="quantidade" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" className="w-44">
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "quantidade" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("quantidade", "asc")}><ArrowUp size={13} />Menor → Maior</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "quantidade" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("quantidade", "desc")}><ArrowDown size={13} />Maior → Menor</DropdownMenuItem>
+                      {sortColuna === "quantidade" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
+                {/* Status — filtro */}
+                <th className="px-4 md:px-6 py-4 text-center">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
+                        Status
+                        {filtroStatus ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="status" />}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" className="w-44">
+                      {(["ativo", "pausado", "encerrado", "rascunho"] as StatusAnuncio[]).map((s) => (
+                        <DropdownMenuItem key={s} className={`gap-2 cursor-pointer ${filtroStatus === s ? "text-primary" : ""}`} onClick={() => { setFiltroStatus(filtroStatus === s ? "" : s); setPaginaAtual(0); }}>
+                          {STATUS_LABEL[s]}
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "status" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("status", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "status" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("status", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
+                      {(filtroStatus || sortColuna === "status") && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setFiltroStatus(""); setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar tudo</DropdownMenuItem></>}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
@@ -488,7 +676,7 @@ const Ads = () => {
                       </div>
                     </td>
 
-                    {/* Família */}
+                    {/* Família / Produto vinculado */}
                     <td className="px-4 md:px-6 py-4 hidden md:table-cell">
                       {anuncio.tipo_origem_anuncio === "importado" ? (
                         <div className="flex items-center gap-1.5">
@@ -499,7 +687,20 @@ const Ads = () => {
                               </span>
                               <button
                                 onClick={() => abrirModal(anuncio)}
-                                title="Alterar família"
+                                title="Alterar vínculo"
+                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors"
+                              >
+                                <LinkIcon className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          ) : anuncio.nome_produto ? (
+                            <>
+                              <span className="text-xs text-primary/80 bg-primary/10 px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_produto}>
+                                {anuncio.nome_produto}
+                              </span>
+                              <button
+                                onClick={() => abrirModal(anuncio)}
+                                title="Alterar vínculo"
                                 className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors"
                               >
                                 <LinkIcon className="h-3.5 w-3.5" />
@@ -509,7 +710,7 @@ const Ads = () => {
                             <button
                               onClick={() => abrirModal(anuncio)}
                               className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors"
-                              title="Vincular à família"
+                              title="Vincular a família ou produto"
                             >
                               <LinkBreak className="h-3 w-3" />
                               <span>Vincular</span>
@@ -651,12 +852,12 @@ const Ads = () => {
         )}
       </div>
 
-      {/* Modal vincular família */}
+      {/* Modal vincular */}
       {modalAnuncio && (
         <ModalVincularFamilia
           anuncio={modalAnuncio}
-          familias={familias}
-          onConfirm={(idFamilia) => vincularFamilia(modalAnuncio.id_anuncio, idFamilia)}
+          vinculos={vinculosDisponiveis}
+          onConfirm={(tipo, id) => vincular(modalAnuncio.id_anuncio, tipo, id)}
           onClose={() => setModalAnuncio(null)}
         />
       )}

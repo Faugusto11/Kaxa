@@ -8,9 +8,8 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { listarAnunciosLocais, sincronizarAnunciosML } from "../services/anuncios.js";
+import { buscarVinculosDisponiveis, listarAnunciosLocais, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { ErroController } from "../models/utils.js";
-import { db } from "../utils/banco.js";
 
 const responderErro = (res: Response, error: unknown) => {
     const erro = error as ErroController;
@@ -137,22 +136,36 @@ export const sincronizarML = async (req: Request, res: Response) => {
     }
 };
 
-// Vincula ou desvincula um anúncio importado a uma família local.
-export const vincularFamilia = async (req: Request, res: Response) => {
+export const listarVinculosDisponiveis = async (req: Request, res: Response) => {
     try {
-        const id = req.params.id as string;
-        const idFamilia = req.body.idFamilia ?? null;
+        const vinculos = await buscarVinculosDisponiveis();
+        return res.json(vinculos);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
 
-        const resultado = (await db.query(
-            `update anuncio set id_familia = ? where id_anuncio = ?`,
-            [idFamilia, id],
-        )) as { affectedRows: number | bigint };
+export const vincular = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        const { tipo, idFamilia, idProduto } = req.body as {
+            tipo: "familia" | "produto" | "desvincular";
+            idFamilia?: number;
+            idProduto?: number;
+        };
 
-        if (Number(resultado.affectedRows) === 0) {
-            return res.status(404).json({ error: "Anúncio não encontrado" });
+        if (!["familia", "produto", "desvincular"].includes(tipo)) {
+            return res.status(400).json({ error: "tipo inválido" });
         }
 
-        const acao = idFamilia ? "vinculado" : "desvinculado";
+        const idVinculo =
+            tipo === "familia" ? (idFamilia ?? null) :
+            tipo === "produto" ? (idProduto ?? null) :
+            null;
+
+        await vincularAnuncio(id, tipo, idVinculo);
+
+        const acao = tipo === "desvincular" ? "desvinculado" : "vinculado";
         return res.json({ message: `Anúncio ${acao} com sucesso` });
     } catch (error) {
         return responderErro(res, error);
