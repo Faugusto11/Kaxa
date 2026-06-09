@@ -249,7 +249,7 @@ const ViewProduct = () => {
                           {e.chave_nfe_entrada_estoque && (
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[150px]" title={e.chave_nfe_entrada_estoque}>
-                                {e.chave_nfe_entrada_estoque}
+                                <Redacted>{e.chave_nfe_entrada_estoque}</Redacted>
                               </p>
                               <button
                                 onClick={() => copiarChave(e.id_entrada_estoque, e.chave_nfe_entrada_estoque!)}

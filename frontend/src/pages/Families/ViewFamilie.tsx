@@ -183,11 +183,11 @@ const ViewFamilie = () => {
     }
   }
 
-  // Produtos que ainda não pertencem a esta família
+  // Produtos sem família OU já nesta família, excluindo os que já estão vinculados
   const produtosDisponiveis = allProducts.filter(
-    (p) => !p.id_familia || p.id_familia === Number(id)
-      ? produtos.every((pf) => pf.id_produto !== p.id_produto)
-      : false,
+    (p) =>
+      (!p.id_familia || p.id_familia === Number(id)) &&
+      produtos.every((pf) => pf.id_produto !== p.id_produto),
   );
 
   if (carregando) {

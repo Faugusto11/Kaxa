@@ -144,7 +144,18 @@ const CreateFamilie = () => {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          {allProducts.map((p) => (
+                          {allProducts
+                            .filter(
+                              (p) =>
+                                !p.id_familia &&
+                                produtos.every(
+                                  (row) =>
+                                    row.produtoId === "" ||
+                                    row.id === produto.id ||
+                                    String(p.id_produto) !== row.produtoId,
+                                ),
+                            )
+                            .map((p) => (
                             <SelectItem key={p.id_produto} value={String(p.id_produto)}>
                               {p.nome_produto}
                             </SelectItem>
