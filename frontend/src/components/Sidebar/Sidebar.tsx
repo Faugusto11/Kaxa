@@ -342,7 +342,7 @@ const Sidebar = () => {
           border-r border-black/8 dark:border-white/8"
       >
         {/* Logo */}
-        <div className="bg-sidebar-header flex items-center h-17.5 shrink-0 overflow-hidden border-b border-black/[0.15] dark:border-white/[0.08]">
+        <div className="bg-sidebar-header flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.08]">
           <span className="px-2 flex items-center justify-center shrink-0">
             <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
           </span>
