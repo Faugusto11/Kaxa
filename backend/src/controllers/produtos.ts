@@ -25,9 +25,12 @@ export const buscarProduto = async (req: Request, res: Response) => {
     }
 
     const atributos = await conn.query(
-      `SELECT a.id_atributo, a.nome_atributo, pao.valor_produto_atributo_opcao AS valor
+      `SELECT a.id_atributo, a.nome_atributo, pao.valor_produto_atributo_opcao AS valor,
+              COALESCE(u_pao.nome_unidade, u_a.nome_unidade) AS nome_unidade
        FROM produto_atributo_opcao pao
        JOIN atributo a ON a.id_atributo = pao.id_atributo
+       LEFT JOIN unidade u_pao ON u_pao.id_unidade = pao.id_unidade
+       LEFT JOIN unidade u_a ON u_a.id_unidade = a.id_unidade
        WHERE pao.id_produto = ?
        ORDER BY a.nome_atributo ASC`,
       [id],

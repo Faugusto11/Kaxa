@@ -23,6 +23,7 @@ type AtributoDetalhe = {
   id_atributo: number;
   nome_atributo: string;
   valor: string;
+  nome_unidade: string | null;
 };
 
 type EntradaDetalhe = {
@@ -202,7 +203,11 @@ const ViewProduct = () => {
               </div>
               <div className="divide-y divide-border">
                 {atributos.map((a) => (
-                  <Row key={a.id_atributo} label={a.nome_atributo} value={a.valor} />
+                  <Row
+                    key={a.id_atributo}
+                    label={a.nome_atributo}
+                    value={a.nome_unidade ? `${a.valor} ${a.nome_unidade}` : a.valor}
+                  />
                 ))}
               </div>
             </div>

@@ -32,12 +32,17 @@ function AtributoCombobox({ value, atributosDisponiveis, onChange, inputClassNam
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setQuery(value.nome_atributo); }, [value.nome_atributo]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current && !containerRef.current.contains(target) &&
+        dropdownRef.current && !dropdownRef.current.contains(target)
+      ) {
         setOpen(false);
         if (query.trim() && query !== value.nome_atributo) setQuery(value.nome_atributo);
       }
@@ -65,7 +70,7 @@ function AtributoCombobox({ value, atributosDisponiveis, onChange, inputClassNam
   const mostrarCriar = query.trim() !== "" && !matchExato;
 
   const dropdown = open && (filtrados.length > 0 || mostrarCriar) && (
-    <div style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[122px] overflow-y-auto">
+    <div ref={dropdownRef} style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[122px] overflow-y-auto">
       {filtrados.map((a) => (
         <button key={a.id_atributo} type="button"
           className="w-full text-left px-3 py-2.5 text-sm hover:border-ring/60 flex items-center justify-between gap-2"
@@ -115,12 +120,17 @@ function UnidadeCombobox({ value, unidades, onChange, inputClassName }: UnidadeC
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setQuery(value); }, [value]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current && !containerRef.current.contains(target) &&
+        dropdownRef.current && !dropdownRef.current.contains(target)
+      ) {
         setOpen(false);
         if (query.trim() && query !== value) setQuery(value);
       }
@@ -147,7 +157,7 @@ function UnidadeCombobox({ value, unidades, onChange, inputClassName }: UnidadeC
   const mostrarCriar = query.trim() !== "" && !matchExata;
 
   const dropdown = open && (filtradas.length > 0 || mostrarCriar) && (
-    <div style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[122px] overflow-y-auto">
+    <div ref={dropdownRef} style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[122px] overflow-y-auto">
       {query.trim() !== "" && (
         <button type="button"
           className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted/60"
