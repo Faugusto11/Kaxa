@@ -69,7 +69,7 @@ export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
   async function deletarCategoria(
     id: number,
     idCategoriaDestino?: number,
-    migracoes?: { id_produto: number; id_categoria_destino: number }[],
+    migracoes?: { id_produto: number; id_categoria_destino: number; atributos?: { id_atributo: number; valor: string }[] }[],
   ) {
     const body: Record<string, unknown> = {};
     if (idCategoriaDestino) body.id_categoria_destino = idCategoriaDestino;

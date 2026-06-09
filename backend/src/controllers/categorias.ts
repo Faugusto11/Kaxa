@@ -307,7 +307,7 @@ export const deletarCategoria = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { id_categoria_destino, migracoes } = req.body as {
       id_categoria_destino?: number;
-      migracoes?: { id_produto: number; id_categoria_destino: number }[];
+      migracoes?: { id_produto: number; id_categoria_destino: number; atributos?: { id_atributo: number; valor: string }[] }[];
     };
 
     conn = await db.getConnection();
@@ -325,6 +325,17 @@ export const deletarCategoria = async (req: Request, res: Response) => {
             `UPDATE produto SET id_categoria = ? WHERE id_produto = ? AND id_categoria = ?`,
             [m.id_categoria_destino, m.id_produto, id],
           );
+          if (m.atributos?.length) {
+            for (const attr of m.atributos) {
+              if (!attr.valor?.trim()) continue;
+              await conn.query(
+                `INSERT INTO produto_atributo_opcao (id_produto, id_atributo, valor_produto_atributo_opcao)
+                 VALUES (?, ?, ?)
+                 ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
+                [m.id_produto, attr.id_atributo, attr.valor.trim()],
+              );
+            }
+          }
         }
       } else if (id_categoria_destino) {
         await conn.query(

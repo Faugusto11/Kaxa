@@ -53,6 +53,25 @@ const Categories = () => {
   const [deletando, setDeletando] = useState(false);
   const [modoMigracao, setModoMigracao] = useState<"bulk" | "individual">("bulk");
   const [migracaoIndividual, setMigracaoIndividual] = useState<Record<number, string>>({});
+  // atributos por categoria destino e valores preenchidos por produto
+  const [atributosPorCategoria, setAtributosPorCategoria] = useState<Record<number, AtributoModel[]>>({});
+  const [atributosValores, setAtributosValores] = useState<Record<number, Record<number, string>>>({});
+
+  async function fetchAtributosCategoria(catId: number) {
+    if (atributosPorCategoria[catId] !== undefined) return;
+    try {
+      const res = await fetch(`/api/categorias/${catId}`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) setAtributosPorCategoria((prev) => ({ ...prev, [catId]: data.atributos ?? [] }));
+    } catch { /* silencioso */ }
+  }
+
+  function setAtributoValor(prodId: number, atributoId: number, valor: string) {
+    setAtributosValores((prev) => ({
+      ...prev,
+      [prodId]: { ...(prev[prodId] ?? {}), [atributoId]: valor },
+    }));
+  }
 
   // atributos dialog state
   const [atributosOpen, setAtributosOpen] = useState(false);
@@ -96,6 +115,8 @@ const Categories = () => {
     setCategoriaDestino("");
     setModoMigracao("bulk");
     setMigracaoIndividual({});
+    setAtributosPorCategoria({});
+    setAtributosValores({});
     setDeleteOpen(true);
     setCarregandoDeps(true);
     try {
@@ -129,16 +150,20 @@ const Categories = () => {
 
     setDeletando(true);
     try {
-      if (!temProdutos || modoMigracao === "bulk") {
-        await deletarCategoria(
-          categoriaPendente.id_categoria,
-          categoriaDestino ? Number(categoriaDestino) : undefined,
-        );
+      if (!temProdutos) {
+        await deletarCategoria(categoriaPendente.id_categoria);
       } else {
-        const migracoes = dependentes!.produtos.map((p) => ({
-          id_produto: p.id_produto,
-          id_categoria_destino: Number(migracaoIndividual[p.id_produto]),
-        }));
+        const migracoes = dependentes!.produtos.map((p) => {
+          const catId = modoMigracao === "bulk" ? Number(categoriaDestino) : Number(migracaoIndividual[p.id_produto]);
+          const atrs = atributosPorCategoria[catId] ?? [];
+          return {
+            id_produto: p.id_produto,
+            id_categoria_destino: catId,
+            atributos: atrs
+              .map((a) => ({ id_atributo: a.id_atributo, valor: atributosValores[p.id_produto]?.[a.id_atributo] ?? "" }))
+              .filter((a) => a.valor.trim() !== ""),
+          };
+        });
         await deletarCategoria(categoriaPendente.id_categoria, undefined, migracoes);
       }
       toast.success("Categoria excluída com sucesso.");
@@ -343,7 +368,7 @@ const Categories = () => {
 
       {/* Modal de exclusão com dependentes */}
       <Dialog open={deleteOpen} onOpenChange={(v) => { if (!deletando) setDeleteOpen(v); }}>
-        <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="max-w-2xl rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Trash size={18} className="text-red-500" />
@@ -405,48 +430,130 @@ const Categories = () => {
                       </div>
 
                       {modoMigracao === "bulk" ? (
-                        <Select value={categoriaDestino} onValueChange={setCategoriaDestino}>
-                          <SelectTrigger className="w-full bg-background border-border">
-                            <SelectValue placeholder="Selecione a categoria de destino..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              {categoriasDestino.map((c) => (
-                                <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
-                                  {c.nome_categoria}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
+                        <div className="space-y-3">
+                          <Select value={categoriaDestino} onValueChange={(v) => { setCategoriaDestino(v); setAtributosValores({}); fetchAtributosCategoria(Number(v)); }}>
+                            <SelectTrigger className="w-full bg-background border-border">
+                              <SelectValue placeholder="Selecione a categoria de destino..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                {categoriasDestino.map((c) => (
+                                  <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                                    {c.nome_categoria}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          {categoriaDestino && (atributosPorCategoria[Number(categoriaDestino)] ?? []).length > 0 && (
+                            <div className="border border-border rounded-xl overflow-hidden">
+                              <div className="px-4 py-2 bg-muted/50 border-b border-border">
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Atributos da categoria destino</p>
+                              </div>
+                              <div className="divide-y divide-border">
+                                {dependentes!.produtos.map((p) => (
+                                  <div key={p.id_produto} className="px-3 py-3 space-y-2">
+                                    <p className="text-[12px] font-semibold text-foreground truncate">{p.nome_produto}</p>
+                                    <div className="grid grid-cols-1 gap-1.5">
+                                      {(atributosPorCategoria[Number(categoriaDestino)] ?? []).map((a) => (
+                                        <div key={a.id_atributo} className="flex items-center gap-2">
+                                          <label className="text-[11px] text-muted-foreground w-28 shrink-0 truncate">
+                                            {a.nome_atributo}{a.obrigatorio_categoria_atributo && <span className="text-destructive ml-0.5">*</span>}
+                                          </label>
+                                          {a.opcoes?.length ? (
+                                            <select
+                                              value={atributosValores[p.id_produto]?.[a.id_atributo] ?? ""}
+                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, e.target.value)}
+                                              className="flex-1 text-xs border border-border rounded-md px-2 py-1 bg-background text-foreground outline-none focus:ring-1 focus:ring-ring"
+                                            >
+                                              <option value="">—</option>
+                                              {a.opcoes.map((op) => (
+                                                <option key={op.id_atributo_opcao} value={op.valor_atributo_opcao}>{op.valor_atributo_opcao}</option>
+                                              ))}
+                                            </select>
+                                          ) : (
+                                            <input
+                                              type="text"
+                                              value={atributosValores[p.id_produto]?.[a.id_atributo] ?? ""}
+                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, e.target.value)}
+                                              placeholder={a.nome_unidade ? `Ex: 10 ${a.nome_unidade}` : "Valor..."}
+                                              className="flex-1 text-xs border border-border rounded-md px-2 py-1 bg-background text-foreground outline-none focus:ring-1 focus:ring-ring"
+                                            />
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <div className="border border-border rounded-xl overflow-hidden">
                           <div className="divide-y divide-border">
-                            {dependentes!.produtos.map((p) => (
-                              <div key={p.id_produto} className="px-3 py-2.5 flex items-center gap-3">
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-medium text-foreground truncate">{p.nome_produto}</p>
-                                  <p className="text-[11px] text-muted-foreground font-mono"><Redacted>{p.sku_produto}</Redacted></p>
-                                </div>
-                                <Select
-                                  value={migracaoIndividual[p.id_produto] ?? ""}
-                                  onValueChange={(v) => setMigracaoIndividual((prev) => ({ ...prev, [p.id_produto]: v }))}
-                                >
-                                  <SelectTrigger className="w-40 bg-background border-border text-xs h-8 shrink-0">
-                                    <SelectValue placeholder="Destino..." />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectGroup>
-                                      {categoriasDestino.map((c) => (
-                                        <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
-                                          {c.nome_categoria}
-                                        </SelectItem>
+                            {dependentes!.produtos.map((p) => {
+                              const catId = migracaoIndividual[p.id_produto] ? Number(migracaoIndividual[p.id_produto]) : null;
+                              const atrsDestino = catId ? (atributosPorCategoria[catId] ?? []) : [];
+                              return (
+                                <div key={p.id_produto} className="px-3 py-2.5 space-y-2">
+                                  <div className="flex items-center gap-3">
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-sm font-medium text-foreground truncate">{p.nome_produto}</p>
+                                      <p className="text-[11px] text-muted-foreground font-mono"><Redacted>{p.sku_produto}</Redacted></p>
+                                    </div>
+                                    <Select
+                                      value={migracaoIndividual[p.id_produto] ?? ""}
+                                      onValueChange={(v) => { setMigracaoIndividual((prev) => ({ ...prev, [p.id_produto]: v })); setAtributosValores((prev) => ({ ...prev, [p.id_produto]: {} })); fetchAtributosCategoria(Number(v)); }}
+                                    >
+                                      <SelectTrigger className="w-40 bg-background border-border text-xs h-8 shrink-0">
+                                        <SelectValue placeholder="Destino..." />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectGroup>
+                                          {categoriasDestino.map((c) => (
+                                            <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
+                                              {c.nome_categoria}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectGroup>
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                  {atrsDestino.length > 0 && (
+                                    <div className="grid grid-cols-1 gap-1.5 pl-1">
+                                      {atrsDestino.map((a) => (
+                                        <div key={a.id_atributo} className="flex items-center gap-2">
+                                          <label className="text-[11px] text-muted-foreground w-28 shrink-0 truncate">
+                                            {a.nome_atributo}{a.obrigatorio_categoria_atributo && <span className="text-destructive ml-0.5">*</span>}
+                                          </label>
+                                          {a.opcoes?.length ? (
+                                            <select
+                                              value={atributosValores[p.id_produto]?.[a.id_atributo] ?? ""}
+                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, e.target.value)}
+                                              className="flex-1 text-xs border border-border rounded-md px-2 py-1 bg-background text-foreground outline-none focus:ring-1 focus:ring-ring"
+                                            >
+                                              <option value="">—</option>
+                                              {a.opcoes.map((op) => (
+                                                <option key={op.id_atributo_opcao} value={op.valor_atributo_opcao}>{op.valor_atributo_opcao}</option>
+                                              ))}
+                                            </select>
+                                          ) : (
+                                            <input
+                                              type="text"
+                                              value={atributosValores[p.id_produto]?.[a.id_atributo] ?? ""}
+                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, e.target.value)}
+                                              placeholder={a.nome_unidade ? `Ex: 10 ${a.nome_unidade}` : "Valor..."}
+                                              className="flex-1 text-xs border border-border rounded-md px-2 py-1 bg-background text-foreground outline-none focus:ring-1 focus:ring-ring"
+                                            />
+                                          )}
+                                        </div>
                                       ))}
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -497,7 +604,8 @@ const Categories = () => {
               disabled={
                 deletando ||
                 carregandoDeps ||
-                ((dependentes?.produtos.length ?? 0) > 0 && !categoriaDestino)
+                ((dependentes?.produtos.length ?? 0) > 0 && modoMigracao === "bulk" && !categoriaDestino) ||
+                ((dependentes?.produtos.length ?? 0) > 0 && modoMigracao === "individual" && dependentes!.produtos.some((p) => !migracaoIndividual[p.id_produto]))
               }
               onClick={confirmarDelete}
               className="bg-red-600 hover:bg-red-700 text-white"

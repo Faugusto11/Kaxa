@@ -45,6 +45,6 @@ export interface CategoriesContextModel {
   setAllCategories: React.Dispatch<React.SetStateAction<CategoriaModel[]>>;
   adicionarCategoria: (nome: string, atributos: AtributoInput[]) => Promise<void>;
   editarCategoria: (id: number, nome: string, atributos: AtributoInput[]) => Promise<void>;
-  deletarCategoria: (id: number, idCategoriaDestino?: number, migracoes?: { id_produto: number; id_categoria_destino: number }[]) => Promise<void>;
+  deletarCategoria: (id: number, idCategoriaDestino?: number, migracoes?: { id_produto: number; id_categoria_destino: number; atributos?: { id_atributo: number; valor: string }[] }[]) => Promise<void>;
   buscarDependentes: (id: number) => Promise<DependentesModel>;
 }
