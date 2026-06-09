@@ -342,12 +342,12 @@ const Sidebar = () => {
           border-r border-black/8 dark:border-white/8"
       >
         {/* Logo */}
-        <div className="flex items-center h-17.5 shrink-0 overflow-hidden border-b border-black/[0.08] dark:border-white/[0.08]">
+        <div className="bg-sidebar-header flex items-center h-17.5 shrink-0 overflow-hidden border-b border-black/[0.15] dark:border-white/[0.08]">
           <span className="px-2 flex items-center justify-center shrink-0">
             <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
           </span>
           <span
-            className="mx-2 text-sidebar-foreground text-[28px] leading-tight whitespace-nowrap"
+            className="mx-2 text-sidebar-header-foreground text-[28px] leading-tight whitespace-nowrap"
             style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
           >
             Modamym

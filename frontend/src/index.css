@@ -99,6 +99,8 @@ html {
     --color-sidebar-accent: var(--sidebar-accent);
     --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-header: var(--sidebar-header);
+    --color-sidebar-header-foreground: var(--sidebar-header-foreground);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
     --color-chart-5: var(--chart-5);
@@ -190,6 +192,8 @@ html {
 
 
     /* Sidebar — intocada */
+    --sidebar-header: oklch(0.68 0.08 52);
+    --sidebar-header-foreground: oklch(0.98 0.005 80);
     --sidebar: oklch(0.972 0.003 80);
     --sidebar-foreground: oklch(0.148 0.004 228.8);
     --sidebar-primary: oklch(0.627 0.194 149.214);
@@ -229,6 +233,8 @@ html {
     --chart-4: oklch(0.508 0.118 165.612);
     --chart-5: oklch(0.432 0.095 166.913);
     --header: oklch(0.178 0.006 227);
+    --sidebar-header: oklch(0.22 0.055 45);
+    --sidebar-header-foreground: oklch(0.91 0.015 75);
     --sidebar: oklch(0.218 0.008 223.9);
     --sidebar-foreground: oklch(0.987 0.002 197.1);
     --sidebar-primary: oklch(0.723 0.219 149.579);
