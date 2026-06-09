@@ -29,6 +29,7 @@ import {
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { AtributoModel, CategoriaModel, DependentesModel } from "@/model/categoriaModel";
 import toast from "react-hot-toast";
+import { Redacted } from "@/Context/DemoModeContext";
 
 const Categories = () => {
   const navigate = useNavigate();
@@ -381,7 +382,7 @@ const Categories = () => {
                           <div key={p.id_produto} className="px-4 py-2.5 flex items-center gap-2">
                             <Package size={14} className="text-muted-foreground flex-shrink-0" />
                             <span className="text-sm font-medium text-foreground truncate">{p.nome_produto}</span>
-                            <span className="text-[11px] text-muted-foreground font-mono ml-auto flex-shrink-0">{p.sku_produto}</span>
+                            <span className="text-[11px] text-muted-foreground font-mono ml-auto flex-shrink-0"><Redacted>{p.sku_produto}</Redacted></span>
                           </div>
                         ))}
                       </div>
@@ -425,7 +426,7 @@ const Categories = () => {
                               <div key={p.id_produto} className="px-3 py-2.5 flex items-center gap-3">
                                 <div className="min-w-0 flex-1">
                                   <p className="text-sm font-medium text-foreground truncate">{p.nome_produto}</p>
-                                  <p className="text-[11px] text-muted-foreground font-mono">{p.sku_produto}</p>
+                                  <p className="text-[11px] text-muted-foreground font-mono"><Redacted>{p.sku_produto}</Redacted></p>
                                 </div>
                                 <Select
                                   value={migracaoIndividual[p.id_produto] ?? ""}

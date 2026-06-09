@@ -25,6 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { PencilIcon, Trash, FileArrowUp, X, Eye, Warning } from "@phosphor-icons/react";
+import { Redacted } from "@/Context/DemoModeContext";
 import toast from "react-hot-toast";
 
 import { useEffect, useState } from "react";
@@ -254,7 +255,7 @@ const Products = () => {
                   </td>
                   <td className="px-4 py-4 hidden md:table-cell">
                     <span className="font-mono text-[12px] text-muted-foreground">
-                      {product.sku_produto}
+                      <Redacted>{product.sku_produto}</Redacted>
                     </span>
                   </td>
                   <td className="px-4 py-4 hidden lg:table-cell">

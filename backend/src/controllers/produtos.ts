@@ -312,6 +312,23 @@ export const deletarProduto = async (req: Request, res: Response) => {
 
     await conn.query(`DELETE FROM anuncio_item WHERE id_produto = ?`, [id]);
 
+    const entradasVinculadas = (await conn.query(
+      `SELECT DISTINCT id_entrada_estoque FROM entrada_estoque_item WHERE id_produto = ?`,
+      [id],
+    )) as { id_entrada_estoque: number }[];
+
+    await conn.query(`DELETE FROM entrada_estoque_item WHERE id_produto = ?`, [id]);
+
+    for (const { id_entrada_estoque } of entradasVinculadas) {
+      const restantes = (await conn.query(
+        `SELECT COUNT(*) as total FROM entrada_estoque_item WHERE id_entrada_estoque = ?`,
+        [id_entrada_estoque],
+      )) as { total: number | bigint }[];
+      if (Number(restantes[0].total) === 0) {
+        await conn.query(`DELETE FROM entrada_estoque WHERE id_entrada_estoque = ?`, [id_entrada_estoque]);
+      }
+    }
+
     const resultado = (await conn.query(
       `DELETE FROM produto WHERE id_produto = ?`,
       [id],

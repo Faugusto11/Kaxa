@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { Redacted } from "@/Context/DemoModeContext";
 import {
   ArrowLeft,
   PencilIcon,
@@ -134,7 +135,7 @@ const ViewProduct = () => {
           </Link>
           <div>
             <p className="text-lg font-semibold text-foreground">{produto.nome_produto}</p>
-            <p className="text-sm text-muted-foreground mt-0.5 font-mono">{produto.sku_produto}</p>
+            <p className="text-sm text-muted-foreground mt-0.5 font-mono"><Redacted>{produto.sku_produto}</Redacted></p>
           </div>
         </div>
         <Button

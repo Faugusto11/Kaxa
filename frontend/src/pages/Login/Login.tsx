@@ -4,12 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useState } from "react";
-import { Eye, EyeSlash, Lock, SignIn } from "@phosphor-icons/react";
+import { Eye, EyeSlash, Lock, SignIn, MaskHappy } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
+import { useDemoMode } from "@/Context/DemoModeContext";
 
 function Login() {
   const { handleLogin, senha, setSenha, tempoEspera } = useAuthContext();
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const { demoMode, toggleDemoMode } = useDemoMode();
 
   async function handleSubmit(e: React.FormEvent<Element>) {
     e.preventDefault();
@@ -91,8 +93,20 @@ function Login() {
         </form>
       </Card>
 
-      <footer className="py-8 text-center text-xs text-muted-foreground">
-        Kanzas Group &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio
+      <footer className="py-8 flex flex-col items-center gap-3 text-center text-xs text-muted-foreground">
+        <button
+          onClick={toggleDemoMode}
+          title={demoMode ? "Desativar modo apresentação" : "Ativar modo apresentação"}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+            demoMode
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+          }`}
+        >
+          <MaskHappy size={14} />
+          {demoMode ? "Modo apresentação ativo" : "Modo apresentação"}
+        </button>
+        <span>Kanzas Group &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio</span>
       </footer>
     </div>
   );

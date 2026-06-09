@@ -1,4 +1,5 @@
 import { ArrowLeft, CircleNotch, UploadSimple, Lock } from "@phosphor-icons/react";
+import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 
@@ -121,6 +122,7 @@ function ConfirmacaoNF() {
               label: "Fornecedor",
               val: notaNFe?.fornecedor ?? "—",
               color: "text-foreground",
+              redact: true,
             },
             {
               label: "Data de Emissão",
@@ -147,12 +149,12 @@ function ConfirmacaoNF() {
               }),
               color: "text-primary",
             },
-          ].map(({ label, val, color }, i, arr) => (
+          ].map(({ label, val, color, redact }, i, arr) => (
             <div
               key={label}
               className={`text-center px-4 ${i < arr.length - 1 ? "border-r border-border" : ""} ${i === 0 ? "pr-4 pl-0" : ""}`}
             >
-              <div className={`text-base font-bold ${color}`}>{val}</div>
+              <div className={`text-base font-bold ${color}`}>{redact ? <Redacted>{val}</Redacted> : val}</div>
               <div className="text-sm text-muted-foreground mt-0.5 font-medium">
                 {label}
               </div>

@@ -31,6 +31,7 @@ import ViewFamilie from "./pages/Families/ViewFamilie";
 import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
 import { SidebarProvider, useSidebar } from "./Context/SidebarContext";
+import { DemoModeProvider } from "./Context/DemoModeContext";
 import { ProtectedRoute } from "./middleware/middleware";
 import { ProductProvider } from "./Context/ProductContext";
 import { FamiliesProvider } from "./Context/FamiliesContext";
@@ -136,10 +137,12 @@ function AppLayout() {
 
 function App() {
   return (
-    <SidebarProvider>
-      <AppLayout />
-      <Toaster />
-    </SidebarProvider>
+    <DemoModeProvider>
+      <SidebarProvider>
+        <AppLayout />
+        <Toaster />
+      </SidebarProvider>
+    </DemoModeProvider>
   );
 }
 

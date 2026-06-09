@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise, Tag, Warning, PencilSimple, Trash } from "@phosphor-icons/react";
+import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -125,7 +126,7 @@ function EditarNF() {
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">
           <div>
             <div className="text-base font-bold text-foreground">Informações da Nota</div>
-            <div className="text-sm text-muted-foreground mt-0.5">Chave: {notaNFe?.codigo_nfe}</div>
+            <div className="text-sm text-muted-foreground mt-0.5">Chave: <Redacted>{notaNFe?.codigo_nfe}</Redacted></div>
           </div>
           <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary rounded-full px-2.5 py-1 text-xs font-bold">
             <Check size={12} /> Nota Válida
@@ -134,16 +135,18 @@ function EditarNF() {
         <div className="p-6">
           <div className="grid grid-cols-3 gap-3.5">
             {[
-              { label: "Razão Social do Fornecedor", val: notaNFe?.fornecedor ?? "—" },
-              { label: "CNPJ Emissor", val: notaNFe?.cnpj_fornecedor ?? "—", mono: true },
+              { label: "Razão Social do Fornecedor", val: notaNFe?.fornecedor ?? "—", redact: true },
+              { label: "CNPJ Emissor", val: notaNFe?.cnpj_fornecedor ?? "—", mono: true, redact: true },
               { label: "Data de Emissão", val: notaNFe?.data_emissao ? new Date(notaNFe.data_emissao + "T00:00:00").toLocaleDateString("pt-BR") : "—" },
-              { label: "Número da Nota", val: notaNFe?.numero_nota ?? "—", mono: true },
+              { label: "Número da Nota", val: notaNFe?.numero_nota ?? "—", mono: true, redact: true },
               { label: "Valor Total", val: valorFormatado ?? "—", green: true },
               { label: "Qtd. de Itens", val: `${notaNFe?.itens?.length ?? 0} itens` },
-            ].map(({ label, val, mono, green }) => (
+            ].map(({ label, val, mono, green, redact }) => (
               <div key={label} className="bg-muted rounded-[10px] px-4 py-3.5">
                 <div className="text-xs text-muted-foreground font-medium uppercase tracking-[0.4px] mb-1">{label}</div>
-                <div className={`text-sm font-bold leading-snug ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}>{val}</div>
+                <div className={`text-sm font-bold leading-snug ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}>
+                  {redact ? <Redacted>{val}</Redacted> : val}
+                </div>
               </div>
             ))}
           </div>

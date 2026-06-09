@@ -1,6 +1,7 @@
-import { SidebarSimple } from "@phosphor-icons/react";
+import { SidebarSimple, Eye, EyeSlash } from "@phosphor-icons/react";
 import { useLocation } from "react-router-dom";
 import { useSidebar } from "@/Context/SidebarContext";
+import { useDemoMode } from "@/Context/DemoModeContext";
 
 const routeTitles: Record<string, string> = {
   "/": "Painel de Controle",
@@ -27,6 +28,7 @@ const getTitle = (pathname: string): string => {
 const Header = () => {
   const { pathname } = useLocation();
   const { handleToggle, isPinned } = useSidebar();
+  const { demoMode, toggleDemoMode } = useDemoMode();
   const title = getTitle(pathname);
 
   return (
@@ -44,6 +46,20 @@ const Header = () => {
       >
         {title}
       </h1>
+      <div className="ml-auto flex items-center gap-2">
+        <button
+          onClick={toggleDemoMode}
+          title={demoMode ? "Desativar modo apresentação" : "Ativar modo apresentação"}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ${
+            demoMode
+              ? "bg-primary/15 text-primary hover:bg-primary/25"
+              : "text-muted-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
+          }`}
+        >
+          {demoMode ? <EyeSlash size={16} /> : <Eye size={16} />}
+          <span className="hidden sm:inline">{demoMode ? "Apresentação" : "Apresentação"}</span>
+        </button>
+      </div>
     </header>
   );
 };

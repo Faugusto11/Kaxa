@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Redacted } from "@/Context/DemoModeContext";
 import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PencilSimple, Trash, DotsThreeVertical } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -523,7 +524,7 @@ const Ads = () => {
                     {/* Código ML */}
                     <td className="px-4 py-4">
                       <span className="font-mono text-[12px] text-muted-foreground">
-                        {anuncio.codigo_anuncio}
+                        <Redacted>{anuncio.codigo_anuncio}</Redacted>
                       </span>
                     </td>
 

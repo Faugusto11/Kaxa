@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package, X } from "@phosphor-icons/react";
+import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -294,7 +295,7 @@ const ViewFamilie = () => {
                       </div>
                       <div className="min-w-0">
                         <h3 className="text-sm font-semibold text-foreground truncate">{product.nome_produto}</h3>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">SKU: {product.sku_produto}</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">SKU: <Redacted>{product.sku_produto}</Redacted></p>
                       </div>
                     </div>
                   </td>

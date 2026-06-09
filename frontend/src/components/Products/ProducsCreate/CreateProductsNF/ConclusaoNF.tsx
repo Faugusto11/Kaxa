@@ -1,4 +1,5 @@
 import { ArrowRight, Plus, CheckCircle } from "@phosphor-icons/react";
+import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import { Link } from "react-router-dom";
@@ -29,8 +30,8 @@ function ConclusaoNF() {
           {notaNFe && (
             <>
               <br />
-              NF-e nº <strong>{notaNFe.numero_nota}</strong> do fornecedor{" "}
-              <strong>{notaNFe.fornecedor}</strong> registrada com valor total de{" "}
+              NF-e nº <strong><Redacted>{notaNFe.numero_nota}</Redacted></strong> do fornecedor{" "}
+              <strong><Redacted>{notaNFe.fornecedor}</Redacted></strong> registrada com valor total de{" "}
               <strong>
                 {totalValor.toLocaleString("pt-BR", {
                   style: "currency",

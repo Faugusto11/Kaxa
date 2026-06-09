@@ -1,4 +1,5 @@
 import { Link, LinkBreak, Key, Eye, EyeSlash } from "@phosphor-icons/react";
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -285,7 +286,7 @@ const Config = () => {
                   Seller ID
                 </p>
                 <p className="text-sm font-semibold text-foreground mt-0.5 font-mono">
-                  {idUsuarioML}
+                  <Redacted>{idUsuarioML}</Redacted>
                 </p>
               </div>
             )}
