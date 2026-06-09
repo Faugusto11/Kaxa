@@ -192,7 +192,7 @@ html {
 
 
     /* Sidebar — intocada */
-    --sidebar-header: oklch(0.12 0 0);
+    --sidebar-header: oklch(0.30 0.008 75);
     --sidebar-header-foreground: oklch(0.93 0.005 80);
     --sidebar: oklch(0.972 0.003 80);
     --sidebar-foreground: oklch(0.148 0.004 228.8);
