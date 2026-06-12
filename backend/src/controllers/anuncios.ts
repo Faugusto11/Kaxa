@@ -2,13 +2,15 @@ import { Request, Response } from "express";
 import {
     buscarAnuncioMercadoLivre,
     buscarUsuarioMercadoLivre,
+    enviarImagemMercadoLivre,
     gerarUrlAutorizacaoMercadoLivre,
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { buscarVinculosDisponiveis, listarAnunciosLocais, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { alterarStatusAnuncio, buscarAnuncioDetalhe, buscarVinculosDisponiveis, editarAnuncio, listarAnunciosLocais, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { EdicaoAnuncio } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -167,6 +169,85 @@ export const vincular = async (req: Request, res: Response) => {
 
         const acao = tipo === "desvincular" ? "desvinculado" : "vinculado";
         return res.json({ message: `Anúncio ${acao} com sucesso` });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Retorna o anúncio local com seus itens (variações) para preencher a tela de edição.
+export const detalharAnuncio = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "id inválido" });
+        }
+
+        const anuncio = await buscarAnuncioDetalhe(id);
+        return res.json(anuncio);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Edita o anúncio: envia ao Mercado Livre (se importado) e persiste localmente.
+export const editar = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "id inválido" });
+        }
+
+        const dados = req.body as EdicaoAnuncio;
+        const anuncio = await editarAnuncio(id, dados);
+
+        return res.json({ message: "Anúncio atualizado com sucesso", anuncio });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Recebe o binário da imagem (express.raw) e encaminha ao Mercado Livre, retornando a URL gerada.
+export const enviarImagem = async (req: Request, res: Response) => {
+    try {
+        const tipoMime = (req.headers["content-type"] || "").toString();
+        if (!/^image\/(jpe?g|png)$/i.test(tipoMime)) {
+            return res.status(400).json({ error: "Formato inválido. Use JPG, JPEG ou PNG." });
+        }
+
+        const buffer = req.body as Buffer;
+        if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+            return res.status(400).json({ error: "Imagem vazia" });
+        }
+
+        const nomeArquivo = (req.headers["x-nome-arquivo"] || "imagem.jpg").toString();
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        const imagem = await enviarImagemMercadoLivre(accessToken, buffer, nomeArquivo, tipoMime);
+
+        if (!imagem.url) {
+            return res.status(502).json({ error: "Mercado Livre não retornou URL da imagem" });
+        }
+
+        return res.json(imagem);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Altera apenas o status do anúncio (pausar / ativar / encerrar).
+export const alterarStatus = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "id inválido" });
+        }
+
+        const { status } = req.body as { status: "ativo" | "pausado" | "encerrado" };
+        if (!["ativo", "pausado", "encerrado"].includes(status)) {
+            return res.status(400).json({ error: "status inválido" });
+        }
+
+        await alterarStatusAnuncio(id, status);
+        return res.json({ message: "Status atualizado com sucesso", status });
     } catch (error) {
         return responderErro(res, error);
     }

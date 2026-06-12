@@ -28,6 +28,49 @@ export interface Imagem {
   ordem_exibicao_imagem: number;
 }
 
+export type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
+
+export interface AnuncioItemDetalhe {
+  id_anuncio_item: number;
+  codigo_anuncio_item: string;
+  nome_anuncio_item: string | null;
+  valor_venda_anuncio_item: number;
+  quantidade_anuncio_item: number;
+  status_anuncio_item: "ativo" | "pausado" | "encerrado";
+  thumbnail: string | null;
+}
+
+export interface ImagemAnuncioModel {
+  id_imagem: number;
+  url_imagem: string;
+  ordem_exibicao_imagem: number;
+}
+
+export interface AnuncioDetalheModel {
+  id_anuncio: number;
+  tipo_origem_anuncio: "produto" | "familia" | "importado";
+  codigo_anuncio: string;
+  titulo_anuncio: string;
+  tipo_anuncio: "classico" | "premium";
+  descricao_anuncio: string | null;
+  status_anuncio: StatusAnuncio;
+  permalink_anuncio: string | null;
+  itens: AnuncioItemDetalhe[];
+  imagens: ImagemAnuncioModel[];
+}
+
+export interface EdicaoAnuncioModel {
+  titulo_anuncio?: string;
+  descricao_anuncio?: string | null;
+  status_anuncio?: StatusAnuncio;
+  itens?: {
+    id_anuncio_item: number;
+    valor_venda_anuncio_item: number;
+    quantidade_anuncio_item: number;
+  }[];
+  imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
+}
+
 export interface AnunciosContextModel {
   allAnuncios: AnuncioModel[];
   setAllAnuncios: React.Dispatch<React.SetStateAction<AnuncioModel[]>>;
@@ -37,4 +80,8 @@ export interface AnunciosContextModel {
     React.SetStateAction<AnuncioModel | undefined>
   >;
   anuncioSelecionado: AnuncioModel | undefined;
+  buscarDetalheAnuncio: (id: number | string) => Promise<AnuncioDetalheModel>;
+  editarAnuncio: (id: number | string, dados: EdicaoAnuncioModel) => Promise<AnuncioDetalheModel>;
+  alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<void>;
+  enviarImagemAnuncio: (arquivo: File) => Promise<{ id: string; url: string }>;
 }

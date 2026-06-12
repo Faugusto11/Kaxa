@@ -1,7 +1,11 @@
-import { Router } from "express";
+import { Router, raw } from "express";
 import {
+    alterarStatus,
     autenticarMercadoLivre,
     buscarAnuncio,
+    detalharAnuncio,
+    editar,
+    enviarImagem,
     gerarUrlAutorizacao,
     iniciarLoginMercadoLivre,
     listarAnuncios,
@@ -29,6 +33,18 @@ route.get("/vinculos-disponiveis", exigirAutenticacao, listarVinculosDisponiveis
 route.get("/ml", exigirAutenticacao, listarAnunciosML);
 route.post("/sincronizar-ml", exigirAutenticacao, sincronizarML);
 route.patch("/:id/vincular", exigirAutenticacao, vincular);
+
+// Edição local + sincronização com o ML
+route.post(
+    "/imagens",
+    exigirAutenticacao,
+    raw({ type: ["image/jpeg", "image/png"], limit: "10mb" }),
+    enviarImagem,
+);
+route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
+route.put("/:id", exigirAutenticacao, editar);
+route.patch("/:id/status", exigirAutenticacao, alterarStatus);
+
 route.get("/:id", exigirAutenticacao, buscarAnuncio);
 
 export default route;

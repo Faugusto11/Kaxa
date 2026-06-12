@@ -326,6 +326,94 @@ export const buscarAnuncioMercadoLivre = async (
   }
 };
 
+// Atualiza um anúncio existente no Mercado Livre. PUT /items/{id} aceita title, price,
+// available_quantity, status e variations. ML exige enviar TODOS os ids de variação no array,
+// senão as ausentes são removidas. Sucesso retorna {} com status 200.
+export const atualizarAnuncioMercadoLivre = async (
+  accessToken: string,
+  codigoAnuncio: string,
+  payload: Record<string, unknown>,
+) => {
+  try {
+    const resposta = await axios.put(
+      `${mercadoLivreApiUrl}/items/${codigoAnuncio}`,
+      payload,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Envia uma imagem ao Mercado Livre (POST /pictures/items/upload, multipart). Retorna o id da
+// imagem e uma URL segura hospedada no ML, que pode ser usada como "source" no array pictures.
+// Limites do ML: até 10MB, JPG/JPEG/PNG, mínimo 500x500px.
+export const enviarImagemMercadoLivre = async (
+  accessToken: string,
+  buffer: Buffer,
+  nomeArquivo: string,
+  tipoMime: string,
+): Promise<{ id: string; url: string }> => {
+  const formulario = new FormData();
+  formulario.append("file", new Blob([new Uint8Array(buffer)], { type: tipoMime }), nomeArquivo);
+
+  const resposta = await fetch(`${mercadoLivreApiUrl}/pictures/items/upload`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: formulario,
+  });
+
+  if (!resposta.ok) {
+    const erro: ErroMercadoLivre = {
+      status: resposta.status,
+      message: "Erro ao enviar imagem ao Mercado Livre",
+      details: await resposta.text().catch(() => undefined),
+    };
+    throw erro;
+  }
+
+  const dados = (await resposta.json()) as {
+    id: string;
+    variations?: { url?: string; secure_url?: string }[];
+  };
+
+  const variacao = dados.variations?.[0];
+  const url = variacao?.secure_url || variacao?.url || "";
+
+  return { id: dados.id, url };
+};
+
+// Atualiza a descrição de um anúncio. Endpoint separado: PUT /items/{id}/description.
+export const atualizarDescricaoMercadoLivre = async (
+  accessToken: string,
+  codigoAnuncio: string,
+  textoSimples: string,
+) => {
+  try {
+    const resposta = await axios.put(
+      `${mercadoLivreApiUrl}/items/${codigoAnuncio}/description`,
+      { plain_text: textoSimples },
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Busca detalhes de múltiplos anúncios de uma vez (limite de 20 por chamada na API do ML).
 export const buscarAnunciosEmLoteMercadoLivre = async (
   accessToken: string,

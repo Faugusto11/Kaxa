@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Redacted } from "@/Context/DemoModeContext";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PencilSimple, Trash, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple } from "@phosphor-icons/react";
+import { useAnuncioContext } from "@/Context/AdsContext";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -178,6 +179,8 @@ const ModalVincularFamilia = ({ anuncio, vinculos, onConfirm, onClose }: ModalVi
 };
 
 const Ads = () => {
+  const navigate = useNavigate();
+  const { alterarStatusAnuncio } = useAnuncioContext();
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -190,6 +193,8 @@ const Ads = () => {
   const [sortDirecao, setSortDirecao] = useState<"asc" | "desc">("asc");
 
   const [modalAnuncio, setModalAnuncio] = useState<AnuncioListagem | null>(null);
+  const [encerrarAlvo, setEncerrarAlvo] = useState<AnuncioListagem | null>(null);
+  const [encerrando, setEncerrando] = useState(false);
   const [vinculosDisponiveis, setVinculosDisponiveis] = useState<VinculosDisponiveis>({ familias: [], produtos: [] });
 
   useEffect(() => {
@@ -299,6 +304,30 @@ const Ads = () => {
       }),
     );
     setModalAnuncio(null);
+  }
+
+  async function alterarStatus(anuncio: AnuncioListagem, novoStatus: "ativo" | "pausado" | "encerrado") {
+    const toastId = toast.loading("Atualizando status...");
+    try {
+      await alterarStatusAnuncio(anuncio.id_anuncio, novoStatus);
+      toast.success(novoStatus === "pausado" ? "Anúncio pausado." : "Anúncio ativado.", { id: toastId });
+      setAnuncios((prev) =>
+        prev.map((a) => (a.id_anuncio === anuncio.id_anuncio ? { ...a, status_anuncio: novoStatus } : a)),
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao atualizar status.", { id: toastId });
+    }
+  }
+
+  async function confirmarEncerramento() {
+    if (!encerrarAlvo) return;
+    setEncerrando(true);
+    try {
+      await alterarStatus(encerrarAlvo, "encerrado");
+      setEncerrarAlvo(null);
+    } finally {
+      setEncerrando(false);
+    }
   }
 
   function aplicarFiltros(lista: AnuncioListagem[], texto: string, status: StatusAnuncio | "", tipo: "classico" | "premium" | "") {
@@ -790,19 +819,33 @@ const Ads = () => {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem className="gap-2 cursor-pointer">
-                              <PauseCircle size={14} />
-                              Pausar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem className="gap-2 cursor-pointer">
+                            {anuncio.status_anuncio === "ativo" ? (
+                              <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => alterarStatus(anuncio, "pausado")}>
+                                <PauseCircle size={14} />
+                                Pausar
+                              </DropdownMenuItem>
+                            ) : anuncio.status_anuncio === "pausado" ? (
+                              <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => alterarStatus(anuncio, "ativo")}>
+                                <PlayCircle size={14} />
+                                Ativar
+                              </DropdownMenuItem>
+                            ) : null}
+                            <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => navigate(`/anuncios/editar/${anuncio.id_anuncio}`)}>
                               <PencilSimple size={14} />
                               Editar
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10">
-                              <Trash size={14} />
-                              Excluir
-                            </DropdownMenuItem>
+                            {anuncio.status_anuncio !== "encerrado" && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                  onClick={() => setEncerrarAlvo(anuncio)}
+                                >
+                                  <XCircle size={14} />
+                                  Encerrar
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -861,6 +904,35 @@ const Ads = () => {
           onClose={() => setModalAnuncio(null)}
         />
       )}
+
+      {/* Confirmar encerramento */}
+      <Dialog open={!!encerrarAlvo} onOpenChange={(v) => { if (!v && !encerrando) setEncerrarAlvo(null); }}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <XCircle size={16} className="text-destructive" />
+              Encerrar Anúncio
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground truncate mt-1" title={encerrarAlvo?.titulo_anuncio}>
+              {encerrarAlvo?.titulo_anuncio}
+            </p>
+          </DialogHeader>
+
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            O anúncio será encerrado no Mercado Livre e deixará de ser exibido aos compradores.
+            O histórico de vendas é preservado. Para voltar a vender, será necessário republicá-lo.
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button variant="destructive" onClick={confirmarEncerramento} disabled={encerrando}>
+              {encerrando ? "Encerrando..." : "Encerrar"}
+            </Button>
+            <Button variant="outline" onClick={() => setEncerrarAlvo(null)} disabled={encerrando}>
+              Cancelar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

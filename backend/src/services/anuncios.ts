@@ -1,11 +1,13 @@
 import { db } from "../utils/banco.js";
 import {
+    atualizarAnuncioMercadoLivre,
+    atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
     buscarUsuarioMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { AnuncioListagem, ResultadoSincronizacao } from "../models/anuncios.js";
+import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, EdicaoAnuncio, ImagemAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 
 const LOTE_ML = 20;
 
@@ -13,6 +15,20 @@ const normalizarStatusML = (status: string): "ativo" | "pausado" | "encerrado" =
     if (status === "active") return "ativo";
     if (status === "paused") return "pausado";
     return "encerrado";
+};
+
+// Mapeia status local para o valor aceito pela API do ML (lowercase, case sensitive).
+const STATUS_LOCAL_PARA_ML: Record<"ativo" | "pausado" | "encerrado", "active" | "paused" | "closed"> = {
+    ativo: "active",
+    pausado: "paused",
+    encerrado: "closed",
+};
+
+// O id de variação do ML fica embutido em codigo_anuncio_item como "{MLB}-VAR-{id}".
+// Itens sem variação usam o sufixo "-UNICO" e não têm id de variação.
+const extrairIdVariacaoML = (codigoItem: string): number | null => {
+    const match = codigoItem.match(/-VAR-(\d+)$/);
+    return match ? Number(match[1]) : null;
 };
 
 const normalizarTipoAnuncio = (listingType: string): "classico" | "premium" => {
@@ -237,4 +253,186 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
     }
 
     return { inseridos, atualizados, total: inseridos + atualizados };
+};
+
+// ======================= DETALHE / EDIÇÃO =======================
+
+// Retorna um anúncio local com seus itens (variações) para preencher a tela de edição.
+export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioComItens> => {
+    const anuncios = (await db.query(
+        `select
+            id_anuncio, tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
+            titulo_anuncio, tipo_anuncio, descricao_anuncio, status_anuncio, permalink_anuncio
+        from anuncio where id_anuncio = ?`,
+        [idAnuncio],
+    )) as Anuncio[];
+
+    const anuncio = anuncios[0];
+    if (!anuncio) {
+        throw { status: 404, message: "Anúncio não encontrado" };
+    }
+
+    const itens = (await db.query(
+        `select
+            ai.id_anuncio_item, ai.id_anuncio, ai.id_produto, ai.codigo_anuncio_item,
+            ai.nome_anuncio_item, ai.valor_venda_anuncio_item, ai.quantidade_anuncio_item,
+            ai.status_anuncio_item, ai.atributos_anuncio_item,
+            (
+                select img.url_imagem from imagem img
+                where img.id_anuncio_item = ai.id_anuncio_item
+                order by img.ordem_exibicao_imagem asc limit 1
+            ) as thumbnail
+        from anuncio_item ai
+        where ai.id_anuncio = ?
+        order by ai.id_anuncio_item asc`,
+        [idAnuncio],
+    )) as (AnuncioItem & { thumbnail: string | null })[];
+
+    // Galeria do anúncio = imagens do item primário (1º item), ordenadas (0 = capa).
+    const idItemPrimario = itens[0]?.id_anuncio_item ?? null;
+    const imagens = idItemPrimario
+        ? ((await db.query(
+            `select id_imagem, url_imagem, ordem_exibicao_imagem
+             from imagem where id_anuncio_item = ?
+             order by ordem_exibicao_imagem asc, id_imagem asc`,
+            [idItemPrimario],
+        )) as ImagemAnuncio[])
+        : [];
+
+    return { ...anuncio, itens, imagens };
+};
+
+// Edita um anúncio: monta o payload do ML, faz o PUT, atualiza descrição (endpoint separado)
+// e só então persiste as mudanças no banco local para manter consistência com o ML.
+export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<AnuncioComItens> => {
+    const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+
+    // Anúncios importados do ML têm codigo MLB-XXXX; sem ele não há o que sincronizar.
+    const codigoML = detalhe.codigo_anuncio;
+    const ehImportado = detalhe.tipo_origem_anuncio === "importado" && /^MLB/i.test(codigoML);
+
+    // Mapeia itens recebidos por id para casar com os itens persistidos.
+    const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
+
+    const payload: Record<string, unknown> = {};
+
+    if (dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio) {
+        payload.title = dados.titulo_anuncio;
+    }
+
+    if (dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio) {
+        payload.status = STATUS_LOCAL_PARA_ML[dados.status_anuncio];
+    }
+
+    const temVariacoes = detalhe.itens.some((i) => extrairIdVariacaoML(i.codigo_anuncio_item) !== null);
+
+    if (temVariacoes) {
+        // ML exige enviar TODAS as variações; ausências são apagadas. Usa valor recebido ou o atual.
+        payload.variations = detalhe.itens
+            .map((item) => {
+                const idVar = extrairIdVariacaoML(item.codigo_anuncio_item);
+                if (idVar === null) return null;
+                const recebido = itensRecebidos.get(item.id_anuncio_item);
+                return {
+                    id: idVar,
+                    price: Number(recebido?.valor_venda_anuncio_item ?? item.valor_venda_anuncio_item),
+                    available_quantity: Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item),
+                };
+            })
+            .filter((v) => v !== null);
+    } else if (detalhe.itens.length > 0) {
+        // Item único: preço e quantidade vão no nível raiz do anúncio.
+        const item = detalhe.itens[0];
+        const recebido = itensRecebidos.get(item.id_anuncio_item);
+        payload.price = Number(recebido?.valor_venda_anuncio_item ?? item.valor_venda_anuncio_item);
+        payload.available_quantity = Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item);
+    }
+
+    // Galeria: ML substitui o array inteiro (1ª = capa). Envia todas por "source" (URL).
+    if (dados.imagens !== undefined && dados.imagens.length > 0) {
+        payload.pictures = [...dados.imagens]
+            .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
+            .map((img) => ({ source: img.url_imagem }));
+    }
+
+    if (ehImportado) {
+        const accessToken = await obterTokenAcessoMercadoLivre();
+
+        if (Object.keys(payload).length > 0) {
+            await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
+        }
+
+        if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {
+            await atualizarDescricaoMercadoLivre(accessToken, codigoML, dados.descricao_anuncio ?? "");
+        }
+    }
+
+    return persistirEdicaoLocal(idAnuncio, dados);
+};
+
+// Persiste no banco as mudanças do anúncio e de seus itens (após sucesso no ML).
+const persistirEdicaoLocal = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<AnuncioComItens> => {
+    const campos: string[] = [];
+    const valores: unknown[] = [];
+
+    if (dados.titulo_anuncio !== undefined) { campos.push("titulo_anuncio = ?"); valores.push(dados.titulo_anuncio); }
+    if (dados.descricao_anuncio !== undefined) { campos.push("descricao_anuncio = ?"); valores.push(dados.descricao_anuncio || null); }
+    if (dados.status_anuncio !== undefined) { campos.push("status_anuncio = ?"); valores.push(dados.status_anuncio); }
+
+    if (campos.length > 0) {
+        valores.push(idAnuncio);
+        await db.query(`update anuncio set ${campos.join(", ")} where id_anuncio = ?`, valores);
+    }
+
+    for (const item of dados.itens ?? []) {
+        // available_quantity = 0 no ML pausa o item; reflete isso no status local.
+        const statusItem = item.status_anuncio_item ?? (Number(item.quantidade_anuncio_item) === 0 ? "pausado" : undefined);
+        const setItem: string[] = ["valor_venda_anuncio_item = ?", "quantidade_anuncio_item = ?"];
+        const valoresItem: unknown[] = [item.valor_venda_anuncio_item, item.quantidade_anuncio_item];
+        if (statusItem) { setItem.push("status_anuncio_item = ?"); valoresItem.push(statusItem); }
+        valoresItem.push(item.id_anuncio_item, idAnuncio);
+        await db.query(
+            `update anuncio_item set ${setItem.join(", ")} where id_anuncio_item = ? and id_anuncio = ?`,
+            valoresItem,
+        );
+    }
+
+    // Galeria: regrava as imagens do item primário na ordem recebida (0 = capa).
+    if (dados.imagens !== undefined) {
+        const primario = (await db.query(
+            `select id_anuncio_item from anuncio_item where id_anuncio = ? order by id_anuncio_item asc limit 1`,
+            [idAnuncio],
+        )) as { id_anuncio_item: number }[];
+
+        const idItemPrimario = primario[0]?.id_anuncio_item;
+        if (idItemPrimario) {
+            await db.query(`delete from imagem where id_anuncio_item = ?`, [idItemPrimario]);
+            const ordenadas = [...dados.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
+            for (let i = 0; i < ordenadas.length; i++) {
+                await db.query(
+                    `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`,
+                    [idItemPrimario, ordenadas[i].url_imagem, i],
+                );
+            }
+        }
+    }
+
+    return buscarAnuncioDetalhe(idAnuncio);
+};
+
+// Altera apenas o status do anúncio (ação rápida de pausar/ativar/encerrar).
+export const alterarStatusAnuncio = async (
+    idAnuncio: number,
+    status: "ativo" | "pausado" | "encerrado",
+): Promise<void> => {
+    const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+
+    if (detalhe.tipo_origem_anuncio === "importado" && /^MLB/i.test(detalhe.codigo_anuncio)) {
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
+            status: STATUS_LOCAL_PARA_ML[status],
+        });
+    }
+
+    await db.query(`update anuncio set status_anuncio = ? where id_anuncio = ?`, [status, idAnuncio]);
 };

@@ -21,6 +21,7 @@ import EditCategorie from "./pages/Categories/EditCategorie";
 
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
+import AdsEdit from "./pages/Ads/AdsEdit";
 
 import Finances from "./pages/Finances/Finances";
 
@@ -82,6 +83,7 @@ function AuthenticatedLayout() {
 
               <Route path="/anuncios" element={<Ads />} />
               <Route path="/anuncios/criar" element={<AdsCreate />} />
+              <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
 
               <Route path="/financeiro" element={<Finances />} />
 
