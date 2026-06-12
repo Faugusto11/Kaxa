@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple } from "@phosphor-icons/react";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -44,7 +44,10 @@ type AnuncioListagem = {
   id_produto: number | null;
   nome_produto: string | null;
   preco_minimo: number | null;
+  preco_maximo: number | null;
   quantidade_total: number;
+  total_itens: number;
+  total_variacoes: number;
   thumbnail: string | null;
 };
 
@@ -696,12 +699,20 @@ const Ads = () => {
                             </div>
                           )}
                         </div>
-                        <p
-                          className="text-sm font-semibold text-foreground truncate max-w-[160px] md:max-w-[280px]"
-                          title={anuncio.titulo_anuncio}
-                        >
-                          {anuncio.titulo_anuncio}
-                        </p>
+                        <div className="min-w-0">
+                          <p
+                            className="text-sm font-semibold text-foreground truncate max-w-[160px] md:max-w-[280px]"
+                            title={anuncio.titulo_anuncio}
+                          >
+                            {anuncio.titulo_anuncio}
+                          </p>
+                          {anuncio.total_variacoes > 0 && (
+                            <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-medium text-primary">
+                              <Stack size={11} weight="bold" />
+                              {anuncio.total_variacoes} variações
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </td>
 
@@ -768,7 +779,9 @@ const Ads = () => {
                     {/* Preço */}
                     <td className="px-4 md:px-6 py-4 text-right">
                       <span className="text-[13px] md:text-sm font-bold text-foreground">
-                        {formatarPreco(anuncio.preco_minimo)}
+                        {anuncio.preco_maximo !== null && anuncio.preco_maximo !== anuncio.preco_minimo
+                          ? `${formatarPreco(anuncio.preco_minimo)} – ${formatarPreco(anuncio.preco_maximo)}`
+                          : formatarPreco(anuncio.preco_minimo)}
                       </span>
                     </td>
 

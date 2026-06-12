@@ -75,7 +75,10 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             a.id_produto,
             p.nome_produto,
             min(ai.valor_venda_anuncio_item) as preco_minimo,
+            max(ai.valor_venda_anuncio_item) as preco_maximo,
             coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total,
+            count(ai.id_anuncio_item) as total_itens,
+            coalesce(sum(case when ai.codigo_anuncio_item like '%-VAR-%' then 1 else 0 end), 0) as total_variacoes,
             (
                 select img.url_imagem
                 from anuncio_item ai2

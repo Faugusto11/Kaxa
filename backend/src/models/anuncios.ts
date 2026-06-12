@@ -70,7 +70,10 @@ export type AnuncioListagem = {
     id_produto: number | null;
     nome_produto: string | null;
     preco_minimo: number | null;
+    preco_maximo: number | null;
     quantidade_total: number;
+    total_itens: number;
+    total_variacoes: number;
     thumbnail: string | null;
 };
 
