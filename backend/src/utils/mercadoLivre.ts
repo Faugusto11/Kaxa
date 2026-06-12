@@ -422,9 +422,16 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
   if (codigos.length === 0) return [];
 
   try {
+    // Sem "attributes" o multiget devolve um conjunto reduzido de campos e NÃO traz "variations",
+    // fazendo anúncios com variação serem tratados como item único. include_attributes=all garante
+    // os nomes dos atributos das variações (attribute_combinations).
     const resposta = await axios.get(`${mercadoLivreApiUrl}/items`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-      params: { ids: codigos.join(",") },
+      params: {
+        ids: codigos.join(","),
+        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations",
+        include_attributes: "all",
+      },
     });
 
     const resultados: { code: number; body: AnuncioML }[] = resposta.data;

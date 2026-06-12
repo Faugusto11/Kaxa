@@ -196,9 +196,11 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
             }
 
             // Sincroniza os itens (variações ou item único) e suas imagens
+            const codigosItensAtuais: string[] = [];
             if (anuncio.variations && anuncio.variations.length > 0) {
                 for (const variacao of anuncio.variations) {
                     const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
+                    codigosItensAtuais.push(codigoItem);
                     const nomeItem = variacao.attribute_combinations
                         .map((a) => `${a.name}: ${a.value_name}`)
                         .join(" / ");
@@ -227,6 +229,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                 }
             } else {
                 const codigoItem = `${anuncio.id}-UNICO`;
+                codigosItensAtuais.push(codigoItem);
 
                 const resultadoItem = (await db.query(
                     `insert into anuncio_item (
@@ -248,6 +251,17 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                 if (idAnuncioItem) {
                     await sincronizarImagensItem(idAnuncioItem, thumbnailPrincipal);
                 }
+            }
+
+            // Remove itens órfãos: existiam antes mas não vieram no payload atual do ML.
+            // Ex.: anúncio antes salvo como "-UNICO" que agora tem variações (ou vice-versa).
+            if (codigosItensAtuais.length > 0) {
+                const placeholders = codigosItensAtuais.map(() => "?").join(", ");
+                await db.query(
+                    `delete from anuncio_item
+                     where id_anuncio = ? and codigo_anuncio_item not in (${placeholders})`,
+                    [idAnuncio, ...codigosItensAtuais],
+                );
             }
         }
     }
