@@ -588,11 +588,17 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         payload.available_quantity = Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item);
     }
 
-    // Galeria: ML substitui o array inteiro (1ª = capa). Envia todas por "source" (URL).
+    // Galeria: ML substitui o array inteiro (1ª = capa). Fotos já hospedadas no ML devem ser
+    // referenciadas pelo id (extraído da URL mlstatic), não por "source" — reenviar uma foto
+    // existente como source em item ativo faz o ML rejeitar com "Cannot update item". Só uploads
+    // novos (URLs locais) vão como source.
     if (dados.imagens !== undefined && dados.imagens.length > 0) {
         payload.pictures = [...dados.imagens]
             .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
-            .map((img) => ({ source: img.url_imagem }));
+            .map((img) => {
+                const idML = img.url_imagem.match(/(\d+-ML[A-Z]\d+)/);
+                return idML ? { id: idML[1] } : { source: img.url_imagem };
+            });
     }
 
     if (ehImportado) {
