@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Redacted } from "@/Context/DemoModeContext";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
@@ -73,6 +72,14 @@ const STATUS_CLASS: Record<StatusAnuncio, string> = {
 const TIPO_ANUNCIO_LABEL: Record<"classico" | "premium", string> = {
   classico: "Clássico",
   premium: "Premium",
+};
+
+// Prioridade de exibição padrão: ativos antes de pausados, depois rascunhos e encerrados por último.
+const STATUS_PESO: Record<StatusAnuncio, number> = {
+  ativo: 0,
+  pausado: 1,
+  rascunho: 2,
+  encerrado: 3,
 };
 
 const formatarPreco = (valor: number | null) => {
@@ -378,7 +385,11 @@ const Ads = () => {
   }
 
   function aplicarOrdenacao(lista: AnuncioListagem[]): AnuncioListagem[] {
-    if (!sortColuna) return lista;
+    // Sem ordenação manual: prioriza por status (ativos primeiro), mantendo a ordem original
+    // (id desc) como desempate dentro de cada status.
+    if (!sortColuna) {
+      return [...lista].sort((a, b) => STATUS_PESO[a.status_anuncio] - STATUS_PESO[b.status_anuncio]);
+    }
     return [...lista].sort((a, b) => {
       let va: string | number, vb: string | number;
       switch (sortColuna) {
@@ -408,8 +419,8 @@ const Ads = () => {
   const listaExibidaPaginada = listaExibida.slice(offsetAd, limitAd);
 
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
-  const totalPausados = anuncios.filter((a) => a.status_anuncio === "pausado").length;
-  const totalEncerrados = anuncios.filter((a) => a.status_anuncio === "encerrado").length;
+  const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
+  const totalPausadosSemEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total === 0).length;
 
   const SortIcon = ({ coluna }: { coluna: string }) => {
     if (sortColuna !== coluna) return <ArrowsDownUp size={11} className="opacity-30 flex-shrink-0" />;
@@ -427,8 +438,8 @@ const Ads = () => {
           {[
             { label: "Total", valor: anuncios.length, cor: "text-foreground", bg: "bg-card border-border" },
             { label: "Ativos", valor: totalAtivos, cor: "text-primary", bg: "bg-card border-border" },
-            { label: "Pausados", valor: totalPausados, cor: "text-warning-foreground", bg: "bg-card border-border" },
-            { label: "Encerrados", valor: totalEncerrados, cor: "text-muted-foreground", bg: "bg-card border-border" },
+            { label: "Pausados", valor: totalPausadosComEstoque, cor: "text-warning-foreground", bg: "bg-card border-border" },
+            { label: "Pausados sem estoque", valor: totalPausadosSemEstoque, cor: "text-destructive", bg: "bg-card border-border" },
           ].map(({ label, valor, cor, bg }) => (
             <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-muted transition-colors ${bg}`}>
               <p className="text-xs text-muted-foreground font-medium">{label}</p>
@@ -550,21 +561,6 @@ const Ads = () => {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </th>
-                {/* Código ML — sort */}
-                <th className="px-4 md:px-6 py-4">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
-                        Código ML <SortIcon coluna="codigo" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-44">
-                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "codigo" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("codigo", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
-                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "codigo" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("codigo", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
-                      {sortColuna === "codigo" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </th>
                 {/* Tipo — filtro + sort */}
                 <th className="px-4 md:px-6 py-4">
                   <DropdownMenu>
@@ -636,13 +632,15 @@ const Ads = () => {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
+                <th className="px-4 md:px-6 py-4">
+                  <span className="block text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Ações</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {carregando ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-14 text-center">
+                  <td colSpan={7} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
                       <ArrowClockwise className="h-6 w-6 animate-spin" />
                       <span className="text-sm">Carregando anúncios...</span>
@@ -651,7 +649,7 @@ const Ads = () => {
                 </tr>
               ) : listaExibida.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-14 text-center">
+                  <td colSpan={7} className="px-5 py-14 text-center">
                     <div className="flex flex-col items-center gap-3 text-muted-foreground">
                       <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
                         <Megaphone className="h-5 w-5 text-muted-foreground" />
@@ -760,13 +758,6 @@ const Ads = () => {
                       ) : (
                         <span className="text-[12px] text-muted-foreground">—</span>
                       )}
-                    </td>
-
-                    {/* Código ML */}
-                    <td className="px-4 md:px-6 py-4">
-                      <span className="font-mono text-[12px] text-muted-foreground">
-                        <Redacted>{anuncio.codigo_anuncio}</Redacted>
-                      </span>
                     </td>
 
                     {/* Tipo */}

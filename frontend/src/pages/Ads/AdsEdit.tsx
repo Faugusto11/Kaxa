@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Warning, UploadSimple, Star, CaretLeft, CaretRight, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import type { AnuncioDetalheModel, AnuncioItemDetalhe, StatusAnuncio } from "@/model/anuncioModel";
@@ -169,8 +169,6 @@ const AdsEdit = () => {
 
   if (!anuncio) return null;
 
-  const importado = anuncio.tipo_origem_anuncio === "importado";
-
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-3xl">
       {/* Cabeçalho */}
@@ -194,16 +192,6 @@ const AdsEdit = () => {
         )}
       </div>
 
-      {importado && (
-        <div className="flex items-start gap-2 mb-6 rounded-xl border border-info bg-info/10 px-4 py-3 text-info-foreground">
-          <Warning size={16} className="mt-0.5 flex-shrink-0" />
-          <p className="text-xs">
-            As alterações serão enviadas ao <strong>Mercado Livre</strong>. O título não pode ser alterado em
-            anúncios que já tiveram vendas. Definir quantidade 0 pausa o item automaticamente.
-          </p>
-        </div>
-      )}
-
       {/* Dados gerais */}
       <div className="bg-card rounded-xl shadow-sm border border-border p-5 mb-6">
         <h2 className="text-sm font-bold text-foreground mb-4">Informações gerais</h2>
@@ -213,8 +201,8 @@ const AdsEdit = () => {
           type="text"
           value={titulo}
           maxLength={60}
-          onChange={(e) => setTitulo(e.target.value)}
-          className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all mb-1"
+          readOnly
+          className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted text-muted-foreground cursor-not-allowed focus:outline-none mb-1"
         />
         <p className="text-[11px] text-muted-foreground mb-4">{titulo.length}/60 caracteres</p>
 
