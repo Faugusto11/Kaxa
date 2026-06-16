@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleNotch, UploadSimple, Lock } from "@phosphor-icons/react";
+import { ArrowLeft, CircleNotch, UploadSimple } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
@@ -94,18 +94,6 @@ function ConfirmacaoNF() {
 
   return (
     <div>
-      <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
-        <Lock size={18} className="flex-shrink-0 mt-0.5" />
-        <div>
-          <div className="text-sm font-bold mb-0.5">
-            Revisão final antes do cadastro
-          </div>
-          <div className="text-sm opacity-85 leading-relaxed">
-            Ao confirmar, a NF-e e todos os itens serão registrados no estoque.
-            Esta ação não pode ser desfeita. Verifique o resumo abaixo.
-          </div>
-        </div>
-      </div>
 
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 border-b border-border">

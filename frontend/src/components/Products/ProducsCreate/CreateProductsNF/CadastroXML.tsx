@@ -1,5 +1,5 @@
 import { useProductContext } from "@/Context/ProductContext";
-import { FileArrowUp, CircleNotch, UploadSimple } from "@phosphor-icons/react";
+import { FileArrowUp, CircleNotch, UploadSimple, Warning } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -94,9 +94,9 @@ function CadastroXML() {
         </div>
 
         {erroLocal && (
-          <div className="mt-4 flex items-start gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-            <span className="font-bold shrink-0">Erro:</span>
-            <span>{erroLocal}</span>
+          <div className="mt-4 flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-4 py-3">
+            <Warning size={16} className="text-destructive flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-destructive font-medium">{erroLocal}</p>
           </div>
         )}
 

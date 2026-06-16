@@ -37,6 +37,8 @@ function extrairDadosInfNFe(infNFe: any): NFeParsed {
         const ean = String(prod.cEAN ?? "").replace(/\D/g, "") || null;
         const ncm = String(prod.NCM ?? "").replace(/\D/g, "") || null;
         const cest = String(prod.CEST ?? "").replace(/\D/g, "") || null;
+        // cProd = código do produto no fornecedor; serve de SKU natural para casar reimportações.
+        const codigoFornecedor = String(prod.cProd ?? "").trim() || null;
 
         return {
             id_item,
@@ -46,6 +48,7 @@ function extrairDadosInfNFe(infNFe: any): NFeParsed {
             ean: ean ? ean.substring(0, 13) : null,
             ncm: ncm ? ncm.substring(0, 8) : null,
             cest: cest ? cest.substring(0, 7) : null,
+            codigo_fornecedor: codigoFornecedor ? codigoFornecedor.substring(0, 80) : null,
         };
     });
 

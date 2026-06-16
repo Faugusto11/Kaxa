@@ -119,33 +119,57 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
     conn = await db.getConnection();
     await conn.beginTransaction();
 
-    const entradaResult = (await conn.query(
-      `INSERT INTO entrada_estoque
-                (origem_entrada_estoque, chave_nfe_entrada_estoque, fornecedor_entrada_estoque, data_entrada_estoque, observacao_entrada_estoque)
-             VALUES (?, ?, ?, ?, ?)`,
-      [
-        "NFE",
-        chaveClean,
-        fornecedor,
-        data_emissao || new Date(),
-        "Importado via NF-e",
-      ],
-    )) as any;
-    const idEntrada = Number(entradaResult.insertId);
+    // Reaproveita a entrada da nota se ela já existe (cadastro parcial anterior); senão cria.
+    // Assim, reimportar a mesma NF-e não falha: apenas completa os itens que faltaram.
+    const entradasExistentes = (await conn.query(
+      `SELECT id_entrada_estoque FROM entrada_estoque WHERE chave_nfe_entrada_estoque = ? LIMIT 1`,
+      [chaveClean],
+    )) as any[];
+
+    let idEntrada: number;
+    if (entradasExistentes.length > 0) {
+      idEntrada = Number(entradasExistentes[0].id_entrada_estoque);
+    } else {
+      const entradaResult = (await conn.query(
+        `INSERT INTO entrada_estoque
+                  (origem_entrada_estoque, chave_nfe_entrada_estoque, fornecedor_entrada_estoque, data_entrada_estoque, observacao_entrada_estoque)
+               VALUES (?, ?, ?, ?, ?)`,
+        ["NFE", chaveClean, fornecedor, data_emissao || new Date(), "Importado via NF-e"],
+      )) as any;
+      idEntrada = Number(entradaResult.insertId);
+    }
+
+    // Produtos cujo item desta nota JÁ foi lançado num import anterior. Itens criados nesta execução
+    // não entram aqui, então linhas duplicadas dentro da própria nota continuam sendo lançadas.
+    const itensJaLancados = (await conn.query(
+      `SELECT id_produto FROM entrada_estoque_item WHERE id_entrada_estoque = ?`,
+      [idEntrada],
+    )) as any[];
+    const idsJaNaEntrada = new Set<number>(itensJaLancados.map((r) => Number(r.id_produto)));
 
     const produtosProcessados: {
       id_produto: number;
       nome: string;
       novo: boolean;
     }[] = [];
+    const produtosIgnorados: { id_produto: number; nome: string }[] = [];
 
     for (const item of itens) {
       let idProduto: number | null = null;
+      let produtoNovo = false;
 
-      if (item.gtin) {
+      // Produto já cadastrado? Casa por GTIN OU SKU (código do fornecedor). Qualquer um que bata
+      // identifica o mesmo produto, evitando recriar duplicata na reimportação.
+      const skuItem = item.sku ? String(item.sku).trim() : "";
+      const condicoes: string[] = [];
+      const paramsBusca: any[] = [];
+      if (item.gtin) { condicoes.push("gtin_produto = ?"); paramsBusca.push(item.gtin); }
+      if (skuItem) { condicoes.push("sku_produto = ?"); paramsBusca.push(skuItem); }
+
+      if (condicoes.length > 0) {
         const prodRows = (await conn.query(
-          "SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1",
-          [item.gtin],
+          `SELECT id_produto FROM produto WHERE ${condicoes.join(" OR ")} LIMIT 1`,
+          paramsBusca,
         )) as any[];
         if (prodRows.length > 0) {
           idProduto = Number(prodRows[0].id_produto);
@@ -153,9 +177,13 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
       }
 
       if (!idProduto) {
-        const sku = item.gtin
-          ? `NFE-${String(item.gtin).substring(0, 13)}`
-          : `NFE-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+        // Novo produto: usa o SKU do fornecedor quando disponível (permite casar reimportações
+        // futuras por SKU); senão deriva do GTIN; sem ambos, gera SKU único.
+        const sku = skuItem
+          ? skuItem
+          : item.gtin
+            ? `NFE-${String(item.gtin).substring(0, 13)}`
+            : `NFE-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
 
         if (!item.id_categoria) {
           await conn.rollback();
@@ -177,11 +205,7 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
           ],
         )) as any;
         idProduto = Number(insResult.insertId);
-        produtosProcessados.push({
-          id_produto: idProduto,
-          nome: item.nome_produto,
-          novo: true,
-        });
+        produtoNovo = true;
 
         if (item.atributos?.length) {
           for (const attr of item.atributos as { id_atributo: number; valor: string }[]) {
@@ -194,12 +218,13 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
             );
           }
         }
-      } else {
-        produtosProcessados.push({
-          id_produto: idProduto,
-          nome: item.nome_produto,
-          novo: false,
-        });
+      }
+
+      // Item deste produto já lançado nesta nota num import anterior → ignora (não duplica estoque
+      // nem cria item repetido). Produto recém-criado nunca está no conjunto, então sempre entra.
+      if (idsJaNaEntrada.has(idProduto)) {
+        produtosIgnorados.push({ id_produto: idProduto, nome: item.nome_produto });
+        continue;
       }
 
       await conn.query(
@@ -218,21 +243,49 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
           Number(item.custo_unitario ?? 0),
         ],
       );
+
+      produtosProcessados.push({ id_produto: idProduto, nome: item.nome_produto, novo: produtoNovo });
+      idsJaNaEntrada.add(idProduto); // evita duplicar caso o mesmo produto apareça 2x no payload
     }
 
     await conn.commit();
 
+    // Nada novo: a nota e todos os seus itens já estavam cadastrados.
+    if (produtosProcessados.length === 0) {
+      return res.status(200).json({
+        message: "Esta NF-e e todos os seus itens já haviam sido cadastrados. Nada foi alterado.",
+        ja_cadastrada: true,
+        id_entrada_estoque: idEntrada,
+        ignorados: produtosIgnorados.length,
+        produtos: [],
+      });
+    }
+
+    const mensagem = produtosIgnorados.length > 0
+      ? `${produtosProcessados.length} item(ns) cadastrado(s). ${produtosIgnorados.length} já constava(m) nesta nota e foi(ram) ignorado(s).`
+      : "NF-e cadastrada com sucesso.";
+
     return res.status(201).json({
-      message: "NF-e cadastrada com sucesso",
+      message: mensagem,
       id_entrada_estoque: idEntrada,
+      ignorados: produtosIgnorados.length,
       produtos: produtosProcessados,
     });
   } catch (error: any) {
     await conn?.rollback();
     console.error("Erro ao cadastrar NF-e:", error);
-    return res
-      .status(500)
-      .json({ error: error?.message ?? "Erro interno ao salvar NF-e" });
+
+    // Violação de unicidade (ex.: dois envios simultâneos da mesma nota) → mensagem amigável,
+    // sem expor SQL/chave. O fluxo normal já reaproveita a entrada existente.
+    if (error?.errno === 1062 || error?.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        error: "Esta entrada já foi registrada. Recarregue a página e confira o histórico do produto.",
+      });
+    }
+
+    return res.status(500).json({
+      error: "Não foi possível salvar a NF-e. Tente novamente; se o problema persistir, contate o suporte.",
+    });
   } finally {
     conn?.release();
   }

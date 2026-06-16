@@ -5,6 +5,7 @@ export interface NFeItemModel {
   ean: string | null;
   ncm: string | null;
   cest: string | null;
+  codigo_fornecedor: string | null;
 }
 
 export interface NFeParsedModel {

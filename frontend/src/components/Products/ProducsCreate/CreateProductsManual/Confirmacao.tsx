@@ -1,4 +1,4 @@
-import { ArrowLeft, Package, Lock } from "@phosphor-icons/react";
+import { ArrowLeft, Package } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
@@ -93,20 +93,6 @@ function ConfirmacaoManual() {
 
   return (
     <div>
-      {/* Banner de aviso */}
-      <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
-        <Lock size={18} className="flex-shrink-0 mt-0.5" />
-        <div>
-          <div className="text-sm font-bold mb-0.5">
-            Revisão final antes do cadastro
-          </div>
-          <div className="text-sm opacity-85 leading-relaxed">
-            Ao confirmar, todos os produtos inseridos manualmente serão
-            registrados no estoque. Verifique os dados abaixo antes de
-            prosseguir.
-          </div>
-        </div>
-      </div>
 
       {/* Resumo */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">

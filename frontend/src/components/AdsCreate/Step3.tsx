@@ -27,16 +27,6 @@ const Step3 = ({ selected, ad }: Step3Props) => {
 
   return (
     <div>
-      {/* Confirmation banner */}
-      <div className="flex items-start gap-3 bg-primary/10 border border-primary/30 text-primary rounded-xl px-5 py-3.5 mb-5 text-sm">
-        <svg className="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span>
-          Ao confirmar, o anúncio será <strong>criado na sua conta do ML via API</strong>. Verifique todos os dados antes de publicar.
-        </span>
-      </div>
-
       {/* Preview card */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">

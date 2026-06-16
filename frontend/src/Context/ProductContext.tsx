@@ -39,7 +39,7 @@ function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
     nome_produto: item.nome,
     quantidade_produto: item.quantidade,
     custo_produto: item.valor,
-    sku_produto: "",
+    sku_produto: item.codigo_fornecedor ?? "",
     gtin_produto: item.ean ?? undefined,
     ncm_produto: item.ncm ?? undefined,
     cest_produto: item.cest ?? undefined,
@@ -111,6 +111,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
             custo_unitario: p.custo_produto,
             id_categoria: p.id_categoria || null,
             gtin: p.gtin_produto ?? null,
+            sku: p.sku_produto ?? null,
             ncm: p.ncm_produto ?? null,
             cest: p.cest_produto ?? null,
             atributos: p.atributos ?? [],
@@ -124,6 +125,11 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const novos = (data.produtos as any[]).filter((p) => p.novo).length;
       const atualizados = (data.produtos as any[]).filter((p) => !p.novo).length;
       setResultadoNFe({ novos, atualizados });
+
+      // Nota já cadastrada (nada novo) ou cadastro parcial (itens ignorados): avisa o usuário.
+      if (data.ja_cadastrada || (data.ignorados ?? 0) > 0) {
+        toast(data.message, { icon: "ℹ️" });
+      }
 
       buscaTodosProdutos();
       setCurrentStep(4);

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise, Tag, Warning, PencilSimple, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, Check, ArrowCounterClockwise, Tag, Warning, Trash } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -111,16 +111,6 @@ function EditarNF() {
 
   return (
     <div>
-      <div className="flex items-start gap-3 bg-primary/10 border-[1.5px] border-primary/30 text-primary rounded-xl px-[18px] py-4 mb-5">
-        <PencilSimple size={18} className="flex-shrink-0 mt-0.5" />
-        <div>
-          <div className="text-sm font-bold mb-0.5">Revise antes de confirmar</div>
-          <div className="text-sm opacity-85 leading-relaxed">
-            Todos os campos são editáveis. Defina a categoria de cada produto e preencha os atributos obrigatórios antes de prosseguir.
-          </div>
-        </div>
-      </div>
-
       {/* Informações da nota */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">

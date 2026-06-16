@@ -12,6 +12,7 @@ export interface NFeItem {
     ean: string | null;
     ncm: string | null;
     cest: string | null;
+    codigo_fornecedor: string | null;
 }
 
 export interface NFeParsed {
