@@ -3,6 +3,7 @@ import {
     atualizarAnuncioMercadoLivre,
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
+    buscarDescricaoMercadoLivre,
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
     buscarUsuarioMercadoLivre,
@@ -133,22 +134,26 @@ const normalizarThumbnailML = (thumbnail: string): string => {
     return thumbnail.replace(/-I\.jpg$/, "-O.jpg").replace(/^http:/, "https:");
 };
 
-const sincronizarImagensItem = async (idAnuncioItem: number, urlImagem: string) => {
-    // Upsert da imagem principal do item: mantém ordem 0 como thumbnail.
-    const existentes = (await db.query(
-        `select id_imagem from imagem where id_anuncio_item = ? and ordem_exibicao_imagem = 0`,
-        [idAnuncioItem],
-    )) as { id_imagem: number }[];
+// Extrai a galeria completa de um anúncio do ML (não só a capa), em HTTPS e tamanho cheio (-O).
+// Sem pictures, cai na thumbnail. Mantém a ordem do ML (índice 0 = capa).
+const extrairFotosML = (anuncio: AnuncioML): string[] => {
+    const urls = (anuncio.pictures ?? [])
+        .map((p) => p.secure_url || p.url || "")
+        .filter((u) => u.length > 0)
+        .map((u) => u.replace(/^http:/, "https:"));
+    if (urls.length > 0) return urls;
+    return anuncio.thumbnail ? [normalizarThumbnailML(anuncio.thumbnail)] : [];
+};
 
-    if (existentes.length > 0) {
+// Regrava a galeria do item com TODAS as fotos do ML, na ordem (0 = capa). Substitui o conteúdo
+// anterior para refletir adições/remoções/reordenação feitas no ML.
+const sincronizarImagensItem = async (idAnuncioItem: number, urls: string[]) => {
+    if (urls.length === 0) return;
+    await db.query(`delete from imagem where id_anuncio_item = ?`, [idAnuncioItem]);
+    for (let i = 0; i < urls.length; i++) {
         await db.query(
-            `update imagem set url_imagem = ? where id_imagem = ?`,
-            [urlImagem, existentes[0].id_imagem],
-        );
-    } else {
-        await db.query(
-            `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, 0)`,
-            [idAnuncioItem, urlImagem],
+            `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`,
+            [idAnuncioItem, urls[i], i],
         );
     }
 };
@@ -281,6 +286,7 @@ const upsertAnuncio = async (
     tipo: "classico" | "premium",
     status: "ativo" | "pausado" | "encerrado",
     permalink: string | null,
+    descricao: string | null,
 ): Promise<{ idAnuncio: number; inserido: boolean }> => {
     const existentes = (await db.query(
         `select id_anuncio from anuncio where codigo_anuncio = ?`,
@@ -290,9 +296,9 @@ const upsertAnuncio = async (
     if (existentes.length > 0) {
         const idAnuncio = existentes[0].id_anuncio;
         await db.query(
-            `update anuncio set titulo_anuncio = ?, tipo_anuncio = ?, status_anuncio = ?, permalink_anuncio = ?
+            `update anuncio set titulo_anuncio = ?, tipo_anuncio = ?, status_anuncio = ?, permalink_anuncio = ?, descricao_anuncio = ?
              where id_anuncio = ?`,
-            [titulo, tipo, status, permalink, idAnuncio],
+            [titulo, tipo, status, permalink, descricao, idAnuncio],
         );
         return { idAnuncio, inserido: false };
     }
@@ -300,9 +306,9 @@ const upsertAnuncio = async (
     const resultado = (await db.query(
         `insert into anuncio (
             tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
-            titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio
-        ) values ('importado', null, null, ?, ?, ?, ?, ?)`,
-        [codigoAnuncio, titulo, tipo, status, permalink],
+            titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
+        ) values ('importado', null, null, ?, ?, ?, ?, ?, ?)`,
+        [codigoAnuncio, titulo, tipo, status, permalink, descricao],
     )) as { insertId: number };
     return { idAnuncio: resultado.insertId, inserido: true };
 };
@@ -375,9 +381,10 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
     // 1) Anúncios com variação nativa do ML: um item "-VAR-id" por variação.
     for (const anuncio of comVariacaoNativa) {
         const status = normalizarStatusML(anuncio.status);
-        const thumb = normalizarThumbnailML(anuncio.thumbnail);
+        const fotos = extrairFotosML(anuncio);
+        const descricao = await buscarDescricaoMercadoLivre(accessToken, anuncio.id);
         const { idAnuncio, inserido } = await upsertAnuncio(
-            anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink,
+            anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink, descricao || null,
         );
         contabilizar(inserido);
 
@@ -387,7 +394,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
             codigos.push(codigoItem);
             const nomeItem = variacao.attribute_combinations.map((a) => `${a.name}: ${a.value_name}`).join(" / ");
             const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null);
-            if (idItem) await sincronizarImagensItem(idItem, thumb);
+            if (idItem) await sincronizarImagensItem(idItem, fotos);
         }
         await removerItensOrfaos(idAnuncio, codigos);
     }
@@ -395,10 +402,11 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
     // 2) Famílias (2+ MLBs): um anúncio-pai e um item por MLB (cada um é uma variação tamanho/cor).
     for (const [familyId, membros] of familias) {
         const status = statusAgregadoFamilia(membros);
-        const principal = membros[0];
+        const principal = escolherCanonico(membros);
         const titulo = principal.family_name || principal.title;
+        const descricao = await buscarDescricaoMercadoLivre(accessToken, principal.id);
         const { idAnuncio, inserido } = await upsertAnuncio(
-            `${PREFIXO_FAMILIA}${familyId}`, titulo, normalizarTipoAnuncio(principal.listing_type_id), status, principal.permalink,
+            `${PREFIXO_FAMILIA}${familyId}`, titulo, normalizarTipoAnuncio(principal.listing_type_id), status, principal.permalink, descricao || null,
         );
         contabilizar(inserido);
 
@@ -410,7 +418,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
                 membro.price, membro.available_quantity, normalizarStatusML(membro.status),
                 montarAtributosVariacao(membro),
             );
-            if (idItem) await sincronizarImagensItem(idItem, normalizarThumbnailML(membro.thumbnail));
+            if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(membro));
         }
         await removerItensOrfaos(idAnuncio, codigos);
     }
@@ -418,14 +426,15 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
     // 3) Avulsos (sem variação nativa e sem família com 2+ membros): item único "-UNICO".
     for (const anuncio of avulsos) {
         const status = normalizarStatusML(anuncio.status);
+        const descricao = await buscarDescricaoMercadoLivre(accessToken, anuncio.id);
         const { idAnuncio, inserido } = await upsertAnuncio(
-            anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink,
+            anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink, descricao || null,
         );
         contabilizar(inserido);
 
         const codigoItem = `${anuncio.id}-UNICO`;
         const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null);
-        if (idItem) await sincronizarImagensItem(idItem, normalizarThumbnailML(anuncio.thumbnail));
+        if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(anuncio));
         await removerItensOrfaos(idAnuncio, [codigoItem]);
     }
 
@@ -481,16 +490,27 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
         [idAnuncio],
     )) as (AnuncioItem & { thumbnail: string | null })[];
 
-    // Galeria do anúncio = imagens do item primário (1º item), ordenadas (0 = capa).
-    const idItemPrimario = itens[0]?.id_anuncio_item ?? null;
-    const imagens = idItemPrimario
+    // Galeria do anúncio = TODAS as fotos de TODOS os itens (capa + variações), na ordem dos itens
+    // e depois pela ordem de exibição (0 = capa). Deduplica por URL para não repetir fotos comuns
+    // entre variações. Reindexa ordem_exibicao_imagem sequencialmente para o frontend.
+    const imagensBrutas = itens.length > 0
         ? ((await db.query(
-            `select id_imagem, url_imagem, ordem_exibicao_imagem
-             from imagem where id_anuncio_item = ?
-             order by ordem_exibicao_imagem asc, id_imagem asc`,
-            [idItemPrimario],
-        )) as ImagemAnuncio[])
+            `select img.id_imagem, img.url_imagem, img.ordem_exibicao_imagem, img.id_anuncio_item
+             from imagem img
+             join anuncio_item ai on ai.id_anuncio_item = img.id_anuncio_item
+             where ai.id_anuncio = ?
+             order by img.id_anuncio_item asc, img.ordem_exibicao_imagem asc, img.id_imagem asc`,
+            [idAnuncio],
+        )) as (ImagemAnuncio & { id_anuncio_item: number })[])
         : [];
+
+    const vistas = new Set<string>();
+    const imagens: ImagemAnuncio[] = [];
+    for (const img of imagensBrutas) {
+        if (vistas.has(img.url_imagem)) continue;
+        vistas.add(img.url_imagem);
+        imagens.push({ id_imagem: img.id_imagem, url_imagem: img.url_imagem, ordem_exibicao_imagem: imagens.length });
+    }
 
     return { ...anuncio, itens, imagens };
 };
@@ -617,8 +637,16 @@ const persistirEdicaoLocal = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         );
     }
 
-    // Galeria: regrava as imagens do item primário na ordem recebida (0 = capa).
-    if (dados.imagens !== undefined) {
+    // Galeria: regrava as imagens do item primário na ordem recebida (0 = capa). Não se aplica a
+    // anúncio-pai de família: lá a galeria mostrada é a união das fotos de todos os MLBs (cada um com
+    // a sua), então regravá-la no item primário misturaria fotos de variações diferentes.
+    const codigoLinhas = (await db.query(
+        `select codigo_anuncio from anuncio where id_anuncio = ?`,
+        [idAnuncio],
+    )) as { codigo_anuncio: string }[];
+    const ehFamilia = codigoLinhas[0] ? ehAnuncioFamilia(codigoLinhas[0].codigo_anuncio) : false;
+
+    if (dados.imagens !== undefined && !ehFamilia) {
         const primario = (await db.query(
             `select id_anuncio_item from anuncio_item where id_anuncio = ? order by id_anuncio_item asc limit 1`,
             [idAnuncio],

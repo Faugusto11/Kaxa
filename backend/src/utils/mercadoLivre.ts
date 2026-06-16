@@ -390,6 +390,24 @@ export const enviarImagemMercadoLivre = async (
   return { id: dados.id, url };
 };
 
+// Busca a descrição (texto puro) de um anúncio. Endpoint separado: GET /items/{id}/description.
+// Retorna "" quando o anúncio não tem descrição (ML responde 404 nesse caso).
+export const buscarDescricaoMercadoLivre = async (
+  accessToken: string,
+  codigoAnuncio: string,
+): Promise<string> => {
+  try {
+    const resposta = await axios.get<{ plain_text?: string; text?: string }>(
+      `${mercadoLivreApiUrl}/items/${codigoAnuncio}/description`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    return resposta.data?.plain_text || resposta.data?.text || "";
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return "";
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Atualiza a descrição de um anúncio. Endpoint separado: PUT /items/{id}/description.
 export const atualizarDescricaoMercadoLivre = async (
   accessToken: string,
@@ -433,7 +451,7 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         ids: codigos.join(","),
-        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes",
+        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes,pictures",
         include_attributes: "all",
       },
     });
@@ -466,4 +484,6 @@ export type AnuncioML = {
   catalog_product_id?: string | null;
   // Atributos do anúncio (SIZE, COLOR, MAIN_COLOR, ...) usados para nomear cada variação.
   attributes?: { id: string; name?: string; value_name: string | null }[];
+  // Galeria completa do anúncio (não só a capa). secure_url é a URL HTTPS em tamanho cheio.
+  pictures?: { id?: string; url?: string; secure_url?: string }[];
 };
