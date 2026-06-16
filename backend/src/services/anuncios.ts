@@ -6,10 +6,56 @@ import {
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
     buscarUsuarioMercadoLivre,
+    AnuncioML,
 } from "../utils/mercadoLivre.js";
 import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, EdicaoAnuncio, ImagemAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 
 const LOTE_ML = 20;
+
+// Prefixo do codigo_anuncio de um anúncio-pai que agrupa variações publicadas como MLBs separados,
+// ligados pelo family_id do ML. Ex.: "FAM-524338486650312". Diferencia do anúncio único, cujo
+// codigo_anuncio é o próprio MLB. Membros desse grupo têm codigo_anuncio_item = MLB real.
+const PREFIXO_FAMILIA = "FAM-";
+
+// Anúncio local que agrupa MLBs separados pelo family_id (variações de tamanho/cor publicadas como
+// anúncios distintos no ML). Detectado pelo prefixo no codigo_anuncio.
+const ehAnuncioFamilia = (codigoAnuncio: string): boolean => codigoAnuncio.startsWith(PREFIXO_FAMILIA);
+
+// O codigo_anuncio_item de um membro de família é o próprio MLB (ex.: "MLB4514374795").
+const ehCodigoMLB = (codigoItem: string): boolean => /^MLB\d+$/i.test(codigoItem);
+
+// IDs de atributos do ML usados para nomear cada variação (tamanho/cor).
+const obterValorAtributo = (anuncio: AnuncioML, id: string): string | null =>
+    anuncio.attributes?.find((a) => a.id === id)?.value_name ?? null;
+
+// Monta o nome da variação a partir de cor e tamanho. Ex.: "Cor: Azul / Tamanho: 38".
+// Sem cor/tamanho, cai no título do anúncio para não ficar vazio.
+const montarNomeVariacaoFamilia = (anuncio: AnuncioML): string => {
+    const cor = obterValorAtributo(anuncio, "COLOR") ?? obterValorAtributo(anuncio, "MAIN_COLOR");
+    const tamanho = obterValorAtributo(anuncio, "SIZE");
+    const partes: string[] = [];
+    if (cor) partes.push(`Cor: ${cor}`);
+    if (tamanho) partes.push(`Tamanho: ${tamanho}`);
+    return partes.length > 0 ? partes.join(" / ") : anuncio.title;
+};
+
+// Subconjunto de atributos de variação guardado em anuncio_item.atributos_anuncio_item (JSON).
+const montarAtributosVariacao = (anuncio: AnuncioML): Record<string, string> | null => {
+    const atributos: Record<string, string> = {};
+    for (const id of ["SIZE", "COLOR", "MAIN_COLOR", "GENDER"]) {
+        const valor = obterValorAtributo(anuncio, id);
+        if (valor) atributos[id] = valor;
+    }
+    return Object.keys(atributos).length > 0 ? atributos : null;
+};
+
+// Status do anúncio-pai derivado dos membros: ativo se algum ativo, senão pausado se algum pausado.
+const statusAgregadoFamilia = (membros: AnuncioML[]): "ativo" | "pausado" | "encerrado" => {
+    const statuses = membros.map((m) => normalizarStatusML(m.status));
+    if (statuses.includes("ativo")) return "ativo";
+    if (statuses.includes("pausado")) return "pausado";
+    return "encerrado";
+};
 
 const normalizarStatusML = (status: string): "ativo" | "pausado" | "encerrado" => {
     if (status === "active") return "ativo";
@@ -78,7 +124,9 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             max(ai.valor_venda_anuncio_item) as preco_maximo,
             coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total,
             count(ai.id_anuncio_item) as total_itens,
-            coalesce(sum(case when ai.codigo_anuncio_item like '%-VAR-%' then 1 else 0 end), 0) as total_variacoes,
+            -- Conta variações: itens "-VAR-" (variação nativa do ML) e membros de família (MLBs
+            -- separados, codigo = próprio MLB); exclui apenas o item "-UNICO" do anúncio simples.
+            coalesce(sum(case when ai.codigo_anuncio_item like '%-UNICO' then 0 else 1 end), 0) as total_variacoes,
             (
                 select img.url_imagem
                 from anuncio_item ai2
@@ -137,6 +185,81 @@ export const vincularAnuncio = async (
     }
 };
 
+// Upsert de um anuncio_item; retorna o id (novo ou existente) para sincronizar a imagem.
+const upsertAnuncioItem = async (
+    idAnuncio: number,
+    codigoItem: string,
+    nomeItem: string | null,
+    valor: number,
+    quantidade: number,
+    status: "ativo" | "pausado" | "encerrado",
+    atributos: Record<string, string> | null,
+): Promise<number | undefined> => {
+    const resultadoItem = (await db.query(
+        `insert into anuncio_item (
+            id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
+            valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item
+        ) values (?, null, ?, ?, ?, ?, ?, ?)
+        on duplicate key update
+            nome_anuncio_item = values(nome_anuncio_item),
+            valor_venda_anuncio_item = values(valor_venda_anuncio_item),
+            quantidade_anuncio_item = values(quantidade_anuncio_item),
+            status_anuncio_item = values(status_anuncio_item),
+            atributos_anuncio_item = values(atributos_anuncio_item)`,
+        [idAnuncio, codigoItem, nomeItem, valor, quantidade, status, atributos ? JSON.stringify(atributos) : null],
+    )) as { insertId: number };
+
+    return resultadoItem.insertId || (await db.query(
+        `select id_anuncio_item from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`,
+        [idAnuncio, codigoItem],
+    ) as { id_anuncio_item: number }[])[0]?.id_anuncio_item;
+};
+
+// Remove itens que existiam antes mas não vieram no payload atual do ML (ex.: anúncio que mudou de
+// "-UNICO" para variações, ou membro de família que saiu do grupo).
+const removerItensOrfaos = async (idAnuncio: number, codigosAtuais: string[]) => {
+    if (codigosAtuais.length === 0) return;
+    const placeholders = codigosAtuais.map(() => "?").join(", ");
+    await db.query(
+        `delete from anuncio_item where id_anuncio = ? and codigo_anuncio_item not in (${placeholders})`,
+        [idAnuncio, ...codigosAtuais],
+    );
+};
+
+// Upsert do anúncio (pai ou único); preserva vínculos manuais (id_familia/id_produto) ao atualizar.
+// Retorna o id e se foi inserido (para contabilizar inseridos/atualizados).
+const upsertAnuncio = async (
+    codigoAnuncio: string,
+    titulo: string,
+    tipo: "classico" | "premium",
+    status: "ativo" | "pausado" | "encerrado",
+    permalink: string | null,
+): Promise<{ idAnuncio: number; inserido: boolean }> => {
+    const existentes = (await db.query(
+        `select id_anuncio from anuncio where codigo_anuncio = ?`,
+        [codigoAnuncio],
+    )) as { id_anuncio: number }[];
+
+    if (existentes.length > 0) {
+        const idAnuncio = existentes[0].id_anuncio;
+        await db.query(
+            `update anuncio set titulo_anuncio = ?, tipo_anuncio = ?, status_anuncio = ?, permalink_anuncio = ?
+             where id_anuncio = ?`,
+            [titulo, tipo, status, permalink, idAnuncio],
+        );
+        return { idAnuncio, inserido: false };
+    }
+
+    const resultado = (await db.query(
+        `insert into anuncio (
+            tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
+            titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio
+        ) values ('importado', null, null, ?, ?, ?, ?, ?)`,
+        [codigoAnuncio, titulo, tipo, status, permalink],
+    )) as { insertId: number };
+    return { idAnuncio: resultado.insertId, inserido: true };
+};
+
 export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const usuario = await buscarUsuarioMercadoLivre(accessToken);
@@ -148,125 +271,113 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
         return { inseridos: 0, atualizados: 0, total: 0 };
     }
 
+    // Busca todos os anúncios (em lotes de 20) ANTES de agrupar: membros de uma mesma família podem
+    // cair em lotes diferentes, então o agrupamento por family_id precisa da lista completa.
+    const anuncios: AnuncioML[] = [];
+    for (let i = 0; i < ids.length; i += LOTE_ML) {
+        anuncios.push(...await buscarAnunciosEmLoteMercadoLivre(accessToken, ids.slice(i, i + LOTE_ML)));
+    }
+
+    // Separa quem tem variação NATIVA do ML (tratado individualmente, item "-VAR-id") de quem é
+    // candidato a agrupamento por family_id (variações publicadas como MLBs separados).
+    const comVariacaoNativa = anuncios.filter((a) => a.variations && a.variations.length > 0);
+    const semVariacaoNativa = anuncios.filter((a) => !a.variations || a.variations.length === 0);
+
+    // Agrupa por family_id. Família com 2+ membros vira um anúncio-pai; o resto cai como avulso.
+    const familias = new Map<string, AnuncioML[]>();
+    const avulsos: AnuncioML[] = [];
+    for (const anuncio of semVariacaoNativa) {
+        const familyId = anuncio.family_id != null ? String(anuncio.family_id) : null;
+        if (familyId) {
+            const grupo = familias.get(familyId) ?? [];
+            grupo.push(anuncio);
+            familias.set(familyId, grupo);
+        } else {
+            avulsos.push(anuncio);
+        }
+    }
+    for (const [familyId, membros] of familias) {
+        if (membros.length < 2) {
+            avulsos.push(...membros);
+            familias.delete(familyId);
+        }
+    }
+
     let inseridos = 0;
     let atualizados = 0;
+    const contabilizar = (inserido: boolean) => { if (inserido) inseridos++; else atualizados++; };
 
-    // Processa em lotes de 20 (limite da API do ML)
-    for (let i = 0; i < ids.length; i += LOTE_ML) {
-        const lote = ids.slice(i, i + LOTE_ML);
-        const anuncios = await buscarAnunciosEmLoteMercadoLivre(accessToken, lote);
+    // 1) Anúncios com variação nativa do ML: um item "-VAR-id" por variação.
+    for (const anuncio of comVariacaoNativa) {
+        const status = normalizarStatusML(anuncio.status);
+        const thumb = normalizarThumbnailML(anuncio.thumbnail);
+        const { idAnuncio, inserido } = await upsertAnuncio(
+            anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink,
+        );
+        contabilizar(inserido);
 
-        for (const anuncio of anuncios) {
-            const statusAnuncio = normalizarStatusML(anuncio.status);
-            const tipoAnuncio = normalizarTipoAnuncio(anuncio.listing_type_id);
-            const thumbnailPrincipal = normalizarThumbnailML(anuncio.thumbnail);
-
-            const existentes = (await db.query(
-                `select id_anuncio from anuncio where codigo_anuncio = ?`,
-                [anuncio.id],
-            )) as { id_anuncio: number }[];
-
-            let idAnuncio: number;
-
-            if (existentes.length > 0) {
-                idAnuncio = existentes[0].id_anuncio;
-                await db.query(
-                    `update anuncio set
-                        titulo_anuncio = ?,
-                        tipo_anuncio = ?,
-                        status_anuncio = ?,
-                        permalink_anuncio = ?
-                    where id_anuncio = ?`,
-                    [anuncio.title, tipoAnuncio, statusAnuncio, anuncio.permalink, idAnuncio],
-                );
-                atualizados++;
-            } else {
-                const resultado = (await db.query(
-                    `insert into anuncio (
-                        tipo_origem_anuncio,
-                        id_familia,
-                        id_produto,
-                        codigo_anuncio,
-                        titulo_anuncio,
-                        tipo_anuncio,
-                        status_anuncio,
-                        permalink_anuncio
-                    ) values ('importado', null, null, ?, ?, ?, ?, ?)`,
-                    [anuncio.id, anuncio.title, tipoAnuncio, statusAnuncio, anuncio.permalink],
-                )) as { insertId: number };
-                idAnuncio = resultado.insertId;
-                inseridos++;
-            }
-
-            // Sincroniza os itens (variações ou item único) e suas imagens
-            const codigosItensAtuais: string[] = [];
-            if (anuncio.variations && anuncio.variations.length > 0) {
-                for (const variacao of anuncio.variations) {
-                    const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
-                    codigosItensAtuais.push(codigoItem);
-                    const nomeItem = variacao.attribute_combinations
-                        .map((a) => `${a.name}: ${a.value_name}`)
-                        .join(" / ");
-
-                    const resultadoItem = (await db.query(
-                        `insert into anuncio_item (
-                            id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
-                            valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item
-                        ) values (?, null, ?, ?, ?, ?, ?)
-                        on duplicate key update
-                            nome_anuncio_item = values(nome_anuncio_item),
-                            valor_venda_anuncio_item = values(valor_venda_anuncio_item),
-                            quantidade_anuncio_item = values(quantidade_anuncio_item),
-                            status_anuncio_item = values(status_anuncio_item)`,
-                        [idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, statusAnuncio],
-                    )) as { insertId: number; affectedRows: number };
-
-                    const idAnuncioItem = resultadoItem.insertId || (await db.query(
-                        `select id_anuncio_item from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`,
-                        [idAnuncio, codigoItem],
-                    ) as { id_anuncio_item: number }[])[0]?.id_anuncio_item;
-
-                    if (idAnuncioItem) {
-                        await sincronizarImagensItem(idAnuncioItem, thumbnailPrincipal);
-                    }
-                }
-            } else {
-                const codigoItem = `${anuncio.id}-UNICO`;
-                codigosItensAtuais.push(codigoItem);
-
-                const resultadoItem = (await db.query(
-                    `insert into anuncio_item (
-                        id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
-                        valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item
-                    ) values (?, null, ?, null, ?, ?, ?)
-                    on duplicate key update
-                        valor_venda_anuncio_item = values(valor_venda_anuncio_item),
-                        quantidade_anuncio_item = values(quantidade_anuncio_item),
-                        status_anuncio_item = values(status_anuncio_item)`,
-                    [idAnuncio, codigoItem, anuncio.price, anuncio.available_quantity, statusAnuncio],
-                )) as { insertId: number };
-
-                const idAnuncioItem = resultadoItem.insertId || (await db.query(
-                    `select id_anuncio_item from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`,
-                    [idAnuncio, codigoItem],
-                ) as { id_anuncio_item: number }[])[0]?.id_anuncio_item;
-
-                if (idAnuncioItem) {
-                    await sincronizarImagensItem(idAnuncioItem, thumbnailPrincipal);
-                }
-            }
-
-            // Remove itens órfãos: existiam antes mas não vieram no payload atual do ML.
-            // Ex.: anúncio antes salvo como "-UNICO" que agora tem variações (ou vice-versa).
-            if (codigosItensAtuais.length > 0) {
-                const placeholders = codigosItensAtuais.map(() => "?").join(", ");
-                await db.query(
-                    `delete from anuncio_item
-                     where id_anuncio = ? and codigo_anuncio_item not in (${placeholders})`,
-                    [idAnuncio, ...codigosItensAtuais],
-                );
-            }
+        const codigos: string[] = [];
+        for (const variacao of anuncio.variations) {
+            const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
+            codigos.push(codigoItem);
+            const nomeItem = variacao.attribute_combinations.map((a) => `${a.name}: ${a.value_name}`).join(" / ");
+            const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null);
+            if (idItem) await sincronizarImagensItem(idItem, thumb);
         }
+        await removerItensOrfaos(idAnuncio, codigos);
+    }
+
+    // 2) Famílias (2+ MLBs): um anúncio-pai e um item por MLB (cada um é uma variação tamanho/cor).
+    for (const [familyId, membros] of familias) {
+        const status = statusAgregadoFamilia(membros);
+        const principal = membros[0];
+        const titulo = principal.family_name || principal.title;
+        const { idAnuncio, inserido } = await upsertAnuncio(
+            `${PREFIXO_FAMILIA}${familyId}`, titulo, normalizarTipoAnuncio(principal.listing_type_id), status, principal.permalink,
+        );
+        contabilizar(inserido);
+
+        const codigos: string[] = [];
+        for (const membro of membros) {
+            codigos.push(membro.id);
+            const idItem = await upsertAnuncioItem(
+                idAnuncio, membro.id, montarNomeVariacaoFamilia(membro),
+                membro.price, membro.available_quantity, normalizarStatusML(membro.status),
+                montarAtributosVariacao(membro),
+            );
+            if (idItem) await sincronizarImagensItem(idItem, normalizarThumbnailML(membro.thumbnail));
+        }
+        await removerItensOrfaos(idAnuncio, codigos);
+    }
+
+    // 3) Avulsos (sem variação nativa e sem família com 2+ membros): item único "-UNICO".
+    for (const anuncio of avulsos) {
+        const status = normalizarStatusML(anuncio.status);
+        const { idAnuncio, inserido } = await upsertAnuncio(
+            anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink,
+        );
+        contabilizar(inserido);
+
+        const codigoItem = `${anuncio.id}-UNICO`;
+        const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null);
+        if (idItem) await sincronizarImagensItem(idItem, normalizarThumbnailML(anuncio.thumbnail));
+        await removerItensOrfaos(idAnuncio, [codigoItem]);
+    }
+
+    // Remove anúncios importados obsoletos: encerrados no ML ou que mudaram de forma de agrupamento
+    // (ex.: MLB que era avulso e agora virou item de um pai "FAM-..."). Vínculos manuais em anúncios
+    // não-importados não são afetados. anuncio_item cai em cascata.
+    const codigosValidos = [
+        ...comVariacaoNativa.map((a) => a.id),
+        ...[...familias.keys()].map((f) => `${PREFIXO_FAMILIA}${f}`),
+        ...avulsos.map((a) => a.id),
+    ];
+    if (codigosValidos.length > 0) {
+        const placeholders = codigosValidos.map(() => "?").join(", ");
+        await db.query(
+            `delete from anuncio where tipo_origem_anuncio = 'importado' and codigo_anuncio not in (${placeholders})`,
+            codigosValidos,
+        );
     }
 
     return { inseridos, atualizados, total: inseridos + atualizados };
@@ -330,6 +441,33 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
     // Mapeia itens recebidos por id para casar com os itens persistidos.
     const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
+
+    // Anúncio-pai de família: cada item é um MLB separado. Não existe um único MLB a editar — então
+    // preço/quantidade/status vão por PUT individual em cada membro. Título/descrição/galeria são por
+    // anúncio no ML (cada um com seu tamanho), então só são persistidos localmente, sem push ao ML.
+    if (ehAnuncioFamilia(detalhe.codigo_anuncio)) {
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        const novoStatusML =
+            dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio
+                ? STATUS_LOCAL_PARA_ML[dados.status_anuncio]
+                : undefined;
+
+        for (const item of detalhe.itens) {
+            if (!ehCodigoMLB(item.codigo_anuncio_item)) continue;
+            const recebido = itensRecebidos.get(item.id_anuncio_item);
+            const payloadItem: Record<string, unknown> = {};
+            if (recebido) {
+                payloadItem.price = Number(recebido.valor_venda_anuncio_item);
+                payloadItem.available_quantity = Number(recebido.quantidade_anuncio_item);
+            }
+            if (novoStatusML) payloadItem.status = novoStatusML;
+            if (Object.keys(payloadItem).length > 0) {
+                await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
+            }
+        }
+
+        return persistirEdicaoLocal(idAnuncio, dados);
+    }
 
     const payload: Record<string, unknown> = {};
 
@@ -444,7 +582,16 @@ export const alterarStatusAnuncio = async (
 ): Promise<void> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
-    if (detalhe.tipo_origem_anuncio === "importado" && /^MLB/i.test(detalhe.codigo_anuncio)) {
+    if (detalhe.tipo_origem_anuncio === "importado" && ehAnuncioFamilia(detalhe.codigo_anuncio)) {
+        // Pai de família: aplica o status em cada MLB membro individualmente.
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        for (const item of detalhe.itens) {
+            if (!ehCodigoMLB(item.codigo_anuncio_item)) continue;
+            await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, {
+                status: STATUS_LOCAL_PARA_ML[status],
+            });
+        }
+    } else if (detalhe.tipo_origem_anuncio === "importado" && /^MLB/i.test(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
             status: STATUS_LOCAL_PARA_ML[status],

@@ -425,11 +425,15 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
     // Sem "attributes" o multiget devolve um conjunto reduzido de campos e NÃO traz "variations",
     // fazendo anúncios com variação serem tratados como item único. include_attributes=all garante
     // os nomes dos atributos das variações (attribute_combinations).
+    //
+    // family_id/family_name/user_product_id identificam anúncios que são variações (tamanho/cor)
+    // do MESMO produto publicadas como MLBs separados — o ML não usa "variations" nesse caso, só
+    // agrupa pelo family_id. "attributes" traz SIZE/COLOR de cada membro para nomear a variação.
     const resposta = await axios.get(`${mercadoLivreApiUrl}/items`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         ids: codigos.join(","),
-        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations",
+        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,attributes",
         include_attributes: "all",
       },
     });
@@ -453,4 +457,10 @@ export type AnuncioML = {
   variations: { id: number; attribute_combinations: { name: string; value_name: string }[]; price: number; available_quantity: number; attribute_combinations_as_string?: string }[];
   category_id: string;
   description?: { plain_text?: string };
+  // Agrupamento de variações publicadas como MLBs separados (ver buscarAnunciosEmLoteMercadoLivre).
+  family_id?: number | string | null;
+  family_name?: string | null;
+  user_product_id?: string | null;
+  // Atributos do anúncio (SIZE, COLOR, MAIN_COLOR, ...) usados para nomear cada variação.
+  attributes?: { id: string; name?: string; value_name: string | null }[];
 };
