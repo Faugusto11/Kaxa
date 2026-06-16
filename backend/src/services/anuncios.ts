@@ -57,6 +57,53 @@ const statusAgregadoFamilia = (membros: AnuncioML[]): "ativo" | "pausado" | "enc
     return "encerrado";
 };
 
+// Agrupa uma lista por uma chave derivada de cada item.
+const agruparPor = (lista: AnuncioML[], chave: (a: AnuncioML) => string): Map<string, AnuncioML[]> => {
+    const mapa = new Map<string, AnuncioML[]>();
+    for (const item of lista) {
+        const k = chave(item);
+        const grupo = mapa.get(k);
+        if (grupo) grupo.push(item);
+        else mapa.set(k, [item]);
+    }
+    return mapa;
+};
+
+// Quantidade de valores distintos (não nulos) de um atributo entre os membros.
+const distintos = (membros: AnuncioML[], id: string): number => {
+    const valores = new Set<string>();
+    for (const m of membros) {
+        const v = obterValorAtributo(m, id);
+        if (v) valores.add(v);
+    }
+    return valores.size;
+};
+
+// (A) Família é variação REAL só se os membros diferem em SIZE e/ou COLOR (2+ valores distintos).
+// Caso contrário é duplicação/republicação do mesmo produto (mesmo SKU/catálogo), não variação.
+const ehFamiliaVariacao = (membros: AnuncioML[]): boolean =>
+    distintos(membros, "SIZE") >= 2 ||
+    distintos(membros, "COLOR") >= 2 ||
+    distintos(membros, "MAIN_COLOR") >= 2;
+
+// (B) Chave de deduplicação de anúncios repetidos: produto de catálogo, senão GTIN, senão o MLB.
+const chaveDedup = (anuncio: AnuncioML): string =>
+    anuncio.catalog_product_id || obterValorAtributo(anuncio, "GTIN") || anuncio.id;
+
+// Combinação cor/tamanho — deduplica membros repetidos da MESMA variação dentro de uma família real.
+const chaveVariacao = (anuncio: AnuncioML): string =>
+    `${obterValorAtributo(anuncio, "COLOR") ?? obterValorAtributo(anuncio, "MAIN_COLOR") ?? ""}|${obterValorAtributo(anuncio, "SIZE") ?? ""}`;
+
+// Escolhe o anúncio canônico entre duplicados: prioriza status ativo, depois o MLB mais novo (id maior).
+const escolherCanonico = (membros: AnuncioML[]): AnuncioML => {
+    const peso = (s: string) => (s === "active" ? 2 : s === "paused" ? 1 : 0);
+    return [...membros].sort((a, b) => {
+        const d = peso(b.status) - peso(a.status);
+        if (d !== 0) return d;
+        return Number(b.id.replace(/\D/g, "")) - Number(a.id.replace(/\D/g, ""));
+    })[0];
+};
+
 const normalizarStatusML = (status: string): "ativo" | "pausado" | "encerrado" => {
     if (status === "active") return "ativo";
     if (status === "paused") return "pausado";
@@ -283,23 +330,41 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
     const comVariacaoNativa = anuncios.filter((a) => a.variations && a.variations.length > 0);
     const semVariacaoNativa = anuncios.filter((a) => !a.variations || a.variations.length === 0);
 
-    // Agrupa por family_id. Família com 2+ membros vira um anúncio-pai; o resto cai como avulso.
-    const familias = new Map<string, AnuncioML[]>();
+    // Agrupa por family_id. Nem toda família é variação: o ML usa o mesmo family_id para
+    // republicações/duplicatas do mesmo produto (mesmo SKU/catálogo, sem SIZE/COLOR distinto).
+    const porFamilyId = new Map<string, AnuncioML[]>();
     const avulsos: AnuncioML[] = [];
     for (const anuncio of semVariacaoNativa) {
         const familyId = anuncio.family_id != null ? String(anuncio.family_id) : null;
         if (familyId) {
-            const grupo = familias.get(familyId) ?? [];
-            grupo.push(anuncio);
-            familias.set(familyId, grupo);
+            const grupo = porFamilyId.get(familyId);
+            if (grupo) grupo.push(anuncio);
+            else porFamilyId.set(familyId, [anuncio]);
         } else {
             avulsos.push(anuncio);
         }
     }
-    for (const [familyId, membros] of familias) {
-        if (membros.length < 2) {
-            avulsos.push(...membros);
-            familias.delete(familyId);
+
+    // Classifica cada family_id:
+    //  (A) variação real (membros diferem em SIZE/COLOR) → vira anúncio-pai. Dentro dela, dedup por
+    //      combinação cor/tamanho (mantém 1 MLB por variação).
+    //  (B) não-variação → desmembra em avulsos, deduplicando republicações do mesmo produto
+    //      (mesmo catálogo/GTIN) e mantendo só o canônico (ativo / MLB mais novo).
+    const familias = new Map<string, AnuncioML[]>();
+    for (const [familyId, membros] of porFamilyId) {
+        if (membros.length >= 2 && ehFamiliaVariacao(membros)) {
+            const unicos = [...agruparPor(membros, chaveVariacao).values()].map(escolherCanonico);
+            if (unicos.length >= 2) {
+                familias.set(familyId, unicos);
+                continue;
+            }
+            // Após dedup sobrou só 1 variação distinta → trata como individual.
+            avulsos.push(...unicos);
+            continue;
+        }
+        // (B) duplicatas/individuais: um canônico por produto (catálogo/GTIN).
+        for (const dups of agruparPor(membros, chaveDedup).values()) {
+            avulsos.push(escolherCanonico(dups));
         }
     }
 

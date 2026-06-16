@@ -433,7 +433,7 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         ids: codigos.join(","),
-        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,attributes",
+        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes",
         include_attributes: "all",
       },
     });
@@ -461,6 +461,9 @@ export type AnuncioML = {
   family_id?: number | string | null;
   family_name?: string | null;
   user_product_id?: string | null;
+  // Produto de catálogo do ML; membros de uma mesma família que o compartilham (sem SIZE/COLOR
+  // distintos) são duplicações/republicações do mesmo produto, não variações.
+  catalog_product_id?: string | null;
   // Atributos do anúncio (SIZE, COLOR, MAIN_COLOR, ...) usados para nomear cada variação.
   attributes?: { id: string; name?: string; value_name: string | null }[];
 };
