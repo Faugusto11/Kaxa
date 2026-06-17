@@ -6,47 +6,56 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   let message = "";
   let status = StatusCode.badRequest;
 
-  try {
-    if (!Array.isArray(produtos) || produtos.length === 0) {
-      status = StatusCode.badRequest;
-      message = "Informe ao menos um produto";
-      return { status, message };
-    }
+  if (!Array.isArray(produtos) || produtos.length === 0) {
+    return { status: StatusCode.badRequest, message: "Informe ao menos um produto" };
+  }
 
-    const query = `INSERT INTO produto (
+  for (const p of produtos) {
+    if (!p.id_categoria || !p.nome_produto || !p.sku_produto) {
+      return {
+        status: StatusCode.badRequest,
+        message: "Produto manual exige id_categoria, nome_produto e sku_produto",
+      };
+    }
+  }
+
+  const query = `INSERT INTO produto (
             id_familia, id_categoria, nome_produto, quantidade_produto,
             custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
     for (const p of produtos) {
-      if (!p.id_categoria || !p.nome_produto || !p.sku_produto) {
-        status = StatusCode.badRequest
-        message = "Produto manual exige id_categoria, nome_produto e sku_produto"
-        return { status, message }
-      }
+      const quantidade = Number(p.quantidade_produto ?? 0);
+      const custo = Number(p.custo_produto ?? 0);
 
       const values = [
         p.id_familia ?? null,
         p.id_categoria,
         p.nome_produto,
-        p.quantidade_produto ?? 0,
-        p.custo_produto ?? 0,
+        quantidade,
+        custo,
         p.sku_produto,
         p.gtin_produto ?? null,
         p.ncm_produto ?? null,
         p.cest_produto ?? null,
       ];
 
-      const resultado = (await db.query(query, values)) as {
+      const resultado = (await conn.query(query, values)) as {
         affectedRows: number | bigint;
         insertId: number | bigint;
       };
 
       const idProduto = Number(resultado.insertId);
+
       if (idProduto && p.atributos?.length) {
         for (const attr of p.atributos) {
           if (!attr.valor?.trim()) continue;
-          await db.query(
+          await conn.query(
             `INSERT INTO produto_atributo_opcao (id_produto, id_atributo, valor_produto_atributo_opcao)
              VALUES (?, ?, ?)
              ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
@@ -54,16 +63,42 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
           );
         }
       }
+
+      // Registra a entrada de estoque referente ao cadastro manual, para manter o histórico
+      // de entradas do produto (origem MANUAL, sem chave de NF-e). Só lança item quando há
+      // quantidade, pois a constraint chk_entrada_item_quantidade exige quantidade > 0.
+      if (idProduto && quantidade > 0) {
+        const observacao = `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" via cadastro manual`;
+
+        const entradaResult = (await conn.query(
+          `INSERT INTO entrada_estoque
+                  (origem_entrada_estoque, chave_nfe_entrada_estoque, fornecedor_entrada_estoque, data_entrada_estoque, observacao_entrada_estoque)
+               VALUES (?, ?, ?, ?, ?)`,
+          ["MANUAL", null, "Cadastro manual", new Date(), observacao],
+        )) as { insertId: number | bigint };
+
+        const idEntrada = Number(entradaResult.insertId);
+
+        await conn.query(
+          `INSERT INTO entrada_estoque_item
+                  (id_entrada_estoque, id_produto, quantidade_entrada_estoque_item, custo_unitario_entrada_item)
+               VALUES (?, ?, ?, ?)`,
+          [idEntrada, idProduto, quantidade, custo],
+        );
+      }
     }
 
-    status = StatusCode.created
-    message = "Produto criado com sucesso"
+    await conn.commit();
 
+    status = StatusCode.created;
+    message = "Produto criado com sucesso";
     return { status, message };
-
   } catch (error) {
+    if (conn) await conn.rollback();
     console.log(error);
-    return { status, message };
+    return { status: StatusCode.serverError, message: "Erro ao cadastrar produto" };
+  } finally {
+    if (conn) conn.release();
   }
 }
 

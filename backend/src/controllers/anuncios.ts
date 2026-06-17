@@ -126,15 +126,27 @@ export const listarAnunciosML = async (req: Request, res: Response) => {
 
 // Sincroniza anúncios do Mercado Livre para o banco local.
 export const sincronizarML = async (req: Request, res: Response) => {
-    try {
-        const resultado = await sincronizarAnunciosML();
+    // Resposta em streaming NDJSON: uma linha JSON por evento. O front lê incrementalmente para
+    // exibir a barra de progresso. Eventos: {tipo:"progresso",feito,total,percent} e, no fim,
+    // {tipo:"fim",...resultado} ou {tipo:"erro",error}.
+    res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no"); // evita buffering em proxies (ex.: nginx)
 
-        return res.json({
-            message: "Sincronizacao concluida",
-            ...resultado,
+    const escrever = (evento: Record<string, unknown>) => res.write(JSON.stringify(evento) + "\n");
+
+    try {
+        const resultado = await sincronizarAnunciosML((feito, total) => {
+            const percent = total > 0 ? Math.round((feito / total) * 100) : 100;
+            escrever({ tipo: "progresso", feito, total, percent });
         });
+
+        escrever({ tipo: "fim", message: "Sincronizacao concluida", ...resultado });
+        return res.end();
     } catch (error) {
-        return responderErro(res, error);
+        const err = error as { status?: number; message?: string };
+        escrever({ tipo: "erro", error: err?.message ?? "Erro ao sincronizar." });
+        return res.end();
     }
 };
 

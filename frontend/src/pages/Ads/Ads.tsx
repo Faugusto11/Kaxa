@@ -195,6 +195,7 @@ const Ads = () => {
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [sincronizando, setSincronizando] = useState(false);
+  const [progressoSync, setProgressoSync] = useState<number | null>(null);
 
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<StatusAnuncio | "">("");
@@ -248,28 +249,73 @@ const Ads = () => {
 
   async function sincronizarML() {
     setSincronizando(true);
-    const toastId = toast.loading("Sincronizando com Mercado Livre...");
+    setProgressoSync(0);
+    const toastId = toast.loading("Sincronizando com Mercado Livre... 0%");
     try {
       const res = await fetch("/api/anuncios/sincronizar-ml", {
         method: "POST",
         credentials: "include",
       });
-      const data = await res.json();
 
-      if (!res.ok) {
-        toast.error(data.error || "Erro ao sincronizar.", { id: toastId });
+      if (!res.ok || !res.body) {
+        toast.error("Erro ao sincronizar.", { id: toastId });
         return;
       }
 
-      toast.success(
-        `Sincronizado: ${data.inseridos} novo${data.inseridos !== 1 ? "s" : ""}, ${data.atualizados} atualizado${data.atualizados !== 1 ? "s" : ""}.`,
-        { id: toastId },
-      );
+      // Lê o stream NDJSON linha a linha. Cada linha é um evento JSON:
+      // {tipo:"progresso",percent}, {tipo:"fim",...resultado} ou {tipo:"erro",error}.
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalizou = false;
+
+      const processarLinha = (linha: string) => {
+        const texto = linha.trim();
+        if (!texto) return;
+        let ev: { tipo?: string; percent?: number; inseridos?: number; atualizados?: number; error?: string };
+        try {
+          ev = JSON.parse(texto);
+        } catch {
+          return;
+        }
+        if (ev.tipo === "progresso") {
+          setProgressoSync(ev.percent ?? 0);
+          toast.loading(`Sincronizando com Mercado Livre... ${ev.percent ?? 0}%`, { id: toastId });
+        } else if (ev.tipo === "fim") {
+          finalizou = true;
+          setProgressoSync(100);
+          toast.success(
+            `Sincronizado: ${ev.inseridos ?? 0} novo${(ev.inseridos ?? 0) !== 1 ? "s" : ""}, ${ev.atualizados ?? 0} atualizado${(ev.atualizados ?? 0) !== 1 ? "s" : ""}.`,
+            { id: toastId },
+          );
+        } else if (ev.tipo === "erro") {
+          finalizou = true;
+          toast.error(ev.error || "Erro ao sincronizar.", { id: toastId });
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let quebra: number;
+        while ((quebra = buffer.indexOf("\n")) >= 0) {
+          processarLinha(buffer.slice(0, quebra));
+          buffer = buffer.slice(quebra + 1);
+        }
+      }
+      processarLinha(buffer);
+
+      if (!finalizou) {
+        toast.error("Sincronização interrompida.", { id: toastId });
+        return;
+      }
       await carregarAnuncios();
     } catch {
       toast.error("Erro ao sincronizar.", { id: toastId });
     } finally {
       setSincronizando(false);
+      setProgressoSync(null);
     }
   }
 
@@ -512,7 +558,9 @@ const Ads = () => {
               className="rounded-xl py-5"
             >
               <ArrowClockwise className={`h-4 w-4 flex-shrink-0 ${sincronizando ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Sincronizar ML</span>
+              <span className="hidden sm:inline">
+                {sincronizando && progressoSync !== null ? `Sincronizando... ${progressoSync}%` : "Sincronizar ML"}
+              </span>
             </Button>
 
             <Link to="/anuncios/criar">
@@ -524,6 +572,19 @@ const Ads = () => {
           </div>
         </div>
       </div>
+
+      {/* Barra de progresso da sincronização */}
+      {sincronizando && progressoSync !== null && (
+        <div className="space-y-1">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-primary transition-all duration-300"
+              style={{ width: `${progressoSync}%` }}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">Sincronizando anúncios com o Mercado Livre... {progressoSync}%</p>
+        </div>
+      )}
 
       {/* Tabela */}
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">

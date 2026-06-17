@@ -313,7 +313,9 @@ const upsertAnuncio = async (
     return { idAnuncio: resultado.insertId, inserido: true };
 };
 
-export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> => {
+export const sincronizarAnunciosML = async (
+    onProgresso?: (feito: number, total: number) => void | Promise<void>,
+): Promise<ResultadoSincronizacao> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const usuario = await buscarUsuarioMercadoLivre(accessToken);
     const resultadoIds = await listarAnunciosMercadoLivre(accessToken, usuario.id);
@@ -378,6 +380,13 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
     let atualizados = 0;
     const contabilizar = (inserido: boolean) => { if (inserido) inseridos++; else atualizados++; };
 
+    // Progresso: cada unidade processada (anúncio nativo, família ou avulso) avança a barra.
+    // É a etapa mais lenta (1 requisição de descrição por unidade), então reflete bem o andamento.
+    const totalUnidades = comVariacaoNativa.length + familias.size + avulsos.length;
+    let feito = 0;
+    const avancar = async () => { feito++; await onProgresso?.(feito, totalUnidades); };
+    await onProgresso?.(0, totalUnidades);
+
     // 1) Anúncios com variação nativa do ML: um item "-VAR-id" por variação.
     for (const anuncio of comVariacaoNativa) {
         const status = normalizarStatusML(anuncio.status);
@@ -397,6 +406,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
             if (idItem) await sincronizarImagensItem(idItem, fotos);
         }
         await removerItensOrfaos(idAnuncio, codigos);
+        await avancar();
     }
 
     // 2) Famílias (2+ MLBs): um anúncio-pai e um item por MLB (cada um é uma variação tamanho/cor).
@@ -421,6 +431,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
             if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(membro));
         }
         await removerItensOrfaos(idAnuncio, codigos);
+        await avancar();
     }
 
     // 3) Avulsos (sem variação nativa e sem família com 2+ membros): item único "-UNICO".
@@ -436,6 +447,7 @@ export const sincronizarAnunciosML = async (): Promise<ResultadoSincronizacao> =
         const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null);
         if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(anuncio));
         await removerItensOrfaos(idAnuncio, [codigoItem]);
+        await avancar();
     }
 
     // Remove anúncios importados obsoletos: encerrados no ML ou que mudaram de forma de agrupamento
