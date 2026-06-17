@@ -60,8 +60,8 @@ export const alterarSenha = async (req: Request, res: Response) => {
       return res.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres" });
     }
 
-    await alterarSenhaComVerificacao(senhaAtual, novaSenha);
-    return res.json({ message: "Senha alterada com sucesso" });
+    const { codigoRecuperacao } = await alterarSenhaComVerificacao(senhaAtual, novaSenha);
+    return res.json({ message: "Senha alterada com sucesso", codigoRecuperacao });
   } catch (error) {
     return responderErro(res, error);
   }

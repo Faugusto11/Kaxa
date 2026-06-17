@@ -214,10 +214,19 @@ export const alterarSenhaComVerificacao = async (senhaAtual: string, novaSenha: 
     }
 
     const novoHash = await argon2.hash(novaSenha);
+    const novoCodigoRecuperacao = gerarCodigoRecuperacao();
+    const novoRecoveryHash = await argon2.hash(novoCodigoRecuperacao);
 
     await db.query(
-        `update configuracao_sistema set admin_senha_configuracao_sistema = ? where id_configuracao_sistema = ?`,
-        [novoHash, idConfiguracaoSistema],
+        `update configuracao_sistema set
+            admin_senha_configuracao_sistema = ?,
+            codigo_recuperacao_configuracao_sistema = ?
+        where id_configuracao_sistema = ?`,
+        [novoHash, novoRecoveryHash, idConfiguracaoSistema],
     );
+
+    // Toda troca de senha gera um novo código de recuperação. O texto puro só existe aqui;
+    // no banco guardamos apenas o hash argon2. O código anterior é invalidado.
+    return { codigoRecuperacao: novoCodigoRecuperacao };
 };
 

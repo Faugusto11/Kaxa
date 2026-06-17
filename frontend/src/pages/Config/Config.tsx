@@ -1,4 +1,4 @@
-import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey } from "@phosphor-icons/react";
+import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -54,6 +54,7 @@ const Config = () => {
   const [mostrarSenhaAtual, setMostrarSenhaAtual] = useState(false);
   const [mostrarNovaSenha, setMostrarNovaSenha] = useState(false);
   const [salvandoSenha, setSalvandoSenha] = useState(false);
+  const [codigoRecuperacao, setCodigoRecuperacao] = useState<string | null>(null);
 
   const fetchingRef = useRef(false);
 
@@ -192,6 +193,7 @@ const Config = () => {
         return;
       }
       toast.success("Senha alterada com sucesso.");
+      setCodigoRecuperacao(data.codigoRecuperacao ?? null);
       setSenhaAtual("");
       setNovaSenha("");
       setConfirmarSenha("");
@@ -448,6 +450,35 @@ const Config = () => {
               )}
             </div>
           </div>
+
+          {codigoRecuperacao && (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+                <ShieldCheck className="h-4 w-4" />
+                Novo código de recuperação
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Guarde este código em local seguro. Ele é exibido apenas agora e substitui o anterior.
+                Use-o para recuperar o acesso caso esqueça a senha.
+              </p>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 select-all rounded-md bg-background border border-border px-3 py-2 font-mono text-sm tracking-wider">
+                  {codigoRecuperacao}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(codigoRecuperacao);
+                    toast.success("Código copiado.");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors"
+                >
+                  <Copy className="h-4 w-4" />
+                  Copiar
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end">
             <button
