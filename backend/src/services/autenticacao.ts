@@ -107,9 +107,7 @@ export const verificaCodigo = async (codigoRecuperacao: string, id: number) => {
 
     const values = [id];
 
-    const conn = await db.getConnection();
-
-    const result = await conn.query(query, values);
+    const result = await db.query(query, values);
 
     if (result.length === 0) {
       message = "Esse código de recuperação não existe";
