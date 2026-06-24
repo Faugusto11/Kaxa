@@ -56,11 +56,10 @@ export function OnboardingML() {
         return;
       }
 
-      // OAuth não está conectado. Se já esteve conectado antes, ignora o dismiss
-      // (credenciais removidas ou sessão OAuth revogada — precisa reconfigurar).
-      const everConnected = !!localStorage.getItem(EVER_CONNECTED_KEY);
-      if (!everConnected && localStorage.getItem(STORAGE_KEY)) return;
-      if (everConnected) localStorage.removeItem(STORAGE_KEY);
+      // OAuth não está conectado. Respeita o dismiss do usuário: uma vez
+      // dispensado, não reabrir automaticamente. A reconfiguração das
+      // credenciais permanece disponível na página de Configurações.
+      if (localStorage.getItem(STORAGE_KEY)) return;
 
       setClientId(cred.clientId ?? "");
       setClientSecretConfigurado(cred.clientSecretConfigurado);
