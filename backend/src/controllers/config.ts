@@ -69,13 +69,24 @@ export const alterarSenha = async (req: Request, res: Response) => {
 
 export const atualizarCredenciaisML = async (req: Request, res: Response) => {
   try {
-    const { clientId, clientSecret } = req.body as { clientId?: string; clientSecret?: string };
+    const { clientId, clientSecret, redirectUri } = req.body as {
+      clientId?: string;
+      clientSecret?: string;
+      redirectUri?: string;
+    };
 
-    if (!clientId || !clientSecret) {
-      return res.status(400).json({ error: "clientId e clientSecret são obrigatórios" });
+    if (!clientId?.trim()) {
+      return res.status(400).json({ error: "clientId é obrigatório" });
     }
 
-    await salvarCredenciaisML(clientId.trim(), clientSecret.trim());
+    const secret = clientSecret?.trim() || null;
+    const { clientSecretConfigurado } = await obterCredenciaisMLPublicas();
+
+    if (!secret && !clientSecretConfigurado) {
+      return res.status(400).json({ error: "clientSecret é obrigatório" });
+    }
+
+    await salvarCredenciaisML(clientId.trim(), secret, redirectUri?.trim() || null);
     return res.json({ message: "Credenciais salvas com sucesso" });
   } catch (error) {
     return responderErro(res, error);

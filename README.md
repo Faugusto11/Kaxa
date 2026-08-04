@@ -63,12 +63,12 @@ DB_NAME=kanzas_bd
 JWT_SECRET=troque_este_valor_em_producao
 JWT_EXPIRES_IN=8h
 APP_ENCRYPTION_KEY=cole_aqui_uma_chave_base64_de_32_bytes
-ML_CLIENT_ID=
-ML_CLIENT_SECRET=
-ML_REDIRECT_URI=http://127.0.0.1:3000/api/anuncios/callback
-# Opcional para usar Sefaz no Docker:
-A1_CERTIFICATE_HOST_PATH=/caminho/absoluto/para/modamym.pfx
+FRONTEND_URL=http://127.0.0.1:5173
 ```
+
+As credenciais do Mercado Livre (Client ID, Client Secret e Redirect URI)
+**nao ficam no `.env`** — sao cadastradas na tela de Configuracoes do sistema e
+guardadas no banco, com o Client Secret criptografado por `APP_ENCRYPTION_KEY`.
 
 Gere `APP_ENCRYPTION_KEY` com:
 
@@ -105,8 +105,6 @@ DB_NAME=kanzas_bd
 ```
 
 O banco local é criado automaticamente a partir de `banco de dados/kanzas-bd.sql` e recebe dados básicos de `banco de dados/kanzas-seed.sql`.
-
-O certificado A1, quando configurado em `A1_CERTIFICATE_HOST_PATH`, é montado no backend em `/run/secrets/modamym.pfx`. Depois de subir o sistema, cadastre esse caminho na configuração fiscal da aplicação. Se não for usar Sefaz, pode remover `A1_CERTIFICATE_HOST_PATH` do `.env`; o Compose usa `/dev/null` como placeholder e a consulta fiscal só falhará se for chamada sem certificado real.
 
 Para alterar credenciais do Docker, edite o `.env` da raiz do repositório.
 

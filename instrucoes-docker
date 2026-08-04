@@ -191,16 +191,9 @@ BACKEND_HOST_PORT=3000
 FRONTEND_HOST_PORT=5173
 ```
 
-Integracoes podem ficar vazias no local:
-
-```env
-CNPJ=
-ML_CLIENT_ID=
-ML_CLIENT_SECRET=
-ML_REFRESH_TOKEN=
-A1_CERTIFICATE_PATH=
-A1_CERTIFICATE_PASSWORD=
-```
+As integracoes nao usam .env: as credenciais do Mercado Livre (Client ID,
+Client Secret e Redirect URI) sao cadastradas na tela de Configuracoes e ficam
+salvas no banco, com o Client Secret criptografado pela APP_ENCRYPTION_KEY.
 
 ## Problemas comuns
 

@@ -14,23 +14,30 @@ const mercadoLivreAuthUrl = "https://auth.mercadolivre.com.br/authorization";
 // ======================= FUNÇÕES DE AUTENTICAÇÃO E CONFIGURAÇÃO =====================
 // ====================================================================================
 
+// As credenciais da aplicação ML vivem só no banco (tela de Configurações).
+// Nada de variável de ambiente aqui: o .env cuida apenas de banco, JWT e infraestrutura.
 const obterConfiguracaoToken = async (): Promise<DadosTokenMercadoLivre> => {
-  const redirectUri = process.env.ML_REDIRECT_URI;
-
   const linhas = (await db.query(
-    `select client_id_ml_configuracao_sistema, client_secret_ml_configuracao_sistema
+    `select
+       client_id_ml_configuracao_sistema,
+       client_secret_ml_configuracao_sistema,
+       redirect_uri_ml_configuracao_sistema
      from configuracao_sistema where id_configuracao_sistema = 1`,
-  )) as Pick<ConfiguracaoSistema, "client_id_ml_configuracao_sistema" | "client_secret_ml_configuracao_sistema">[];
+  )) as Pick<
+    ConfiguracaoSistema,
+    | "client_id_ml_configuracao_sistema"
+    | "client_secret_ml_configuracao_sistema"
+    | "redirect_uri_ml_configuracao_sistema"
+  >[];
 
   const linha = linhas[0];
-  const clientId = linha?.client_id_ml_configuracao_sistema || process.env.ML_CLIENT_ID;
-  const secretCriptografado = linha?.client_secret_ml_configuracao_sistema || null;
-  const clientSecret = secretCriptografado
-    ? descriptografarTexto(secretCriptografado)
-    : process.env.ML_CLIENT_SECRET;
+  const clientId = linha?.client_id_ml_configuracao_sistema;
+  const secretCriptografado = linha?.client_secret_ml_configuracao_sistema;
+  const clientSecret = secretCriptografado ? descriptografarTexto(secretCriptografado) : null;
+  const redirectUri = linha?.redirect_uri_ml_configuracao_sistema || undefined;
 
   if (!clientId || !clientSecret) {
-    throw new Error("Configure ML_CLIENT_ID e ML_CLIENT_SECRET no .env ou nas configurações do sistema");
+    throw new Error("Cadastre o Client ID e o Client Secret do Mercado Livre em Configurações");
   }
 
   return { clientId, clientSecret, redirectUri };
@@ -162,7 +169,7 @@ export const gerarUrlAutorizacaoMercadoLivre = async (state?: string) => {
   const { clientId, redirectUri } = await obterConfiguracaoToken();
 
   if (!redirectUri) {
-    throw new Error("Configure ML_REDIRECT_URI no .env");
+    throw new Error("Cadastre a Redirect URI do Mercado Livre em Configurações");
   }
 
   const parametros = new URLSearchParams({
@@ -226,15 +233,10 @@ export const obterTokenAcessoMercadoLivre = async (refreshToken?: string) => {
     return configuracao.access_key_token_mercado_livre;
   }
 
-  const refreshTokenAtual =
-    refreshToken ||
-    configuracao?.refresh_key_token_mercado_livre ||
-    process.env.ML_REFRESH_TOKEN;
+  const refreshTokenAtual = refreshToken || configuracao?.refresh_key_token_mercado_livre;
 
   if (!refreshTokenAtual) {
-    throw new Error(
-      "Conecte o Mercado Livre pelo OAuth ou configure ML_REFRESH_TOKEN no .env",
-    );
+    throw new Error("Conecte o Mercado Livre pelo OAuth em Configurações");
   }
 
   const tokens = await renovarTokenMercadoLivre(refreshTokenAtual);

@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { desconectarML, listarConfiguracoes, listarCredenciaisML, atualizarCredenciaisML, alterarSenha } from "../controllers/config.js";
+import {
+    desconectarML,
+    listarConfiguracoes,
+    listarCredenciaisML,
+    atualizarCredenciaisML,
+    alterarSenha,
+} from "../controllers/config.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();

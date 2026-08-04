@@ -17,6 +17,7 @@ type ConfiguracaoSistema = {
 type CredenciaisML = {
   clientId: string | null;
   clientSecretConfigurado: boolean;
+  redirectUri: string | null;
 };
 
 const buscarConfiguracoes = async (): Promise<ConfiguracaoSistema> => {
@@ -44,6 +45,7 @@ const Config = () => {
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [clientSecretConfigurado, setClientSecretConfigurado] = useState(false);
+  const [redirectUri, setRedirectUri] = useState("");
   const [salvandoCredenciais, setSalvandoCredenciais] = useState(false);
   const [mostrarClientId, setMostrarClientId] = useState(false);
   const [mostrarClientSecret, setMostrarClientSecret] = useState(false);
@@ -57,6 +59,9 @@ const Config = () => {
   const [codigoRecuperacao, setCodigoRecuperacao] = useState<string | null>(null);
 
   const fetchingRef = useRef(false);
+
+  // O OAuth só pode começar com as três credenciais já gravadas no banco.
+  const credenciaisMLOk = clientId.trim() !== "" && clientSecretConfigurado && redirectUri.trim() !== "";
 
   const carregarConfiguracoes = async () => {
     if (fetchingRef.current) return;
@@ -72,6 +77,7 @@ const Config = () => {
       setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
       setClientId(credenciais.clientId ?? "");
       setClientSecretConfigurado(credenciais.clientSecretConfigurado);
+      setRedirectUri(credenciais.redirectUri ?? "");
     } catch {
       toast.error("Erro ao carregar configurações.");
     } finally {
@@ -98,8 +104,12 @@ const Config = () => {
 
   async function salvarCredenciais(e: React.FormEvent) {
     e.preventDefault();
-    if (!clientId.trim() || !clientSecret.trim()) {
+    if (!clientId.trim() || (!clientSecret.trim() && !clientSecretConfigurado)) {
       toast.error("Preencha o Client ID e o Client Secret.");
+      return;
+    }
+    if (!redirectUri.trim()) {
+      toast.error("Preencha a Redirect URI.");
       return;
     }
     setSalvandoCredenciais(true);
@@ -108,7 +118,11 @@ const Config = () => {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId: clientId.trim(), clientSecret: clientSecret.trim() }),
+        body: JSON.stringify({
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          redirectUri: redirectUri.trim(),
+        }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -289,6 +303,23 @@ const Config = () => {
               </div>
             </div>
           </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              Redirect URI
+            </label>
+            <input
+              type="text"
+              value={redirectUri}
+              onChange={(e) => setRedirectUri(e.target.value)}
+              placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
+              className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
+                         placeholder:text-muted-foreground focus:outline-none focus:ring-2
+                         focus:ring-modamym-green/40 focus:border-modamym-green"
+            />
+            <p className="text-xs text-muted-foreground">
+              Deve ser exatamente a mesma URL cadastrada no app do Mercado Livre Developers.
+            </p>
+          </div>
           <div className="flex justify-end">
             <button
               type="submit"
@@ -358,15 +389,15 @@ const Config = () => {
             <div className="flex flex-col gap-1.5">
               <button
                 onClick={conectarML}
-                disabled={conectandoML || !clientId.trim() || !clientSecretConfigurado}
-                title={!clientId.trim() || !clientSecretConfigurado ? "Configure e salve o Client ID e Client Secret primeiro" : undefined}
+                disabled={conectandoML || !credenciaisMLOk}
+                title={!credenciaisMLOk ? "Configure e salve o Client ID, o Client Secret e a Redirect URI primeiro" : undefined}
                 className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
                            hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Link size={16} />
                 {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
               </button>
-              {(!clientId.trim() || !clientSecretConfigurado) && (
+              {!credenciaisMLOk && (
                 <p className="text-xs text-muted-foreground">
                   Configure e salve as credenciais acima para habilitar.
                 </p>

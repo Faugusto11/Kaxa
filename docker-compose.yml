@@ -37,10 +37,9 @@ services:
       DB_NAME: ${DB_NAME:-kanzas_bd}
       JWT_SECRET: "${JWT_SECRET:-dev_jwt_secret_nao_usar_em_producao}"
       JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-8h}"
-      APP_ENCRYPTION_KEY: "${APP_ENCRYPTION_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}"
-      ML_CLIENT_ID: "${ML_CLIENT_ID:-}"
-      ML_CLIENT_SECRET: "${ML_CLIENT_SECRET:-}"
-      ML_REDIRECT_URI: "${ML_REDIRECT_URI:-https://dev.modamym.com.br/api/anuncios/callback}"
+      # Sem fallback: sem chave o backend nao sobe, em vez de criptografar com chave nula.
+      # Credenciais do Mercado Livre ficam no banco, nao aqui.
+      APP_ENCRYPTION_KEY: "${APP_ENCRYPTION_KEY:?defina APP_ENCRYPTION_KEY no .env (openssl rand -base64 32)}"
       FRONTEND_URL: "${FRONTEND_URL:-http://127.0.0.1:5173}"
       CHOKIDAR_USEPOLLING: "true"
     ports:
@@ -48,7 +47,6 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
-      - ${A1_CERTIFICATE_HOST_PATH:-/dev/null}:/run/secrets/modamym.pfx:ro
 
   frontend:
     build:

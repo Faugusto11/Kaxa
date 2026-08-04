@@ -32,6 +32,7 @@ export function OnboardingML() {
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [clientSecretConfigurado, setClientSecretConfigurado] = useState(false);
+  const [redirectUri, setRedirectUri] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [conectando, setConectando] = useState(false);
   const [mostrarClientId, setMostrarClientId] = useState(false);
@@ -63,8 +64,9 @@ export function OnboardingML() {
 
       setClientId(cred.clientId ?? "");
       setClientSecretConfigurado(cred.clientSecretConfigurado);
+      setRedirectUri(cred.redirectUri ?? "");
 
-      if (cred.clientId && cred.clientSecretConfigurado) {
+      if (cred.clientId && cred.clientSecretConfigurado && cred.redirectUri) {
         setPasso(3);
       } else if (cred.clientId) {
         setPasso(2);
@@ -94,13 +96,21 @@ export function OnboardingML() {
       toast.error("Preencha o Client ID e o Client Secret.");
       return;
     }
+    if (!redirectUri.trim()) {
+      toast.error("Preencha a Redirect URI.");
+      return;
+    }
     setSalvando(true);
     try {
       const res = await fetch("/api/configuracoes/mercado-livre/credenciais", {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId: clientId.trim(), clientSecret: clientSecret.trim() }),
+        body: JSON.stringify({
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          redirectUri: redirectUri.trim(),
+        }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -136,7 +146,7 @@ export function OnboardingML() {
     }
   }
 
-  const credenciaisOk = clientId.trim() !== "" && clientSecretConfigurado;
+  const credenciaisOk = clientId.trim() !== "" && clientSecretConfigurado && redirectUri.trim() !== "";
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!v) dispensar(); }}>
@@ -303,6 +313,23 @@ export function OnboardingML() {
                     </button>
                   </div>
                 </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                    Redirect URI
+                  </label>
+                  <input
+                    type="text"
+                    value={redirectUri}
+                    onChange={(e) => setRedirectUri(e.target.value)}
+                    placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
+                    className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
+                               placeholder:text-muted-foreground focus:outline-none focus:ring-2
+                               focus:ring-modamym-green/40 focus:border-modamym-green"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    A mesma URL de redirecionamento cadastrada na aplicação do Mercado Livre.
+                  </p>
+                </div>
               </div>
             </>
           )}
@@ -366,7 +393,7 @@ export function OnboardingML() {
             {passo === 2 && (
               <Button
                 onClick={salvarCredenciais}
-                disabled={salvando || !clientId.trim() || (!clientSecret.trim() && !clientSecretConfigurado)}
+                disabled={salvando || !clientId.trim() || !redirectUri.trim() || (!clientSecret.trim() && !clientSecretConfigurado)}
               >
                 {salvando ? "Salvando..." : "Salvar e continuar"}
               </Button>

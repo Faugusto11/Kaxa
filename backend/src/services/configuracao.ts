@@ -1,6 +1,11 @@
 import argon2 from "argon2";
 import { randomBytes } from "node:crypto";
-import { ConfiguracaoSistema, ConfiguracaoPublicaSistema, StatusMercadoLivre } from "../models/configuracao.js";
+import {
+    ConfiguracaoSistema,
+    ConfiguracaoPublicaSistema,
+    StatusMercadoLivre,
+    CredenciaisMLPublicas,
+} from "../models/configuracao.js";
 import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
 import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
@@ -19,7 +24,8 @@ const buscarConfiguracaoExistente = async () => {
             admin_senha_configuracao_sistema,
             codigo_recuperacao_configuracao_sistema,
             client_id_ml_configuracao_sistema,
-            client_secret_ml_configuracao_sistema
+            client_secret_ml_configuracao_sistema,
+            redirect_uri_ml_configuracao_sistema
         from configuracao_sistema
         where id_configuracao_sistema = ?`,
         [idConfiguracaoSistema],
@@ -110,24 +116,31 @@ export const desconectarMercadoLivre = async () => {
     );
 };
 
-export const obterCredenciaisMLPublicas = async () => {
+export const obterCredenciaisMLPublicas = async (): Promise<CredenciaisMLPublicas> => {
     const configuracao = await buscarConfiguracaoSistema();
 
     return {
-        clientId: configuracao.client_id_ml_configuracao_sistema ?? process.env.ML_CLIENT_ID ?? null,
-        clientSecretConfigurado: !!(configuracao.client_secret_ml_configuracao_sistema || process.env.ML_CLIENT_SECRET),
+        clientId: configuracao.client_id_ml_configuracao_sistema,
+        clientSecretConfigurado: !!configuracao.client_secret_ml_configuracao_sistema,
+        redirectUri: configuracao.redirect_uri_ml_configuracao_sistema,
     };
 };
 
-export const salvarCredenciaisML = async (clientId: string, clientSecret: string) => {
-    const secretCriptografado = criptografarTexto(clientSecret);
+// clientSecret vazio mantém o secret já gravado — a tela nunca reexibe o valor atual.
+export const salvarCredenciaisML = async (
+    clientId: string,
+    clientSecret: string | null,
+    redirectUri: string | null,
+) => {
+    const secretCriptografado = clientSecret ? criptografarTexto(clientSecret) : null;
 
     await db.query(
         `update configuracao_sistema set
              client_id_ml_configuracao_sistema = ?,
-             client_secret_ml_configuracao_sistema = ?
+             client_secret_ml_configuracao_sistema = coalesce(?, client_secret_ml_configuracao_sistema),
+             redirect_uri_ml_configuracao_sistema = ?
          where id_configuracao_sistema = ?`,
-        [clientId, secretCriptografado, idConfiguracaoSistema],
+        [clientId, secretCriptografado, redirectUri, idConfiguracaoSistema],
     );
 };
 

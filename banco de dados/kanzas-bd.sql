@@ -10,6 +10,9 @@ use kanzas_bd;
 
 -- Configuracao monoregistro do sistema local.
 -- Senha admin e codigo de recuperacao devem ser salvos como hash Argon2.
+-- Credenciais da aplicacao do Mercado Livre (client id, client secret e redirect uri)
+-- ficam aqui e sao cadastradas pela tela de Configuracoes, nunca por variavel de ambiente.
+-- O client secret e guardado criptografado com APP_ENCRYPTION_KEY.
 -- Token Mercado Livre fica separado em token_mercado_livre por ter ciclo OAuth proprio.
 create table configuracao_sistema (
     id_configuracao_sistema tinyint primary key,
@@ -17,6 +20,7 @@ create table configuracao_sistema (
     codigo_recuperacao_configuracao_sistema varchar(255) null,
     client_id_ml_configuracao_sistema varchar(100) null,
     client_secret_ml_configuracao_sistema text null,
+    redirect_uri_ml_configuracao_sistema varchar(255) null,
 
     constraint chk_configuracao_sistema_id
         check (id_configuracao_sistema = 1)
