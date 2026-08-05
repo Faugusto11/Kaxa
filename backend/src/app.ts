@@ -14,13 +14,36 @@ import routerAutenticacao from "./routes/autenticacao.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// Origens aceitas pelo CORS: a URL do frontend configurada no .env, mais a
+// variante localhost/127.0.0.1 equivalente — o navegador trata as duas como
+// origens diferentes, e cada um acessa de um jeito.
+const origensPermitidas = () => {
+  const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:5173";
+  const origens = new Set<string>();
+
+  try {
+    const url = new URL(frontendUrl);
+    origens.add(url.origin);
+
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+      const alternativo = url.hostname === "localhost" ? "127.0.0.1" : "localhost";
+      origens.add(`${url.protocol}//${alternativo}${url.port ? `:${url.port}` : ""}`);
+    }
+  } catch {
+    console.warn(`FRONTEND_URL invalida ("${frontendUrl}"), CORS usando o padrao local`);
+    origens.add("http://127.0.0.1:5173").add("http://localhost:5173");
+  }
+
+  return [...origens];
+};
+
 const createApp = () => {
   const app = express();
 
   // Middlewares
   app.use(
     cors({
-      origin: "http://localhost:5173",
+      origin: origensPermitidas(),
       credentials: true,
     }),
   ); // Permite acesso do React

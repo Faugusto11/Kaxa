@@ -7,6 +7,9 @@ RUN npm install
 
 COPY . .
 
-EXPOSE 5173
+ENV FRONTEND_PORT=5173
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+EXPOSE ${FRONTEND_PORT}
+
+# Shell form para que FRONTEND_PORT seja expandida em tempo de execucao.
+CMD npm run dev -- --host 0.0.0.0 --port ${FRONTEND_PORT}

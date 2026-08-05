@@ -8,17 +8,15 @@ Entre na raiz do projeto:
 cd Projeto-MM-TCC
 ```
 
-Rodar modo normal:
+Subir tudo:
 
 ```powershell
-docker compose --profile prod up --build
+docker compose up --build
 ```
 
-Rodar modo desenvolvimento:
-
-```powershell
-docker compose --profile dev up --build
-```
+Sobe `db`, `backend` e `frontend`. O backend roda `src/server.ts` com `tsx
+watch` e o frontend roda o Vite dev server, entao os dois recarregam sozinhos
+ao salvar arquivo.
 
 Rodar seed no banco de dados
 
@@ -26,46 +24,30 @@ Rodar seed no banco de dados
 docker exec projeto-mm-backend npm run seed
 ```
 
-Acessos padrao de `prod` e `dev`:
+Acessos padrao:
 
 - Frontend: http://127.0.0.1:5173
 - Backend status: http://127.0.0.1:3000/api/status
-- Banco MariaDB: `127.0.0.1:3306`
+- Banco MariaDB: nao e publicado no host, so o backend enxerga
 
-Se `prod` ja estiver rodando, use outras portas para `dev`:
+## Trocar as portas
 
-```powershell
-$env:BACKEND_HOST_PORT="3001"
-$env:FRONTEND_HOST_PORT="5174"
-docker compose --profile dev up --build
+Se `3000` ou `5173` ja estiverem ocupadas por outro programa, mude no `.env`
+da raiz:
+
+```env
+BACKEND_PORT=3001
+FRONTEND_PORT=5174
+FRONTEND_URL=http://127.0.0.1:5174
 ```
 
-Acessos nesse caso:
+`FRONTEND_URL` precisa acompanhar `FRONTEND_PORT`: e dela que sai a lista de
+origens aceitas pelo CORS do backend. Se esquecer, o login para de funcionar.
 
-- Frontend dev: http://127.0.0.1:5174
-- Backend dev: http://127.0.0.1:3001/api/status
-
-## Perfis
-
-`prod`:
-
-- Sobe `db`, `backend`, `frontend`.
-- Backend roda `dist/server.js`.
-- Usa build TypeScript antes de iniciar.
-- Bom para testar fluxo mais proximo de entrega.
-
-`dev`:
-
-- Sobe `db`, `backend-dev`, `frontend-dev`.
-- Backend roda direto `src/server.ts`.
-- Backend reinicia ao salvar arquivo, via `tsx watch`.
-- Frontend roda Vite dev server.
-- Bom para programar.
-
-Se `prod` ja estiver usando portas `3000` e `5173`, pare antes:
+Depois suba de novo:
 
 ```powershell
-docker compose --profile prod down
+docker compose up --build
 ```
 
 ## Parar
@@ -78,7 +60,7 @@ Apagar banco local e recriar do zero:
 
 ```powershell
 docker compose down -v
-docker compose --profile prod up --build
+docker compose up --build
 ```
 
 Atencao: `-v` apaga dados do MariaDB.
@@ -91,28 +73,16 @@ Todos:
 docker compose logs -f
 ```
 
-Backend normal:
+Backend:
 
 ```powershell
 docker compose logs -f backend
 ```
 
-Backend dev:
-
-```powershell
-docker compose logs -f backend-dev
-```
-
-Frontend normal:
+Frontend:
 
 ```powershell
 docker compose logs -f frontend
-```
-
-Frontend dev:
-
-```powershell
-docker compose logs -f frontend-dev
 ```
 
 Banco:
@@ -174,7 +144,7 @@ git pull
 Crie `.env` na raiz:
 
 ```powershell
-Copy-Item backend\.env.example .env
+Copy-Item .env.example .env
 ```
 
 Valores locais principais:
@@ -186,10 +156,14 @@ DB_PASSWORD=kanzas_password
 DB_ROOT_PASSWORD=root_password
 DB_NAME=kanzas_bd
 PORT=3000
-ADMIN_USER_PASSWORD=admin
-BACKEND_HOST_PORT=3000
-FRONTEND_HOST_PORT=5173
+BACKEND_PORT=3000
+FRONTEND_PORT=5173
+FRONTEND_URL=http://127.0.0.1:5173
+APP_ENCRYPTION_KEY=
 ```
+
+`APP_ENCRYPTION_KEY` e obrigatoria: sem ela o backend nao sobe. Gere uma com
+`openssl rand -base64 32`.
 
 As integracoes nao usam .env: as credenciais do Mercado Livre (Client ID,
 Client Secret e Redirect URI) sao cadastradas na tela de Configuracoes e ficam
@@ -210,15 +184,16 @@ Porta em uso:
 
 - `3000`: backend
 - `5173`: frontend
-- `3306`: MariaDB
 
-Pare outro programa ou mude `BACKEND_HOST_PORT` / `FRONTEND_HOST_PORT`.
+Pare o outro programa ou mude `BACKEND_PORT` / `FRONTEND_PORT` no `.env`
+(ver "Trocar as portas" acima). O MariaDB nao publica porta no host, entao
+nao entra em conflito.
 
 Banco nao atualizou apos mudar SQL:
 
 ```powershell
 docker compose down -v
-docker compose --profile prod up --build
+docker compose up --build
 ```
 
 WSL com erro:
