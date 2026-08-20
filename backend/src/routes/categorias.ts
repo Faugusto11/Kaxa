@@ -6,6 +6,7 @@ import {
   cadastrarCategoria,
   editarCategoria,
   deletarCategoria,
+  importarAtributosMercadoLivre,
 } from "../controllers/categorias.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
@@ -13,6 +14,7 @@ const route = Router();
 
 route.get("/", exigirAutenticacao, buscaTodasCategorias);
 route.get("/:id/dependentes", exigirAutenticacao, buscarDependentes);
+route.post("/:id/importar-atributos-ml", exigirAutenticacao, importarAtributosMercadoLivre);
 route.get("/:id", exigirAutenticacao, buscarCategoria);
 route.post("/cadastrar", exigirAutenticacao, cadastrarCategoria);
 route.put("/editar/:id", exigirAutenticacao, editarCategoria);

@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import { db } from "../utils/banco.js";
+import { buscarAtributosCategoriaMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { ErroController } from "../models/utils.js";
 
 export const buscaTodasCategorias = async (req: Request, res: Response) => {
   let conn;
@@ -74,6 +76,111 @@ export const buscarCategoria = async (req: Request, res: Response) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: "Erro interno" });
+  } finally {
+    conn?.release();
+  }
+};
+
+// Importa do Mercado Livre os atributos obrigatorios/de variacao da categoria (ex: Cor, Tamanho
+// em "Roupas") e vincula aos atributos locais, preenchendo codigo_atributo_ml — que e o que a
+// validacao de anuncio (services/anuncios.ts) usa pra considerar um atributo "de fato do ML" e
+// nao so um campo cadastrado localmente sem correspondencia real.
+export const importarAtributosMercadoLivre = async (req: Request, res: Response) => {
+  let conn;
+  try {
+    const { id } = req.params;
+    conn = await db.getConnection();
+
+    const cats = (await conn.query(
+      `SELECT id_categoria, codigo_categoria_ml, nome_categoria FROM categoria WHERE id_categoria = ?`,
+      [id],
+    )) as { id_categoria: number; codigo_categoria_ml: string | null; nome_categoria: string }[];
+
+    if (cats.length === 0) {
+      return res.status(404).json({ error: "Categoria não encontrada" });
+    }
+    if (!cats[0].codigo_categoria_ml) {
+      return res.status(400).json({ error: "Categoria sem vínculo com uma categoria do Mercado Livre (codigo_categoria_ml)." });
+    }
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, cats[0].codigo_categoria_ml);
+
+    // Só os relevantes pra publicar/validar: obrigatórios ou usáveis como variação. O ML retorna
+    // dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário cadastrar.
+    const relevantes = atributosML.filter(
+      (a) => !a.tags?.hidden && !a.tags?.read_only && (a.tags?.required || a.tags?.allow_variations),
+    );
+
+    await conn.beginTransaction();
+
+    let importados = 0;
+    let atualizados = 0;
+
+    for (let i = 0; i < relevantes.length; i++) {
+      const attrML = relevantes[i];
+
+      const vinculado = (await conn.query(
+        `SELECT id_atributo FROM atributo WHERE codigo_atributo_ml = ?`,
+        [attrML.id],
+      )) as { id_atributo: number }[];
+      const porNome = vinculado.length === 0 ? ((await conn.query(
+        `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
+        [attrML.name],
+      )) as { id_atributo: number }[]) : [];
+
+      let idAtributo: number;
+      if (vinculado.length > 0) {
+        idAtributo = Number(vinculado[0].id_atributo);
+        atualizados++;
+      } else if (porNome.length > 0) {
+        idAtributo = Number(porNome[0].id_atributo);
+        await conn.query(`UPDATE atributo SET codigo_atributo_ml = ? WHERE id_atributo = ?`, [attrML.id, idAtributo]);
+        atualizados++;
+      } else {
+        const inserido = (await conn.query(
+          `INSERT INTO atributo (nome_atributo, codigo_atributo_ml) VALUES (?, ?)`,
+          [attrML.name, attrML.id],
+        )) as { insertId: number };
+        idAtributo = Number(inserido.insertId);
+        importados++;
+      }
+
+      const obrigatorio = !!attrML.tags?.required;
+      const variante = !!attrML.tags?.allow_variations;
+
+      await conn.query(
+        `INSERT INTO categoria_atributo (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           obrigatorio_categoria_atributo = VALUES(obrigatorio_categoria_atributo),
+           variante_categoria_atributo = VALUES(variante_categoria_atributo),
+           ordem_categoria_atributo = VALUES(ordem_categoria_atributo)`,
+        [id, idAtributo, obrigatorio, variante, i + 1],
+      );
+
+      if (attrML.value_type === "list" && attrML.values?.length) {
+        for (const valor of attrML.values) {
+          await conn.query(
+            `INSERT IGNORE INTO atributo_opcao (id_atributo, valor_atributo_opcao) VALUES (?, ?)`,
+            [idAtributo, valor.name],
+          );
+        }
+      }
+    }
+
+    await conn.commit();
+
+    return res.status(200).json({
+      message: `${importados} atributo(s) importado(s), ${atualizados} vinculado(s)/atualizado(s).`,
+      importados,
+      atualizados,
+    });
+  } catch (error) {
+    await conn?.rollback();
+    console.error(error);
+    const erro = error as ErroController;
+    return res.status(erro.status || 500).json({ error: erro.message || "Erro interno", details: erro.details });
   } finally {
     conn?.release();
   }

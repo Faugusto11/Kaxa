@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, MagnifyingGlass, Tag, PencilIcon, Trash, Warning, Package, ListBullets, X } from "@phosphor-icons/react";
+import { Plus, MagnifyingGlass, Tag, PencilIcon, Trash, Warning, Package, ListBullets, X, CloudArrowDown } from "@phosphor-icons/react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -76,24 +76,52 @@ const Categories = () => {
 
   // atributos dialog state
   const [atributosOpen, setAtributosOpen] = useState(false);
-  const [atributosNomeCategoria, setAtributosNomeCategoria] = useState("");
+  const [atributosCategoriaAtual, setAtributosCategoriaAtual] = useState<CategoriaModel | null>(null);
   const [atributosLista, setAtributosLista] = useState<AtributoModel[]>([]);
   const [carregandoAtributos, setCarregandoAtributos] = useState(false);
+  const [importandoAtributosML, setImportandoAtributosML] = useState(false);
+
+  async function carregarAtributos(idCategoria: number) {
+    const res = await fetch(`/api/categorias/${idCategoria}`, { credentials: "include" });
+    const data = await res.json();
+    if (res.ok) {
+      setAtributosLista(data.atributos ?? []);
+      setAtributosPorCategoria((prev) => ({ ...prev, [idCategoria]: data.atributos ?? [] }));
+    } else {
+      toast.error(data.error || "Erro ao carregar atributos.");
+    }
+  }
 
   async function abrirAtributos(categoria: CategoriaModel) {
-    setAtributosNomeCategoria(categoria.nome_categoria);
+    setAtributosCategoriaAtual(categoria);
     setAtributosLista([]);
     setAtributosOpen(true);
     setCarregandoAtributos(true);
     try {
-      const res = await fetch(`/api/categorias/${categoria.id_categoria}`, { credentials: "include" });
-      const data = await res.json();
-      if (res.ok) setAtributosLista(data.atributos ?? []);
-      else toast.error(data.error || "Erro ao carregar atributos.");
+      await carregarAtributos(categoria.id_categoria);
     } catch {
       toast.error("Erro ao carregar atributos.");
     } finally {
       setCarregandoAtributos(false);
+    }
+  }
+
+  async function importarAtributosML() {
+    if (!atributosCategoriaAtual) return;
+    setImportandoAtributosML(true);
+    try {
+      const res = await fetch(`/api/categorias/${atributosCategoriaAtual.id_categoria}/importar-atributos-ml`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao importar atributos do Mercado Livre.");
+      toast.success(data.message || "Atributos importados do Mercado Livre.");
+      await carregarAtributos(atributosCategoriaAtual.id_categoria);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao importar atributos do Mercado Livre.");
+    } finally {
+      setImportandoAtributosML(false);
     }
   }
 
@@ -335,10 +363,28 @@ const Categories = () => {
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <ListBullets size={18} className="text-primary" />
-              Atributos — {atributosNomeCategoria}
+              Atributos — {atributosCategoriaAtual?.nome_categoria}
             </DialogTitle>
           </DialogHeader>
           <div className="px-6 py-5 max-h-[60vh] overflow-y-auto">
+            {!carregandoAtributos && (
+              atributosCategoriaAtual?.codigo_categoria_ml ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mb-3 w-full"
+                  disabled={importandoAtributosML}
+                  onClick={importarAtributosML}
+                >
+                  <CloudArrowDown size={16} />
+                  {importandoAtributosML ? "Importando do Mercado Livre..." : "Importar atributos do Mercado Livre"}
+                </Button>
+              ) : (
+                <p className="text-[12px] text-muted-foreground mb-3">
+                  Categoria sem vínculo com uma categoria do Mercado Livre — não é possível importar atributos.
+                </p>
+              )
+            )}
             {carregandoAtributos ? (
               <div className="flex items-center justify-center py-8">
                 <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -353,6 +399,15 @@ const Categories = () => {
                       <span className="text-sm font-medium text-foreground">{a.nome_atributo}</span>
                       {a.nome_unidade && (
                         <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{a.nome_unidade}</span>
+                      )}
+                      {a.codigo_atributo_ml ? (
+                        <span className="text-[11px] text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded font-medium">
+                          ML: {a.codigo_atributo_ml}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-medium">
+                          Sem vínculo ML
+                        </span>
                       )}
                       <span className="text-[11px] text-muted-foreground font-mono ml-auto">#{a.id_atributo}</span>
                     </div>

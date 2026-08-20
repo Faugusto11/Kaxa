@@ -29,3 +29,17 @@ export type DadosTokenMercadoLivre = {
   clientSecret: string;
   redirectUri?: string;
 };
+
+export type AtributoCategoriaMercadoLivre = {
+  id: string;
+  name: string;
+  value_type: string;
+  tags?: {
+    required?: boolean;
+    allow_variations?: boolean;
+    variation_attribute?: boolean;
+    hidden?: boolean;
+    read_only?: boolean;
+  };
+  values?: { id: string; name: string }[];
+};

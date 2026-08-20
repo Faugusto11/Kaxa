@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
 import { descriptografarTexto } from "./criptografia.js";
-import { DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
@@ -399,10 +399,12 @@ export const enviarImagemMercadoLivre = async (
   });
 
   if (!resposta.ok) {
+    // JSON, não texto puro: mantém o mesmo formato de `details` usado por tratarErroMercadoLivre,
+    // que o frontend já sabe ler (data.details?.message) para mostrar o motivo real ao usuário.
     const erro: ErroMercadoLivre = {
       status: resposta.status,
       message: "Erro ao enviar imagem ao Mercado Livre",
-      details: await resposta.text().catch(() => undefined),
+      details: await resposta.json().catch(() => undefined),
     };
     throw erro;
   }
@@ -416,6 +418,27 @@ export const enviarImagemMercadoLivre = async (
   const url = variacao?.secure_url || variacao?.url || "";
 
   return { id: dados.id, url };
+};
+
+// Busca os atributos aceitos por uma categoria do ML (obrigatoriedade, se permite variação e,
+// para atributos do tipo "list", os valores possíveis) — usado para importar atributos reais do
+// ML em vez de depender só do que foi digitado manualmente na categoria local.
+export const buscarAtributosCategoriaMercadoLivre = async (
+  accessToken: string,
+  codigoCategoriaMl: string,
+): Promise<AtributoCategoriaMercadoLivre[]> => {
+  try {
+    const resposta = await axios.get<AtributoCategoriaMercadoLivre[]>(
+      `${mercadoLivreApiUrl}/categories/${codigoCategoriaMl}/attributes`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
 };
 
 // Busca a descrição (texto puro) de um anúncio. Endpoint separado: GET /items/{id}/description.
