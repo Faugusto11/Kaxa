@@ -420,9 +420,9 @@ const Sidebar = () => {
 
         {/* Rodapé: configurações e logout */}
         <div className="shrink-0">
-          <div className="border-t border-black/[0.08] dark:border-white/[0.08] mx-1 my-1" />
-
           <div className="px-2 pt-1 pb-2">
+            <div className="border-t border-black/[0.08] dark:border-white/[0.08] mx-1 mb-1" />
+
             <div className="space-y-1">
               <DirectItem
                 to="/configuracoes"
