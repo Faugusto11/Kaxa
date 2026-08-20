@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   buscaTodasCategorias,
   buscarCategoria,
+  buscarCategoriasML,
   buscarDependentes,
   cadastrarCategoria,
   editarCategoria,
@@ -13,6 +14,7 @@ import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 const route = Router();
 
 route.get("/", exigirAutenticacao, buscaTodasCategorias);
+route.get("/buscar-ml", exigirAutenticacao, buscarCategoriasML);
 route.get("/:id/dependentes", exigirAutenticacao, buscarDependentes);
 route.post("/:id/importar-atributos-ml", exigirAutenticacao, importarAtributosMercadoLivre);
 route.get("/:id", exigirAutenticacao, buscarCategoria);

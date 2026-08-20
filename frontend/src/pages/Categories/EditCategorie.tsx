@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, ArrowLeft, Trash, Check, X } from "@phosphor-icons/react";
+import { Plus, ArrowLeft, Trash, Check, X, MagnifyingGlass } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useCategorieContext } from "@/Context/CategoriesContext";
-import type { AtributoInput, AtributoModel, UnidadeModel } from "@/model/categoriaModel";
+import type { AtributoInput, AtributoModel, CategoriaMLModel, UnidadeModel } from "@/model/categoriaModel";
 
 type AtributoRow = {
   rowId: number;
@@ -199,12 +199,128 @@ function UnidadeCombobox({ value, unidades, onChange, inputClassName }: UnidadeC
   );
 }
 
+/* ── combobox de categoria ML (busca ao vivo na API do Mercado Livre) ── */
+interface CategoriaMLComboboxProps {
+  value: { codigo: string | null; nome: string };
+  onChange: (val: { codigo: string | null; nome: string }) => void;
+  inputClassName?: string;
+}
+
+function CategoriaMLCombobox({ value, onChange, inputClassName }: CategoriaMLComboboxProps) {
+  const [query, setQuery] = useState(value.nome);
+  const [open, setOpen] = useState(false);
+  const [resultados, setResultados] = useState<CategoriaMLModel[]>([]);
+  const [buscando, setBuscando] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => { setQuery(value.nome); }, [value.nome]);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      const target = e.target as Node;
+      if (
+        containerRef.current && !containerRef.current.contains(target) &&
+        dropdownRef.current && !dropdownRef.current.contains(target)
+      ) {
+        setOpen(false);
+        if (query.trim() && query !== value.nome) setQuery(value.nome);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [query, value.nome]);
+
+  function updatePos() {
+    if (inputRef.current) {
+      const rect = inputRef.current.getBoundingClientRect();
+      const DROPDOWN_H = 220;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < DROPDOWN_H + 8) {
+        setDropdownStyle({ position: "fixed", bottom: window.innerHeight - rect.top + 4, left: rect.left, width: rect.width, zIndex: 9999 });
+      } else {
+        setDropdownStyle({ position: "fixed", top: rect.bottom + 4, left: rect.left, width: rect.width, zIndex: 9999 });
+      }
+    }
+  }
+
+  function buscar(termo: string) {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!termo.trim()) { setResultados([]); return; }
+    debounceRef.current = setTimeout(async () => {
+      setBuscando(true);
+      try {
+        const res = await fetch(`/api/categorias/buscar-ml?q=${encodeURIComponent(termo.trim())}`, { credentials: "include" });
+        const data = await res.json();
+        setResultados(res.ok ? (data.resultados ?? []) : []);
+      } catch {
+        setResultados([]);
+      } finally {
+        setBuscando(false);
+      }
+    }, 400);
+  }
+
+  function selecionar(r: CategoriaMLModel) {
+    setQuery(r.category_name);
+    setOpen(false);
+    onChange({ codigo: r.category_id, nome: r.category_name });
+  }
+
+  const dropdown = open && query.trim() !== "" && (
+    <div ref={dropdownRef} style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[220px] overflow-y-auto">
+      {buscando && <div className="px-3 py-2.5 text-xs text-muted-foreground">Buscando no Mercado Livre...</div>}
+      {!buscando && resultados.length === 0 && (
+        <div className="px-3 py-2.5 text-xs text-muted-foreground">Nenhuma categoria encontrada.</div>
+      )}
+      {!buscando && resultados.map((r) => (
+        <button key={r.category_id} type="button"
+          className="w-full text-left px-3 py-2.5 text-sm hover:border-ring/60 flex items-center justify-between gap-2"
+          onMouseDown={(e) => { e.preventDefault(); selecionar(r); }}
+        >
+          <span className="font-medium text-foreground">{r.category_name}</span>
+          <span className="text-[11px] text-muted-foreground font-mono flex-shrink-0">{r.category_id}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="relative">
+        <MagnifyingGlass size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <input
+          ref={inputRef}
+          className={`${inputClassName} pl-8`}
+          placeholder="Buscar categoria no Mercado Livre..."
+          value={query}
+          autoComplete="off"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            updatePos();
+            setOpen(true);
+            buscar(e.target.value);
+            if (value.codigo) onChange({ codigo: null, nome: e.target.value });
+          }}
+          onFocus={() => { updatePos(); setOpen(true); }}
+        />
+      </div>
+      {dropdown && createPortal(dropdown, document.body)}
+    </div>
+  );
+}
+
 const EditCategorie = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { editarCategoria } = useCategorieContext();
 
   const [nomeCategoria, setNomeCategoria] = useState("");
+  const [codigoCategoriaML, setCodigoCategoriaML] = useState<string | null>(null);
+  const [nomeCategoriaML, setNomeCategoriaML] = useState("");
   const [atributos, setAtributos] = useState<AtributoRow[]>([]);
   const [atributosDisponiveis, setAtributosDisponiveis] = useState<AtributoModel[]>([]);
   const [unidades, setUnidades] = useState<UnidadeModel[]>([]);
@@ -225,6 +341,14 @@ const EditCategorie = () => {
         if (!catRes.ok) { toast.error(catData.error || "Categoria não encontrada."); navigate("/categorias"); return; }
 
         setNomeCategoria(catData.categoria.nome_categoria);
+        const codigoMl = catData.categoria.codigo_categoria_ml ?? null;
+        setCodigoCategoriaML(codigoMl);
+        if (codigoMl) {
+          fetch(`/api/categorias/buscar-ml?id=${encodeURIComponent(codigoMl)}`, { credentials: "include" })
+            .then((r) => r.json())
+            .then((d) => { if (d.resultado?.category_name) setNomeCategoriaML(d.resultado.category_name); })
+            .catch(() => { /* mantém só o código se a busca falhar */ });
+        }
         setAtributos(
           (catData.atributos ?? []).map((a: any, i: number) => ({
             rowId: i,
@@ -317,7 +441,7 @@ const EditCategorie = () => {
         obrigatorio: a.obrigatorio,
         opcoes: a.opcoes.map((o) => ({ valor: o.valor })),
       }));
-      await editarCategoria(Number(id), nomeCategoria.trim(), payload);
+      await editarCategoria(Number(id), nomeCategoria.trim(), payload, codigoCategoriaML);
       toast.success("Categoria atualizada com sucesso!");
       navigate("/categorias");
     } catch (err) {
@@ -355,12 +479,25 @@ const EditCategorie = () => {
               <div className="text-base font-bold text-foreground">Informações da Categoria</div>
               <div className="text-sm text-muted-foreground">Altere o nome da categoria.</div>
             </div>
-            <div className="px-6 py-5">
+            <div className="px-6 py-5 space-y-4">
               <div className="space-y-1.5 max-w-md">
                 <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                   Nome da Categoria <span className="text-destructive">*</span>
                 </Label>
                 <input className={inputBase} placeholder="Ex: Calçados, Cosméticos" value={nomeCategoria} onChange={(e) => setNomeCategoria(e.target.value)} required />
+              </div>
+              <div className="space-y-1.5 max-w-md">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                  Categoria no Mercado Livre
+                </Label>
+                <CategoriaMLCombobox
+                  value={{ codigo: codigoCategoriaML, nome: nomeCategoriaML }}
+                  onChange={(val) => { setCodigoCategoriaML(val.codigo); setNomeCategoriaML(val.nome); }}
+                  inputClassName={inputBase}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Vincula a uma categoria real do ML — necessário pra publicar anúncios e importar atributos (Cor, Tamanho, etc).
+                </p>
               </div>
             </div>
           </div>

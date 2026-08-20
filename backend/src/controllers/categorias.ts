@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { db } from "../utils/banco.js";
-import { buscarAtributosCategoriaMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { buscarAtributosCategoriaMercadoLivre, buscarCategoriaMercadoLivrePorId, buscarCategoriasMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
 
 export const buscaTodasCategorias = async (req: Request, res: Response) => {
@@ -21,6 +21,32 @@ export const buscaTodasCategorias = async (req: Request, res: Response) => {
     res.status(500).json({ error: "Erro interno" });
   } finally {
     conn?.release();
+  }
+};
+
+// Busca ao vivo na árvore de categorias do Mercado Livre (endpoint público, sem token) — usado
+// pra vincular uma categoria local a uma categoria real do ML na hora de criar/editar, em vez de
+// digitar um codigo_categoria_ml sem garantia nenhuma de que existe de fato.
+export const buscarCategoriasML = async (req: Request, res: Response) => {
+  try {
+    const idCategoriaMl = (req.query.id || "").toString().trim();
+    if (idCategoriaMl) {
+      const categoria = await buscarCategoriaMercadoLivrePorId(idCategoriaMl);
+      return res.status(200).json({ resultado: { category_id: categoria.id, category_name: categoria.name } });
+    }
+
+    const termo = (req.query.q || "").toString().trim();
+    if (!termo) {
+      return res.status(400).json({ error: "Informe o parâmetro de busca ?q= (ou ?id=)" });
+    }
+
+    const resultados = await buscarCategoriasMercadoLivre(termo);
+
+    return res.status(200).json({ resultados });
+  } catch (error) {
+    const erro = error as ErroController;
+    console.error(error);
+    return res.status(erro.status || 500).json({ error: erro.message || "Erro interno", details: erro.details });
   }
 };
 
@@ -191,6 +217,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
   try {
     const body: {
       categoria: string;
+      codigo_categoria_ml?: string | null;
       atributos?: {
         nome_atributo: string;
         id_atributo?: number | null;
@@ -210,8 +237,8 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
     await conn.beginTransaction();
 
     const catResult = (await conn.query(
-      `INSERT INTO categoria (nome_categoria) VALUES (?)`,
-      [body.categoria.trim()],
+      `INSERT INTO categoria (nome_categoria, codigo_categoria_ml) VALUES (?, ?)`,
+      [body.categoria.trim(), body.codigo_categoria_ml || null],
     )) as any;
     const idCategoria = Number(catResult.insertId);
 
@@ -319,6 +346,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
     const { id } = req.params;
     const body: {
       nome_categoria?: string;
+      codigo_categoria_ml?: string | null;
       atributos?: {
         nome_atributo: string;
         id_atributo?: number | null;
@@ -337,6 +365,13 @@ export const editarCategoria = async (req: Request, res: Response) => {
       await conn.query(
         `UPDATE categoria SET nome_categoria = ? WHERE id_categoria = ?`,
         [body.nome_categoria.trim(), id],
+      );
+    }
+
+    if (body.codigo_categoria_ml !== undefined) {
+      await conn.query(
+        `UPDATE categoria SET codigo_categoria_ml = ? WHERE id_categoria = ?`,
+        [body.codigo_categoria_ml || null, id],
       );
     }
 

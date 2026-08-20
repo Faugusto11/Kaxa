@@ -40,12 +40,18 @@ export interface DependentesModel {
   atributos_orfaos: { id_atributo: number; nome_atributo: string }[];
 }
 
+export interface CategoriaMLModel {
+  category_id: string;
+  category_name: string;
+  domain_name?: string;
+}
+
 export interface CategoriesContextModel {
   allCategories: CategoriaModel[];
   setAllCategories: React.Dispatch<React.SetStateAction<CategoriaModel[]>>;
   carregando: boolean;
-  adicionarCategoria: (nome: string, atributos: AtributoInput[]) => Promise<void>;
-  editarCategoria: (id: number, nome: string, atributos: AtributoInput[]) => Promise<void>;
+  adicionarCategoria: (nome: string, atributos: AtributoInput[], codigoCategoriaMl?: string | null) => Promise<void>;
+  editarCategoria: (id: number, nome: string, atributos: AtributoInput[], codigoCategoriaMl?: string | null) => Promise<void>;
   deletarCategoria: (id: number, idCategoriaDestino?: number, migracoes?: { id_produto: number; id_categoria_destino: number; atributos?: { id_atributo: number; valor: string }[] }[]) => Promise<void>;
   buscarDependentes: (id: number) => Promise<DependentesModel>;
 }

@@ -47,24 +47,24 @@ export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
     }
   }
 
-  async function adicionarCategoria(nome: string, atributos: AtributoInput[]) {
+  async function adicionarCategoria(nome: string, atributos: AtributoInput[], codigoCategoriaMl?: string | null) {
     const res = await fetch("/api/categorias/cadastrar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ categoria: nome, atributos }),
+      body: JSON.stringify({ categoria: nome, atributos, codigo_categoria_ml: codigoCategoriaMl ?? null }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Erro ao cadastrar categoria.");
     await buscaTodasCategorias();
   }
 
-  async function editarCategoria(id: number, nome: string, atributos: AtributoInput[]) {
+  async function editarCategoria(id: number, nome: string, atributos: AtributoInput[], codigoCategoriaMl?: string | null) {
     const res = await fetch(`/api/categorias/editar/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ nome_categoria: nome, atributos }),
+      body: JSON.stringify({ nome_categoria: nome, atributos, codigo_categoria_ml: codigoCategoriaMl ?? null }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Erro ao editar categoria.");

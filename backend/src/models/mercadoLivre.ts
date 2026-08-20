@@ -30,6 +30,13 @@ export type DadosTokenMercadoLivre = {
   redirectUri?: string;
 };
 
+export type CategoriaMercadoLivre = {
+  category_id: string;
+  category_name: string;
+  domain_id?: string;
+  domain_name?: string;
+};
+
 export type AtributoCategoriaMercadoLivre = {
   id: string;
   name: string;

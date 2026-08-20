@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
 import { descriptografarTexto } from "./criptografia.js";
-import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, CategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
@@ -418,6 +418,38 @@ export const enviarImagemMercadoLivre = async (
   const url = variacao?.secure_url || variacao?.url || "";
 
   return { id: dados.id, url };
+};
+
+// Busca categorias do ML por texto livre (ex: "roupa" -> "Roupas e Calçados > Camisetas"). Usa o
+// endpoint público de descoberta de domínio, que não exige token — não guardamos a árvore inteira
+// de categorias do ML localmente, só o que o usuário escolhe fica salvo em categoria.codigo_categoria_ml.
+export const buscarCategoriasMercadoLivre = async (
+  termo: string,
+): Promise<CategoriaMercadoLivre[]> => {
+  try {
+    const resposta = await axios.get<CategoriaMercadoLivre[]>(
+      `${mercadoLivreApiUrl}/sites/MLB/domain_discovery/search`,
+      { params: { limit: 10, q: termo } },
+    );
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Busca uma categoria do ML pelo id (endpoint público) — usado só pra exibir o nome de uma
+// categoria já vinculada (codigo_categoria_ml) ao abrir a tela de edição.
+export const buscarCategoriaMercadoLivrePorId = async (
+  idCategoriaMl: string,
+): Promise<{ id: string; name: string }> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${idCategoriaMl}`);
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
 };
 
 // Busca os atributos aceitos por uma categoria do ML (obrigatoriedade, se permite variação e,
