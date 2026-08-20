@@ -70,11 +70,14 @@ export const buscarAtributosCategoriaML = async (req: Request, res: Response) =>
     const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, idCategoriaMl);
     const relevantes = filtrarAtributosRelevantesML(atributosML);
 
+    // "variante" nunca vem pré-marcado: allow_variations do ML só diz que o atributo É CAPAZ de
+    // variar nessa categoria (ex: Cor E Material podem, ambos), não que ele de fato diferencia os
+    // membros da família deste vendedor (só Cor, nesse exemplo) — isso só quem cadastra sabe.
     const atributos = relevantes.map((a) => ({
       nome_atributo: a.name,
       codigo_atributo_ml: a.id,
       obrigatorio: !!a.tags?.required,
-      variante: !!a.tags?.allow_variations,
+      variante: false,
       opcoes: a.value_type === "list" ? (a.values ?? []).map((v) => v.name) : [],
     }));
 
@@ -205,16 +208,17 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
       }
 
       const obrigatorio = !!attrML.tags?.required;
-      const variante = !!attrML.tags?.allow_variations;
 
+      // "variante" nunca vem pré-marcado do ML (allow_variations só diz que o atributo É CAPAZ de
+      // variar na categoria, não que de fato diferencia as famílias deste vendedor) — em re-importações
+      // preserva o que já foi escolhido manualmente em vez de sobrescrever com false de novo.
       await conn.query(
         `INSERT INTO categoria_atributo (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
-         VALUES (?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, false, ?)
          ON DUPLICATE KEY UPDATE
            obrigatorio_categoria_atributo = VALUES(obrigatorio_categoria_atributo),
-           variante_categoria_atributo = VALUES(variante_categoria_atributo),
            ordem_categoria_atributo = VALUES(ordem_categoria_atributo)`,
-        [id, idAtributo, obrigatorio, variante, i + 1],
+        [id, idAtributo, obrigatorio, i + 1],
       );
 
       if (attrML.value_type === "list" && attrML.values?.length) {

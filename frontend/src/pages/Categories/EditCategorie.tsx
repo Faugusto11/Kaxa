@@ -465,7 +465,9 @@ const EditCategorie = () => {
             id_unidade: local?.id_unidade ?? null,
             nome_unidade: local?.nome_unidade ?? "",
             codigo_atributo_ml: a.codigo_atributo_ml,
-            variante: a.variante,
+            // "variante" nunca vem marcado do ML — preserva o que já foi escolhido manualmente
+            // se o usuário reimportar (ex: trocar a categoria vinculada e importar de novo).
+            variante: idxExistente >= 0 ? atualizados[idxExistente].variante : a.variante,
             obrigatorio: a.obrigatorio,
             opcoes: a.opcoes.map((valor, j) => ({ rowId: j, valor })),
           };
