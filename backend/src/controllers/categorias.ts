@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { db } from "../utils/banco.js";
-import { buscarAtributosCategoriaMercadoLivre, buscarCategoriaMercadoLivrePorId, buscarCategoriasMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { buscarAtributosCategoriaMercadoLivre, buscarCategoriaMercadoLivrePorId, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { buscarCategoriasPorNomeML } from "../utils/arvoreCategoriasML.js";
 import { AtributoCategoriaMercadoLivre } from "../models/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
 
@@ -30,14 +31,16 @@ export const buscaTodasCategorias = async (req: Request, res: Response) => {
   }
 };
 
-// Busca ao vivo na árvore de categorias do Mercado Livre (endpoint público, sem token) — usado
-// pra vincular uma categoria local a uma categoria real do ML na hora de criar/editar, em vez de
-// digitar um codigo_categoria_ml sem garantia nenhuma de que existe de fato.
+// Busca ao vivo por nome na árvore real de categorias do Mercado Livre (cacheada em memória) —
+// usado pra vincular uma categoria local a uma categoria real do ML na hora de criar/editar, em vez
+// de digitar um codigo_categoria_ml sem garantia nenhuma de que existe de fato.
 export const buscarCategoriasML = async (req: Request, res: Response) => {
   try {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+
     const idCategoriaMl = (req.query.id || "").toString().trim();
     if (idCategoriaMl) {
-      const categoria = await buscarCategoriaMercadoLivrePorId(idCategoriaMl);
+      const categoria = await buscarCategoriaMercadoLivrePorId(accessToken, idCategoriaMl);
       return res.status(200).json({ resultado: { category_id: categoria.id, category_name: categoria.name } });
     }
 
@@ -46,7 +49,7 @@ export const buscarCategoriasML = async (req: Request, res: Response) => {
       return res.status(400).json({ error: "Informe o parâmetro de busca ?q= (ou ?id=)" });
     }
 
-    const resultados = await buscarCategoriasMercadoLivre(termo);
+    const resultados = await buscarCategoriasPorNomeML(accessToken, termo);
 
     return res.status(200).json({ resultados });
   } catch (error) {

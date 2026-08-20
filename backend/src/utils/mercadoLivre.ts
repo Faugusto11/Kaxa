@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
 import { descriptografarTexto } from "./criptografia.js";
-import { AtributoCategoriaMercadoLivre, CategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
@@ -420,16 +420,17 @@ export const enviarImagemMercadoLivre = async (
   return { id: dados.id, url };
 };
 
-// Busca categorias do ML por texto livre (ex: "roupa" -> "Roupas e Calçados > Camisetas"). Usa o
-// endpoint público de descoberta de domínio, que não exige token — não guardamos a árvore inteira
-// de categorias do ML localmente, só o que o usuário escolhe fica salvo em categoria.codigo_categoria_ml.
-export const buscarCategoriasMercadoLivre = async (
-  termo: string,
-): Promise<CategoriaMercadoLivre[]> => {
+// As categorias do site MLB (raiz da árvore) e as subcategorias de uma categoria (usadas pra
+// montar/cachear a árvore inteira e permitir busca por nome de categoria de fato — ver
+// utils/arvoreCategoriasML.ts). Sem o Authorization o próprio /sites/MLB/categories é bloqueado
+// pelo PolicyAgent do ML (403), mesmo sendo documentado como público.
+export const buscarCategoriasRaizMercadoLivre = async (
+  accessToken: string,
+): Promise<{ id: string; name: string }[]> => {
   try {
-    const resposta = await axios.get<CategoriaMercadoLivre[]>(
-      `${mercadoLivreApiUrl}/sites/MLB/domain_discovery/search`,
-      { params: { limit: 8, q: termo } }, // a API só aceita limit entre 1 e 8
+    const resposta = await axios.get<{ id: string; name: string }[]>(
+      `${mercadoLivreApiUrl}/sites/MLB/categories`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
     );
 
     return resposta.data;
@@ -438,13 +439,32 @@ export const buscarCategoriasMercadoLivre = async (
   }
 };
 
-// Busca uma categoria do ML pelo id (endpoint público) — usado só pra exibir o nome de uma
-// categoria já vinculada (codigo_categoria_ml) ao abrir a tela de edição.
+export const buscarSubcategoriasMercadoLivre = async (
+  accessToken: string,
+  idCategoria: string,
+): Promise<{ id: string; name: string }[]> => {
+  try {
+    const resposta = await axios.get<NoArvoreCategoriaMercadoLivre>(
+      `${mercadoLivreApiUrl}/categories/${idCategoria}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+
+    return resposta.data.children_categories ?? [];
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Busca uma categoria do ML pelo id — usado só pra exibir o nome de uma categoria já vinculada
+// (codigo_categoria_ml) ao abrir a tela de edição.
 export const buscarCategoriaMercadoLivrePorId = async (
+  accessToken: string,
   idCategoriaMl: string,
 ): Promise<{ id: string; name: string }> => {
   try {
-    const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${idCategoriaMl}`);
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${idCategoriaMl}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
 
     return resposta.data;
   } catch (error) {

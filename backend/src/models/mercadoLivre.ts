@@ -37,6 +37,12 @@ export type CategoriaMercadoLivre = {
   domain_name?: string;
 };
 
+export type NoArvoreCategoriaMercadoLivre = {
+  id: string;
+  name: string;
+  children_categories?: { id: string; name: string }[];
+};
+
 export type AtributoCategoriaMercadoLivre = {
   id: string;
   name: string;

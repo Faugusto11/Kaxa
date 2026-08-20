@@ -419,27 +419,31 @@ const Sidebar = () => {
         </nav>
 
         {/* Rodapé: configurações e logout */}
-        <div className="shrink-0 border-t border-black/[0.08] dark:border-white/[0.08] px-2 pt-1 pb-2">
-          <div className="space-y-1">
-            <DirectItem
-              to="/configuracoes"
-              icon={<GearSix size={22} />}
-              label="Configurações"
-            />
-          </div>
-
+        <div className="shrink-0">
           <div className="border-t border-black/[0.08] dark:border-white/[0.08] mx-1 my-1" />
 
-          <button
-            onClick={logout}
-            className="flex items-center h-[50px] rounded-lg w-full overflow-hidden
-              transition-colors duration-150 cursor-pointer text-destructive hover:bg-destructive/10"
-          >
-            <span className="px-[17px] flex justify-center shrink-0">
-              <SignOut size={22} />
-            </span>
-            <span className="text-[17px] whitespace-nowrap">Sair</span>
-          </button>
+          <div className="px-2 pt-1 pb-2">
+            <div className="space-y-1">
+              <DirectItem
+                to="/configuracoes"
+                icon={<GearSix size={22} />}
+                label="Configurações"
+              />
+            </div>
+
+            <div className="border-t border-black/[0.08] dark:border-white/[0.08] mx-1 my-1" />
+
+            <button
+              onClick={logout}
+              className="flex items-center h-[50px] rounded-lg w-full overflow-hidden
+                transition-colors duration-150 cursor-pointer text-destructive hover:bg-destructive/10"
+            >
+              <span className="px-[17px] flex justify-center shrink-0">
+                <SignOut size={22} />
+              </span>
+              <span className="text-[17px] whitespace-nowrap">Sair</span>
+            </button>
+          </div>
         </div>
       </aside>
 
