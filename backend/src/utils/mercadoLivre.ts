@@ -429,7 +429,7 @@ export const buscarCategoriasMercadoLivre = async (
   try {
     const resposta = await axios.get<CategoriaMercadoLivre[]>(
       `${mercadoLivreApiUrl}/sites/MLB/domain_discovery/search`,
-      { params: { limit: 10, q: termo } },
+      { params: { limit: 8, q: termo } }, // a API só aceita limit entre 1 e 8
     );
 
     return resposta.data;

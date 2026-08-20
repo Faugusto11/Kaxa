@@ -211,6 +211,7 @@ function CategoriaMLCombobox({ value, onChange, inputClassName }: CategoriaMLCom
   const [open, setOpen] = useState(false);
   const [resultados, setResultados] = useState<CategoriaMLModel[]>([]);
   const [buscando, setBuscando] = useState(false);
+  const [erroBusca, setErroBusca] = useState<string | null>(null);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -249,15 +250,22 @@ function CategoriaMLCombobox({ value, onChange, inputClassName }: CategoriaMLCom
 
   function buscar(termo: string) {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!termo.trim()) { setResultados([]); return; }
+    if (!termo.trim()) { setResultados([]); setErroBusca(null); return; }
     debounceRef.current = setTimeout(async () => {
       setBuscando(true);
       try {
         const res = await fetch(`/api/categorias/buscar-ml?q=${encodeURIComponent(termo.trim())}`, { credentials: "include" });
         const data = await res.json();
-        setResultados(res.ok ? (data.resultados ?? []) : []);
+        if (res.ok) {
+          setResultados(data.resultados ?? []);
+          setErroBusca(null);
+        } else {
+          setResultados([]);
+          setErroBusca(data.error || "Erro ao buscar categorias no Mercado Livre.");
+        }
       } catch {
         setResultados([]);
+        setErroBusca("Erro ao buscar categorias no Mercado Livre.");
       } finally {
         setBuscando(false);
       }
@@ -273,7 +281,10 @@ function CategoriaMLCombobox({ value, onChange, inputClassName }: CategoriaMLCom
   const dropdown = open && query.trim() !== "" && (
     <div ref={dropdownRef} style={dropdownStyle} className="bg-card border border-border rounded-xl shadow-lg overflow-hidden max-h-[220px] overflow-y-auto">
       {buscando && <div className="px-3 py-2.5 text-xs text-muted-foreground">Buscando no Mercado Livre...</div>}
-      {!buscando && resultados.length === 0 && (
+      {!buscando && erroBusca && (
+        <div className="px-3 py-2.5 text-xs text-destructive">{erroBusca}</div>
+      )}
+      {!buscando && !erroBusca && resultados.length === 0 && (
         <div className="px-3 py-2.5 text-xs text-muted-foreground">Nenhuma categoria encontrada.</div>
       )}
       {!buscando && resultados.map((r) => (
