@@ -141,7 +141,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     }
   }
 
-  async function verificaCodigoRecuperacao(codigoRecuperacao: string, e: React.SubmitEvent<HTMLFormElement>) {
+  async function verificaCodigoRecuperacao(codigoRecuperacao: string, e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     const id = sessionStorage.getItem("id") || "";
@@ -166,7 +166,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       });
   }
 
-  async function salvaNovaSenha(e: React.SubmitEvent<HTMLFormElement>) {
+  async function salvaNovaSenha(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     const requestOptions: RequestInit = {

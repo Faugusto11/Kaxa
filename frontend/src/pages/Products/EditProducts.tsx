@@ -95,6 +95,9 @@ const EditProducts = () => {
   if (!actualProduct) return null;
 
   async function handleSalvar() {
+    // O early return acima já garante o produto, mas o TypeScript não propaga essa checagem para
+    // dentro do closure — actualProduct é estado e poderia mudar entre a renderização e o clique.
+    if (!actualProduct) return;
     if (!nome || !sku || !categoria) {
       toast.error("Preencha os campos obrigatórios.");
       return;
@@ -164,7 +167,7 @@ const EditProducts = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Nome do Produto <span className="text-red-400">*</span>
+                Nome do Produto <span className="text-destructive">*</span>
               </Label>
               <input
                 className={inputBase}
@@ -176,7 +179,7 @@ const EditProducts = () => {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                SKU <span className="text-red-400">*</span>
+                SKU <span className="text-destructive">*</span>
               </Label>
               <input
                 className={inputBase}
@@ -192,7 +195,7 @@ const EditProducts = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Quantidade <span className="text-red-400">*</span>
+                Quantidade <span className="text-destructive">*</span>
               </Label>
               <input
                 className={`${inputBase} ${noSpinner} text-right`}
@@ -205,7 +208,7 @@ const EditProducts = () => {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Custo Unitário <span className="text-red-400">*</span>
+                Custo Unitário <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
@@ -298,7 +301,7 @@ const EditProducts = () => {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Categoria <span className="text-red-400">*</span>
+                Categoria <span className="text-destructive">*</span>
               </Label>
               <Select value={categoria} onValueChange={setCategoria}>
                 <SelectTrigger className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto">
@@ -333,7 +336,7 @@ const EditProducts = () => {
                           ({a.nome_unidade})
                         </span>
                       )}
-                      <span className="text-red-400 ml-1">*</span>
+                      <span className="text-destructive ml-1">*</span>
                     </Label>
                     <input
                       className={inputBase}

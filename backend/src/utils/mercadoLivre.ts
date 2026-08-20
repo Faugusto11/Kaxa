@@ -354,6 +354,32 @@ export const atualizarAnuncioMercadoLivre = async (
   }
 };
 
+// Cria um anúncio novo no Mercado Livre (POST /items). Aceita os mesmos campos usados em
+// atualizarAnuncioMercadoLivre mais os obrigatórios de criação (category_id, currency_id,
+// buying_mode, condition, listing_type_id). Sucesso retorna o item completo, incluindo "id" (MLB),
+// "permalink" e, se houver variações, "variations[].id" (usados para persistir localmente).
+export const criarAnuncioMercadoLivre = async (
+  accessToken: string,
+  payload: Record<string, unknown>,
+) => {
+  try {
+    const resposta = await axios.post(
+      `${mercadoLivreApiUrl}/items`,
+      payload,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Envia uma imagem ao Mercado Livre (POST /pictures/items/upload, multipart). Retorna o id da
 // imagem e uma URL segura hospedada no ML, que pode ser usada como "source" no array pictures.
 // Limites do ML: até 10MB, JPG/JPEG/PNG, mínimo 500x500px.
@@ -453,7 +479,7 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         ids: codigos.join(","),
-        attributes: "id,title,price,available_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes,pictures",
+        attributes: "id,title,price,available_quantity,sold_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes,pictures",
         include_attributes: "all",
       },
     });
@@ -470,11 +496,14 @@ export type AnuncioML = {
   title: string;
   price: number;
   available_quantity: number;
+  // Quantidade já vendida no ML. Uma vez > 0, o ML passa a rejeitar alteração de título
+  // (title), condition e buying_mode via PUT /items/{id} — ver anuncioPossuiVenda em services/anuncios.ts.
+  sold_quantity?: number;
   status: string;
   listing_type_id: string;
   permalink: string;
   thumbnail: string;
-  variations: { id: number; attribute_combinations: { name: string; value_name: string }[]; price: number; available_quantity: number; attribute_combinations_as_string?: string }[];
+  variations: { id: number; attribute_combinations: { name: string; value_name: string }[]; price: number; available_quantity: number; sold_quantity?: number; attribute_combinations_as_string?: string }[];
   category_id: string;
   description?: { plain_text?: string };
   // Agrupamento de variações publicadas como MLBs separados (ver buscarAnunciosEmLoteMercadoLivre).

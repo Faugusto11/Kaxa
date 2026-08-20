@@ -43,7 +43,7 @@ export const buscarFamilia = async (req: Request, res: Response) => {
       return res.status(404).json({ error: "Família não encontrada" });
     }
 
-    const produtos = await db.query(
+    const produtos = (await db.query(
       `select
         id_produto,
         id_familia,
@@ -59,9 +59,35 @@ export const buscarFamilia = async (req: Request, res: Response) => {
       where id_familia = ?
       order by nome_produto asc`,
       [id],
-    );
+    )) as { id_produto: number }[];
 
-    return res.status(200).json({ familia: familias[0], produtos });
+    // Atributos de todos os membros, em lote — usado pelo fluxo de criação de anúncio (issue #15)
+    // para saber quais atributos variam entre os membros e quais faltam preencher.
+    const idsProdutos = produtos.map((p) => p.id_produto);
+    const atributosPorProduto: Record<number, unknown[]> = {};
+    if (idsProdutos.length > 0) {
+      const atributos = (await db.query(
+        `select pao.id_produto, a.id_atributo, a.nome_atributo, a.codigo_atributo_ml,
+                pao.valor_produto_atributo_opcao as valor
+         from produto_atributo_opcao pao
+         join atributo a on a.id_atributo = pao.id_atributo
+         where pao.id_produto in (${idsProdutos.map(() => "?").join(",")})
+         order by a.nome_atributo asc`,
+        idsProdutos,
+      )) as { id_produto: number }[];
+      for (const attr of atributos) {
+        const key = Number(attr.id_produto);
+        if (!atributosPorProduto[key]) atributosPorProduto[key] = [];
+        atributosPorProduto[key].push(attr);
+      }
+    }
+
+    const produtosComAtributos = produtos.map((p) => ({
+      ...p,
+      atributos: atributosPorProduto[p.id_produto] ?? [],
+    }));
+
+    return res.status(200).json({ familia: familias[0], produtos: produtosComAtributos });
   } catch (error) {
     return responderErro(res, error);
   }

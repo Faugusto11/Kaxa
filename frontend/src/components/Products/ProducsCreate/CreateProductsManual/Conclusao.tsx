@@ -1,4 +1,3 @@
-import React from "react";
 import { ArrowRight, CheckCircleIcon, Plus } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import { Button } from "@/components/ui/button";

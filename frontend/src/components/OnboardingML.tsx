@@ -174,7 +174,7 @@ export function OnboardingML() {
                     i === passo
                       ? "text-modamym-green"
                       : i < passo
-                      ? "text-green-600"
+                      ? "text-primary"
                       : "text-muted-foreground"
                   }`}
                 >
@@ -292,7 +292,7 @@ export function OnboardingML() {
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                     Client Secret
                     {clientSecretConfigurado && (
-                      <span className="ml-2 normal-case font-normal text-green-600">(já configurado)</span>
+                      <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
                     )}
                   </label>
                   <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
@@ -354,7 +354,7 @@ export function OnboardingML() {
               </div>
 
               {!credenciaisOk && (
-                <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+                <p className="text-xs text-warning-foreground bg-warning rounded-lg px-3 py-2">
                   Configure e salve as credenciais primeiro (passo anterior).
                 </p>
               )}

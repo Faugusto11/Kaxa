@@ -26,9 +26,13 @@ export const useFamiliesContext = () => {
 
 export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
   const [allFamilies, setAllFamilies] = useState<FamilieModel[]>([]);
+  // Começa true para a listagem mostrar o spinner já na primeira renderização, antes do efeito
+  // de carga rodar — senão o estado vazio pisca por um frame.
+  const [carregando, setCarregando] = useState(true);
 
   async function buscaTodasFamilias() {
     try {
+      setCarregando(true);
       const res = await fetch("/api/familias/", { credentials: "include" });
       const data = await res.json();
       if (res.ok) {
@@ -36,6 +40,8 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
       }
     } catch {
       toast.error("Erro ao carregar famílias.");
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -78,6 +84,7 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
   const value: FamiliesContextModel = {
     allFamilies,
     setAllFamilies,
+    carregando,
     adicionarFamilia,
     deletarFamilia,
   };

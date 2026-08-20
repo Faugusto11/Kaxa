@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { AtributoModel, CategoriaModel, DependentesModel } from "@/model/categoriaModel";
 import toast from "react-hot-toast";
@@ -33,7 +34,7 @@ import { Redacted } from "@/Context/DemoModeContext";
 
 const Categories = () => {
   const navigate = useNavigate();
-  const { allCategories, deletarCategoria, buscarDependentes } = useCategorieContext();
+  const { allCategories, carregando, deletarCategoria, buscarDependentes } = useCategorieContext();
 
   const [categoriasPesquisadas, setCategoriasPesquisadas] = useState<CategoriaModel[]>(allCategories);
   const [busca, setBusca] = useState("");
@@ -229,7 +230,16 @@ const Categories = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {categoriasPaginadas.map((category) => (
+              {carregando && <TableLoadingRow colSpan={3} texto="Carregando categorias..." />}
+              {!carregando && categoriasPesquisadas.length === 0 && (
+                <TableEmptyRow
+                  colSpan={3}
+                  icone={ListBullets}
+                  titulo={allCategories.length === 0 ? "Nenhuma categoria cadastrada" : "Nenhum resultado para os filtros aplicados"}
+                  dica={allCategories.length === 0 ? "As categorias definem os atributos exigidos pelo Mercado Livre." : undefined}
+                />
+              )}
+              {!carregando && categoriasPaginadas.map((category) => (
                 <tr key={category.id_categoria} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
@@ -279,15 +289,6 @@ const Categories = () => {
                   </td>
                 </tr>
               ))}
-              {categoriasPesquisadas.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                    {allCategories.length === 0
-                      ? "Nenhuma categoria cadastrada."
-                      : "Nenhum resultado para os filtros aplicados."}
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
@@ -371,7 +372,7 @@ const Categories = () => {
         <DialogContent className="max-w-2xl rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-              <Trash size={18} className="text-red-500" />
+              <Trash size={18} className="text-destructive" />
               Excluir categoria
             </DialogTitle>
           </DialogHeader>
@@ -391,9 +392,9 @@ const Categories = () => {
                 {/* Produtos vinculados */}
                 {(dependentes?.produtos.length ?? 0) > 0 && (
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
-                      <Warning size={16} className="text-amber-600 flex-shrink-0" />
-                      <p className="text-sm text-amber-700 font-medium">
+                    <div className="flex items-center gap-2 bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
+                      <Warning size={16} className="text-warning-foreground flex-shrink-0" />
+                      <p className="text-sm text-warning-foreground font-medium">
                         {dependentes!.produtos.length} produto{dependentes!.produtos.length !== 1 ? "s" : ""} vinculado{dependentes!.produtos.length !== 1 ? "s" : ""} a esta categoria
                       </p>
                     </div>
@@ -564,9 +565,9 @@ const Categories = () => {
                 {/* Atributos órfãos */}
                 {(dependentes?.atributos_orfaos.length ?? 0) > 0 && (
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-xl px-4 py-3">
-                      <Warning size={16} className="text-blue-600 flex-shrink-0" />
-                      <p className="text-sm text-blue-700 font-medium">
+                    <div className="flex items-center gap-2 bg-info border border-info-foreground/25 rounded-xl px-4 py-3">
+                      <Warning size={16} className="text-info-foreground flex-shrink-0" />
+                      <p className="text-sm text-info-foreground font-medium">
                         {dependentes!.atributos_orfaos.length} atributo{dependentes!.atributos_orfaos.length !== 1 ? "s" : ""} exclusivo{dependentes!.atributos_orfaos.length !== 1 ? "s" : ""} desta categoria {dependentes!.atributos_orfaos.length !== 1 ? "serão excluídos" : "será excluído"}
                       </p>
                     </div>
@@ -608,7 +609,6 @@ const Categories = () => {
                 ((dependentes?.produtos.length ?? 0) > 0 && modoMigracao === "individual" && dependentes!.produtos.some((p) => !migracaoIndividual[p.id_produto]))
               }
               onClick={confirmarDelete}
-              className="bg-red-600 hover:bg-red-700 text-white"
             >
               {deletando ? "Excluindo..." : "Excluir categoria"}
             </Button>

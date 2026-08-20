@@ -2,11 +2,14 @@ import { useEffect } from "react";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Stepper } from "@/components/ui/stepper";
 import { useProductContext } from "@/Context/ProductContext";
 import CadastroXML from "@/components/Products/ProducsCreate/CreateProductsNF/CadastroXML";
 import EditarNF from "@/components/Products/ProducsCreate/CreateProductsNF/EditarNF";
 import ConfirmacaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConfirmacaoNF";
 import ConclusaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConclusaoNF";
+
+const STEPS = ["Enviar NF-e", "Revisar Itens", "Confirmar", "Concluído"];
 
 const CreateProductsXML = () => {
   const { currentStep, resetFluxoNFe } = useProductContext();
@@ -24,6 +27,8 @@ const CreateProductsXML = () => {
           </Button>
         </Link>
       </div>
+
+      <Stepper steps={STEPS} step={currentStep} />
 
       {currentStep === 1 && <CadastroXML />}
       {currentStep === 2 && <EditarNF />}

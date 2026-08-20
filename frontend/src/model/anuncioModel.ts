@@ -1,3 +1,6 @@
+import type { ProductModel } from "./productModel";
+import type { FamilieModel } from "./familiaModel";
+
 export interface AnuncioModel {
   id_anuncio: number;
   id_familia: number;
@@ -57,6 +60,9 @@ export interface AnuncioDetalheModel {
   permalink_anuncio: string | null;
   itens: AnuncioItemDetalhe[];
   imagens: ImagemAnuncioModel[];
+  // true quando o anúncio (ou algum MLB membro, em anúncio de família) já teve venda no ML —
+  // a partir da primeira venda o título não pode mais ser alterado (regra do próprio Mercado Livre).
+  possui_venda_anuncio: boolean;
 }
 
 export interface EdicaoAnuncioModel {
@@ -71,17 +77,73 @@ export interface EdicaoAnuncioModel {
   imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
 }
 
+// ── Criação de anúncio (wizard /anuncios/criar) ──
+
+export interface AtributoProdutoMLModel {
+  id_atributo: number;
+  nome_atributo: string;
+  codigo_atributo_ml: string | null;
+  valor: string;
+}
+
+// Produto-membro de uma família, já com os atributos preenchidos (usado para saber o que varia
+// entre membros e o que falta preencher antes de publicar).
+export interface ProdutoFamiliaModel extends ProductModel {
+  atributos: AtributoProdutoMLModel[];
+}
+
+export interface FamiliaDetalheModel {
+  familia: FamilieModel;
+  produtos: ProdutoFamiliaModel[];
+}
+
+export type SelecaoCriacaoAnuncio =
+  | { tipo: "produto"; produto: ProductModel }
+  | { tipo: "familia"; familia: FamiliaDetalheModel };
+
+export interface CriacaoImagemModel {
+  url_imagem: string;
+  ordem_exibicao_imagem: number;
+}
+
+interface CriacaoAnuncioBaseModel {
+  titulo_anuncio: string;
+  descricao_anuncio?: string;
+  tipo_anuncio: "classico" | "premium";
+  imagens: CriacaoImagemModel[];
+}
+
+export interface CriacaoAnuncioProdutoModel extends CriacaoAnuncioBaseModel {
+  tipo_origem_anuncio: "produto";
+  id_produto: number;
+  valor_venda_anuncio_item: number;
+  quantidade_anuncio_item: number;
+}
+
+export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
+  tipo_origem_anuncio: "familia";
+  id_familia: number;
+  itens: { id_produto: number; valor_venda_anuncio_item: number; quantidade_anuncio_item: number }[];
+}
+
+export type CriacaoAnuncioModel = CriacaoAnuncioProdutoModel | CriacaoAnuncioFamiliaModel;
+
 export interface AnunciosContextModel {
   allAnuncios: AnuncioModel[];
   setAllAnuncios: React.Dispatch<React.SetStateAction<AnuncioModel[]>>;
   currentStep: number;
   setCurrentStep: React.Dispatch<React.SetStateAction<number>>;
-  setAnuncioSelecionado: React.Dispatch<
-    React.SetStateAction<AnuncioModel | undefined>
-  >;
-  anuncioSelecionado: AnuncioModel | undefined;
+  selecaoCriacao: SelecaoCriacaoAnuncio | null;
+  setSelecaoCriacao: React.Dispatch<React.SetStateAction<SelecaoCriacaoAnuncio | null>>;
+  dadosCriacao: CriacaoAnuncioModel | null;
+  setDadosCriacao: React.Dispatch<React.SetStateAction<CriacaoAnuncioModel | null>>;
+  resetCriacao: () => void;
+  anuncioCriado: AnuncioDetalheModel | null;
   buscarDetalheAnuncio: (id: number | string) => Promise<AnuncioDetalheModel>;
   editarAnuncio: (id: number | string, dados: EdicaoAnuncioModel) => Promise<AnuncioDetalheModel>;
+  criarAnuncio: (dados: CriacaoAnuncioModel) => Promise<AnuncioDetalheModel>;
   alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<void>;
+  sincronizarAnuncio: (id: number) => Promise<AnuncioDetalheModel>;
+  excluirAnuncio: (id: number) => Promise<void>;
   enviarImagemAnuncio: (arquivo: File) => Promise<{ id: string; url: string }>;
 }

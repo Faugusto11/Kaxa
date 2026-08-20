@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
 import Sidebar from "./components/Sidebar/Sidebar";
@@ -109,7 +109,6 @@ function AuthenticatedLayout() {
 
 function AppLayout() {
   const { session, alterarSenha } = useAuthContext();
-  const location = useLocation();
 
   if (session === null) {
     return (

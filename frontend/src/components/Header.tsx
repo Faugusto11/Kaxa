@@ -4,14 +4,15 @@ import { useSidebar } from "@/Context/SidebarContext";
 import { useDemoMode } from "@/Context/DemoModeContext";
 import { useTheme } from "@/Context/ThemeContext";
 
+// Títulos por rota exata. Rotas com parâmetro (:id) entram em routePrefixTitles.
 const routeTitles: Record<string, string> = {
   "/": "Painel de Controle",
   "/produtos": "Produtos",
-  "/produtos/criar": "Cadastro de Produtos",
   "/produtos/criar/manual": "Cadastro Manual",
   "/produtos/criar/xml": "Entrada por NF-e",
   "/produtos/editar": "Editar Produto",
   "/categorias": "Categorias",
+  "/categorias/criar": "Nova Categoria",
   "/anuncios": "Anúncios",
   "/anuncios/criar": "Criar Anúncio",
   "/financeiro": "Financeiro",
@@ -20,10 +21,19 @@ const routeTitles: Record<string, string> = {
   "/configuracoes": "Configurações",
 };
 
+// Rotas com parâmetro, casadas por prefixo. Da mais específica para a mais genérica, porque
+// "/produtos/" casaria também "/produtos/view/1" — a primeira correspondência vence.
+const routePrefixTitles: [string, string][] = [
+  ["/produtos/view/", "Detalhes do Produto"],
+  ["/categorias/editar/", "Editar Categoria"],
+  ["/anuncios/editar/", "Editar Anúncio"],
+  ["/anuncios/view/", "Detalhes do Anúncio"],
+  ["/familias/view/", "Família"],
+];
+
 const getTitle = (pathname: string): string => {
   if (routeTitles[pathname]) return routeTitles[pathname];
-  if (pathname.startsWith("/familias/view/")) return "Família";
-  return "";
+  return routePrefixTitles.find(([prefixo]) => pathname.startsWith(prefixo))?.[1] ?? "";
 };
 
 const Header = () => {

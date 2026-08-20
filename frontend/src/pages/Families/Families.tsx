@@ -18,11 +18,12 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import type { FamilieModel } from "@/model/familiaModel";
 
 const Families = () => {
-  const { allFamilies, deletarFamilia } = useFamiliesContext();
+  const { allFamilies, carregando, deletarFamilia } = useFamiliesContext();
 
   const [familiasPesquisadas, setFamiliasPesquisadas] =
     useState<FamilieModel[]>(allFamilies);
@@ -36,6 +37,7 @@ const Families = () => {
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [familyToDelete, setFamilyToDelete] = useState<number | null>(null);
+  const familiaSelecionada = allFamilies.find((f) => f.id_familia === familyToDelete) ?? null;
 
   useEffect(() => {
     getAllFamilies();
@@ -105,7 +107,7 @@ const Families = () => {
 
       <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-155 md:min-w-0">
+          <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -120,7 +122,16 @@ const Families = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {familiasPaginadas.map((family) => (
+              {carregando ? (
+                <TableLoadingRow colSpan={3} texto="Carregando famílias..." />
+              ) : familiasPesquisadas.length === 0 ? (
+                <TableEmptyRow
+                  colSpan={3}
+                  icone={Tag}
+                  titulo={allFamilies.length === 0 ? "Nenhuma família cadastrada" : "Nenhum resultado para a busca"}
+                  dica={allFamilies.length === 0 ? "Use \"Nova Família\" para agrupar produtos equivalentes." : undefined}
+                />
+              ) : familiasPaginadas.map((family) => (
                 <tr
                   key={family.id_familia}
                   className="hover:bg-muted/50 transition-colors"
@@ -173,18 +184,6 @@ const Families = () => {
                   </td>
                 </tr>
               ))}
-              {familiasPesquisadas.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="px-4 py-8 text-center text-muted-foreground text-sm"
-                  >
-                    {allFamilies.length === 0
-                      ? "Nenhuma família cadastrada."
-                      : "Nenhum resultado para os filtros aplicados."}
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
@@ -226,24 +225,24 @@ const Families = () => {
       </div>
 
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-foreground">
-              Confirmar exclusão
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Trash size={16} className="text-destructive" />
+              Excluir Família
             </DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-muted-foreground">
-              Tem certeza que deseja excluir esta família? Esta ação não pode
-              ser desfeita.
+            <p className="text-sm text-muted-foreground truncate mt-1" title={familiaSelecionada?.nome_familia}>
+              {familiaSelecionada?.nome_familia}
             </p>
+          </DialogHeader>
+
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            A família será removida e seus produtos voltam a ser tratados individualmente.
+            Nenhum produto é excluído. Esta ação não pode ser desfeita.
           </div>
-          <DialogFooter className="flex gap-2 justify-end">
-            <Button
-              variant="destructive"
-              onClick={confirmDelete}
-              className="bg-red-600 hover:bg-red-700 text-white"
-            >
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button variant="destructive" onClick={confirmDelete}>
               Excluir
             </Button>
             <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>

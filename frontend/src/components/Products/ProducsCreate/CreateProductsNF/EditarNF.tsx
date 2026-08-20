@@ -325,7 +325,7 @@ function EditarNF() {
                   {a.nome_unidade && (
                     <span className="ml-1 normal-case font-normal text-muted-foreground">({a.nome_unidade})</span>
                   )}
-                  {!!a.obrigatorio_categoria_atributo && <span className="text-red-400 ml-1">*</span>}
+                  {!!a.obrigatorio_categoria_atributo && <span className="text-destructive ml-1">*</span>}
                 </Label>
                 <input
                   className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border"

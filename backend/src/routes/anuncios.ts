@@ -3,9 +3,11 @@ import {
     alterarStatus,
     autenticarMercadoLivre,
     buscarAnuncio,
+    criar,
     detalharAnuncio,
     editar,
     enviarImagem,
+    excluir,
     gerarUrlAutorizacao,
     iniciarLoginMercadoLivre,
     listarAnuncios,
@@ -13,6 +15,7 @@ import {
     listarVinculosDisponiveis,
     renovarAutenticacaoMercadoLivre,
     sincronizarML,
+    sincronizarUm,
     vincular,
 } from "../controllers/anuncios.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
@@ -27,11 +30,13 @@ route.post("/token/renovar", exigirAutenticacao, renovarAutenticacaoMercadoLivre
 
 // Anúncios locais (banco)
 route.get("/", exigirAutenticacao, listarAnuncios);
+route.post("/", exigirAutenticacao, criar);
 route.get("/vinculos-disponiveis", exigirAutenticacao, listarVinculosDisponiveis);
 
 // Integração ML
 route.get("/ml", exigirAutenticacao, listarAnunciosML);
 route.post("/sincronizar-ml", exigirAutenticacao, sincronizarML);
+route.post("/:id/sincronizar", exigirAutenticacao, sincronizarUm);
 route.patch("/:id/vincular", exigirAutenticacao, vincular);
 
 // Edição local + sincronização com o ML
@@ -44,6 +49,7 @@ route.post(
 route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
 route.put("/:id", exigirAutenticacao, editar);
 route.patch("/:id/status", exigirAutenticacao, alterarStatus);
+route.delete("/:id", exigirAutenticacao, excluir);
 
 route.get("/:id", exigirAutenticacao, buscarAnuncio);
 

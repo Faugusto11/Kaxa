@@ -117,7 +117,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Nome do Produto <span className="text-red-400">*</span>
+                Nome do Produto <span className="text-destructive">*</span>
               </Label>
               <input
                 className={inputBase}
@@ -130,7 +130,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                SKU <span className="text-red-400">*</span>
+                SKU <span className="text-destructive">*</span>
               </Label>
               <input
                 className={inputBase}
@@ -147,7 +147,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Quantidade <span className="text-red-400">*</span>
+                Quantidade <span className="text-destructive">*</span>
               </Label>
               <input
                 className={`${inputBase} ${noSpinner} text-right`}
@@ -163,7 +163,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
-                Custo Unitário <span className="text-red-400">*</span>
+                Custo Unitário <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
@@ -284,7 +284,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 Categoria
-                <span className="text-red-400">*</span>
+                <span className="text-destructive">*</span>
               </Label>
               <Select
                 value={produtoEmEdicao ? String(produtoEmEdicao.id_categoria) : ""}

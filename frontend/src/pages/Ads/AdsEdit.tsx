@@ -200,11 +200,19 @@ const AdsEdit = () => {
         <input
           type="text"
           value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
           maxLength={60}
-          readOnly
-          className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted text-muted-foreground cursor-not-allowed focus:outline-none mb-1"
+          readOnly={anuncio.possui_venda_anuncio}
+          className={`w-full border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none transition-all mb-1 ${
+            anuncio.possui_venda_anuncio
+              ? "bg-muted text-muted-foreground cursor-not-allowed"
+              : "bg-muted focus:ring-1 focus:ring-ring"
+          }`}
         />
-        <p className="text-[11px] text-muted-foreground mb-4">{titulo.length}/60 caracteres</p>
+        <p className="text-[11px] text-muted-foreground mb-4">
+          {titulo.length}/60 caracteres
+          {anuncio.possui_venda_anuncio && " — título bloqueado: este anúncio já possui venda no Mercado Livre."}
+        </p>
 
         <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Status</label>
         <select

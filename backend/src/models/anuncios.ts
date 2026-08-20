@@ -57,6 +57,37 @@ export type EdicaoAnuncio = {
     imagens?: EdicaoImagem[];
 };
 
+// Payload de criação: publica um anúncio novo no ML a partir de um produto ou de uma família
+// (variações nativas do ML). Imagens já devem estar hospedadas no ML (ver POST /anuncios/imagens,
+// que sobe a imagem independente do anúncio existir).
+export type CriacaoAnuncioBase = {
+    tipo_anuncio: "classico" | "premium";
+    titulo_anuncio: string;
+    descricao_anuncio?: string;
+    imagens: { url_imagem: string; ordem_exibicao_imagem: number }[];
+};
+
+export type CriacaoAnuncioProduto = CriacaoAnuncioBase & {
+    tipo_origem_anuncio: "produto";
+    id_produto: number;
+    valor_venda_anuncio_item: number;
+    quantidade_anuncio_item: number;
+};
+
+export type CriacaoAnuncioItemFamilia = {
+    id_produto: number;
+    valor_venda_anuncio_item: number;
+    quantidade_anuncio_item: number;
+};
+
+export type CriacaoAnuncioFamilia = CriacaoAnuncioBase & {
+    tipo_origem_anuncio: "familia";
+    id_familia: number;
+    itens: CriacaoAnuncioItemFamilia[];
+};
+
+export type CriacaoAnuncio = CriacaoAnuncioProduto | CriacaoAnuncioFamilia;
+
 export type AnuncioListagem = {
     id_anuncio: number;
     codigo_anuncio: string;

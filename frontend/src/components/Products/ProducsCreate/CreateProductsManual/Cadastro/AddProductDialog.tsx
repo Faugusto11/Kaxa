@@ -24,7 +24,6 @@ import {
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import type { AtributoModel, AtributoOpcaoModel } from "@/model/categoriaModel";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface OpcaoComboboxProps {
   opcoes: AtributoOpcaoModel[];

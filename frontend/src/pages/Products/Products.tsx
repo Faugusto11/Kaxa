@@ -1,5 +1,6 @@
 // shadcn imports
 import { Button } from "@/components/ui/button";
+import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Pagination,
@@ -32,7 +33,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
-import { Plus, MagnifyingGlass } from "@phosphor-icons/react";
+import { Plus, MagnifyingGlass, Package } from "@phosphor-icons/react";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 
 type DependentesExclusao = {
@@ -44,7 +45,7 @@ type DependentesExclusao = {
 const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado"];
 
 const Products = () => {
-  const { allProducts, setActualProduct, deletarProduto, buscaTodosProdutos } = useProductContext();
+  const { allProducts, carregandoProdutos, setActualProduct, deletarProduto, buscaTodosProdutos } = useProductContext();
   const { allCategories } = useCategorieContext();
 
   const [currentPage, setCurrentPage] = useState(0);
@@ -212,39 +213,41 @@ const Products = () => {
           <table className="w-full text-left border-collapse min-w-[500px] md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Produto
                 </th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">
                   SKU
                 </th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">
                   Categoria
                 </th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
                   Preço
                 </th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
                   Qtd.
                 </th>
-                <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
                   Ações
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {produtosPesquisados.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                    {allProducts.length === 0
-                      ? "Nenhum produto cadastrado."
-                      : "Nenhum resultado para os filtros aplicados."}
-                  </td>
-                </tr>
+              {carregandoProdutos && (
+                <TableLoadingRow colSpan={6} texto="Carregando produtos..." />
               )}
-              {produtosPesquisados?.slice(offset, limit).map((product) => (
+              {!carregandoProdutos && produtosPesquisados.length === 0 && (
+                <TableEmptyRow
+                  colSpan={6}
+                  icone={Package}
+                  titulo={allProducts.length === 0 ? "Nenhum produto cadastrado" : "Nenhum resultado para os filtros aplicados"}
+                  dica={allProducts.length === 0 ? "Cadastre manualmente ou importe uma NF-e para começar." : undefined}
+                />
+              )}
+              {!carregandoProdutos && produtosPesquisados?.slice(offset, limit).map((product) => (
                 <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
-                  <td className="px-4 py-4">
+                  <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0">
                         <h3 className="text-[13px] md:text-sm font-semibold text-foreground truncate max-w-[120px] md:max-w-[200px]">
@@ -253,12 +256,12 @@ const Products = () => {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-4 hidden md:table-cell">
+                  <td className="px-4 md:px-6 py-4 hidden md:table-cell">
                     <span className="font-mono text-[12px] text-muted-foreground">
                       <Redacted>{product.sku_produto}</Redacted>
                     </span>
                   </td>
-                  <td className="px-4 py-4 hidden lg:table-cell">
+                  <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
                     {allCategories.map(
                       (c) =>
                         product.id_categoria === c.id_categoria && (
@@ -268,17 +271,17 @@ const Products = () => {
                         ),
                     )}
                   </td>
-                  <td className="px-4 py-4 text-right">
+                  <td className="px-4 md:px-6 py-4 text-right">
                     <span className="text-[13px] md:text-sm font-bold text-foreground">
                       {product.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-center">
+                  <td className="px-4 md:px-6 py-4 text-center">
                     <span className={`text-sm font-medium ${product.quantidade_produto === 0 ? "text-destructive" : "text-muted-foreground"}`}>
                       {product.quantidade_produto} un.
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-right">
+                  <td className="px-4 md:px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
                       <Link to={`/produtos/view/${product.id_produto}`}>
                         <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
@@ -397,7 +400,7 @@ const Products = () => {
                         {anunciosBloqueantes.map((a) => (
                           <div key={a.id_anuncio} className="px-4 py-2.5 flex items-center justify-between gap-2">
                             <span className="text-sm text-foreground truncate">{a.titulo_anuncio}</span>
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 flex-shrink-0">
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warning text-warning-foreground flex-shrink-0">
                               {a.status_anuncio}
                             </span>
                           </div>
@@ -410,9 +413,9 @@ const Products = () => {
                 {anunciosBloqueantes.length === 0 && (
                   <>
                     {dependentes?.familia && (
-                      <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
-                        <Warning size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
-                        <p className="text-sm text-amber-700">
+                      <div className="flex items-start gap-2 bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
+                        <Warning size={16} className="text-warning-foreground flex-shrink-0 mt-0.5" />
+                        <p className="text-sm text-warning-foreground">
                           Produto será desvinculado da família{" "}
                           <span className="font-semibold">{dependentes.familia.nome_familia}</span>.
                         </p>
@@ -421,9 +424,9 @@ const Products = () => {
 
                     {(dependentes?.variacoes_anuncio.length ?? 0) > 0 && (
                       <div className="space-y-2">
-                        <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3">
-                          <Warning size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
-                          <p className="text-sm text-amber-700">
+                        <div className="flex items-start gap-2 bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
+                          <Warning size={16} className="text-warning-foreground flex-shrink-0 mt-0.5" />
+                          <p className="text-sm text-warning-foreground">
                             Produto será removido como variação de {dependentes!.variacoes_anuncio.length} anúncio{dependentes!.variacoes_anuncio.length !== 1 ? "s" : ""} de família.
                           </p>
                         </div>
@@ -459,7 +462,6 @@ const Products = () => {
                 variant="destructive"
                 disabled={excluindo}
                 onClick={confirmarExclusao}
-                className="bg-red-600 hover:bg-red-700 text-white"
               >
                 {excluindo ? "Excluindo..." : "Excluir produto"}
               </Button>

@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -8,7 +7,6 @@ import { Eye, EyeSlash, Lock, FloppyDisk } from "@phosphor-icons/react";
 import { useAuthContext } from "@/Context/AuthContext";
 
 function EditPassword() {
-  const navigate = useNavigate();
   const [mostrarNova, setMostrarNova] = useState(false);
   const [mostrarConfirm, setMostrarConfirm] = useState(false);
   const [confirmar, setConfirmar] = useState("");

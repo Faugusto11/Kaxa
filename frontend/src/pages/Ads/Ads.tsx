@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack } from "@phosphor-icons/react";
+import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, CloudArrowDown } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
+import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Pagination,
@@ -188,9 +189,18 @@ const ModalVincularFamilia = ({ anuncio, vinculos, onConfirm, onClose }: ModalVi
   );
 };
 
+// Fora do componente: declarado no corpo do render, o React trataria como um tipo novo a cada
+// atualização e remontaria o ícone. Por isso o estado de ordenação chega por prop.
+const SortIcon = ({ coluna, sortColuna, sortDirecao }: { coluna: string; sortColuna: string | null; sortDirecao: "asc" | "desc" }) => {
+  if (sortColuna !== coluna) return <ArrowsDownUp size={11} className="opacity-30 flex-shrink-0" />;
+  return sortDirecao === "asc"
+    ? <ArrowUp size={11} className="text-primary flex-shrink-0" />
+    : <ArrowDown size={11} className="text-primary flex-shrink-0" />;
+};
+
 const Ads = () => {
   const navigate = useNavigate();
-  const { alterarStatusAnuncio } = useAnuncioContext();
+  const { alterarStatusAnuncio, sincronizarAnuncio, excluirAnuncio } = useAnuncioContext();
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -206,6 +216,9 @@ const Ads = () => {
   const [modalAnuncio, setModalAnuncio] = useState<AnuncioListagem | null>(null);
   const [encerrarAlvo, setEncerrarAlvo] = useState<AnuncioListagem | null>(null);
   const [encerrando, setEncerrando] = useState(false);
+  const [excluirAlvo, setExcluirAlvo] = useState<AnuncioListagem | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [sincronizandoId, setSincronizandoId] = useState<number | null>(null);
   const [vinculosDisponiveis, setVinculosDisponiveis] = useState<VinculosDisponiveis>({ familias: [], produtos: [] });
 
   useEffect(() => {
@@ -386,6 +399,37 @@ const Ads = () => {
     }
   }
 
+  // Recarrega do ML só este anúncio (o "Sincronizar ML" do topo varre a conta inteira).
+  async function sincronizarUm(anuncio: AnuncioListagem) {
+    setSincronizandoId(anuncio.id_anuncio);
+    const toastId = toast.loading("Sincronizando anúncio...");
+    try {
+      await sincronizarAnuncio(anuncio.id_anuncio);
+      toast.success("Anúncio sincronizado com o Mercado Livre.", { id: toastId });
+      await carregarAnuncios();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao sincronizar anúncio.", { id: toastId });
+    } finally {
+      setSincronizandoId(null);
+    }
+  }
+
+  async function confirmarExclusao() {
+    if (!excluirAlvo) return;
+    setExcluindo(true);
+    const toastId = toast.loading("Excluindo anúncio...");
+    try {
+      await excluirAnuncio(excluirAlvo.id_anuncio);
+      toast.success("Anúncio excluído.", { id: toastId });
+      setAnuncios((prev) => prev.filter((a) => a.id_anuncio !== excluirAlvo.id_anuncio));
+      setExcluirAlvo(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir anúncio.", { id: toastId });
+    } finally {
+      setExcluindo(false);
+    }
+  }
+
   function aplicarFiltros(lista: AnuncioListagem[], texto: string, status: StatusAnuncio | "", tipo: "classico" | "premium" | "") {
     let resultado = lista;
 
@@ -407,20 +451,6 @@ const Ads = () => {
     }
 
     setFiltrados(resultado);
-    setPaginaAtual(0);
-  }
-
-  function toggleSort(coluna: string) {
-    if (sortColuna === coluna) {
-      if (sortDirecao === "asc") {
-        setSortDirecao("desc");
-      } else {
-        setSortColuna(null);
-      }
-    } else {
-      setSortColuna(coluna);
-      setSortDirecao("asc");
-    }
     setPaginaAtual(0);
   }
 
@@ -468,13 +498,6 @@ const Ads = () => {
   const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
   const totalPausadosSemEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total === 0).length;
 
-  const SortIcon = ({ coluna }: { coluna: string }) => {
-    if (sortColuna !== coluna) return <ArrowsDownUp size={11} className="opacity-30 flex-shrink-0" />;
-    return sortDirecao === "asc"
-      ? <ArrowUp size={11} className="text-primary flex-shrink-0" />
-      : <ArrowDown size={11} className="text-primary flex-shrink-0" />;
-  };
-
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
 
@@ -507,7 +530,7 @@ const Ads = () => {
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar por título ou código MLB..."
-              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground
+              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground
                          focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
             {busca && (
@@ -588,8 +611,8 @@ const Ads = () => {
 
       {/* Tabela */}
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left border-collapse min-w-[800px] md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 {/* Anúncio — sort por nome */}
@@ -597,7 +620,7 @@ const Ads = () => {
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
-                        Anúncio <SortIcon coluna="titulo" />
+                        Anúncio <SortIcon coluna="titulo" sortColuna={sortColuna} sortDirecao={sortDirecao} />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-44">
@@ -612,7 +635,7 @@ const Ads = () => {
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
-                        Família <SortIcon coluna="familia" />
+                        Família <SortIcon coluna="familia" sortColuna={sortColuna} sortDirecao={sortDirecao} />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-44">
@@ -628,7 +651,7 @@ const Ads = () => {
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
                         Tipo
-                        {filtroTipo ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="tipo" />}
+                        {filtroTipo ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="tipo" sortColuna={sortColuna} sortDirecao={sortDirecao} />}
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-44">
@@ -646,7 +669,7 @@ const Ads = () => {
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors ml-auto">
-                        Preço <SortIcon coluna="preco" />
+                        Preço <SortIcon coluna="preco" sortColuna={sortColuna} sortDirecao={sortDirecao} />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44">
@@ -661,7 +684,7 @@ const Ads = () => {
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
-                        Qtd. <SortIcon coluna="quantidade" />
+                        Qtd. <SortIcon coluna="quantidade" sortColuna={sortColuna} sortDirecao={sortDirecao} />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center" className="w-44">
@@ -677,7 +700,7 @@ const Ads = () => {
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
                         Status
-                        {filtroStatus ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="status" />}
+                        {filtroStatus ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="status" sortColuna={sortColuna} sortDirecao={sortDirecao} />}
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center" className="w-44">
@@ -700,36 +723,16 @@ const Ads = () => {
             </thead>
             <tbody className="divide-y divide-border">
               {carregando ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-14 text-center">
-                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                      <ArrowClockwise className="h-6 w-6 animate-spin" />
-                      <span className="text-sm">Carregando anúncios...</span>
-                    </div>
-                  </td>
-                </tr>
+                <TableLoadingRow colSpan={7} texto="Carregando anúncios..." />
               ) : listaExibida.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-5 py-14 text-center">
-                    <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                      <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
-                        <Megaphone className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-muted-foreground">
-                          {anuncios.length === 0
-                            ? "Nenhum anúncio encontrado"
-                            : "Nenhum resultado para os filtros aplicados"}
-                        </p>
-                        {anuncios.length === 0 && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Clique em <span className="font-medium">"Sincronizar ML"</span> para importar seus anúncios do Mercado Livre.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
+                <TableEmptyRow
+                  colSpan={7}
+                  icone={Megaphone}
+                  titulo={anuncios.length === 0 ? "Nenhum anúncio encontrado" : "Nenhum resultado para os filtros aplicados"}
+                  dica={anuncios.length === 0 ? (
+                    <>Clique em <span className="font-medium">"Sincronizar ML"</span> para importar seus anúncios do Mercado Livre.</>
+                  ) : undefined}
+                />
               ) : (
                 listaExibidaPaginada.map((anuncio) => (
                   <tr
@@ -899,17 +902,33 @@ const Ads = () => {
                               <PencilSimple size={14} />
                               Editar
                             </DropdownMenuItem>
-                            {anuncio.status_anuncio !== "encerrado" && (
-                              <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                                  onClick={() => setEncerrarAlvo(anuncio)}
-                                >
-                                  <XCircle size={14} />
-                                  Encerrar
-                                </DropdownMenuItem>
-                              </>
+                            <DropdownMenuItem
+                              className="gap-2 cursor-pointer"
+                              disabled={sincronizandoId === anuncio.id_anuncio}
+                              onClick={() => sincronizarUm(anuncio)}
+                            >
+                              <CloudArrowDown size={14} className={sincronizandoId === anuncio.id_anuncio ? "animate-pulse" : ""} />
+                              {sincronizandoId === anuncio.id_anuncio ? "Sincronizando..." : "Sincronizar"}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            {/* Anúncio publicado (ativo/pausado) só pode ser encerrado; a exclusão do
+                                registro local exige encerrá-lo antes — ver excluirAnuncio no backend. */}
+                            {anuncio.status_anuncio === "ativo" || anuncio.status_anuncio === "pausado" ? (
+                              <DropdownMenuItem
+                                className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                onClick={() => setEncerrarAlvo(anuncio)}
+                              >
+                                <XCircle size={14} />
+                                Encerrar
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                onClick={() => setExcluirAlvo(anuncio)}
+                              >
+                                <Trash size={14} />
+                                Excluir
+                              </DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -993,6 +1012,36 @@ const Ads = () => {
               {encerrando ? "Encerrando..." : "Encerrar"}
             </Button>
             <Button variant="outline" onClick={() => setEncerrarAlvo(null)} disabled={encerrando}>
+              Cancelar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmar exclusão do registro local */}
+      <Dialog open={!!excluirAlvo} onOpenChange={(v) => { if (!v && !excluindo) setExcluirAlvo(null); }}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Trash size={16} className="text-destructive" />
+              Excluir Anúncio
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground truncate mt-1" title={excluirAlvo?.titulo_anuncio}>
+              {excluirAlvo?.titulo_anuncio}
+            </p>
+          </DialogHeader>
+
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            O anúncio será removido deste sistema, junto com suas variações e imagens. O anúncio
+            encerrado permanece no histórico do Mercado Livre e pode voltar a aparecer aqui em uma
+            próxima sincronização.
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button variant="destructive" onClick={confirmarExclusao} disabled={excluindo}>
+              {excluindo ? "Excluindo..." : "Excluir"}
+            </Button>
+            <Button variant="outline" onClick={() => setExcluirAlvo(null)} disabled={excluindo}>
               Cancelar
             </Button>
           </DialogFooter>

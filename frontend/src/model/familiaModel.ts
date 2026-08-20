@@ -8,6 +8,7 @@ export interface FamilieModel {
 export interface FamiliesContextModel {
   setAllFamilies: React.Dispatch<React.SetStateAction<FamilieModel[]>>;
   allFamilies: FamilieModel[];
+  carregando: boolean;
   adicionarFamilia: (nomeFamilia: string, idsProdutos: number[]) => Promise<void>;
   deletarFamilia: (id: number) => Promise<void>;
 }

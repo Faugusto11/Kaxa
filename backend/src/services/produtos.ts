@@ -102,6 +102,45 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   }
 }
 
+// Dados mínimos de um produto necessários para publicar um anúncio (ver services/anuncios.ts).
+export type ProdutoParaAnuncio = {
+    id_produto: number;
+    id_categoria: number;
+    nome_produto: string;
+    quantidade_produto: number;
+    sku_produto: string;
+};
+
+export async function buscarProdutoParaAnuncio(idProduto: number): Promise<ProdutoParaAnuncio | null> {
+    const linhas = (await db.query(
+        `SELECT id_produto, id_categoria, nome_produto, quantidade_produto, sku_produto
+         FROM produto WHERE id_produto = ?`,
+        [idProduto],
+    )) as ProdutoParaAnuncio[];
+    return linhas[0] ?? null;
+}
+
+// Atributos preenchidos do produto, já com o código do atributo no ML (para montar o payload de
+// criação/publicação) — mesma query usada em buscarProduto (controllers/produtos.ts).
+export type AtributoProdutoML = {
+    id_atributo: number;
+    nome_atributo: string;
+    codigo_atributo_ml: string | null;
+    valor: string;
+};
+
+export async function buscarAtributosProdutoML(idProduto: number): Promise<AtributoProdutoML[]> {
+    return (await db.query(
+        `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml,
+                pao.valor_produto_atributo_opcao AS valor
+         FROM produto_atributo_opcao pao
+         JOIN atributo a ON a.id_atributo = pao.id_atributo
+         WHERE pao.id_produto = ?
+         ORDER BY a.nome_atributo ASC`,
+        [idProduto],
+    )) as AtributoProdutoML[];
+}
+
 export async function serviceEditarProduto(p: ProductModel) {
   let message = "Erro";
   let status = 400;

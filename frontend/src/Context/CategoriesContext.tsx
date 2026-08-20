@@ -31,14 +31,19 @@ export const useCategorieContext = () => {
 
 export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
   const [allCategories, setAllCategories] = useState<CategoriaModel[]>([]);
+  // Ver comentário equivalente em FamiliesContext: começa true para não piscar o estado vazio.
+  const [carregando, setCarregando] = useState(true);
 
   async function buscaTodasCategorias() {
     try {
+      setCarregando(true);
       const res = await fetch("/api/categorias/", { credentials: "include" });
       const data = await res.json();
       if (res.ok) setAllCategories(data.categorias ?? []);
     } catch {
       toast.error("Erro ao carregar categorias.");
+    } finally {
+      setCarregando(false);
     }
   }
 
@@ -100,6 +105,7 @@ export const CategoriesProvider = ({ children }: CategoriesProviderProps) => {
   const value: CategoriesContextModel = {
     allCategories,
     setAllCategories,
+    carregando,
     adicionarCategoria,
     editarCategoria,
     deletarCategoria,

@@ -46,19 +46,6 @@ html {
     border-radius: 0 3px 3px 0;
 }
 
-/* Pseudo-círculo decorativo nos stat-cards */
-.stat-card-deco::after {
-    content: '';
-    position: absolute;
-    right: -20px;
-    top: -20px;
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: .04;
-}
-
 /* Status badge dot */
 .status-dot::before {
     content: '';

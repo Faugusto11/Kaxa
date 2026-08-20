@@ -2,7 +2,9 @@ import type {
     AnuncioDetalheModel,
     AnuncioModel,
     AnunciosContextModel,
+    CriacaoAnuncioModel,
     EdicaoAnuncioModel,
+    SelecaoCriacaoAnuncio,
 } from "@/model/anuncioModel";
 import {
     createContext,
@@ -11,8 +13,7 @@ import {
     useState,
     type ReactNode,
 } from "react";
-import { toast } from "react-hot-toast/headless";
-import { useNavigate } from "react-router-dom";
+import { toast } from "react-hot-toast";
 
 type AnuncioProviderProps = {
     children: ReactNode;
@@ -34,7 +35,16 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
 
     const [allAnuncios, setAllAnuncios] = useState<AnuncioModel[]>([]);
     const [currentStep, setCurrentStep] = useState(1);
-    const [anuncioSelecionado, setAnuncioSelecionado] = useState<AnuncioModel>();
+    const [selecaoCriacao, setSelecaoCriacao] = useState<SelecaoCriacaoAnuncio | null>(null);
+    const [dadosCriacao, setDadosCriacao] = useState<CriacaoAnuncioModel | null>(null);
+    const [anuncioCriado, setAnuncioCriado] = useState<AnuncioDetalheModel | null>(null);
+
+    function resetCriacao() {
+        setCurrentStep(1);
+        setSelecaoCriacao(null);
+        setDadosCriacao(null);
+        setAnuncioCriado(null);
+    }
 
     async function buscaTodosAnuncios() {
         try {
@@ -71,6 +81,23 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return data.anuncio as AnuncioDetalheModel;
     }
 
+    async function criarAnuncio(dados: CriacaoAnuncioModel): Promise<AnuncioDetalheModel> {
+        const res = await fetch("/api/anuncios", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(dados),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
+            throw new Error(detalhe || data.error || "Erro ao criar anúncio.");
+        }
+        await buscaTodosAnuncios();
+        setAnuncioCriado(data.anuncio as AnuncioDetalheModel);
+        return data.anuncio as AnuncioDetalheModel;
+    }
+
     async function alterarStatusAnuncio(id: number, status: "ativo" | "pausado" | "encerrado"): Promise<void> {
         const res = await fetch(`/api/anuncios/${id}/status`, {
             method: "PATCH",
@@ -83,6 +110,33 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
             throw new Error(detalhe || data.error || "Erro ao atualizar status.");
         }
+    }
+
+    async function sincronizarAnuncio(id: number): Promise<AnuncioDetalheModel> {
+        const res = await fetch(`/api/anuncios/${id}/sincronizar`, {
+            method: "POST",
+            credentials: "include",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
+            throw new Error(detalhe || data.error || "Erro ao sincronizar anúncio.");
+        }
+        await buscaTodosAnuncios();
+        return data.anuncio as AnuncioDetalheModel;
+    }
+
+    async function excluirAnuncio(id: number): Promise<void> {
+        const res = await fetch(`/api/anuncios/${id}`, {
+            method: "DELETE",
+            credentials: "include",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
+            throw new Error(detalhe || data.error || "Erro ao excluir anúncio.");
+        }
+        await buscaTodosAnuncios();
     }
 
     async function enviarImagemAnuncio(arquivo: File): Promise<{ id: string; url: string }> {
@@ -112,11 +166,18 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         setAllAnuncios,
         currentStep,
         setCurrentStep,
-        anuncioSelecionado,
-        setAnuncioSelecionado,
+        selecaoCriacao,
+        setSelecaoCriacao,
+        dadosCriacao,
+        setDadosCriacao,
+        resetCriacao,
+        anuncioCriado,
         buscarDetalheAnuncio,
         editarAnuncio,
+        criarAnuncio,
         alterarStatusAnuncio,
+        sincronizarAnuncio,
+        excluirAnuncio,
         enviarImagemAnuncio,
     };
 

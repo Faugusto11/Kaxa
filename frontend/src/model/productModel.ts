@@ -35,6 +35,7 @@ export interface ProductContextModel {
   setCategoriaIdNFe: React.Dispatch<React.SetStateAction<number | null>>;
   resultadoNFe: ResultadoNFeModel | null;
   allProducts: ProductModel[],
+  carregandoProdutos: boolean,
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   setActualProduct: React.Dispatch<React.SetStateAction<ProductModel | null>>,
   actualProduct: ProductModel | null,

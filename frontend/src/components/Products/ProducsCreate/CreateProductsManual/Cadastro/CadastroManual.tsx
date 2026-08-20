@@ -1,5 +1,3 @@
-import React from "react";
-import { type ProductModel } from "@/model/productModel";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -7,7 +5,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Badge } from "@/components/ui/badge";
 import { Plus, Package, ArrowRight } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import AddProductDialog from "./AddProductDialog";

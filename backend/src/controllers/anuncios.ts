@@ -9,8 +9,8 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { alterarStatusAnuncio, buscarAnuncioDetalhe, buscarVinculosDisponiveis, editarAnuncio, listarAnunciosLocais, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
-import { EdicaoAnuncio } from "../models/anuncios.js";
+import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarVinculosDisponiveis, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -195,7 +195,37 @@ export const detalharAnuncio = async (req: Request, res: Response) => {
         }
 
         const anuncio = await buscarAnuncioDetalhe(id);
-        return res.json(anuncio);
+        const possuiVenda = await anuncioPossuiVenda(anuncio);
+
+        return res.json({ ...anuncio, possui_venda_anuncio: possuiVenda });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Cria um anúncio novo (produto individual ou família) e publica no Mercado Livre.
+export const criar = async (req: Request, res: Response) => {
+    try {
+        const dados = req.body as CriacaoAnuncio;
+
+        if (!dados.titulo_anuncio?.trim() || dados.titulo_anuncio.length > 60) {
+            return res.status(400).json({ error: "Informe um título com até 60 caracteres." });
+        }
+        if (!dados.imagens || dados.imagens.length === 0) {
+            return res.status(400).json({ error: "O anúncio precisa de ao menos uma imagem." });
+        }
+
+        if (dados.tipo_origem_anuncio === "produto") {
+            const anuncio = await criarAnuncioProduto(dados);
+            return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio });
+        }
+
+        if (dados.tipo_origem_anuncio === "familia") {
+            const anuncio = await criarAnuncioFamilia(dados);
+            return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio });
+        }
+
+        return res.status(400).json({ error: "tipo_origem_anuncio inválido" });
     } catch (error) {
         return responderErro(res, error);
     }
@@ -210,6 +240,10 @@ export const editar = async (req: Request, res: Response) => {
         }
 
         const dados = req.body as EdicaoAnuncio;
+        if (dados.titulo_anuncio !== undefined && dados.titulo_anuncio.length > 60) {
+            return res.status(400).json({ error: "O título do anúncio deve ter no máximo 60 caracteres." });
+        }
+
         const anuncio = await editarAnuncio(id, dados);
 
         return res.json({ message: "Anúncio atualizado com sucesso", anuncio });
@@ -260,6 +294,38 @@ export const alterarStatus = async (req: Request, res: Response) => {
 
         await alterarStatusAnuncio(id, status);
         return res.json({ message: "Status atualizado com sucesso", status });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Sincroniza um único anúncio local com o Mercado Livre (não varre a conta inteira).
+export const sincronizarUm = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "id inválido" });
+        }
+
+        const anuncio = await sincronizarAnuncioIndividual(id);
+
+        return res.json({ message: "Anúncio sincronizado com sucesso", anuncio });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Exclui o anúncio do banco local (só encerrado ou rascunho — ver excluirAnuncio no service).
+export const excluir = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) {
+            return res.status(400).json({ error: "id inválido" });
+        }
+
+        await excluirAnuncio(id);
+
+        return res.json({ message: "Anúncio excluído com sucesso" });
     } catch (error) {
         return responderErro(res, error);
     }

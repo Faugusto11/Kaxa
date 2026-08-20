@@ -12,7 +12,6 @@ import {
   X,
   ListBullets,
   Plus,
-  PencilSimple,
   FileArrowUp,
 } from "@phosphor-icons/react";
 import { useLocation, NavLink } from "react-router-dom";
@@ -86,7 +85,6 @@ interface DesktopDropdownProps {
 const DesktopDropdown = ({
   icon,
   label,
-  isExpanded,
   isActive,
   isOpen,
   onToggle,
@@ -435,7 +433,7 @@ const Sidebar = () => {
           <button
             onClick={logout}
             className="flex items-center h-[50px] rounded-lg w-full overflow-hidden
-              transition-colors duration-150 cursor-pointer text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+              transition-colors duration-150 cursor-pointer text-destructive hover:bg-destructive/10"
           >
             <span className="px-[17px] flex justify-center shrink-0">
               <SignOut size={22} />
@@ -603,7 +601,7 @@ const Sidebar = () => {
               closeMobile();
             }}
             className="flex items-center gap-5 h-[50px] px-3 rounded-lg text-[17px]
-              text-destructive hover:text-red-300 w-full transition-colors"
+              text-destructive hover:text-destructive/80 w-full transition-colors"
           >
             <span className="w-[22px] flex justify-center shrink-0">
               <SignOut size={22} />

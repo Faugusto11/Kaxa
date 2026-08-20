@@ -243,7 +243,7 @@ const ViewProduct = () => {
                         <td className="px-4 py-3">
                           <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                             e.origem_entrada_estoque === "NFE"
-                              ? "bg-blue-500/10 text-blue-600"
+                              ? "bg-info text-info-foreground"
                               : "bg-muted text-muted-foreground"
                           }`}>
                             {e.origem_entrada_estoque === "NFE" ? "NF-e" : "Manual"}
@@ -262,7 +262,7 @@ const ViewProduct = () => {
                                 title="Copiar chave NF-e"
                               >
                                 {copiadoId === e.id_entrada_estoque
-                                  ? <Check size={12} className="text-green-500" />
+                                  ? <Check size={12} className="text-primary" />
                                   : <Copy size={12} />
                                 }
                               </button>
