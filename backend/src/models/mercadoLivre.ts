@@ -55,4 +55,8 @@ export type AtributoCategoriaMercadoLivre = {
     read_only?: boolean;
   };
   values?: { id: string; name: string }[];
+  // Só presentes quando value_type é "number_unit" (ex.: UNIT_VOLUME) — o valor tem que ir
+  // acompanhado de uma dessas unidades, não é número livre.
+  allowed_units?: { id: string; name: string }[];
+  default_unit?: string;
 };

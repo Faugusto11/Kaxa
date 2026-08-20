@@ -675,17 +675,27 @@ const verificarSkuDisponivel = async (idProduto: number, rotuloProduto: string) 
     }
 };
 
+// Atributos do tipo number_unit (ex.: UNIT_VOLUME) exigem o valor com a unidade junto no
+// value_name, ex. "100 mL" — só o número é rejeitado/mal interpretado pelo ML. A unidade vem do
+// atributo.id_unidade, preenchido na importação a partir do default_unit do ML (ver
+// controllers/categorias.ts). Não duplica a unidade se o valor já foi digitado com ela.
+const formatarValorAtributoML = (valor: string, nomeUnidade: string | null): string => {
+    const valorLimpo = valor.trim();
+    if (!nomeUnidade || valorLimpo.toLowerCase().endsWith(nomeUnidade.toLowerCase())) return valorLimpo;
+    return `${valorLimpo} ${nomeUnidade}`;
+};
+
 // Monta o array "attributes" do payload do ML a partir dos atributos preenchidos no produto,
 // incluindo SELLER_SKU para manter o SKU local rastreável dentro do próprio anúncio no ML.
 // Converte os atributos preenchidos do produto (que têm código do ML) para o formato aceito pelo
 // ML em "attributes"/"attribute_combinations". Sem SKU — quem precisa de SELLER_SKU o inclui à parte
 // (nível do item para produto único, por variação para família — SKUs diferentes por variação).
 const mapearAtributosML = (
-    atributosProduto: { codigo_atributo_ml: string | null; valor: string }[],
+    atributosProduto: { codigo_atributo_ml: string | null; valor: string; nome_unidade: string | null }[],
 ): { id: string; value_name: string }[] =>
     atributosProduto
         .filter((a) => a.codigo_atributo_ml)
-        .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: a.valor }));
+        .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: formatarValorAtributoML(a.valor, a.nome_unidade) }));
 
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
@@ -810,7 +820,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             attribute_combinations: [
                 ...m.atributos
                     .filter((a) => idsAtributosVariante.has(a.id_atributo) && a.codigo_atributo_ml)
-                    .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: a.valor })),
+                    .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: formatarValorAtributoML(a.valor, a.nome_unidade) })),
                 { id: "SELLER_SKU", value_name: m.produto.sku_produto },
             ],
             price: m.item.valor_venda_anuncio_item,

@@ -82,6 +82,9 @@ export const buscarAtributosCategoriaML = async (req: Request, res: Response) =>
       obrigatorio: !!a.tags?.required,
       variante: false,
       opcoes: a.value_type === "list" ? (a.values ?? []).map((v) => v.name) : [],
+      // number_unit (ex.: UNIT_VOLUME) exige unidade — usa a unidade padrão do ML (ex.: "mL") em
+      // vez de deixar o cadastro sem unidade nenhuma e divergindo do que o ML aceita.
+      unidade_ml: a.value_type === "number_unit" ? a.default_unit ?? null : null,
     }));
 
     return res.status(200).json({ atributos });
@@ -231,6 +234,14 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
             [idAtributo, valor.name],
           );
         }
+      }
+
+      // number_unit (ex.: UNIT_VOLUME) exige o valor acompanhado de uma unidade específica do ML
+      // (ex.: "mL") — vincula o atributo à unidade padrão do ML pelo nome exato, criando-a se ainda
+      // não existir, pra evitar divergência de grafia (ex.: "ml" cadastrado à mão vs "mL" do ML).
+      if (attrML.value_type === "number_unit" && attrML.default_unit) {
+        const idUnidade = await resolverUnidade(conn, null, attrML.default_unit);
+        await conn.query(`UPDATE atributo SET id_unidade = ? WHERE id_atributo = ?`, [idUnidade, idAtributo]);
       }
     }
 

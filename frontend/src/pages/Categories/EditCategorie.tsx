@@ -450,7 +450,7 @@ const EditCategorie = () => {
         return;
       }
 
-      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; variante: boolean; opcoes: string[] }[] = data.atributos ?? [];
+      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
       if (atributosML.length === 0) return;
 
       setAtributos((prev) => {
@@ -462,8 +462,9 @@ const EditCategorie = () => {
             rowId: idxExistente >= 0 ? atualizados[idxExistente].rowId : Date.now() + i,
             id_atributo: local?.id_atributo ?? null,
             nome_atributo: a.nome_atributo,
-            id_unidade: local?.id_unidade ?? null,
-            nome_unidade: local?.nome_unidade ?? "",
+            // Unidade padrão do ML tem prioridade (ex.: UNIT_VOLUME exige "mL", não número livre).
+            id_unidade: a.unidade_ml ? null : local?.id_unidade ?? null,
+            nome_unidade: a.unidade_ml ?? local?.nome_unidade ?? "",
             codigo_atributo_ml: a.codigo_atributo_ml,
             // "variante" nunca vem marcado do ML — preserva o que já foi escolhido manualmente
             // se o usuário reimportar (ex: trocar a categoria vinculada e importar de novo).

@@ -42,6 +42,7 @@ export interface AtributoMLImportado {
   obrigatorio: boolean;
   variante: boolean;
   opcoes: string[];
+  unidade_ml: string | null;
 }
 
 export interface DependentesModel {
