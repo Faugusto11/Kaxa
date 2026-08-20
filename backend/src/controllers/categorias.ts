@@ -1,7 +1,13 @@
 import { Request, Response } from "express";
 import { db } from "../utils/banco.js";
 import { buscarAtributosCategoriaMercadoLivre, buscarCategoriaMercadoLivrePorId, buscarCategoriasMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre } from "../models/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
+
+// Só os relevantes pra publicar/validar: obrigatórios ou usáveis como variação. O ML retorna
+// dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário cadastrar.
+const filtrarAtributosRelevantesML = (atributosML: AtributoCategoriaMercadoLivre[]) =>
+  atributosML.filter((a) => !a.tags?.hidden && !a.tags?.read_only && (a.tags?.required || a.tags?.allow_variations));
 
 export const buscaTodasCategorias = async (req: Request, res: Response) => {
   let conn;
@@ -46,6 +52,36 @@ export const buscarCategoriasML = async (req: Request, res: Response) => {
   } catch (error) {
     const erro = error as ErroController;
     console.error(error);
+    return res.status(erro.status || 500).json({ error: erro.message || "Erro interno", details: erro.details });
+  }
+};
+
+// Busca os atributos relevantes de uma categoria do ML (por codigo_categoria_ml), sem gravar nada
+// no banco — usado pra pré-preencher o formulário de criar/editar categoria assim que o usuário
+// escolhe a categoria do ML no combobox, antes mesmo de salvar a categoria local.
+export const buscarAtributosCategoriaML = async (req: Request, res: Response) => {
+  try {
+    const idCategoriaMl = (req.query.id || "").toString().trim();
+    if (!idCategoriaMl) {
+      return res.status(400).json({ error: "Informe o parâmetro ?id= com o código da categoria do Mercado Livre." });
+    }
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, idCategoriaMl);
+    const relevantes = filtrarAtributosRelevantesML(atributosML);
+
+    const atributos = relevantes.map((a) => ({
+      nome_atributo: a.name,
+      codigo_atributo_ml: a.id,
+      obrigatorio: !!a.tags?.required,
+      variante: !!a.tags?.allow_variations,
+      opcoes: a.value_type === "list" ? (a.values ?? []).map((v) => v.name) : [],
+    }));
+
+    return res.status(200).json({ atributos });
+  } catch (error) {
+    console.error(error);
+    const erro = error as ErroController;
     return res.status(erro.status || 500).json({ error: erro.message || "Erro interno", details: erro.details });
   }
 };
@@ -132,11 +168,7 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
     const accessToken = await obterTokenAcessoMercadoLivre();
     const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, cats[0].codigo_categoria_ml);
 
-    // Só os relevantes pra publicar/validar: obrigatórios ou usáveis como variação. O ML retorna
-    // dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário cadastrar.
-    const relevantes = atributosML.filter(
-      (a) => !a.tags?.hidden && !a.tags?.read_only && (a.tags?.required || a.tags?.allow_variations),
-    );
+    const relevantes = filtrarAtributosRelevantesML(atributosML);
 
     await conn.beginTransaction();
 
@@ -223,6 +255,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
         id_atributo?: number | null;
         id_unidade?: number | null;
         nome_unidade?: string | null;
+        codigo_atributo_ml?: string | null;
         variante?: boolean;
         obrigatorio?: boolean;
         opcoes?: { valor: string }[];
@@ -248,28 +281,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
 
         if (!attr.nome_atributo?.trim()) continue;
 
-        let idAtributo: number;
-
-        if (attr.id_atributo) {
-          idAtributo = attr.id_atributo;
-        } else {
-          const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
-
-          const existing = (await conn.query(
-            `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
-            [attr.nome_atributo.trim()],
-          )) as any[];
-
-          if (existing.length > 0) {
-            idAtributo = Number(existing[0].id_atributo);
-          } else {
-            const attrResult = (await conn.query(
-              `INSERT INTO atributo (nome_atributo, id_unidade) VALUES (?, ?)`,
-              [attr.nome_atributo.trim(), idUnidade],
-            )) as any;
-            idAtributo = Number(attrResult.insertId);
-          }
-        }
+        const idAtributo = await resolverAtributo(conn, attr);
 
         await conn.query(
           `INSERT INTO categoria_atributo
@@ -352,6 +364,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
         id_atributo?: number | null;
         id_unidade?: number | null;
         nome_unidade?: string | null;
+        codigo_atributo_ml?: string | null;
         variante?: boolean;
         obrigatorio?: boolean;
         opcoes?: { valor: string }[];
@@ -382,30 +395,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
         const attr = body.atributos[i];
         if (!attr.nome_atributo?.trim()) continue;
 
-        let idAtributo: number;
-
-        if (attr.id_atributo) {
-          idAtributo = attr.id_atributo;
-          const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
-          await conn.query(`UPDATE atributo SET id_unidade = ? WHERE id_atributo = ?`, [idUnidade, idAtributo]);
-        } else {
-          const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
-
-          const existing = (await conn.query(
-            `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
-            [attr.nome_atributo.trim()],
-          )) as any[];
-
-          if (existing.length > 0) {
-            idAtributo = Number(existing[0].id_atributo);
-          } else {
-            const attrResult = (await conn.query(
-              `INSERT INTO atributo (nome_atributo, id_unidade) VALUES (?, ?)`,
-              [attr.nome_atributo.trim(), idUnidade],
-            )) as any;
-            idAtributo = Number(attrResult.insertId);
-          }
-        }
+        const idAtributo = await resolverAtributo(conn, attr);
 
         await conn.query(
           `INSERT INTO categoria_atributo
@@ -533,6 +523,62 @@ export const deletarCategoria = async (req: Request, res: Response) => {
     conn?.release();
   }
 };
+
+// Resolve o id_atributo a usar pra um item do payload de atributos de categoria (create/edit):
+// reaproveita por id_atributo, senão por codigo_atributo_ml (já vinculado a outra categoria),
+// senão por nome, senão cria novo — sempre gravando codigo_atributo_ml quando o payload trouxer um
+// (é o que a validação de anúncio usa pra considerar o atributo "de fato do ML").
+async function resolverAtributo(
+  conn: any,
+  attr: {
+    nome_atributo: string;
+    id_atributo?: number | null;
+    id_unidade?: number | null;
+    nome_unidade?: string | null;
+    codigo_atributo_ml?: string | null;
+  },
+): Promise<number> {
+  const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
+
+  if (attr.id_atributo) {
+    await conn.query(
+      `UPDATE atributo SET id_unidade = ?, codigo_atributo_ml = COALESCE(?, codigo_atributo_ml) WHERE id_atributo = ?`,
+      [idUnidade, attr.codigo_atributo_ml || null, attr.id_atributo],
+    );
+    return attr.id_atributo;
+  }
+
+  let existing: { id_atributo: number }[] = [];
+  if (attr.codigo_atributo_ml) {
+    existing = (await conn.query(
+      `SELECT id_atributo FROM atributo WHERE codigo_atributo_ml = ?`,
+      [attr.codigo_atributo_ml],
+    )) as any[];
+  }
+  if (existing.length === 0) {
+    existing = (await conn.query(
+      `SELECT id_atributo FROM atributo WHERE nome_atributo = ?`,
+      [attr.nome_atributo.trim()],
+    )) as any[];
+  }
+
+  if (existing.length > 0) {
+    const idAtributo = Number(existing[0].id_atributo);
+    if (attr.codigo_atributo_ml) {
+      await conn.query(
+        `UPDATE atributo SET codigo_atributo_ml = ? WHERE id_atributo = ?`,
+        [attr.codigo_atributo_ml, idAtributo],
+      );
+    }
+    return idAtributo;
+  }
+
+  const attrResult = (await conn.query(
+    `INSERT INTO atributo (nome_atributo, id_unidade, codigo_atributo_ml) VALUES (?, ?, ?)`,
+    [attr.nome_atributo.trim(), idUnidade, attr.codigo_atributo_ml || null],
+  )) as any;
+  return Number(attrResult.insertId);
+}
 
 async function resolverUnidade(conn: any, idUnidade: number | null, nomeUnidade: string | null): Promise<number | null> {
   if (idUnidade) return idUnidade;

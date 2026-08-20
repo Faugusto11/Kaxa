@@ -30,9 +30,18 @@ export interface AtributoInput {
   id_atributo?: number | null;
   id_unidade?: number | null;
   nome_unidade?: string | null;
+  codigo_atributo_ml?: string | null;
   variante: boolean;
   obrigatorio: boolean;
   opcoes?: { valor: string }[];
+}
+
+export interface AtributoMLImportado {
+  nome_atributo: string;
+  codigo_atributo_ml: string;
+  obrigatorio: boolean;
+  variante: boolean;
+  opcoes: string[];
 }
 
 export interface DependentesModel {

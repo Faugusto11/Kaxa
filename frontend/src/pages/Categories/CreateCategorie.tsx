@@ -15,6 +15,7 @@ type AtributoRow = {
   nome_atributo: string;
   id_unidade: number | null;
   nome_unidade: string;
+  codigo_atributo_ml: string | null;
   variante: boolean;
   obrigatorio: boolean;
   opcoes: { rowId: number; valor: string }[];
@@ -393,7 +394,7 @@ const CreateCategorie = () => {
   function addAtributoRow() {
     setAtributos((prev) => [
       ...prev,
-      { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", variante: false, obrigatorio: false, opcoes: [] },
+      { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, variante: false, obrigatorio: false, opcoes: [] },
     ]);
   }
 
@@ -448,12 +449,55 @@ const CreateCategorie = () => {
           nome_atributo: val.nome_atributo,
           id_unidade: val.id_unidade ?? a.id_unidade,
           nome_unidade: val.nome_unidade ?? a.nome_unidade,
+          codigo_atributo_ml: atributoCompleto?.codigo_atributo_ml ?? (val.id_atributo ? a.codigo_atributo_ml : null),
           ...(atributoCompleto?.opcoes?.length
             ? { opcoes: atributoCompleto.opcoes.map((o, i) => ({ rowId: i, valor: o.valor_atributo_opcao })) }
             : {}),
         };
       }),
     );
+  }
+
+  // Chamado ao escolher uma categoria no combobox de ML: já traz os atributos obrigatórios/de
+  // variação (Cor, Tamanho etc) direto pro formulário, sem precisar de um passo manual depois.
+  async function importarAtributosDaCategoriaML(codigoCategoriaMl: string) {
+    try {
+      const res = await fetch(`/api/categorias/atributos-ml?id=${encodeURIComponent(codigoCategoriaMl)}`, { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Erro ao buscar atributos da categoria no Mercado Livre.");
+        return;
+      }
+
+      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; variante: boolean; opcoes: string[] }[] = data.atributos ?? [];
+      if (atributosML.length === 0) return;
+
+      setAtributos((prev) => {
+        const atualizados = [...prev];
+        atributosML.forEach((a, i) => {
+          const idxExistente = atualizados.findIndex((row) => row.nome_atributo.trim().toLowerCase() === a.nome_atributo.trim().toLowerCase());
+          const local = atributosDisponiveis.find((x) => x.nome_atributo.toLowerCase() === a.nome_atributo.toLowerCase());
+          const linha: AtributoRow = {
+            rowId: idxExistente >= 0 ? atualizados[idxExistente].rowId : Date.now() + i,
+            id_atributo: local?.id_atributo ?? null,
+            nome_atributo: a.nome_atributo,
+            id_unidade: local?.id_unidade ?? null,
+            nome_unidade: local?.nome_unidade ?? "",
+            codigo_atributo_ml: a.codigo_atributo_ml,
+            variante: a.variante,
+            obrigatorio: a.obrigatorio,
+            opcoes: a.opcoes.map((valor, j) => ({ rowId: j, valor })),
+          };
+          if (idxExistente >= 0) atualizados[idxExistente] = linha;
+          else atualizados.push(linha);
+        });
+        return atualizados;
+      });
+
+      toast.success(`${atributosML.length} atributo(s) do Mercado Livre adicionados ao formulário.`);
+    } catch {
+      toast.error("Erro ao buscar atributos da categoria no Mercado Livre.");
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -477,6 +521,7 @@ const CreateCategorie = () => {
         id_atributo: a.id_atributo,
         id_unidade: a.id_unidade,
         nome_unidade: a.nome_unidade || null,
+        codigo_atributo_ml: a.codigo_atributo_ml,
         variante: a.variante,
         obrigatorio: a.obrigatorio,
         opcoes: a.opcoes.map((o) => ({ valor: o.valor })),
@@ -532,7 +577,11 @@ const CreateCategorie = () => {
                 </Label>
                 <CategoriaMLCombobox
                   value={{ codigo: codigoCategoriaML, nome: nomeCategoriaML }}
-                  onChange={(val) => { setCodigoCategoriaML(val.codigo); setNomeCategoriaML(val.nome); }}
+                  onChange={(val) => {
+                    setCodigoCategoriaML(val.codigo);
+                    setNomeCategoriaML(val.nome);
+                    if (val.codigo) importarAtributosDaCategoriaML(val.codigo);
+                  }}
                   inputClassName={inputBase}
                 />
                 <p className="text-[11px] text-muted-foreground">
