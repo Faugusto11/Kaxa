@@ -626,8 +626,17 @@ const CreateCategorie = () => {
                   <div className="flex flex-col sm:flex-row items-start sm:items-end gap-3">
                     {/* Nome — combobox */}
                     <div className="flex-1 space-y-1.5 min-w-0 w-full sm:w-auto">
-                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1.5">
                         Atributo {index + 1}
+                        {row.codigo_atributo_ml ? (
+                          <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                            ML: {row.codigo_atributo_ml}
+                          </span>
+                        ) : (
+                          <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                            Local
+                          </span>
+                        )}
                       </Label>
                       <AtributoCombobox
                         value={{ id_atributo: row.id_atributo, nome_atributo: row.nome_atributo }}
