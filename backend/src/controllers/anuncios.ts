@@ -5,6 +5,7 @@ import {
     enviarImagemMercadoLivre,
     gerarUrlAutorizacaoMercadoLivre,
     listarAnunciosMercadoLivre,
+    obterRefreshTokenArmazenado,
     obterTokenAcessoMercadoLivre,
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
@@ -78,17 +79,23 @@ export const autenticarMercadoLivre = async (req: Request, res: Response) => {
     }
 };
 
+// O refresh token nunca vem por query string: ele apareceria no log de acesso do proxy, no
+// histórico do navegador e no Referer das requisições seguintes. Só corpo. E a resposta não devolve
+// os tokens novos — quem precisa deles é o backend, que já os guardou cifrados; o front só precisa
+// saber que deu certo e até quando vale.
 export const renovarAutenticacaoMercadoLivre = async (req: Request, res: Response) => {
     try {
-        const refreshToken = req.body.refreshToken || req.query.refreshToken?.toString();
+        const refreshToken: string | undefined = req.body?.refreshToken;
 
-        if (!refreshToken) {
-            return res.status(400).json({ error: "Refresh token nao informado" });
-        }
+        const tokens = refreshToken
+            ? await renovarTokenMercadoLivre(refreshToken)
+            : await renovarTokenMercadoLivre(await obterRefreshTokenArmazenado());
 
-        const tokens = await renovarTokenMercadoLivre(refreshToken);
-
-        return res.json({ message: "Token renovado com sucesso", tokens });
+        return res.json({
+            message: "Token renovado com sucesso",
+            expiraEm: tokens.expires_at,
+            idUsuario: tokens.user_id,
+        });
     } catch (error) {
         return responderErro(res, error);
     }

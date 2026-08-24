@@ -1,6 +1,6 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
-import { descriptografarTexto } from "./criptografia.js";
+import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
 import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
@@ -108,6 +108,16 @@ const requisitarTokenMercadoLivre = async (
   }
 };
 
+// Os tokens do ML são gravados cifrados (AES-256-GCM, mesma chave do client_secret). Até a
+// implementação disso eles ficavam em texto puro, então a leitura aceita os dois formatos: só o que
+// tem o prefixo "v1:" do criptografarTexto passa pelo decrypt; valor legado volta como está e é
+// regravado cifrado no próximo refresh, sem exigir reconectar o Mercado Livre na mão.
+const lerTokenArmazenado = (valor: string | null): string | null => {
+  if (!valor) return null;
+  if (!valor.startsWith("v1:")) return valor;
+  return descriptografarTexto(valor);
+};
+
 // Salva o token novo no banco e apaga o antigo caso ele exista.
 export const salvarTokensMercadoLivre = async (tokens: TokensMercadoLivre) => {
   const expiresAt = calcularDataExpiracao(tokens.expires_in);
@@ -134,8 +144,8 @@ export const salvarTokensMercadoLivre = async (tokens: TokensMercadoLivre) => {
     [
       1,
       tokens.user_id,
-      tokens.access_token,
-      tokens.refresh_token,
+      criptografarTexto(tokens.access_token),
+      criptografarTexto(tokens.refresh_token),
       tokens.token_type,
       tokens.scope,
       expiresAt,
@@ -161,7 +171,14 @@ export const buscarConfiguracaoMercadoLivre = async () => {
     [1],
   )) as ConfiguracaoMercadoLivre[];
 
-  return linhas[0] || null;
+  const linha = linhas[0];
+  if (!linha) return null;
+
+  return {
+    ...linha,
+    access_key_token_mercado_livre: lerTokenArmazenado(linha.access_key_token_mercado_livre),
+    refresh_key_token_mercado_livre: lerTokenArmazenado(linha.refresh_key_token_mercado_livre),
+  };
 };
 
 // Gera o link que o vendedor tem que abrir pra liberar a aplicação de usar sua conta através da api. ( A aplicação é configurada no ML, é lá também que o escopo de uso é definido, além dos endpoints que o mercado livre vai enviar os dados )
@@ -219,6 +236,18 @@ export const renovarTokenMercadoLivre = async (refreshToken: string) => {
 
   const tokens = await requisitarTokenMercadoLivre(corpo);
   return salvarTokensMercadoLivre(tokens);
+};
+
+// Refresh token já guardado, para a renovação manual não precisar recebê-lo do cliente.
+export const obterRefreshTokenArmazenado = async () => {
+  const configuracao = await buscarConfiguracaoMercadoLivre();
+  const refreshToken = configuracao?.refresh_key_token_mercado_livre;
+
+  if (!refreshToken) {
+    throw { status: 400, message: "Conecte o Mercado Livre pelo OAuth em Configurações" };
+  }
+
+  return refreshToken;
 };
 
 // Usa access_token válido do banco; se expirou, renova e salva novo refresh_token.
