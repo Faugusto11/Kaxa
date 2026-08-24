@@ -51,6 +51,9 @@ services:
   frontend:
     build:
       context: ./frontend
+      # dev = Vite com HMR (padrão, uso local). prod = build estático servido por nginx, que é o
+      # que deve rodar em qualquer ambiente acessível de fora — ver comentário no Dockerfile.
+      target: ${FRONTEND_TARGET:-dev}
     container_name: projeto-mm-frontend
     restart: unless-stopped
     depends_on:
@@ -58,9 +61,13 @@ services:
     environment:
       VITE_API_PROXY_TARGET: http://backend:${BACKEND_PORT:-3000}
       FRONTEND_PORT: ${FRONTEND_PORT:-5173}
+      BACKEND_HOST: backend
+      BACKEND_PORT: ${BACKEND_PORT:-3000}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:${FRONTEND_PORT:-5173}"
     volumes:
+      # Bind mount do código-fonte serve ao HMR do alvo dev. No alvo prod o nginx serve
+      # /usr/share/nginx/html (o dist/ copiado na imagem) e ignora /app.
       - ./frontend:/app
       - /app/node_modules
 

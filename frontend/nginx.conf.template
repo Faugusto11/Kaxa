@@ -1,0 +1,60 @@
+server {
+    listen      ${FRONTEND_PORT};
+    server_name _;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    # Caminhos com ponto no início (/.env, /.aws/credentials, /.git/config) são só varredura de
+    # bot. O fallback do SPA responderia 200 com o index.html, o que não vaza nada mas sinaliza
+    # "existe" para o scanner. 404 é a resposta honesta.
+    location ~ /\. {
+        return 404;
+    }
+
+    # O React Router resolve as rotas no cliente, então qualquer caminho que não seja um arquivo
+    # real precisa devolver o index.html — senão /produtos, /anuncios etc dão 404 ao recarregar.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Assets do build têm hash no nome, então podem ser cacheados agressivamente. O index.html não:
+    # é ele que aponta para os hashes novos a cada deploy.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    # DNS interno do Docker. Sem isso o nginx resolve o nome do backend uma única vez, na subida:
+    # se o container do backend ainda não existir ele se recusa a iniciar, e se o backend for
+    # recriado com outro IP o proxy continua apontando para o IP velho até alguém reiniciar o
+    # nginx. Passar o upstream por variável adia a resolução para cada requisição.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $backend_upstream http://${BACKEND_HOST}:${BACKEND_PORT};
+
+    # Mesmo papel do proxy do Vite em desenvolvimento. X-Forwarded-For precisa chegar ao backend:
+    # é dele que o rate limit de login e de recuperação de senha tira o IP de origem.
+    # Com proxy_pass por variável o nginx não repassa a URI sozinho — daí o $request_uri, que já
+    # inclui a query string.
+    location /api/ {
+        proxy_pass $backend_upstream$request_uri;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Imagens de anúncio hospedadas localmente (app.ts serve /uploads como estático).
+    location /uploads/ {
+        proxy_pass $backend_upstream$request_uri;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
