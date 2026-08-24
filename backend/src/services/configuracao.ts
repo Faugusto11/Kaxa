@@ -145,37 +145,6 @@ export const salvarCredenciaisML = async (
 };
 
 
-export const alterarSenhaAdmin = async (novaSenha: string) => {
-    let message = ""
-    let status = 0
-    try {
-        const hashNovaSenha = await argon2.hash(novaSenha);
-        const codigoRecuperacao = gerarCodigoRecuperacao();
-        const hashCodigoRecuperacao = await argon2.hash(codigoRecuperacao);
-
-        await db.query(
-            `update configuracao_sistema set
-            admin_senha_configuracao_sistema = ?,
-            codigo_recuperacao_configuracao_sistema = ?
-        where id_configuracao_sistema = ?`,
-            [hashNovaSenha, hashCodigoRecuperacao, idConfiguracaoSistema],
-        );
-
-        message = "Senha alterada com sucesso"
-        status = 200
-
-        return {
-            status,
-            message,
-            codigoRecuperacao,
-        };
-    } catch (error) {
-        console.log(error)
-        throw error
-    }
-
-};
-
 export const recuperarSenhaAdmin = async (codigoRecuperacao: string, novaSenha: string) => {
     const configuracao = await buscarConfiguracaoSistema();
 

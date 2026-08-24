@@ -25,7 +25,7 @@ function EditPassword() {
       toast.error("A nova senha deve ter pelo menos 6 caracteres.");
       return;
     }
-    salvaNovaSenha(e);
+    salvaNovaSenha(confirmar, e);
   }
 
   return (

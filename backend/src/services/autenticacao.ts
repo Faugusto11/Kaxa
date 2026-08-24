@@ -6,11 +6,7 @@ import {
   PayloadAutenticacao,
   UsuarioAutenticado,
 } from "../models/autenticacao.js";
-import {
-  alterarSenhaAdmin,
-  garantirConfiguracaoSistema,
-  recuperarSenhaAdmin,
-} from "./configuracao.js";
+import { garantirConfiguracaoSistema } from "./configuracao.js";
 import { db } from "../utils/banco.js";
 
 const tempoExpiracaoToken = process.env.JWT_EXPIRES_IN || "8h";

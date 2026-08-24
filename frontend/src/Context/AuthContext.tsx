@@ -40,6 +40,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [session, setSession] = useState<boolean | null>(null);
   const [alterarSenha, setAlterarSenha] = useState<boolean>(false);
   const [codigoRecuperacao, setCodigoRecuperacao] = useState<string | null>(null);
+  // Código digitado na etapa de validação, guardado para ser reenviado na hora de gravar a senha:
+  // o backend confere o código de novo, então o "liberou" da tela anterior não basta sozinho.
+  const [codigoValidado, setCodigoValidado] = useState<string>("");
   const [copiado, setCopiado] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState(false);
   const [tempoEspera, setTempoEspera] = useState<number>(0);
@@ -158,6 +161,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         const data = await res.json();
         if (res.status === 200) {
           toast.success(data.message ?? "Código verificado com sucesso.");
+          setCodigoValidado(codigoRecuperacao);
           setAlterarSenha(true);
           navigate("/alterar-senha");
         } else {
@@ -166,14 +170,21 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       });
   }
 
-  async function salvaNovaSenha(e: React.FormEvent<HTMLFormElement>) {
+  async function salvaNovaSenha(confirmacaoSenha: string, e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (!codigoValidado) {
+      toast.error("Valide o código de recuperação antes de definir a nova senha.");
+      setAlterarSenha(false);
+      navigate("/recuperar-senha");
+      return;
+    }
 
     const requestOptions: RequestInit = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ senha }),
+      body: JSON.stringify({ codigoRecuperacao: codigoValidado, senha, confirmacaoSenha }),
     };
 
     fetch("/api/autenticacao/alterar-senha", requestOptions)
@@ -184,6 +195,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           toast.error(data.error);
           return;
         }
+
+        // Código consumido: some da memória junto com a senha digitada, e a rota protegida por
+        // alterarSenha volta a ficar fechada.
+        setCodigoValidado("");
+        setSenha("");
+        setAlterarSenha(false);
 
         navigate("/login");
         setCodigoRecuperacao(data.codigoRecuperacao);

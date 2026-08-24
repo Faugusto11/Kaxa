@@ -8,6 +8,6 @@ export interface AuthContextModel {
   verificaCodigoRecuperacao:(codigo: string, e: React.FormEvent<HTMLFormElement>) => Promise<void>;
   setAlterarSenha: React.Dispatch<React.SetStateAction<boolean>>,
   alterarSenha: boolean;
-  salvaNovaSenha: (e: React.FormEvent<HTMLFormElement>)=> Promise<void>;
+  salvaNovaSenha: (confirmacaoSenha: string, e: React.FormEvent<HTMLFormElement>)=> Promise<void>;
   tempoEspera: number;
 }
