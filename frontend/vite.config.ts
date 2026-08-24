@@ -12,6 +12,14 @@ export default defineConfig({
   },
   server: {
     allowedHosts: true,
+    fs: {
+      // Arquivo da raiz sem extensão (ex.: /Dockerfile) é tratado como módulo JS pelo dev server,
+      // falha no import-analysis e o erro vai pelo WebSocket do HMR para TODAS as abas abertas —
+      // uma varredura de bot em /Dockerfile estourava o overlay de erro na tela de quem estava
+      // usando o site. Negar o acesso devolve 403 sem gerar erro. Os padrões abaixo repetem o
+      // default do Vite, que é substituído ao definir deny.
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "Dockerfile", ".dockerignore"],
+    },
     watch: {
       usePolling: true,
     },
