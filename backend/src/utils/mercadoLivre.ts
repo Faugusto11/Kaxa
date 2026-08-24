@@ -382,6 +382,39 @@ export const criarAnuncioMercadoLivre = async (
 
 // Envia uma imagem ao Mercado Livre (POST /pictures/items/upload, multipart). Retorna o id da
 // imagem e uma URL segura hospedada no ML, que pode ser usada como "source" no array pictures.
+// A API do Mercado Livre não localiza mensagens de erro. Verificado contra a API em 24/08/2026
+// com o token de produção: /pictures/items/upload responde SEMPRE em espanhol, com ou sem
+// Accept-Language (pt-BR, pt_BR e até en-US devolvem o mesmo texto em espanhol), e /items/validate
+// responde sempre em inglês. Não existe header, query param ou site_id que mude isso — a
+// documentação oficial também não descreve nenhum, e o site de docs bloqueia acesso automatizado.
+// Por isso a tradução das mensagens conhecidas é feita aqui, preservando os números que o ML
+// calcula (ex.: as dimensões pós-corte da imagem). Mensagem desconhecida volta no original, para
+// nunca esconder do usuário o motivo real da recusa.
+const TRADUCOES_ERRO_ML: { padrao: RegExp; traduzir: (m: RegExpMatchArray) => string }[] = [
+  {
+    // "...La imagen subida, procesados los bordes blancos, tiene un tamaño de 474px x 474px"
+    padrao: /m[íi]nimo\s+500\s+p[íi]xeles[\s\S]*?(\d+)\s*px\s*x\s*(\d+)\s*px/i,
+    traduzir: (m) =>
+      `A imagem precisa ter no mínimo 500px em um dos lados. O Mercado Livre remove as bordas brancas antes de medir (deixando 10% de margem), e depois desse corte a sua ficou com ${m[1]}px x ${m[2]}px. Envie em 1200 x 1200 com o produto preenchendo o quadro — esse tamanho também habilita o zoom no anúncio.`,
+  },
+  {
+    padrao: /m[íi]nimo\s+500\s+p[íi]xeles/i,
+    traduzir: () =>
+      "A imagem precisa ter no mínimo 500px em um dos lados, medidos depois que o Mercado Livre remove as bordas brancas. Envie em 1200 x 1200 com o produto preenchendo o quadro.",
+  },
+];
+
+export const traduzirMensagemErroML = (mensagem: unknown): string | null => {
+  if (typeof mensagem !== "string" || !mensagem.trim()) return null;
+
+  for (const { padrao, traduzir } of TRADUCOES_ERRO_ML) {
+    const encontrado = mensagem.match(padrao);
+    if (encontrado) return traduzir(encontrado);
+  }
+
+  return null;
+};
+
 // Limites do ML: até 10MB, JPG/JPEG/PNG, mínimo 500x500px.
 export const enviarImagemMercadoLivre = async (
   accessToken: string,
@@ -401,10 +434,14 @@ export const enviarImagemMercadoLivre = async (
   if (!resposta.ok) {
     // JSON, não texto puro: mantém o mesmo formato de `details` usado por tratarErroMercadoLivre,
     // que o frontend já sabe ler (data.details?.message) para mostrar o motivo real ao usuário.
+    const detalhes = (await resposta.json().catch(() => undefined)) as { message?: string } | undefined;
+    const traduzida = traduzirMensagemErroML(detalhes?.message);
+
     const erro: ErroMercadoLivre = {
       status: resposta.status,
-      message: "Erro ao enviar imagem ao Mercado Livre",
-      details: await resposta.json().catch(() => undefined),
+      message: traduzida ?? "Erro ao enviar imagem ao Mercado Livre",
+      // Sobrescreve a mensagem em espanhol do ML pela tradução: é este campo que o frontend mostra.
+      details: traduzida && detalhes ? { ...detalhes, message: traduzida } : detalhes,
     };
     throw erro;
   }
