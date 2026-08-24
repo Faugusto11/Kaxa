@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { deletarProduto, editarProduto, cadastrarProduto, buscaTodosProdutos, buscarProduto, buscarDependentesProduto, cadastrarPorNFe, uploadXmlNFe } from "../controllers/produtos.js";
+import { deletarProduto, editarProduto, editarDadosAnuncioProduto, cadastrarProduto, buscaTodosProdutos, buscarProduto, buscarDependentesProduto, cadastrarPorNFe, uploadXmlNFe } from "../controllers/produtos.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
 const route = Router();
@@ -17,6 +17,9 @@ route.post("/nfe/upload-xml", exigirAutenticacao, uploadXmlNFe);
 route.post("/nfe/cadastrar", exigirAutenticacao, cadastrarPorNFe);
 
 route.put("/editar/:id", exigirAutenticacao, editarProduto);
+
+// Ajuste rápido feito na tela de criação de anúncio (atributos + custo unitário).
+route.patch("/:id/dados-anuncio", exigirAutenticacao, editarDadosAnuncioProduto);
 route.delete("/deletar/:id", exigirAutenticacao, deletarProduto);
 
 export default route;

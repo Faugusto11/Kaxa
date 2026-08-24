@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 
 export const buscarProduto = async (req: Request, res: Response) => {
@@ -299,6 +299,40 @@ export const editarProduto = async (req: Request, res: Response) => {
   } catch (error) {
     console.error(error);
     return res.status(StatusCode.serverError).json({ error: "Erro interno" });
+  }
+};
+
+// Edição pontual a partir da tela de criação de anúncio: só atributos e custo unitário.
+export const editarDadosAnuncioProduto = async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "id inválido" });
+    }
+
+    const { atributos, custo_produto } = req.body as {
+      atributos?: { id_atributo: number; valor: string }[];
+      custo_produto?: number | null;
+    };
+
+    if (atributos !== undefined && !Array.isArray(atributos)) {
+      return res.status(400).json({ error: "atributos deve ser uma lista" });
+    }
+
+    if (custo_produto !== undefined && custo_produto !== null && !(Number(custo_produto) >= 0)) {
+      return res.status(400).json({ error: "Custo unitário inválido" });
+    }
+
+    const atualizados = await atualizarDadosParaAnuncio(id, {
+      atributos,
+      custo_produto: custo_produto === undefined ? undefined : custo_produto === null ? null : Number(custo_produto),
+    });
+
+    return res.status(200).json({ atributos: atualizados });
+  } catch (error) {
+    const erro = error as { status?: number; message?: string };
+    console.error(error);
+    return res.status(erro.status || StatusCode.serverError).json({ error: erro.message || "Erro interno" });
   }
 };
 

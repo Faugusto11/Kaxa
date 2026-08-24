@@ -52,8 +52,28 @@ const Configurar = () => {
   const [nomeCategoria, setNomeCategoria] = useState("");
   const [carregandoCategoria, setCarregandoCategoria] = useState(true);
 
-  // Atributos do produto único (a família já vem com atributos por membro em selecaoCriacao)
-  const [atributosProduto, setAtributosProduto] = useState<AtributoProdutoMLModel[]>([]);
+
+  // Edição ao vivo dos dados do produto (id_produto -> id_atributo -> valor) e do custo unitário.
+  // O payload que vai ao ML é montado no backend a partir do produto, então ajustar aqui exige
+  // gravar no produto — por isso o botão "Salvar no produto" e não só estado local.
+  // A família já chega com os atributos de cada membro; o produto único é semeado quando o fetch
+  // abaixo responde.
+  const [valoresAtributos, setValoresAtributos] = useState<Record<number, Record<number, string>>>(() =>
+    selecaoCriacao?.tipo === "familia"
+      ? Object.fromEntries(
+          selecaoCriacao.familia.produtos.map((p) => [
+            p.id_produto,
+            Object.fromEntries(p.atributos.map((a) => [a.id_atributo, a.valor ?? ""])),
+          ]),
+        )
+      : {},
+  );
+  const [custos, setCustos] = useState<Record<number, string>>(() =>
+    selecaoCriacao?.tipo === "familia"
+      ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, String(p.custo_produto ?? "")]))
+      : {},
+  );
+  const [salvandoProduto, setSalvandoProduto] = useState<number | null>(null);
 
   useEffect(() => {
     if (!idCategoria) return;
@@ -75,11 +95,19 @@ const Configurar = () => {
 
   useEffect(() => {
     if (selecaoCriacao?.tipo !== "produto") return;
+    const idProduto = selecaoCriacao.produto.id_produto;
+    const custoProduto = selecaoCriacao.produto.custo_produto;
     (async () => {
       try {
-        const res = await fetch(`/api/produtos/${selecaoCriacao.produto.id_produto}`, { credentials: "include" });
+        const res = await fetch(`/api/produtos/${idProduto}`, { credentials: "include" });
         const data = await res.json();
-        if (res.ok) setAtributosProduto(data.atributos ?? []);
+        if (res.ok) {
+          const atributos: AtributoProdutoMLModel[] = data.atributos ?? [];
+          setValoresAtributos({
+            [idProduto]: Object.fromEntries(atributos.map((a) => [a.id_atributo, a.valor ?? ""])),
+          });
+          setCustos({ [idProduto]: String(custoProduto ?? "") });
+        }
       } catch {
         // segue sem atributos — o bloqueio de obrigatórios abaixo cobre o caso
       }
@@ -93,19 +121,70 @@ const Configurar = () => {
 
   const atributosObrigatorios = (atributosCategoria ?? []).filter((a) => a.obrigatorio_categoria_atributo);
 
-  function faltantesPara(atributosValor: { id_atributo: number; valor: string }[]): string[] {
-    const preenchidos = new Set(atributosValor.filter((a) => a.valor).map((a) => a.id_atributo));
+  // Dois bloqueios diferentes, com culpados diferentes — separá-los importa porque a mensagem
+  // única mandava corrigir "no cadastro do produto" mesmo quando o valor estava preenchido e o
+  // que faltava era o código do ML no atributo da categoria.
+  const atributosSemCodigoML = atributosObrigatorios.filter((a) => !a.codigo_atributo_ml).map((a) => a.nome_atributo);
+
+  const produtosAlvo = selecaoCriacao.tipo === "produto"
+    ? [{ id_produto: selecaoCriacao.produto.id_produto, nome_produto: selecaoCriacao.produto.nome_produto }]
+    : selecaoCriacao.familia.produtos.map((p) => ({ id_produto: p.id_produto, nome_produto: p.nome_produto }));
+
+  // Lê do estado editável, não do que veio da API: assim o aviso some assim que o campo é
+  // preenchido e salvo, sem precisar recarregar a tela.
+  function faltantesDoProduto(idProduto: number): string[] {
+    const valores = valoresAtributos[idProduto] ?? {};
     return atributosObrigatorios
-      .filter((a) => !preenchidos.has(a.id_atributo) || !a.codigo_atributo_ml)
+      .filter((a) => a.codigo_atributo_ml && !(valores[a.id_atributo] ?? "").trim())
       .map((a) => a.nome_atributo);
   }
 
   const faltantes = selecaoCriacao.tipo === "produto"
-    ? faltantesPara(atributosProduto)
-    : Array.from(new Set(selecaoCriacao.familia.produtos.flatMap((p) => faltantesPara(p.atributos).map((n) => `${p.nome_produto}: ${n}`))));
+    ? faltantesDoProduto(produtosAlvo[0].id_produto)
+    : Array.from(new Set(produtosAlvo.flatMap((p) => faltantesDoProduto(p.id_produto).map((n) => `${p.nome_produto}: ${n}`))));
 
   const categoriaDivergente = selecaoCriacao.tipo === "familia" &&
     selecaoCriacao.familia.produtos.some((p) => p.id_categoria !== idCategoria);
+
+  function definirValorAtributo(idProduto: number, idAtributo: number, valor: string) {
+    setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [idAtributo]: valor } }));
+  }
+
+  async function salvarDadosProduto(idProduto: number) {
+    setSalvandoProduto(idProduto);
+    try {
+      const atributos = (atributosCategoria ?? []).map((a) => ({
+        id_atributo: a.id_atributo,
+        valor: (valoresAtributos[idProduto]?.[a.id_atributo] ?? "").trim(),
+      }));
+
+      const corpo: Record<string, unknown> = { atributos };
+      const custoTexto = (custos[idProduto] ?? "").replace(",", ".").trim();
+      if (custoTexto) {
+        const custoNum = Number(custoTexto);
+        if (!Number.isFinite(custoNum) || custoNum < 0) {
+          toast.error("Custo unitário inválido.");
+          return;
+        }
+        corpo.custo_produto = custoNum;
+      }
+
+      const res = await fetch(`/api/produtos/${idProduto}/dados-anuncio`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(corpo),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao salvar dados do produto.");
+
+      toast.success("Dados do produto atualizados.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar dados do produto.");
+    } finally {
+      setSalvandoProduto(null);
+    }
+  }
 
   async function adicionarImagens(arquivos: FileList | null) {
     if (!arquivos || arquivos.length === 0) return;
@@ -165,8 +244,12 @@ const Configurar = () => {
       toast.error("Adicione ao menos uma imagem.");
       return;
     }
+    if (atributosSemCodigoML.length > 0) {
+      toast.error(`Sem código do ML na categoria "${nomeCategoria}": ${atributosSemCodigoML.join(", ")}. Importe os atributos do ML na categoria.`);
+      return;
+    }
     if (faltantes.length > 0) {
-      toast.error("Complete os atributos obrigatórios da categoria no cadastro do produto antes de anunciar.");
+      toast.error(`Preencha e salve os atributos obrigatórios em "Dados do Produto": ${faltantes.join(", ")}.`);
       return;
     }
     if (categoriaDivergente) {
@@ -246,12 +329,106 @@ const Configurar = () => {
         <button type="button" onClick={() => setCurrentStep(1)} className="text-xs font-semibold text-primary hover:underline flex-shrink-0">Trocar</button>
       </div>
 
+      {atributosSemCodigoML.length > 0 && !carregandoCategoria && (
+        <div className="mb-5 rounded-xl border border-destructive/25 bg-destructive/10 p-4 text-sm">
+          <p className="font-bold mb-1 text-destructive">Atributos da categoria sem código do Mercado Livre</p>
+          <p className="text-xs leading-relaxed text-foreground/80">
+            {atributosSemCodigoML.join(", ")} {atributosSemCodigoML.length === 1 ? "é obrigatório" : "são obrigatórios"} na categoria
+            "{nomeCategoria}", mas {atributosSemCodigoML.length === 1 ? "não tem" : "não têm"} código do ML — não adianta preencher no
+            produto, o valor não tem para onde ir. Corrija na <strong>categoria</strong>, importando os atributos do Mercado Livre.
+          </p>
+        </div>
+      )}
+
       {faltantes.length > 0 && !carregandoCategoria && (
         <div className="mb-5 rounded-xl border border-warning-foreground/25 bg-warning p-4 text-sm text-warning-foreground">
           <p className="font-bold mb-1">Atributos obrigatórios pendentes</p>
           <p className="text-xs leading-relaxed">
-            Complete no cadastro do produto: {faltantes.join(", ")}. Isso é exigido pela categoria "{nomeCategoria}" para publicar no Mercado Livre.
+            Falta preencher: {faltantes.join(", ")}. Dá para completar aqui mesmo, no cartão "Dados do Produto" abaixo.
           </p>
+        </div>
+      )}
+
+      {/* Dados do produto — editáveis aqui para ajustar ao ML sem sair do fluxo do anúncio. */}
+      {!carregandoCategoria && (atributosCategoria ?? []).length > 0 && (
+        <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+          <div className="px-5 py-4 border-b border-border">
+            <div className="text-sm font-bold text-foreground">🏷️ Dados do Produto</div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              Editável aqui e gravado no cadastro do produto. <span className="text-emerald-700 font-semibold">ML</span> vai junto do anúncio;
+              <span className="text-muted-foreground font-semibold"> Local</span> fica só na ferramenta.
+            </div>
+          </div>
+
+          <div className="p-6 flex flex-col gap-6">
+            {produtosAlvo.map((prod) => (
+              <div key={prod.id_produto} className="flex flex-col gap-4">
+                {selecaoCriacao.tipo === "familia" && (
+                  <div className="text-xs font-bold text-foreground/80 border-b border-border pb-2">{prod.nome_produto}</div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {(atributosCategoria ?? []).map((attr) => (
+                    <div key={attr.id_atributo}>
+                      <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                        <span>
+                          {attr.nome_atributo}
+                          {attr.obrigatorio_categoria_atributo && attr.codigo_atributo_ml ? <span className="text-destructive"> *</span> : null}
+                        </span>
+                        {attr.codigo_atributo_ml ? (
+                          <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                            ML: {attr.codigo_atributo_ml}
+                          </span>
+                        ) : (
+                          <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                            Local
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        type="text"
+                        value={valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? ""}
+                        onChange={(e) => definirValorAtributo(prod.id_produto, attr.id_atributo, e.target.value)}
+                        placeholder={attr.codigo_atributo_ml ? "Valor enviado ao Mercado Livre" : "Uso interno"}
+                        className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                      />
+                    </div>
+                  ))}
+
+                  <div>
+                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                      <span>Custo Unitário</span>
+                      <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                        Local
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">R$</span>
+                      <input
+                        type="text"
+                        value={custos[prod.id_produto] ?? ""}
+                        onChange={(e) => setCustos((prev) => ({ ...prev, [prod.id_produto]: e.target.value }))}
+                        placeholder="0,00"
+                        className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => salvarDadosProduto(prod.id_produto)}
+                    disabled={salvandoProduto === prod.id_produto}
+                    className="text-xs font-semibold text-primary hover:underline disabled:opacity-50 disabled:no-underline"
+                  >
+                    {salvandoProduto === prod.id_produto ? "Salvando..." : "Salvar no produto"}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

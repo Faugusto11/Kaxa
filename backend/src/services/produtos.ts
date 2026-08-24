@@ -145,6 +145,54 @@ export async function buscarAtributosProdutoML(idProduto: number): Promise<Atrib
     )) as AtributoProdutoML[];
 }
 
+// Atualização enxuta usada pela tela de criação de anúncio: ajusta só o que o anúncio precisa
+// (valores dos atributos) e o custo unitário, que é dado interno da ferramenta. Não passa pelo
+// serviceEditarProduto porque ele reescreve o produto inteiro — daqui só chegam esses campos, e o
+// resto do cadastro (SKU, NCM, família...) não pode ser zerado por omissão.
+export async function atualizarDadosParaAnuncio(
+  idProduto: number,
+  dados: { atributos?: { id_atributo: number; valor: string }[]; custo_produto?: number | null },
+) {
+  const existe = (await db.query(
+    `SELECT id_produto FROM produto WHERE id_produto = ?`,
+    [idProduto],
+  )) as { id_produto: number }[];
+
+  if (existe.length === 0) {
+    throw { status: 404, message: "Produto não encontrado" };
+  }
+
+  if (dados.custo_produto !== undefined) {
+    await db.query(`UPDATE produto SET custo_produto = ? WHERE id_produto = ?`, [
+      dados.custo_produto,
+      idProduto,
+    ]);
+  }
+
+  // Upsert por atributo em vez de apagar tudo e reinserir: preserva id_unidade e id_atributo_opcao
+  // das linhas que não vieram no payload. Valor vazio significa "limpar este atributo".
+  for (const attr of dados.atributos ?? []) {
+    const valor = attr.valor?.trim() ?? "";
+
+    if (!valor) {
+      await db.query(
+        `DELETE FROM produto_atributo_opcao WHERE id_produto = ? AND id_atributo = ?`,
+        [idProduto, attr.id_atributo],
+      );
+      continue;
+    }
+
+    await db.query(
+      `INSERT INTO produto_atributo_opcao (id_produto, id_atributo, valor_produto_atributo_opcao)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
+      [idProduto, attr.id_atributo, valor],
+    );
+  }
+
+  return buscarAtributosProdutoML(idProduto);
+}
+
 export async function serviceEditarProduto(p: ProductModel) {
   let message = "Erro";
   let status = 400;
