@@ -903,9 +903,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         throw { status: 400, message: "O título não pode ser alterado: este anúncio já possui venda no Mercado Livre." };
     }
 
-    // Anúncios importados do ML têm codigo MLB-XXXX; sem ele não há o que sincronizar.
+    // O que decide se há push ao ML é o anúncio ter um MLB, não a origem: anúncios criados aqui
+    // (tipo_origem 'produto'/'familia') também são publicados no ML e guardam o MLB em
+    // codigo_anuncio. Filtrar por "importado" deixava a edição desses só no banco local.
     const codigoML = detalhe.codigo_anuncio;
-    const ehImportado = detalhe.tipo_origem_anuncio === "importado" && /^MLB/i.test(codigoML);
+    const publicadoNoML = ehCodigoMLB(codigoML);
 
     // Mapeia itens recebidos por id para casar com os itens persistidos.
     const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
@@ -984,7 +986,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             });
     }
 
-    if (ehImportado) {
+    if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
 
         if (Object.keys(payload).length > 0) {
@@ -1064,7 +1066,7 @@ export const alterarStatusAnuncio = async (
 ): Promise<void> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
-    if (detalhe.tipo_origem_anuncio === "importado" && ehAnuncioFamilia(detalhe.codigo_anuncio)) {
+    if (ehAnuncioFamilia(detalhe.codigo_anuncio)) {
         // Pai de família: aplica o status em cada MLB membro individualmente.
         const accessToken = await obterTokenAcessoMercadoLivre();
         for (const item of detalhe.itens) {
@@ -1073,7 +1075,7 @@ export const alterarStatusAnuncio = async (
                 status: STATUS_LOCAL_PARA_ML[status],
             });
         }
-    } else if (detalhe.tipo_origem_anuncio === "importado" && /^MLB/i.test(detalhe.codigo_anuncio)) {
+    } else if (ehCodigoMLB(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
             status: STATUS_LOCAL_PARA_ML[status],
