@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { Info, Search, ArrowRight, Image } from "lucide-react";
+import { Search, ArrowRight, Image } from "lucide-react";
 import { ArrowClockwise } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useProductContext } from "@/Context/ProductContext";
 import { useCategorieContext } from "@/Context/CategoriesContext";
@@ -41,11 +39,19 @@ const Selecionar = () => {
 
   function selecionarProduto(produto: ProductModel) {
     if (produto.quantidade_produto === 0) return;
+    if (selecaoCriacao?.tipo === "produto" && selecaoCriacao.produto.id_produto === produto.id_produto) {
+      setSelecaoCriacao(null);
+      return;
+    }
     setSelecaoCriacao({ tipo: "produto", produto });
   }
 
   async function selecionarFamilia(familia: FamilieModel) {
     if (familia.total_estoque === 0) return;
+    if (selecaoCriacao?.tipo === "familia" && selecaoCriacao.familia.familia.id_familia === familia.id_familia) {
+      setSelecaoCriacao(null);
+      return;
+    }
     setCarregandoFamilia(familia.id_familia);
     try {
       const res = await fetch(`/api/familias/${familia.id_familia}`, { credentials: "include" });
@@ -61,20 +67,10 @@ const Selecionar = () => {
 
   return (
     <div>
-      {/* Info banner */}
-      <Alert className="mb-5 border-primary/30 bg-primary/10 text-primary [&>svg]:text-primary">
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-sm text-primary">
-          Produtos com variações (cor, tamanho) devem ser anunciados como{" "}
-          <strong>família</strong> — aparecem como único anúncio no ML com seleção de variação
-          pelo comprador.
-        </AlertDescription>
-      </Alert>
-
       {/* Product list card */}
       <Card className="mb-4">
         <CardHeader className="px-5 py-4 border-b border-border">
-          <CardTitle className="text-base">🔍 Selecionar Produto ou Família</CardTitle>
+          <CardTitle className="text-base">Selecionar Produto ou Família</CardTitle>
           <CardDescription>Escolha o item que deseja anunciar</CardDescription>
         </CardHeader>
         <CardContent className="p-5">
@@ -229,16 +225,16 @@ const Selecionar = () => {
         </CardContent>
       </Card>
 
-      {/* Next button */}
+      {/* Navigation */}
       <div className="flex justify-end">
-        <Button
+        <button
           onClick={() => setCurrentStep(2)}
           disabled={!selecaoCriacao}
-          className="gap-2 px-6 py-2.5 text-sm font-bold shadow-[0_4px_14px_rgba(0,166,62,.25)]"
+          className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all shadow-[0_4px_14px_rgba(0,166,62,.25)] disabled:opacity-50 disabled:pointer-events-none"
         >
           Configurar Anúncio
           <ArrowRight className="w-4 h-4" />
-        </Button>
+        </button>
       </div>
     </div>
   );
