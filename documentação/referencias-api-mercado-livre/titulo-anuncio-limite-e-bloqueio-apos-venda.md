@@ -32,7 +32,7 @@
   em `buscarAnunciosEmLoteMercadoLivre` (`backend/src/utils/mercadoLivre.ts`).
 - Para itens com variações, `sold_quantity` existe tanto no nível raiz do item quanto em cada
   objeto de `variations[]` — é preciso checar os dois níveis.
-- Para anúncios de família (vários MLBs agrupados por `family_id`, ver `ehAnuncioFamilia` em
+- Para anúncios de família (vários MLBs agrupados por `family_id`, ver `isAnuncioFamilia` em
   `backend/src/services/anuncios.ts`), cada MLB membro é um item independente no ML e deve ser
   checado individualmente.
 

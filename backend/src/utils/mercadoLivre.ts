@@ -495,7 +495,7 @@ export const extrairAvisosMercadoLivre = (resposta: unknown): AvisoMercadoLivre[
 // Qualquer aviso que mencione preço é tratado como "o preço não foi aplicado". A checagem é
 // deliberadamente ampla: errar para o lado de desconfiar do preço enviado só custa uma mensagem a
 // mais ao usuário, enquanto deixar passar grava no banco um valor que o ML recusou.
-export const ehAvisoDePrecoNaoAplicado = (aviso: AvisoMercadoLivre): boolean =>
+export const isAvisoDePrecoNaoAplicado = (aviso: AvisoMercadoLivre): boolean =>
   /price|precio|pre[çc]o/i.test(`${aviso.codigo ?? ""} ${aviso.mensagem}`);
 
 // Limites do ML: até 10MB, JPG/JPEG/PNG, mínimo 500x500px.

@@ -88,7 +88,7 @@ Esta é a regra mais perigosa da lista, porque o caminho de falha é um **sucess
     A leitura é tolerante de propósito (aceita string solta ou objeto com `message`/`text`/`cause`,
     em `warnings` ou `warning`), porque o formato do array não é documentado de forma estável. O que
     não for reconhecido é serializado, para nunca sumir com um aviso.
-  - `ehAvisoDePrecoNaoAplicado()` marca qualquer aviso que mencione preço. A checagem é
+  - `isAvisoDePrecoNaoAplicado()` marca qualquer aviso que mencione preço. A checagem é
     deliberadamente ampla: errar desconfiando do preço custa uma mensagem a mais; errar confiando
     grava no banco um valor que o ML recusou.
   - Quando há aviso de preço, `persistirEdicaoLocal(..., ignorarPreco = true)` **não regrava o preço

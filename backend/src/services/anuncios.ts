@@ -9,7 +9,7 @@ import {
     obterTokenAcessoMercadoLivre,
     buscarUsuarioMercadoLivre,
     extrairAvisosMercadoLivre,
-    ehAvisoDePrecoNaoAplicado,
+    isAvisoDePrecoNaoAplicado,
     AnuncioML,
     AvisoMercadoLivre,
 } from "../utils/mercadoLivre.js";
@@ -25,10 +25,10 @@ const PREFIXO_FAMILIA = "FAM-";
 
 // Anúncio local que agrupa MLBs separados pelo family_id (variações de tamanho/cor publicadas como
 // anúncios distintos no ML). Detectado pelo prefixo no codigo_anuncio.
-const ehAnuncioFamilia = (codigoAnuncio: string): boolean => codigoAnuncio.startsWith(PREFIXO_FAMILIA);
+const isAnuncioFamilia = (codigoAnuncio: string): boolean => codigoAnuncio.startsWith(PREFIXO_FAMILIA);
 
 // O codigo_anuncio_item de um membro de família é o próprio MLB (ex.: "MLB4514374795").
-const ehCodigoMLB = (codigoItem: string): boolean => /^MLB\d+$/i.test(codigoItem);
+const isCodigoMLB = (codigoItem: string): boolean => /^MLB\d+$/i.test(codigoItem);
 
 // IDs de atributos do ML usados para nomear cada variação (tamanho/cor).
 const obterValorAtributo = (anuncio: AnuncioML, id: string): string | null =>
@@ -87,7 +87,7 @@ const distintos = (membros: AnuncioML[], id: string): number => {
 
 // (A) Família é variação REAL só se os membros diferem em SIZE e/ou COLOR (2+ valores distintos).
 // Caso contrário é duplicação/republicação do mesmo produto (mesmo SKU/catálogo), não variação.
-const ehFamiliaVariacao = (membros: AnuncioML[]): boolean =>
+const isFamiliaVariacao = (membros: AnuncioML[]): boolean =>
     distintos(membros, "SIZE") >= 2 ||
     distintos(membros, "COLOR") >= 2 ||
     distintos(membros, "MAIN_COLOR") >= 2;
@@ -430,7 +430,7 @@ export const sincronizarAnunciosML = async (
     //      (mesmo catálogo/GTIN) e mantendo só o canônico (ativo / MLB mais novo).
     const familias = new Map<string, AnuncioML[]>();
     for (const [familyId, membros] of porFamilyId) {
-        if (membros.length >= 2 && ehFamiliaVariacao(membros)) {
+        if (membros.length >= 2 && isFamiliaVariacao(membros)) {
             const unicos = [...agruparPor(membros, chaveVariacao).values()].map(escolherCanonico);
             if (unicos.length >= 2) {
                 familias.set(familyId, unicos);
@@ -563,8 +563,8 @@ export const anuncioPossuiVenda = async (detalhe: AnuncioComItens): Promise<bool
         return false;
     }
 
-    const codigos = ehAnuncioFamilia(detalhe.codigo_anuncio)
-        ? detalhe.itens.filter((i) => ehCodigoMLB(i.codigo_anuncio_item)).map((i) => i.codigo_anuncio_item)
+    const codigos = isAnuncioFamilia(detalhe.codigo_anuncio)
+        ? detalhe.itens.filter((i) => isCodigoMLB(i.codigo_anuncio_item)).map((i) => i.codigo_anuncio_item)
         : [detalhe.codigo_anuncio];
 
     if (codigos.length === 0) return false;
@@ -905,7 +905,7 @@ const MENSAGEM_PRECO_IGNORADO =
 // primeiro, porque é ela que diz o que aconteceu com o dado local.
 const formatarAvisos = (avisos: AvisoMercadoLivre[]): string[] => {
     const doML = avisos.map((a) => `Mercado Livre: ${a.mensagem}`);
-    return avisos.some(ehAvisoDePrecoNaoAplicado) ? [MENSAGEM_PRECO_IGNORADO, ...doML] : doML;
+    return avisos.some(isAvisoDePrecoNaoAplicado) ? [MENSAGEM_PRECO_IGNORADO, ...doML] : doML;
 };
 
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
@@ -926,7 +926,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     // (tipo_origem 'produto'/'familia') também são publicados no ML e guardam o MLB em
     // codigo_anuncio. Filtrar por "importado" deixava a edição desses só no banco local.
     const codigoML = detalhe.codigo_anuncio;
-    const publicadoNoML = ehCodigoMLB(codigoML);
+    const publicadoNoML = isCodigoMLB(codigoML);
 
     // Mapeia itens recebidos por id para casar com os itens persistidos.
     const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
@@ -934,7 +934,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     // Anúncio-pai de família: cada item é um MLB separado. Não existe um único MLB a editar — então
     // preço/quantidade/status vão por PUT individual em cada membro. Título/descrição/galeria são por
     // anúncio no ML (cada um com seu tamanho), então só são persistidos localmente, sem push ao ML.
-    if (ehAnuncioFamilia(detalhe.codigo_anuncio)) {
+    if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         const novoStatusML =
             dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio
@@ -942,7 +942,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 : undefined;
 
         for (const item of detalhe.itens) {
-            if (!ehCodigoMLB(item.codigo_anuncio_item)) continue;
+            if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
             const recebido = itensRecebidos.get(item.id_anuncio_item);
             const payloadItem: Record<string, unknown> = {};
             if (recebido) {
@@ -956,7 +956,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             }
         }
 
-        const anuncioFamilia = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(ehAvisoDePrecoNaoAplicado));
+        const anuncioFamilia = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(isAvisoDePrecoNaoAplicado));
         return { anuncio: anuncioFamilia, avisos: formatarAvisos(avisos) };
     }
 
@@ -1020,7 +1020,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         }
     }
 
-    const anuncio = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(ehAvisoDePrecoNaoAplicado));
+    const anuncio = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(isAvisoDePrecoNaoAplicado));
     return { anuncio, avisos: formatarAvisos(avisos) };
 };
 
@@ -1068,9 +1068,9 @@ const persistirEdicaoLocal = async (
         `select codigo_anuncio from anuncio where id_anuncio = ?`,
         [idAnuncio],
     )) as { codigo_anuncio: string }[];
-    const ehFamilia = codigoLinhas[0] ? ehAnuncioFamilia(codigoLinhas[0].codigo_anuncio) : false;
+    const isFamilia = codigoLinhas[0] ? isAnuncioFamilia(codigoLinhas[0].codigo_anuncio) : false;
 
-    if (dados.imagens !== undefined && !ehFamilia) {
+    if (dados.imagens !== undefined && !isFamilia) {
         const primario = (await db.query(
             `select id_anuncio_item from anuncio_item where id_anuncio = ? order by id_anuncio_item asc limit 1`,
             [idAnuncio],
@@ -1102,17 +1102,17 @@ export const alterarStatusAnuncio = async (
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
     const avisos: AvisoMercadoLivre[] = [];
 
-    if (ehAnuncioFamilia(detalhe.codigo_anuncio)) {
+    if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
         // Pai de família: aplica o status em cada MLB membro individualmente.
         const accessToken = await obterTokenAcessoMercadoLivre();
         for (const item of detalhe.itens) {
-            if (!ehCodigoMLB(item.codigo_anuncio_item)) continue;
+            if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
             const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, {
                 status: STATUS_LOCAL_PARA_ML[status],
             });
             avisos.push(...extrairAvisosMercadoLivre(resposta));
         }
-    } else if (ehCodigoMLB(detalhe.codigo_anuncio)) {
+    } else if (isCodigoMLB(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         const resposta = await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
             status: STATUS_LOCAL_PARA_ML[status],
@@ -1138,9 +1138,9 @@ export const sincronizarAnuncioIndividual = async (idAnuncio: number): Promise<A
 
     // Anúncio-pai de família: o codigo_anuncio é "FAM-{familyId}", não um MLB. Os MLBs reais estão
     // nos itens, então a busca vai por eles.
-    if (ehAnuncioFamilia(detalhe.codigo_anuncio)) {
+    if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
         const codigos = detalhe.itens
-            .filter((i) => ehCodigoMLB(i.codigo_anuncio_item))
+            .filter((i) => isCodigoMLB(i.codigo_anuncio_item))
             .map((i) => i.codigo_anuncio_item);
 
         if (codigos.length === 0) {
