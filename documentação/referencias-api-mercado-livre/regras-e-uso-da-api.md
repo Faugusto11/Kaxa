@@ -169,6 +169,37 @@ atributo foi recusado.
 
 ---
 
+## 10. Modelo User Products — `family_name` obrigatório
+
+A conta usada no projeto está no modelo **User Products**, e nele `POST /items` exige
+**`family_name`**: o nome genérico que agrupa as variações de um mesmo produto. Sem ele o ML recusa
+com `body.required_fields` e, no `cause`,
+`The body does not contains some or none of the following properties [family_name]`.
+
+O que o projeto envia:
+
+| Origem do anúncio | `family_name` |
+| --- | --- |
+| Produto único | o título digitado no anúncio — a "família" tem um membro só |
+| Família | o `nome_familia` do sistema |
+
+Para o produto único **não** se usa `nome_produto`: ele costuma carregar a variação junto ("Air
+Force azul 40"), e `family_name` precisa ser o nome genérico.
+
+**Duas consequências ainda não tratadas no código:**
+
+- **O `title` deixa de ser do vendedor.** Na documentação do novo modelo, o vendedor não envia
+  `title`: o ML o monta a partir do domínio, dos atributos e do `family_name`. Hoje o projeto ainda
+  envia os dois (o ML dá prioridade ao `family_name`), o que passa na validação, mas significa que o
+  título exibido no anúncio pode não ser o digitado. Isso encosta na regra de bloqueio de título
+  após venda descrita em `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+- **Variações por `POST /items` não são permitidas no modelo novo.** Cada variação vira um item
+  próprio, ligados pelo mesmo `family_id`. O `criarAnuncioFamilia` atual monta `variations` no
+  payload, que é o formato do modelo antigo — provavelmente falhará mesmo com o `family_name`
+  presente. **Verificação pendente:** validar uma família e ler o `cause`.
+
+---
+
 ## 7. Sincronização
 
 Não há agendador: nada no backend usa `setInterval`, `cron` ou dependência de scheduling. A

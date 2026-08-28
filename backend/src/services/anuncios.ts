@@ -762,6 +762,12 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
 
     const payload: Record<string, unknown> = {
         title: dados.titulo_anuncio,
+        // Contas migradas para o modelo User Products exigem family_name: o nome genérico que
+        // agrupa as variações de um mesmo produto. Sem ele o ML recusa com body.required_fields.
+        // Num anúncio de produto único a família tem um membro só, então o nome genérico é o
+        // próprio título do anúncio — e não o nome_produto, que costuma trazer a variação junto
+        // ("Air Force azul 40") e não serve como nome de família.
+        family_name: dados.titulo_anuncio,
         category_id: categoria.codigo_categoria_ml,
         price: dados.valor_venda_anuncio_item,
         currency_id: "BRL",
@@ -855,10 +861,19 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
     // Atributos fixos (não-variante) tirados do primeiro membro — os mesmos para todos.
     const atributosFixos = membros[0].atributos.filter((a) => !idsAtributosVariante.has(a.id_atributo));
 
+    const familias = (await db.query(
+        `select nome_familia from familia where id_familia = ?`,
+        [dados.id_familia],
+    )) as { nome_familia: string }[];
+    const nomeFamilia = familias[0]?.nome_familia ?? null;
+
     const accessToken = await obterTokenAcessoMercadoLivre();
 
     const payload: Record<string, unknown> = {
         title: dados.titulo_anuncio,
+        // Aqui a família do ML é a família do sistema, então o nome dela é o family_name — ver
+        // criarAnuncioProduto para o porquê do campo.
+        family_name: nomeFamilia ?? dados.titulo_anuncio,
         category_id: categoria.codigo_categoria_ml,
         currency_id: "BRL",
         buying_mode: "buy_it_now",
