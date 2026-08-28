@@ -41,6 +41,8 @@ services:
       # Credenciais do Mercado Livre ficam no banco, nao aqui.
       APP_ENCRYPTION_KEY: "${APP_ENCRYPTION_KEY:?defina APP_ENCRYPTION_KEY no .env (openssl rand -base64 32)}"
       FRONTEND_URL: "${FRONTEND_URL:-http://127.0.0.1:5173}"
+      # true = criar anúncio só valida no ML (POST /items/validate) e não publica nada.
+      MODO_HOMOLOGACAO_ML: "${MODO_HOMOLOGACAO_ML:-false}"
       CHOKIDAR_USEPOLLING: "true"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3000}:${BACKEND_PORT:-3000}"

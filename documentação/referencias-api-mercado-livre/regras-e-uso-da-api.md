@@ -139,7 +139,22 @@ Limites: valida **só a criação**. Não existe dry-run para `PUT /items/{id}` 
 status — esses exigem um MLB real. Para homologar edição/pausa sem sujar a conta de produção, o
 caminho é o usuário de teste (`POST /users/test_user`).
 
-**Não implementado no projeto.**
+**Implementado como modo homologação**, ligado por `MODO_HOMOLOGACAO_ML=true` no `.env` do
+ambiente. Com ele, `criarAnuncioProduto`/`criarAnuncioFamilia` montam o payload normalmente e
+chamam `validarAnuncioMercadoLivre()` em vez de `criarAnuncioMercadoLivre()`: **nada é criado no ML
+nem no banco**. O service devolve `{ homologacao: true, mensagem }` em vez de um `AnuncioComItens`,
+o controller responde 200 (não 201) e a tela de revisão troca "Publicar" por "Validar" e não avança
+para a etapa Concluído — que falaria de um anúncio no ar e ofereceria um link inexistente.
+
+`GET /api/anuncios` devolve `modo_homologacao` junto da listagem, e é dele que sai o aviso na tela.
+Um modo que muda o que o botão "Publicar" faz sem aparecer em lugar nenhum é armadilha para quem
+esquecer que ligou.
+
+Duas coisas que o modo **não** cobre, e por isso ficam no aviso da tela:
+
+- Editar e pausar/reativar continuam indo para o ML de verdade — não há dry-run para eles.
+- As imagens sobem para a conta em `POST /pictures/items/upload` no momento do upload, na etapa de
+  configuração, muito antes da validação. A homologação não desfaz isso.
 
 ---
 

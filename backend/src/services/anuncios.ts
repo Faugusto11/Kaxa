@@ -5,6 +5,8 @@ import {
     buscarAnunciosEmLoteMercadoLivre,
     buscarDescricaoMercadoLivre,
     criarAnuncioMercadoLivre,
+    modoHomologacaoML,
+    validarAnuncioMercadoLivre,
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
     buscarUsuarioMercadoLivre,
@@ -15,6 +17,11 @@ import {
 } from "../utils/mercadoLivre.js";
 import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
+
+// Em modo homologação a criação não produz anúncio nenhum — nem no ML nem no banco —, então não
+// há AnuncioComItens para devolver. A união obriga quem chama a decidir o que fazer nos dois casos,
+// em vez de devolver um anúncio falso que o resto do sistema trataria como real.
+export type ResultadoCriacaoAnuncio = AnuncioComItens | { homologacao: true; mensagem: string };
 
 const LOTE_ML = 20;
 
@@ -702,7 +709,7 @@ const mapearAtributosML = (
 
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
-export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise<AnuncioComItens> => {
+export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise<ResultadoCriacaoAnuncio> => {
     const produto = await buscarProdutoParaAnuncio(dados.id_produto);
     if (!produto) throw { status: 404, message: "Produto não encontrado" };
 
@@ -735,6 +742,11 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
         payload.pictures = [...dados.imagens]
             .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
             .map((img) => ({ source: img.url_imagem }));
+    }
+
+    if (modoHomologacaoML()) {
+        await validarAnuncioMercadoLivre(accessToken, payload);
+        return { homologacao: true, mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre. Nada foi publicado.` };
     }
 
     const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as { id: string; permalink: string };
@@ -774,7 +786,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
 // (uma por produto-membro), usando os atributos marcados como variante_categoria_atributo para
 // montar attribute_combinations. Atributos obrigatórios não-variante vão fixos na raiz do item,
 // a partir do primeiro membro (todos devem concordar, senão é erro de cadastro a corrigir antes).
-export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise<AnuncioComItens> => {
+export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise<ResultadoCriacaoAnuncio> => {
     if (dados.itens.length === 0) throw { status: 400, message: "Informe ao menos um produto da família" };
 
     const membros = await Promise.all(
@@ -835,6 +847,11 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
         payload.pictures = [...dados.imagens]
             .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
             .map((img) => ({ source: img.url_imagem }));
+    }
+
+    if (modoHomologacaoML()) {
+        await validarAnuncioMercadoLivre(accessToken, payload);
+        return { homologacao: true, mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre, com ${dados.itens.length} variações. Nada foi publicado.` };
     }
 
     const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as {

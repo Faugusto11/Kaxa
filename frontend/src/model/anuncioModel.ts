@@ -136,6 +136,11 @@ export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
 
 export type CriacaoAnuncioModel = CriacaoAnuncioProdutoModel | CriacaoAnuncioFamiliaModel;
 
+// Criação em modo homologação não produz anúncio: o ML só confirma que o payload passaria.
+export type ResultadoCriacaoAnuncioModel =
+  | AnuncioDetalheModel
+  | { homologacao: true; mensagem: string };
+
 export interface AnunciosContextModel {
   allAnuncios: AnuncioModel[];
   setAllAnuncios: React.Dispatch<React.SetStateAction<AnuncioModel[]>>;
@@ -149,7 +154,9 @@ export interface AnunciosContextModel {
   anuncioCriado: AnuncioDetalheModel | null;
   buscarDetalheAnuncio: (id: number | string) => Promise<AnuncioDetalheModel>;
   editarAnuncio: (id: number | string, dados: EdicaoAnuncioModel) => Promise<ResultadoEdicaoAnuncioModel>;
-  criarAnuncio: (dados: CriacaoAnuncioModel) => Promise<AnuncioDetalheModel>;
+  criarAnuncio: (dados: CriacaoAnuncioModel) => Promise<ResultadoCriacaoAnuncioModel>;
+  // true quando o backend está em modo homologação: criar anúncio só valida no ML, sem publicar.
+  modoHomologacao: boolean;
   alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<string[]>;
   sincronizarAnuncio: (id: number) => Promise<AnuncioDetalheModel>;
   excluirAnuncio: (id: number) => Promise<void>;

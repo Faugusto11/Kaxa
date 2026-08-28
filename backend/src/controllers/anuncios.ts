@@ -7,11 +7,13 @@ import {
     listarAnunciosMercadoLivre,
     obterRefreshTokenArmazenado,
     obterTokenAcessoMercadoLivre,
+    modoHomologacaoML,
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarVinculosDisponiveis, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
+import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -108,7 +110,10 @@ export const listarAnuncios = async (req: Request, res: Response) => {
     try {
         const anuncios = await listarAnunciosLocais();
 
-        return res.json({ anuncios, total: anuncios.length });
+        // Vai junto da listagem para a tela poder avisar que a criação não publica. Um modo que
+        // muda o que o botão "Publicar" faz, sem aparecer em lugar nenhum, é armadilha para quem
+        // esquecer que ligou.
+        return res.json({ anuncios, total: anuncios.length, modo_homologacao: modoHomologacaoML() });
     } catch (error) {
         return responderErro(res, error);
     }
@@ -223,19 +228,28 @@ export const criar = async (req: Request, res: Response) => {
         }
 
         if (dados.tipo_origem_anuncio === "produto") {
-            const anuncio = await criarAnuncioProduto(dados);
-            return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio });
+            return responderCriacao(res, await criarAnuncioProduto(dados));
         }
 
         if (dados.tipo_origem_anuncio === "familia") {
-            const anuncio = await criarAnuncioFamilia(dados);
-            return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio });
+            return responderCriacao(res, await criarAnuncioFamilia(dados));
         }
 
         return res.status(400).json({ error: "tipo_origem_anuncio inválido" });
     } catch (error) {
         return responderErro(res, error);
     }
+};
+
+// Em modo homologação nada foi criado, então não há anúncio para devolver nem "201 Created" a
+// responder: 200 com homologacao:true, para o frontend dizer que passou na validação em vez de
+// mandar o usuário para a tela de anúncio publicado.
+const responderCriacao = (res: Response, resultado: ResultadoCriacaoAnuncio) => {
+    if ("homologacao" in resultado) {
+        return res.status(200).json({ homologacao: true, message: resultado.mensagem });
+    }
+
+    return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio: resultado });
 };
 
 // Edita o anúncio: envia ao Mercado Livre (se importado) e persiste localmente.

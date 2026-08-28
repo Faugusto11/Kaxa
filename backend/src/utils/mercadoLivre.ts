@@ -409,6 +409,37 @@ export const criarAnuncioMercadoLivre = async (
   }
 };
 
+// Modo homologação: em vez de publicar, o backend só pergunta ao ML se o payload passaria.
+// Ligado por MODO_HOMOLOGACAO_ML no .env do ambiente — lido a cada chamada, e não uma vez na
+// carga do módulo, para que ligar ou desligar só precise de um restart do container.
+export const modoHomologacaoML = () => process.env.MODO_HOMOLOGACAO_ML === "true";
+
+// Pergunta ao ML se o payload de criação passaria, sem criar nada (POST /items/validate). Responde
+// 204 quando passaria; 400 traz a mesma lista de erros que um POST /items devolveria.
+// Vale só para criação: não existe dry-run para PUT /items/{id} nem para mudança de status.
+export const validarAnuncioMercadoLivre = async (
+  accessToken: string,
+  payload: Record<string, unknown>,
+) => {
+  try {
+    await axios.post(
+      `${mercadoLivreApiUrl}/items/validate`,
+      payload,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    return true;
+  } catch (error) {
+    // Mesmo formato de erro do POST /items — deixa tratarErroMercadoLivre traduzir e lançar.
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Envia uma imagem ao Mercado Livre (POST /pictures/items/upload, multipart). Retorna o id da
 // imagem e uma URL segura hospedada no ML, que pode ser usada como "source" no array pictures.
 // A API do Mercado Livre não localiza mensagens de erro. Verificado contra a API em 24/08/2026

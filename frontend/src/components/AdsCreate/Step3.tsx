@@ -11,7 +11,7 @@ function fmt(n: number) {
 const TAXA_ML: Record<"classico" | "premium", number> = { classico: 0.11, premium: 0.16 };
 
 const Step3 = () => {
-  const { selecaoCriacao, dadosCriacao, setCurrentStep, criarAnuncio } = useAnuncioContext();
+  const { selecaoCriacao, dadosCriacao, setCurrentStep, criarAnuncio, modoHomologacao } = useAnuncioContext();
   const [publicando, setPublicando] = useState(false);
 
   if (!selecaoCriacao || !dadosCriacao) {
@@ -35,9 +35,17 @@ const Step3 = () => {
 
   async function publicar() {
     setPublicando(true);
-    const toastId = toast.loading("Publicando no Mercado Livre...");
+    const toastId = toast.loading(modoHomologacao ? "Validando no Mercado Livre..." : "Publicando no Mercado Livre...");
     try {
-      await criarAnuncio(dadosCriacao!);
+      const resultado = await criarAnuncio(dadosCriacao!);
+
+      // Em homologação nada foi publicado: não avança para a etapa "Concluído", que fala de um
+      // anúncio no ar e oferece o link do anúncio que não existe.
+      if ("homologacao" in resultado) {
+        toast.success(resultado.mensagem, { id: toastId, duration: 8000 });
+        return;
+      }
+
       toast.success("Anúncio publicado com sucesso!", { id: toastId });
       setCurrentStep(4);
     } catch (err) {
@@ -49,6 +57,17 @@ const Step3 = () => {
 
   return (
     <div>
+      {modoHomologacao && (
+        <div className="mb-5 rounded-2xl border border-warning bg-warning/10 px-5 py-4 text-sm text-foreground">
+          <p className="font-bold mb-1">Modo homologação ativo</p>
+          <p className="text-muted-foreground">
+            Este ambiente não publica. O anúncio é enviado ao Mercado Livre apenas para validação — ele responde se
+            passaria ou lista os erros, e nada é criado no ML nem no sistema. As imagens, essas já foram enviadas para
+            a sua conta no momento do upload.
+          </p>
+        </div>
+      )}
+
       {/* Preview card */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
@@ -142,7 +161,9 @@ const Step3 = () => {
           className="inline-flex items-center gap-2 px-7 py-3 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all shadow-[0_4px_16px_rgba(0,166,62,.3)] hover:shadow-[0_6px_20px_rgba(0,166,62,.4)] disabled:opacity-60"
         >
           {publicando ? <ArrowClockwise className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />}
-          {publicando ? "Publicando..." : "Publicar no Mercado Livre"}
+          {publicando
+            ? modoHomologacao ? "Validando..." : "Publicando..."
+            : modoHomologacao ? "Validar no Mercado Livre" : "Publicar no Mercado Livre"}
         </button>
       </div>
     </div>

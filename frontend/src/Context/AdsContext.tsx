@@ -4,6 +4,7 @@ import type {
     AnunciosContextModel,
     CriacaoAnuncioModel,
     EdicaoAnuncioModel,
+    ResultadoCriacaoAnuncioModel,
     ResultadoEdicaoAnuncioModel,
     SelecaoCriacaoAnuncio,
 } from "@/model/anuncioModel";
@@ -35,6 +36,8 @@ export const useAnuncioContext = () => {
 export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
 
     const [allAnuncios, setAllAnuncios] = useState<AnuncioModel[]>([]);
+    // Vem do backend junto da listagem: com ele ligado, criar anúncio só valida no ML.
+    const [modoHomologacao, setModoHomologacao] = useState(false);
     const [currentStep, setCurrentStep] = useState(1);
     const [selecaoCriacao, setSelecaoCriacao] = useState<SelecaoCriacaoAnuncio | null>(null);
     const [dadosCriacao, setDadosCriacao] = useState<CriacaoAnuncioModel | null>(null);
@@ -53,6 +56,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             const data = await res.json();
             if (res.ok) {
                 setAllAnuncios(data.anuncios ?? []);
+                setModoHomologacao(data.modo_homologacao === true);
             }
         } catch {
             toast.error("Erro ao carregar anuncios.");
@@ -82,7 +86,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return { anuncio: data.anuncio as AnuncioDetalheModel, avisos: (data.avisos ?? []) as string[] };
     }
 
-    async function criarAnuncio(dados: CriacaoAnuncioModel): Promise<AnuncioDetalheModel> {
+    async function criarAnuncio(dados: CriacaoAnuncioModel): Promise<ResultadoCriacaoAnuncioModel> {
         const res = await fetch("/api/anuncios", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -94,6 +98,12 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
             throw new Error(detalhe || data.error || "Erro ao criar anúncio.");
         }
+        // Modo homologação: o ML validou e não publicou nada, então não há anúncio para guardar
+        // nem lista para recarregar.
+        if (data.homologacao === true) {
+            return { homologacao: true, mensagem: data.message as string };
+        }
+
         await buscaTodosAnuncios();
         setAnuncioCriado(data.anuncio as AnuncioDetalheModel);
         return data.anuncio as AnuncioDetalheModel;
@@ -177,6 +187,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         buscarDetalheAnuncio,
         editarAnuncio,
         criarAnuncio,
+        modoHomologacao,
         alterarStatusAnuncio,
         sincronizarAnuncio,
         excluirAnuncio,
