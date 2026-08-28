@@ -53,11 +53,11 @@ const Step3 = () => {
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <div className="text-sm font-bold text-foreground">👁️ Prévia do Anúncio</div>
+            <div className="text-sm font-bold text-foreground">Prévia do Anúncio</div>
             <div className="text-xs text-muted-foreground mt-0.5">Como aparecerá no Mercado Livre</div>
           </div>
           <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${dadosCriacao.tipo_anuncio === "premium" ? "bg-warning text-warning-foreground" : "bg-muted text-muted-foreground"}`}>
-            {dadosCriacao.tipo_anuncio === "premium" ? "⭐ Premium" : "Clássico"}
+            {dadosCriacao.tipo_anuncio === "premium" ? "Premium" : "Clássico"}
           </span>
         </div>
         <div className="p-6">
@@ -98,7 +98,7 @@ const Step3 = () => {
       {margem !== undefined && margemPct !== undefined && (
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
           <div className="px-5 py-4 border-b border-border">
-            <div className="text-sm font-bold text-foreground">💰 Análise Financeira Estimada</div>
+            <div className="text-sm font-bold text-foreground">Análise Financeira Estimada</div>
             <div className="text-xs text-muted-foreground mt-0.5">Por unidade vendida, após comissão do ML</div>
           </div>
           <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">

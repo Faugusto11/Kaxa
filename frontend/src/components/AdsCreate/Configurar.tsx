@@ -353,7 +353,7 @@ const Configurar = () => {
       {!carregandoCategoria && (atributosCategoria ?? []).length > 0 && (
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
           <div className="px-5 py-4 border-b border-border">
-            <div className="text-sm font-bold text-foreground">🏷️ Dados do Produto</div>
+            <div className="text-sm font-bold text-foreground">Dados do Produto</div>
             <div className="text-xs text-muted-foreground mt-0.5">
               Editável aqui e gravado no cadastro do produto. <span className="text-emerald-700 font-semibold">ML</span> vai junto do anúncio;
               <span className="text-muted-foreground font-semibold"> Local</span> fica só na ferramenta.
@@ -435,7 +435,7 @@ const Configurar = () => {
       {/* Form card */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border">
-          <div className="text-sm font-bold text-foreground">📝 Dados do Anúncio</div>
+          <div className="text-sm font-bold text-foreground">Dados do Anúncio</div>
           <div className="text-xs text-muted-foreground mt-0.5">Preencha as informações que aparecerão no Mercado Livre</div>
         </div>
         <div className="p-6 flex flex-col gap-5">
