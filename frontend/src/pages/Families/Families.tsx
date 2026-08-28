@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Plus, MagnifyingGlass, Eye, Trash, Tag, X } from "@phosphor-icons/react";
+import { Link, useNavigate } from "react-router-dom";
+import { Plus, MagnifyingGlass, PencilIcon, Trash, Tag, X, ListBullets, Package } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -19,10 +19,18 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
+import { Redacted } from "@/Context/DemoModeContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import type { FamilieModel } from "@/model/familiaModel";
 
+type ProdutoResumo = {
+  id_produto: number;
+  nome_produto: string;
+  sku_produto: string;
+};
+
 const Families = () => {
+  const navigate = useNavigate();
   const { allFamilies, carregando, deletarFamilia } = useFamiliesContext();
 
   const [familiasPesquisadas, setFamiliasPesquisadas] =
@@ -38,6 +46,14 @@ const Families = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [familyToDelete, setFamilyToDelete] = useState<number | null>(null);
   const familiaSelecionada = allFamilies.find((f) => f.id_familia === familyToDelete) ?? null;
+
+  // Modal — lista rápida de produtos de uma família, com busca interna
+  const [produtosOpen, setProdutosOpen] = useState(false);
+  const [familiaProdutosAtual, setFamiliaProdutosAtual] = useState<FamilieModel | null>(null);
+  const [produtosLista, setProdutosLista] = useState<ProdutoResumo[]>([]);
+  const [produtosFiltrados, setProdutosFiltrados] = useState<ProdutoResumo[]>([]);
+  const [carregandoProdutos, setCarregandoProdutos] = useState(false);
+  const [buscaProdutos, setBuscaProdutos] = useState("");
 
   useEffect(() => {
     getAllFamilies();
@@ -66,6 +82,45 @@ const Families = () => {
     );
     setFamiliasPesquisadas(novasFamilias);
     setPaginaAtual(0);
+  }
+
+  async function abrirProdutos(familia: FamilieModel) {
+    setFamiliaProdutosAtual(familia);
+    setProdutosLista([]);
+    setProdutosFiltrados([]);
+    setBuscaProdutos("");
+    setProdutosOpen(true);
+    setCarregandoProdutos(true);
+    try {
+      const res = await fetch(`/api/familias/${familia.id_familia}`, { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao carregar produtos da família.");
+      setProdutosLista(data.produtos ?? []);
+      setProdutosFiltrados(data.produtos ?? []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao carregar produtos da família.");
+    } finally {
+      setCarregandoProdutos(false);
+    }
+  }
+
+  function filtrarProdutosModal(valor: string) {
+    setBuscaProdutos(valor);
+    const lower = valor.toLocaleLowerCase();
+    setProdutosFiltrados(
+      valor === ""
+        ? produtosLista
+        : produtosLista.filter(
+            (p) =>
+              p.nome_produto.toLocaleLowerCase().includes(lower) ||
+              String(p.sku_produto ?? "").toLocaleLowerCase().includes(lower),
+          ),
+    );
+  }
+
+  function irParaProduto(idProduto: number) {
+    setProdutosOpen(false);
+    navigate(`/produtos/view/${idProduto}`);
   }
 
   return (
@@ -149,24 +204,35 @@ const Families = () => {
                     </div>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-center">
-                    <div className="flex flex-col items-center gap-0.5">
-                      <span className="text-[12px] font-semibold text-foreground/80">
-                        {family.total_produtos} {family.total_produtos === 1 ? "produto" : "produtos"}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        {Number(family.total_estoque)} em estoque
-                      </span>
-                    </div>
+                    {family.total_produtos > 0 ? (
+                      <button
+                        onClick={() => abrirProdutos(family)}
+                        className="inline-flex flex-col items-center gap-0.5 group cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-foreground bg-muted group-hover:bg-muted/70 border border-border px-2.5 py-1 rounded-lg transition-colors">
+                          <ListBullets size={13} className="text-muted-foreground" />
+                          {family.total_produtos} {family.total_produtos === 1 ? "produto" : "produtos"}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {Number(family.total_estoque)} em estoque
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="text-[12px] font-medium text-muted-foreground">0 produtos</span>
+                        <span className="text-[11px] text-muted-foreground">0 em estoque</span>
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
-                      <Link to={`/familias/view/${family.id_familia}`}>
+                      <Link to={`/familias/editar/${family.id_familia}`}>
                         <Button
                           variant="outline"
                           size="icon"
                           className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
                         >
-                          <Eye size={16} />
+                          <PencilIcon size={15} />
                         </Button>
                       </Link>
                       <Button
@@ -223,6 +289,84 @@ const Families = () => {
           </div>
         )}
       </div>
+
+      {/* Modal — lista rápida de produtos da família */}
+      <Dialog open={produtosOpen} onOpenChange={setProdutosOpen}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <ListBullets size={18} className="text-primary" />
+              Produtos — {familiaProdutosAtual?.nome_familia}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="px-6 pt-4">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <input
+                value={buscaProdutos}
+                onChange={(e) => filtrarProdutosModal(e.target.value)}
+                type="text"
+                placeholder="Buscar por nome ou SKU..."
+                className="block w-full pl-9 pr-9 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              />
+              {buscaProdutos && (
+                <button
+                  onClick={() => filtrarProdutosModal("")}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="px-6 py-4 max-h-[50vh] overflow-y-auto">
+            {carregandoProdutos ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : produtosFiltrados.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                {produtosLista.length === 0 ? "Nenhum produto vinculado." : "Nenhum resultado para a busca."}
+              </p>
+            ) : (
+              <div className="border border-border rounded-xl overflow-hidden">
+                <div className="divide-y divide-border">
+                  {produtosFiltrados.map((p) => (
+                    <button
+                      key={p.id_produto}
+                      onClick={() => irParaProduto(p.id_produto)}
+                      className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-muted/60 transition-colors text-left cursor-pointer"
+                    >
+                      <div className="h-8 w-8 rounded-lg bg-muted border border-border flex items-center justify-center flex-shrink-0">
+                        <Package size={14} className="text-muted-foreground" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{p.nome_produto}</p>
+                        <p className="text-[11px] text-muted-foreground font-mono">SKU: <Redacted>{p.sku_produto}</Redacted></p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between items-center sm:justify-between">
+            <Link
+              to={`/familias/editar/${familiaProdutosAtual?.id_familia}`}
+              className="text-xs font-medium text-primary hover:underline"
+              onClick={() => setProdutosOpen(false)}
+            >
+              Gerenciar produtos desta família
+            </Link>
+            <Button variant="ghost" onClick={() => setProdutosOpen(false)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">

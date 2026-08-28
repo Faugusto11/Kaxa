@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package, X } from "@phosphor-icons/react";
+import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package, X, Eye } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TableEmptyRow } from "@/components/ui/table-states";
 import type { ProductModel } from "@/model/productModel";
 import { useProductContext } from "@/Context/ProductContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
@@ -29,17 +38,24 @@ type FamiliaDetalhe = {
   nome_familia: string;
 };
 
-const ViewFamilie = () => {
+const EditFamilie = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
 
   const { allProducts } = useProductContext();
-  const { deletarFamilia } = useFamiliesContext();
+  const { deletarFamilia, editarFamilia, vincularProduto, desvincularProduto } = useFamiliesContext();
 
   const [familia, setFamilia] = useState<FamiliaDetalhe | null>(null);
   const [produtos, setProdutos] = useState<ProductModel[]>([]);
   const [produtosFiltrados, setProdutosFiltrados] = useState<ProductModel[]>([]);
   const [carregando, setCarregando] = useState(true);
+
+  // Paginação — famílias podem reunir muitos produtos
+  const [paginaAtual, setPaginaAtual] = useState(0);
+  const [produtosPorPagina, setProdutosPorPagina] = useState("20");
+  const offsetProd = paginaAtual * parseInt(produtosPorPagina);
+  const limitProd = offsetProd + parseInt(produtosPorPagina);
+  const produtosPaginados = produtosFiltrados.slice(offsetProd, limitProd);
 
   // Modal — excluir família
   const [deleteFamiliaOpen, setDeleteFamiliaOpen] = useState(false);
@@ -67,6 +83,7 @@ const ViewFamilie = () => {
 
   useEffect(() => {
     setProdutosFiltrados(produtos);
+    setPaginaAtual(0);
   }, [produtos]);
 
   async function carregarFamilia() {
@@ -95,8 +112,13 @@ const ViewFamilie = () => {
   function filtrarProdutos(valor: string) {
     const lower = valor.toLowerCase();
     setProdutosFiltrados(
-      produtos.filter((p) => p.nome_produto.toLowerCase().includes(lower)),
+      produtos.filter(
+        (p) =>
+          p.nome_produto.toLowerCase().includes(lower) ||
+          String(p.sku_produto ?? "").toLowerCase().includes(lower),
+      ),
     );
+    setPaginaAtual(0);
   }
 
   async function confirmarExcluirFamilia() {
@@ -117,13 +139,7 @@ const ViewFamilie = () => {
     if (produtoParaDesvincular === null) return;
     setDesvinculando(true);
     try {
-      const res = await fetch(`/api/familias/produto/${produtoParaDesvincular}/desvincular`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
+      await desvincularProduto(produtoParaDesvincular);
       setProdutos((prev) => prev.filter((p) => p.id_produto !== produtoParaDesvincular));
       toast.success("Produto removido da família.");
     } catch (err) {
@@ -137,19 +153,11 @@ const ViewFamilie = () => {
 
   async function salvarNome(e: React.FormEvent) {
     e.preventDefault();
-    if (!novoNome.trim()) return;
+    if (!novoNome.trim() || !id) return;
     setSalvandoNome(true);
     try {
-      const res = await fetch(`/api/familias/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ nomeFamilia: novoNome }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      setFamilia((prev) => prev ? { ...prev, nome_familia: novoNome } : prev);
+      await editarFamilia(Number(id), novoNome);
+      setFamilia((prev) => (prev ? { ...prev, nome_familia: novoNome } : prev));
       toast.success("Nome atualizado.");
       setEditarNomeOpen(false);
     } catch (err) {
@@ -160,18 +168,10 @@ const ViewFamilie = () => {
   }
 
   async function confirmarAdicionar() {
-    if (!produtoParaAdicionar) return;
+    if (!produtoParaAdicionar || !id) return;
     setAdicionando(true);
     try {
-      const res = await fetch(`/api/familias/${id}/vincular-produto`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ idProduto: Number(produtoParaAdicionar) }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
+      await vincularProduto(Number(id), Number(produtoParaAdicionar));
       toast.success("Produto adicionado à família.");
       setAdicionarOpen(false);
       setProdutoParaAdicionar("");
@@ -247,7 +247,7 @@ const ViewFamilie = () => {
               value={buscaProduto}
               onChange={(e) => { setBuscaProduto(e.target.value); filtrarProdutos(e.target.value); }}
               type="text"
-              placeholder="Buscar produto nesta família..."
+              placeholder="Buscar produto nesta família por nome ou SKU..."
               className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
             {buscaProduto && (
@@ -276,7 +276,7 @@ const ViewFamilie = () => {
         </div>
 
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[560px] md:min-w-0">
+          <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
@@ -286,18 +286,27 @@ const ViewFamilie = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {produtosFiltrados.map((product) => (
+              {produtosPaginados.length === 0 && (
+                <TableEmptyRow
+                  colSpan={4}
+                  icone={Package}
+                  titulo={produtos.length === 0 ? "Nenhum produto vinculado a esta família" : "Nenhum resultado para a busca"}
+                />
+              )}
+              {produtosPaginados.map((product) => (
                 <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
-                    <div className="flex items-center gap-3">
+                    <Link to={`/produtos/view/${product.id_produto}`} className="flex items-center gap-3 group w-fit">
                       <div className="h-9 w-9 rounded-lg bg-muted border border-border flex items-center justify-center flex-shrink-0">
                         <Package size={16} className="text-muted-foreground" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-foreground truncate">{product.nome_produto}</h3>
+                        <h3 className="text-sm font-semibold text-foreground truncate group-hover:text-primary group-hover:underline transition-colors">
+                          {product.nome_produto}
+                        </h3>
                         <p className="text-[11px] text-muted-foreground mt-0.5">SKU: <Redacted>{product.sku_produto}</Redacted></p>
                       </div>
-                    </div>
+                    </Link>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-center">
                     <span className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${
@@ -314,32 +323,69 @@ const ViewFamilie = () => {
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
-                      onClick={() => {
-                        setProdutoParaDesvincular(product.id_produto);
-                        setDesvincularOpen(true);
-                      }}
-                    >
-                      <Trash size={15} />
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Link to={`/produtos/view/${product.id_produto}`}>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
+                        >
+                          <Eye size={15} />
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+                        onClick={() => {
+                          setProdutoParaDesvincular(product.id_produto);
+                          setDesvincularOpen(true);
+                        }}
+                      >
+                        <Trash size={15} />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
-              {produtosFiltrados.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                    {produtos.length === 0
-                      ? "Nenhum produto vinculado a esta família."
-                      : "Nenhum produto corresponde à busca."}
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
+        {produtosFiltrados.length > parseInt(produtosPorPagina) && (
+          <div className="px-4 md:px-6 py-4 border-t border-border flex items-center text-sm bg-sidebar">
+            <div className="flex items-center justify-between gap-4 w-full">
+              <Field orientation="horizontal" className="w-fit">
+                <FieldLabel htmlFor="select-fam-prod-per-page">Por página</FieldLabel>
+                <select
+                  id="select-fam-prod-per-page"
+                  value={produtosPorPagina}
+                  onChange={(e) => { setProdutosPorPagina(e.target.value); setPaginaAtual(0); }}
+                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                >
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </Field>
+              <Pagination className="mx-0 w-auto">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious text="Anterior"
+                      className={`${offsetProd === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                    />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext text="Próximo"
+                      className={`${limitProd >= produtosFiltrados.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      onClick={() => { if (limitProd < produtosFiltrados.length) setPaginaAtual((p) => p + 1); }}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modal — excluir família */}
@@ -465,4 +511,4 @@ const ViewFamilie = () => {
   );
 };
 
-export default ViewFamilie;
+export default EditFamilie;

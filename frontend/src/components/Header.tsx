@@ -28,7 +28,7 @@ const routePrefixTitles: [string, string][] = [
   ["/categorias/editar/", "Editar Categoria"],
   ["/anuncios/editar/", "Editar Anúncio"],
   ["/anuncios/view/", "Detalhes do Anúncio"],
-  ["/familias/view/", "Família"],
+  ["/familias/editar/", "Editar Família"],
 ];
 
 const getTitle = (pathname: string): string => {

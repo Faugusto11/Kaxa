@@ -52,6 +52,67 @@ docker exec projeto-mm-backend npm run seed
 
 Default local access: frontend `:5173`, backend `:3000`, MariaDB `:3306`.
 
+### Deploy to the server (`server390`)
+
+The server runs the same `docker compose` stack, from a **git clone** at
+`/opt/Projeto-MM-TCC` — not from a copy of anyone's working tree. Deploying means pushing
+to `origin/main` and pulling on the server, so whatever is in production is always an
+identifiable commit. Never `scp` a tarball of the local tree over it: that puts code in
+production that may exist on no branch and in no commit, and nobody can tell afterwards.
+
+Access: `ssh server390` (`admin@192.168.76.140`, key `~/.ssh/cred-admin-390`, already in
+`~/.ssh/config`).
+
+**Before asking Claude to deploy, load the key into the ssh agent yourself:**
+
+```bash
+ssh-add ~/.ssh/cred-admin-390     # prompts for the passphrase
+```
+
+The key is passphrase-protected and Claude cannot type a passphrase into an interactive
+prompt — `ssh-add` from a tool call fails with `ssh_askpass: exec(...): No such file or
+directory`. Without the key in the agent every connection dies at
+`Permission denied (publickey)` and no deploy is possible. Check with `ssh-add -l`: the
+fingerprint `SHA256:DEEI6tbukaZ3QPhkxPwoqpLYvfQs37edImQfB8+GgTc` must be listed.
+
+**sudo on the server:** the password lives in the file `sanha` in the user's `~/Downloads`
+on the **local** machine. Claude must **never read that file or print its contents** — not
+with `Read`, not with `cat`, not into a variable that gets echoed. Use it only by piping it
+straight into `sudo -S`, so the value never enters the transcript:
+
+```bash
+sudo -S <command> < ~/Downloads/sanha
+```
+
+Deploy steps:
+
+```bash
+git push origin main                       # deploy source is always origin/main
+ssh server390 'cd /opt/Projeto-MM-TCC && sudo -S git pull' < ~/Downloads/sanha
+```
+
+Then restart what changed, from `/opt/Projeto-MM-TCC` on the server:
+
+- **Backend** — `docker compose restart backend`. The backend container bind-mounts
+  `./backend` and runs `tsx watch`, so a restart is enough; there is nothing compiled into
+  the image.
+- **Frontend** — `docker compose up -d --build frontend`. The server runs
+  `FRONTEND_TARGET=prod`, where nginx serves the `dist/` that was built **into the image**.
+  A plain `restart` would keep serving the old bundle; the image has to be rebuilt.
+- **Schema (`banco de dados/*.sql`)** — the compose mounts those files into
+  `docker-entrypoint-initdb.d`, which MariaDB only runs on an **empty** data directory. On a
+  server that already has data they are ignored, so schema changes have to be applied by
+  hand with `docker exec` (or the migration has to be written and run explicitly).
+  `docker compose down -v` would apply them, and would also delete the production database.
+
+The server has its own `.env` at `/opt/Projeto-MM-TCC/.env`, which is **not** in the repo
+and must not be overwritten by a deploy. It differs from a local one in at least
+`NODE_ENV=production`, `FRONTEND_TARGET=prod`, `FRONTEND_URL` (the address the server is
+actually reached at, which is also the ML OAuth redirect base), and its own `JWT_SECRET` /
+`APP_ENCRYPTION_KEY`. **`APP_ENCRYPTION_KEY` must never be regenerated on the server**: it
+decrypts the Mercado Livre tokens and secrets already stored in `configuracao_sistema`, and
+a new key makes every one of them unreadable.
+
 ## Architecture
 
 ### Backend (`backend/src/`)
@@ -97,7 +158,7 @@ Path alias `@` → `src/` (configured in vite.config.ts and tsconfig).
 
 Auth flow: `AuthContext` manages `session` (bool | null) and `alterarSenha` flag. `null` = loading. `ProtectedRoute` redirects unauthenticated users. All fetch calls use `credentials: "include"`.
 
-Route map: `/` Home, `/produtos` Products (+ `/produtos/view/:id`, `/produtos/criar/manual`, `/produtos/criar/xml`, `/produtos/editar`), `/categorias` (+ `/categorias/criar`, `/categorias/editar/:id`), `/anuncios` (+ `/anuncios/criar`, `/anuncios/editar/:id`), `/financeiro` (stub page, see below), `/familias` (+ `/familias/criar`, `/familias/view/:id`), `/configuracoes`. Auth routes: `/login`, `/recuperar-senha`, `/alterar-senha`.
+Route map: `/` Home, `/produtos` Products (+ `/produtos/view/:id`, `/produtos/criar/manual`, `/produtos/criar/xml`, `/produtos/editar`), `/categorias` (+ `/categorias/criar`, `/categorias/editar/:id`), `/anuncios` (+ `/anuncios/criar`, `/anuncios/editar/:id`), `/financeiro` (stub page, see below), `/familias` (+ `/familias/criar`, `/familias/editar/:id`), `/configuracoes`. Auth routes: `/login`, `/recuperar-senha`, `/alterar-senha`.
 
 ### Database
 

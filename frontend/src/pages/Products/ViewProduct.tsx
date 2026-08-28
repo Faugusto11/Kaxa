@@ -318,7 +318,7 @@ const ViewProduct = () => {
                   <p className="text-[11px] text-muted-foreground">Família</p>
                   {produto.nome_familia ? (
                     <Link
-                      to={`/familias/view/${produto.id_familia}`}
+                      to={`/familias/editar/${produto.id_familia}`}
                       className="text-sm font-semibold text-primary hover:underline truncate block"
                     >
                       {produto.nome_familia}

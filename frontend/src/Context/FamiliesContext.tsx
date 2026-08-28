@@ -62,6 +62,55 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     await buscaTodasFamilias();
   }
 
+  async function editarFamilia(id: number, nomeFamilia: string) {
+    const res = await fetch(`/api/familias/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ nomeFamilia }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Erro ao editar família.");
+    }
+
+    await buscaTodasFamilias();
+  }
+
+  async function vincularProduto(idFamilia: number, idProduto: number) {
+    const res = await fetch(`/api/familias/${idFamilia}/vincular-produto`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ idProduto }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Erro ao vincular produto.");
+    }
+
+    await buscaTodasFamilias();
+  }
+
+  async function desvincularProduto(idProduto: number) {
+    const res = await fetch(`/api/familias/produto/${idProduto}/desvincular`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Erro ao desvincular produto.");
+    }
+
+    await buscaTodasFamilias();
+  }
+
   async function deletarFamilia(id: number) {
     const res = await fetch(`/api/familias/${id}`, {
       method: "DELETE",
@@ -86,6 +135,9 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     setAllFamilies,
     carregando,
     adicionarFamilia,
+    editarFamilia,
+    vincularProduto,
+    desvincularProduto,
     deletarFamilia,
   };
 

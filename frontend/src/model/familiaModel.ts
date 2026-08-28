@@ -10,5 +10,8 @@ export interface FamiliesContextModel {
   allFamilies: FamilieModel[];
   carregando: boolean;
   adicionarFamilia: (nomeFamilia: string, idsProdutos: number[]) => Promise<void>;
+  editarFamilia: (id: number, nomeFamilia: string) => Promise<void>;
+  vincularProduto: (idFamilia: number, idProduto: number) => Promise<void>;
+  desvincularProduto: (idProduto: number) => Promise<void>;
   deletarFamilia: (id: number) => Promise<void>;
 }
