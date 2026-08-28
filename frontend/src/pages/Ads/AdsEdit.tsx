@@ -217,22 +217,21 @@ const AdsEdit = () => {
       <div className="bg-card rounded-xl shadow-sm border border-border p-5 mb-6">
         <h2 className="text-sm font-bold text-foreground mb-4">Informações gerais</h2>
 
-        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Título</label>
+        {/* O campo é o nome (family_name), não o título: o Mercado Livre monta o título somando os
+            atributos de variação a este nome. Por isso continua editável mesmo com venda — o que o
+            ML congela após a primeira venda é o título derivado, não o nome. */}
+        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Nome</label>
         <input
           type="text"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
           maxLength={60}
-          readOnly={anuncio.possui_venda_anuncio}
-          className={`w-full border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none transition-all mb-1 ${
-            anuncio.possui_venda_anuncio
-              ? "bg-muted text-muted-foreground cursor-not-allowed"
-              : "bg-muted focus:ring-1 focus:ring-ring"
-          }`}
+          className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all mb-1"
         />
         <p className="text-[11px] text-muted-foreground mb-4">
-          {titulo.length}/60 caracteres
-          {anuncio.possui_venda_anuncio && " — título bloqueado: este anúncio já possui venda no Mercado Livre."}
+          {titulo.length}/60 caracteres — nome genérico, sem cor e sem tamanho: o Mercado Livre os
+          acrescenta para formar o título.
+          {anuncio.codigo_anuncio.startsWith("FAM-") && " A mudança vale para todas as variações da família."}
         </p>
 
         <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Status</label>

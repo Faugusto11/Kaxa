@@ -228,6 +228,21 @@ Publicação parcial é tratada: se o POST de um membro falhar depois de outros 
 publicados são encerrados (`status: "closed"`) antes do erro subir — senão ficariam à venda sem
 nenhum registro local que os controlasse. Se algum não puder ser encerrado, a mensagem diz qual.
 
+### Renomear depois de publicado
+
+Na edição vale a mesma troca: `PUT /items/{id}` recebe **`family_name`**, não `title`. O ML
+recalcula o título e replica a mudança para todos os itens do mesmo User Product, de forma
+assíncrona — por isso, num anúncio de família, o `family_name` vai em **um** membro só.
+
+O `family_name` é editável **mesmo com venda**: o que o ML congela após a primeira venda é o
+`title`, que agora é derivado. O bloqueio que o projeto aplicava ao renomear foi retirado; detalhes
+e o efeito colateral do `family_id` recalculado estão em
+`titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+
+O limite do `family_name` é o `max_title_length` do domínio — 60 em MLB-PANTS, verificado em
+`GET /categories/{id}`. `GET /user-products/{user_product_id}` devolve o User Product com `name`
+(título composto), `family_name`, `domain_id` e atributos; `GET /families/{id}` não existe.
+
 ### Um `400` do `/items/validate` nem sempre é reprovação
 
 O validate responde `400` também quando **todas** as causas são `type: "warning"` — atributo

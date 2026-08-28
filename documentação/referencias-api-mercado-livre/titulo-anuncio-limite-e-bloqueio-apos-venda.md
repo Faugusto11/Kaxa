@@ -36,24 +36,66 @@
   `backend/src/services/anuncios.ts`), cada MLB membro é um item independente no ML e deve ser
   checado individualmente.
 
-## 3. Implementação no projeto (05/08/2026)
+## 3. O que mudou com o modelo User Products (28/08/2026)
+
+A regra da seção 2 continua valendo para `title` — mas `title` deixou de ser um campo do vendedor
+nesta conta. No modelo User Products quem se edita é o **`family_name`**, e o `title` é derivado
+dele mais os atributos de variação do item.
+
+**`family_name` é editável mesmo com venda.** A documentação oficial é explícita: alterar o
+`family_name` de um item faz o ML **recalcular o `title`** e replicar a mudança para todos os itens
+do mesmo User Product, de forma assíncrona. O congelamento pós-venda é do campo derivado, não do
+nome — então o bloqueio que o projeto aplicava ao renomear foi retirado.
+
+Duas consequências para o código:
+
+- **O nome da família passou a ser editável de verdade.** Antes, num anúncio-pai de família o
+  título só era gravado localmente (não havia um MLB único onde aplicá-lo). Agora basta um `PUT`
+  de `family_name` em **um** membro qualquer: o ML replica para os irmãos. Mandar em todos
+  duplicaria o trabalho e arriscaria recálculos concorrentes do `family_id`.
+- **O `family_id` pode ser recalculado.** A doc lista isso como um dos efeitos possíveis de mudar o
+  `family_name`. Como o anúncio-pai local é identificado por `FAM-{family_id}`, um id novo deixaria
+  o registro apontando para uma família inexistente e a próxima sincronização criaria um segundo
+  anúncio para os mesmos MLBs. `reconciliarFamilyId()` relê um membro após a edição e realinha o
+  `codigo_anuncio` quando o id muda.
+
+Limite de tamanho: o `family_name` deve caber no `max_title_length` do domínio. Verificado em
+`GET /categories/MLB188065` (Calças) em 28/08/2026: **60** — o mesmo limite que a tela já aplicava.
+
+`GET /user-products/{user_product_id}` existe e devolve o User Product com `name` (o título
+composto), `family_name`, `domain_id` e os atributos. `GET /families/{id}` e `GET /domains/{id}`
+**não** existem (404).
+
+### Estado no projeto
+
+- `backend/src/services/anuncios.ts`: `editarAnuncio` envia `family_name` (não `title`), tanto para
+  produto único quanto para família; o título gravado localmente é o `title` que o ML devolve na
+  resposta do `PUT`, não o nome digitado. O bloqueio por venda saiu de `editarAnuncio`.
+- `anuncioPossuiVenda()` continua existindo e sendo exposto como `possui_venda_anuncio`: a venda
+  ainda congela `condition` e `buying_mode`, e é informação que muda o que dá para mexer.
+- `frontend/src/pages/Ads/AdsEdit.tsx`: o campo passou a se chamar **Nome**, sempre editável, com a
+  explicação de que o ML acrescenta cor e tamanho para formar o título.
+
+**Verificação pendente:** não existe dry-run para `PUT /items/{id}`, então a aceitação do
+`family_name` na edição está apoiada na documentação oficial, não em um teste na conta. O primeiro
+rename de um anúncio real confirma — e é onde se vê também se o `family_id` foi recalculado.
+
+## 4. Implementação anterior (05/08/2026, substituída pela seção 3)
 
 - `backend/src/utils/mercadoLivre.ts`: `sold_quantity` adicionado ao `attributes` do multiget e ao
   tipo `AnuncioML` (raiz e por variação).
-- `backend/src/services/anuncios.ts`: nova função `anuncioPossuiVenda(detalhe)` — consulta o ML e
-  retorna `true` se o anúncio (ou algum MLB membro/variação) já teve venda. Usada em dois pontos:
-  - `editarAnuncio`: rejeita (HTTP 400) qualquer tentativa de alterar `titulo_anuncio` quando
-    `anuncioPossuiVenda` é verdadeiro, antes de chamar o ML.
-  - `detalharAnuncio` (controller, rota `GET /api/anuncios/:id/detalhe`): expõe
-    `possui_venda_anuncio: boolean` na resposta, consumido pelo frontend.
-- `frontend/src/pages/Ads/AdsEdit.tsx`: campo de título fica `readOnly` (com aviso explicativo)
-  quando `anuncio.possui_venda_anuncio === true`; editável (até 60 caracteres) caso contrário.
+- `backend/src/services/anuncios.ts`: `anuncioPossuiVenda(detalhe)` bloqueava (HTTP 400) qualquer
+  tentativa de alterar `titulo_anuncio` quando havia venda.
+- `frontend/src/pages/Ads/AdsEdit.tsx`: campo de título ficava `readOnly` quando
+  `possui_venda_anuncio === true`.
 
 ## Fontes consultadas
 
 - https://universidademarketplaces.com.br/blog/mudou-de-novo-nao-e-mais-possivel-alterar-titulos-no-mercado-livre-a-partir-de-uma-venda/
 - https://academiadoecommerce.com/artigo/o-fim-da-edicao-de-anuncios-no-mercado-livre-o-que-fazer
 - https://www.conectaads.com.br/editar-um-anuncio-no-mercado-livre/
+- https://developers.mercadolivre.com.br/pt_br/user-products (via WebSearch — Cloudflare bloqueia o download)
+- https://developers.mercadolivre.com.br/pt_br/preco-variacao (idem)
 - https://atendimento.ideris.com.br/hc/pt-br/articles/21406180401431-Como-alterar-o-t%C3%ADtulo-de-an%C3%BAncio-Mercado-Livre-na-Ideris
 - https://developers.mercadolivre.com.br/pt_br/servico-sincronizacao-de-publicacoes (página oficial —
   não foi possível baixar o conteúdo diretamente, bloqueado por Cloudflare/403)

@@ -565,8 +565,10 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
 };
 
 // Verifica no ML se o anúncio (ou, em anúncio de família, algum de seus MLBs membros/variações)
-// já teve alguma venda. A partir da primeira venda o ML passa a rejeitar alteração de título
-// via API — a regra é replicada aqui para bloquear a edição também localmente antes de chamar o ML.
+// já teve alguma venda. A partir da primeira venda o ML congela title, condition e buying_mode.
+// Não bloqueia mais o nome: no modelo User Products o que se edita é o family_name, e esse o ML
+// aceita mesmo com venda — ele recalcula o title derivado. O dado continua sendo exposto na tela
+// (possui_venda_anuncio) porque muda o que ainda dá para mexer no anúncio.
 export const anuncioPossuiVenda = async (detalhe: AnuncioComItens): Promise<boolean> => {
     if (detalhe.tipo_origem_anuncio !== "importado" || !/^MLB/i.test(detalhe.codigo_anuncio)) {
         return false;
@@ -1036,19 +1038,31 @@ const formatarAvisos = (avisos: AvisoMercadoLivre[]): string[] => {
     return avisos.some(isAvisoDePrecoNaoAplicado) ? [MENSAGEM_PRECO_IGNORADO, ...doML] : doML;
 };
 
+// Mudar o family_name pode fazer o ML recalcular o family_id do grupo. O anúncio-pai local é
+// identificado por "FAM-{family_id}", então um family_id novo deixaria esse registro apontando para
+// uma família que não existe mais — e a próxima sincronização criaria um segundo anúncio para os
+// mesmos MLBs. Relê um membro depois da edição e realinha o código local quando isso acontece.
+const reconciliarFamilyId = async (accessToken: string, idAnuncio: number, detalhe: AnuncioComItens) => {
+    const codigos = detalhe.itens
+        .filter((i) => isCodigoMLB(i.codigo_anuncio_item))
+        .map((i) => i.codigo_anuncio_item);
+    if (codigos.length === 0) return;
+
+    const membros = await buscarAnunciosEmLoteMercadoLivre(accessToken, codigos.slice(0, 1));
+    const familyId = membros[0]?.family_id;
+    if (familyId == null) return;
+
+    const codigoAtual = `${PREFIXO_FAMILIA}${familyId}`;
+    if (codigoAtual === detalhe.codigo_anuncio) return;
+
+    await db.query(`update anuncio set codigo_anuncio = ? where id_anuncio = ?`, [codigoAtual, idAnuncio]);
+};
+
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
     // Avisos acumulados de todos os PUTs feitos nesta edição (família manda um por membro).
     const avisos: AvisoMercadoLivre[] = [];
-
-    if (
-        dados.titulo_anuncio !== undefined &&
-        dados.titulo_anuncio !== detalhe.titulo_anuncio &&
-        (await anuncioPossuiVenda(detalhe))
-    ) {
-        throw { status: 400, message: "O título não pode ser alterado: este anúncio já possui venda no Mercado Livre." };
-    }
 
     // O que decide se há push ao ML é o anúncio ter um MLB, não a origem: anúncios criados aqui
     // (tipo_origem 'produto'/'familia') também são publicados no ML e guardam o MLB em
@@ -1060,14 +1074,24 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
 
     // Anúncio-pai de família: cada item é um MLB separado. Não existe um único MLB a editar — então
-    // preço/quantidade/status vão por PUT individual em cada membro. Título/descrição/galeria são por
-    // anúncio no ML (cada um com seu tamanho), então só são persistidos localmente, sem push ao ML.
+    // preço/quantidade/status vão por PUT individual em cada membro. Descrição e galeria são por
+    // anúncio no ML (cada um com sua foto), então continuam só no banco local.
     if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         const novoStatusML =
             dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio
                 ? STATUS_LOCAL_PARA_ML[dados.status_anuncio]
                 : undefined;
+
+        // O nome é da família inteira, não de um membro: basta um PUT de family_name em qualquer
+        // MLB do grupo, e o ML replica para os irmãos do mesmo User Product (de forma assíncrona).
+        // Mandar em todos duplicaria o mesmo trabalho e ainda correria o risco de recálculos
+        // concorrentes do family_id.
+        const novoNome =
+            dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio
+                ? dados.titulo_anuncio
+                : undefined;
+        let nomeEnviado = false;
 
         for (const item of detalhe.itens) {
             if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
@@ -1078,11 +1102,17 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 payloadItem.available_quantity = Number(recebido.quantidade_anuncio_item);
             }
             if (novoStatusML) payloadItem.status = novoStatusML;
+            if (novoNome && !nomeEnviado) {
+                payloadItem.family_name = novoNome;
+                nomeEnviado = true;
+            }
             if (Object.keys(payloadItem).length > 0) {
                 const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
                 avisos.push(...extrairAvisosMercadoLivre(resposta));
             }
         }
+
+        if (novoNome) await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
 
         const anuncioFamilia = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(isAvisoDePrecoNaoAplicado));
         return { anuncio: anuncioFamilia, avisos: formatarAvisos(avisos) };
@@ -1090,8 +1120,12 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
     const payload: Record<string, unknown> = {};
 
+    // No modelo User Products quem se edita é o family_name, não o title: o title é derivado
+    // (family_name + atributos de variação) e é justamente ele que o ML congela depois da primeira
+    // venda. Editar family_name é permitido mesmo com venda — o ML recalcula o title e propaga a
+    // mudança para todos os itens do mesmo User Product. Ver seção 10 da referência do ML.
     if (dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio) {
-        payload.title = dados.titulo_anuncio;
+        payload.family_name = dados.titulo_anuncio;
     }
 
     if (dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio) {
@@ -1135,12 +1169,22 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             });
     }
 
+    // O que se grava como título local é o title que o ML devolve depois do PUT, não o nome
+    // digitado: o ML recompõe o title juntando o family_name aos atributos de variação, então
+    // gravar o digitado deixaria a tela mostrando um título diferente do que está no anúncio.
+    let dadosPersistir = dados;
+
     if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
 
         if (Object.keys(payload).length > 0) {
             const resposta = await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
             avisos.push(...extrairAvisosMercadoLivre(resposta));
+
+            const tituloML = (resposta as { title?: unknown } | null)?.title;
+            if (payload.family_name !== undefined && typeof tituloML === "string" && tituloML.trim()) {
+                dadosPersistir = { ...dados, titulo_anuncio: tituloML };
+            }
         }
 
         if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {
@@ -1148,7 +1192,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         }
     }
 
-    const anuncio = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(isAvisoDePrecoNaoAplicado));
+    const anuncio = await persistirEdicaoLocal(idAnuncio, dadosPersistir, avisos.some(isAvisoDePrecoNaoAplicado));
     return { anuncio, avisos: formatarAvisos(avisos) };
 };
 
