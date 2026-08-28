@@ -11,6 +11,7 @@ import { useProductContext } from "@/Context/ProductContext";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { ProductModel } from "@/model/productModel";
 import type { FamilieModel } from "@/model/familiaModel";
 import type { FamiliaDetalheModel } from "@/model/anuncioModel";
@@ -22,6 +23,7 @@ const Selecionar = () => {
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
   const { setCurrentStep, selecaoCriacao, setSelecaoCriacao, modoHomologacao } = useAnuncioContext();
+  const { setDirty } = useUnsavedChanges();
 
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -44,6 +46,7 @@ const Selecionar = () => {
       return;
     }
     setSelecaoCriacao({ tipo: "produto", produto });
+    setDirty(true);
   }
 
   async function selecionarFamilia(familia: FamilieModel) {
@@ -58,6 +61,7 @@ const Selecionar = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao carregar família.");
       setSelecaoCriacao({ tipo: "familia", familia: data as FamiliaDetalheModel });
+      setDirty(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao carregar família.");
     } finally {

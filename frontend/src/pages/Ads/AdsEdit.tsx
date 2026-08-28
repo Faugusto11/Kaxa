@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AnuncioDetalheModel, AnuncioItemDetalhe, StatusAnuncio } from "@/model/anuncioModel";
 
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024; // 10MB (limite do ML)
@@ -30,6 +31,7 @@ const AdsEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { buscarDetalheAnuncio, editarAnuncio, enviarImagemAnuncio } = useAnuncioContext();
+  const { setDirty } = useUnsavedChanges();
   const inputImagemRef = useRef<HTMLInputElement>(null);
 
   const [anuncio, setAnuncio] = useState<AnuncioDetalheModel | null>(null);
@@ -72,6 +74,11 @@ const AdsEdit = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  useEffect(() => {
+    return () => setDirty(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function atualizarItem(idItem: number, campo: "valor_venda_anuncio_item" | "quantidade_anuncio_item", valor: number) {
     setItens((prev) => prev.map((i) => (i.id_anuncio_item === idItem ? { ...i, [campo]: valor } : i)));
   }
@@ -92,6 +99,7 @@ const AdsEdit = () => {
         }
         const { url } = await enviarImagemAnuncio(arquivo);
         setImagens((prev) => [...prev, url]);
+        setDirty(true);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem.");
@@ -108,6 +116,7 @@ const AdsEdit = () => {
       copia.unshift(img);
       return copia;
     });
+    setDirty(true);
   }
 
   function moverImagem(indice: number, direcao: -1 | 1) {
@@ -118,10 +127,12 @@ const AdsEdit = () => {
       [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
       return copia;
     });
+    setDirty(true);
   }
 
   function removerImagem(indice: number) {
     setImagens((prev) => prev.filter((_, i) => i !== indice));
+    setDirty(true);
   }
 
   async function salvar() {
@@ -156,6 +167,7 @@ const AdsEdit = () => {
       });
 
       toast.success("Anúncio atualizado com sucesso.", { id: toastId });
+      setDirty(false);
       mostrarAvisos(avisos);
       navigate("/anuncios");
     } catch (err) {
@@ -179,7 +191,7 @@ const AdsEdit = () => {
   if (!anuncio) return null;
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-3xl">
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-3xl" onChangeCapture={() => setDirty(true)}>
       {/* Cabeçalho */}
       <div className="flex items-center justify-between mb-6 gap-3">
         <div className="flex items-center gap-3 min-w-0">

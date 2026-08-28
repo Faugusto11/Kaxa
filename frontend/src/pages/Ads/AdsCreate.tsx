@@ -6,6 +6,7 @@ import { Stepper } from "@/components/ui/stepper";
 import Step3 from "../../components/AdsCreate/Step3";
 import Step4 from "../../components/AdsCreate/Step4";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import Selecionar from "../../components/AdsCreate/Selecionar";
 import Configurar from "../../components/AdsCreate/Configurar";
 
@@ -13,9 +14,13 @@ const STEPS = ["Selecionar", "Configurar", "Revisar", "Concluído"];
 
 const AdsCreate = () => {
   const { currentStep, resetCriacao } = useAnuncioContext();
+  const { setDirty } = useUnsavedChanges();
 
   useEffect(() => {
-    return () => resetCriacao();
+    return () => {
+      resetCriacao();
+      setDirty(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

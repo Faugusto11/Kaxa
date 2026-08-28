@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { ArrowClockwise, Package, Rocket } from "@phosphor-icons/react";
 
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 function fmt(n: number) {
   return "R$ " + n.toFixed(2).replace(".", ",");
@@ -10,6 +11,7 @@ function fmt(n: number) {
 
 const Step3 = () => {
   const { selecaoCriacao, dadosCriacao, setCurrentStep, criarAnuncio, modoHomologacao } = useAnuncioContext();
+  const { setDirty } = useUnsavedChanges();
   const [publicando, setPublicando] = useState(false);
 
   // A tarifa vem do ML (GET /api/anuncios/tarifa), não de um percentual no código: ela varia por
@@ -95,6 +97,7 @@ const Step3 = () => {
       }
 
       toast.success("Anúncio publicado com sucesso!", { id: toastId });
+      setDirty(false);
       setCurrentStep(4);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao publicar anúncio.", { id: toastId });
@@ -128,7 +131,13 @@ const Step3 = () => {
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm font-semibold text-foreground leading-snug mb-2">{dadosCriacao.titulo_anuncio}</h3>
+              <h3 className="text-sm font-semibold text-foreground leading-snug mb-1">{dadosCriacao.titulo_anuncio}</h3>
+              {/* O título publicado não é este: o ML o compõe a partir deste nome mais os atributos
+                  de variação do item (cor, tamanho). Dizer isso aqui evita a impressão de que o
+                  anúncio saiu com o título errado quando o ML acrescenta a variação no fim. */}
+              <p className="text-xs text-muted-foreground mb-2">
+                O Mercado Livre acrescenta cor e tamanho ao final deste nome para formar o título.
+              </p>
               <div className="text-2xl font-black text-foreground mb-3">
                 {precoMin === precoMax ? fmt(precoMin) : `${fmt(precoMin)} – ${fmt(precoMax)}`}
               </div>
@@ -138,7 +147,7 @@ const Step3 = () => {
                 </span>
                 {dadosCriacao.tipo_origem_anuncio === "familia" && (
                   <span className="px-2.5 py-1 bg-muted border border-border rounded-lg text-xs text-muted-foreground">
-                    {dadosCriacao.itens.length} variações
+                    {dadosCriacao.itens.length} anúncios (um por variação)
                   </span>
                 )}
               </div>

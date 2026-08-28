@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import { useProductContext } from "@/Context/ProductContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import CadastroXML from "@/components/Products/ProducsCreate/CreateProductsNF/CadastroXML";
 import EditarNF from "@/components/Products/ProducsCreate/CreateProductsNF/EditarNF";
 import ConfirmacaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConfirmacaoNF";
@@ -13,10 +14,15 @@ const STEPS = ["Enviar NF-e", "Revisar Itens", "Confirmar", "Concluído"];
 
 const CreateProductsXML = () => {
   const { currentStep, resetFluxoNFe } = useProductContext();
+  const { setDirty } = useUnsavedChanges();
 
   useEffect(() => {
     resetFluxoNFe();
   }, []);
+
+  useEffect(() => {
+    return () => setDirty(false);
+  }, [setDirty]);
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">

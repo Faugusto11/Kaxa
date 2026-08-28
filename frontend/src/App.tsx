@@ -38,6 +38,7 @@ import { ProductProvider } from "./Context/ProductContext";
 import { FamiliesProvider } from "./Context/FamiliesContext";
 import { CategoriesProvider } from "./Context/CategoriesContext";
 import { AnuncioProvider } from "./Context/AdsContext";
+import { UnsavedChangesProvider } from "./Context/UnsavedChangesContext";
 
 function AuthenticatedApp() {
   return (
@@ -58,6 +59,7 @@ function AuthenticatedLayout() {
   const { isPinned } = useSidebar();
 
   return (
+    <UnsavedChangesProvider>
     <div className="bg-background text-foreground flex h-screen overflow-hidden">
       <Sidebar />
       <main
@@ -104,6 +106,7 @@ function AuthenticatedLayout() {
         </div>
       </main>
     </div>
+    </UnsavedChangesProvider>
   );
 }
 

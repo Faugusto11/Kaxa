@@ -169,34 +169,73 @@ atributo foi recusado.
 
 ---
 
-## 10. Modelo User Products — `family_name` obrigatório
+## 10. Modelo User Products — `family_name` no lugar de `title`
 
-A conta usada no projeto está no modelo **User Products**, e nele `POST /items` exige
-**`family_name`**: o nome genérico que agrupa as variações de um mesmo produto. Sem ele o ML recusa
-com `body.required_fields` e, no `cause`,
-`The body does not contains some or none of the following properties [family_name]`.
+A conta usada no projeto está no modelo **User Products**. Confirmado na própria conta em
+28/08/2026 lendo os itens publicados: cada tamanho é um MLB separado, com `variations: []`, todos
+com o mesmo `family_id` e cada um com seu `user_product_id`.
 
-O que o projeto envia:
+```
+MLB4309535323  family_id 7373717422599629  user_product_id MLBU3562592699  variations 0
+  family_name  "Calça Jeans Skinny Ri19 Levanta Bumbum E Realça Suas Curvas"
+  title        "Calça Jeans Skinny Ri19 Levanta Bumbum E Realça Suas Curvas Azul Jeans 40"
+MLB5941560388  mesmo family_id, "... Azul Jeans 42"
+MLB4309585839  mesmo family_id, "... Azul Jeans 36"
+```
+
+### Quem escreve o título
+
+O ML, e não o vendedor: `title` = `family_name` + os atributos de variação do item. As três
+variantes de payload foram testadas com `POST /items/validate` na conta (28/08/2026):
+
+| Payload | Resposta |
+| --- | --- |
+| `family_name`, sem `title` | passa (400 apenas com causas `type: "warning"`, nenhuma `error`) |
+| `family_name` **e** `title` | `400 body.invalid_fields` |
+| só `title` | `400 body.required_fields` → `[family_name]` |
+
+Ou seja: mandar o título junto **não** é redundância inofensiva, é erro. `criarAnuncioProduto` e
+`criarAnuncioFamilia` enviam só `family_name` e o título local passa a ser o que o ML devolveu na
+resposta — guardar o digitado deixaria a tela mostrando um título que não é o do anúncio, e a
+primeira sincronização o sobrescreveria de qualquer forma.
+
+Consequência para a tela: o campo de criação pede o **nome genérico, sem cor e sem tamanho**. Se o
+usuário digitar o título completo, o ML repete a variação no fim ("... Azul 40 Azul Jeans 40").
+
+O que cada origem manda em `family_name`:
 
 | Origem do anúncio | `family_name` |
 | --- | --- |
-| Produto único | o título digitado no anúncio — a "família" tem um membro só |
+| Produto único | o nome digitado no anúncio — a "família" tem um membro só |
 | Família | o `nome_familia` do sistema |
 
 Para o produto único **não** se usa `nome_produto`: ele costuma carregar a variação junto ("Air
-Force azul 40"), e `family_name` precisa ser o nome genérico.
+Force azul 40").
 
-**Duas consequências ainda não tratadas no código:**
+### Família = N anúncios, não um anúncio com variações
 
-- **O `title` deixa de ser do vendedor.** Na documentação do novo modelo, o vendedor não envia
-  `title`: o ML o monta a partir do domínio, dos atributos e do `family_name`. Hoje o projeto ainda
-  envia os dois (o ML dá prioridade ao `family_name`), o que passa na validação, mas significa que o
-  título exibido no anúncio pode não ser o digitado. Isso encosta na regra de bloqueio de título
-  após venda descrita em `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
-- **Variações por `POST /items` não são permitidas no modelo novo.** Cada variação vira um item
-  próprio, ligados pelo mesmo `family_id`. O `criarAnuncioFamilia` atual monta `variations` no
-  payload, que é o formato do modelo antigo — provavelmente falhará mesmo com o `family_name`
-  presente. **Verificação pendente:** validar uma família e ler o `cause`.
+O array `variations` do `POST /items` é o formato antigo e não vale aqui. `criarAnuncioFamilia`
+publica **um `POST /items` por membro**, todos com o mesmo `family_name`; o agrupamento é feito pelo
+ML, que atribui o `family_id`.
+
+Localmente o grupo é gravado no **mesmo formato que a sincronização já produzia**: anúncio-pai com
+`codigo_anuncio = "FAM-{family_id}"` e um `anuncio_item` por MLB membro (o MLB no
+`codigo_anuncio_item`, não `MLB-VAR-{id}`). Isso não é detalhe de gravação: editar, pausar/reativar
+e sincronizar família já iteram os MLBs dos itens (`isAnuncioFamilia`), então anúncio criado aqui e
+anúncio importado passaram a percorrer exatamente o mesmo caminho.
+
+Publicação parcial é tratada: se o POST de um membro falhar depois de outros já terem subido, os já
+publicados são encerrados (`status: "closed"`) antes do erro subir — senão ficariam à venda sem
+nenhum registro local que os controlasse. Se algum não puder ser encerrado, a mensagem diz qual.
+
+### Um `400` do `/items/validate` nem sempre é reprovação
+
+O validate responde `400` também quando **todas** as causas são `type: "warning"` — atributo
+read-only ignorado (`item.attributes.ignored`), `shipping.lost_me1_by_user`,
+`item.shipping.mandatory_free_shipping`. São coisas que o `POST /items` aceitaria, apenas avisando.
+Tratar isso como erro reprovava em homologação um anúncio que publicaria sem problema, então
+`validarAnuncioMercadoLivre()` só derruba a validação quando existe alguma causa `type: "error"`;
+as demais voltam como avisos e entram na mensagem de "passaria na validação".
 
 ---
 

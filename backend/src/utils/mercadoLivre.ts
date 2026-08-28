@@ -480,12 +480,19 @@ export const buscarTarifaMercadoLivre = async (
 };
 
 // Pergunta ao ML se o payload de criação passaria, sem criar nada (POST /items/validate). Responde
-// 204 quando passaria; 400 traz a mesma lista de erros que um POST /items devolveria.
+// 204 quando passaria; 400 traz a mesma lista de causas que um POST /items devolveria.
 // Vale só para criação: não existe dry-run para PUT /items/{id} nem para mudança de status.
+//
+// Um 400 nem sempre é reprovação: o validate devolve 400 também quando todas as causas são
+// "type": "warning" (atributo read-only ignorado, frete grátis obrigatório adicionado, conta sem
+// modo de envio me1) — coisas que o POST /items aceitaria, apenas avisando. Verificado contra a
+// conta em 28/08/2026. Tratar isso como erro reprovaria em homologação um anúncio que publicaria
+// sem problema, então só as causas com "type": "error" derrubam a validação; as demais voltam como
+// avisos para serem mostrados junto do "passaria".
 export const validarAnuncioMercadoLivre = async (
   accessToken: string,
   payload: Record<string, unknown>,
-) => {
+): Promise<AvisoMercadoLivre[]> => {
   try {
     await axios.post(
       `${mercadoLivreApiUrl}/items/validate`,
@@ -498,9 +505,23 @@ export const validarAnuncioMercadoLivre = async (
       },
     );
 
-    return true;
+    return [];
   } catch (error) {
-    // Mesmo formato de erro do POST /items — deixa tratarErroMercadoLivre traduzir e lançar.
+    const dados = (error as AxiosError).response?.data as { cause?: unknown } | undefined;
+    const causas = Array.isArray(dados?.cause) ? dados.cause : [];
+
+    const somenteAvisos =
+      causas.length > 0 &&
+      causas.every((c) => (c as { type?: unknown })?.type === "warning");
+
+    if (somenteAvisos) {
+      console.warn("Validação do Mercado Livre com avisos:", JSON.stringify(dados));
+      return causas
+        .map(normalizarAviso)
+        .filter((a): a is AvisoMercadoLivre => a !== null);
+    }
+
+    // Reprovação de verdade — mesmo formato de erro do POST /items.
     return tratarErroMercadoLivre(error);
   }
 };

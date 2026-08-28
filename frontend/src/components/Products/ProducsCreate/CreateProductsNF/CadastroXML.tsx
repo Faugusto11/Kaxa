@@ -3,9 +3,11 @@ import { FileArrowUp, CircleNotch, UploadSimple, Warning } from "@phosphor-icons
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 function CadastroXML() {
   const { uploadXmlNFe, isConsultandoNFe } = useProductContext();
+  const { setDirty } = useUnsavedChanges();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
@@ -19,6 +21,7 @@ function CadastroXML() {
     }
     setErroLocal(null);
     setNomeArquivo(file.name);
+    setDirty(true);
     const reader = new FileReader();
     reader.onload = (e) => {
       const xmlString = e.target?.result as string;

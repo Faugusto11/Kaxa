@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useCategorieContext } from "@/Context/CategoriesContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoInput, AtributoModel, CategoriaMLModel, UnidadeModel } from "@/model/categoriaModel";
 
 /* ── tipos locais ── */
@@ -370,6 +371,7 @@ function CategoriaMLCombobox({ value, onChange, inputClassName }: CategoriaMLCom
 const CreateCategorie = () => {
   const navigate = useNavigate();
   const { adicionarCategoria } = useCategorieContext();
+  const { setDirty } = useUnsavedChanges();
 
   const [nomeCategoria, setNomeCategoria] = useState("");
   const [codigoCategoriaML, setCodigoCategoriaML] = useState<string | null>(null);
@@ -391,7 +393,12 @@ const CreateCategorie = () => {
       .then((d) => setUnidades(d.unidades ?? []));
   }, []);
 
+  useEffect(() => {
+    return () => setDirty(false);
+  }, [setDirty]);
+
   function addAtributoRow() {
+    setDirty(true);
     setAtributos((prev) => [
       ...prev,
       { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, variante: false, obrigatorio: false, opcoes: [] },
@@ -412,6 +419,7 @@ const CreateCategorie = () => {
   }
 
   function removeOpcao(rowId: number, opcaoRowId: number) {
+    setDirty(true);
     setAtributos((prev) =>
       prev.map((a) =>
         a.rowId === rowId ? { ...a, opcoes: a.opcoes.filter((o) => o.rowId !== opcaoRowId) } : a,
@@ -420,6 +428,7 @@ const CreateCategorie = () => {
   }
 
   function removeAtributoRow(rowId: number) {
+    setDirty(true);
     setAtributos((prev) => prev.filter((a) => a.rowId !== rowId));
   }
 
@@ -532,6 +541,7 @@ const CreateCategorie = () => {
 
       await adicionarCategoria(nomeCategoria.trim(), payload, codigoCategoriaML);
       toast.success("Categoria cadastrada com sucesso!");
+      setDirty(false);
       navigate("/categorias");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao cadastrar categoria.");
@@ -554,7 +564,7 @@ const CreateCategorie = () => {
           </Link>
         </header>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6" onChangeCapture={() => setDirty(true)}>
           {/* Nome */}
           <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
             <div className="px-6 py-4 flex flex-col gap-2 border-b border-border">
@@ -581,6 +591,7 @@ const CreateCategorie = () => {
                 <CategoriaMLCombobox
                   value={{ codigo: codigoCategoriaML, nome: nomeCategoriaML }}
                   onChange={(val) => {
+                    setDirty(true);
                     setCodigoCategoriaML(val.codigo);
                     setNomeCategoriaML(val.nome);
                     if (val.codigo) importarAtributosDaCategoriaML(val.codigo);
@@ -644,7 +655,7 @@ const CreateCategorie = () => {
                       <AtributoCombobox
                         value={{ id_atributo: row.id_atributo, nome_atributo: row.nome_atributo }}
                         atributosDisponiveis={atributosDisponiveis}
-                        onChange={(val) => updateAtributoNome(row.rowId, val)}
+                        onChange={(val) => { setDirty(true); updateAtributoNome(row.rowId, val); }}
                         inputClassName={inputBase}
                       />
                     </div>
@@ -657,9 +668,12 @@ const CreateCategorie = () => {
                       <UnidadeCombobox
                         value={row.nome_unidade}
                         unidades={unidades}
-                        onChange={(u) => setAtributos((prev) =>
-                          prev.map((a) => a.rowId === row.rowId ? { ...a, id_unidade: u.id_unidade, nome_unidade: u.nome_unidade } : a)
-                        )}
+                        onChange={(u) => {
+                          setDirty(true);
+                          setAtributos((prev) =>
+                            prev.map((a) => a.rowId === row.rowId ? { ...a, id_unidade: u.id_unidade, nome_unidade: u.nome_unidade } : a)
+                          );
+                        }}
                         inputClassName={inputBase}
                       />
                     </div>

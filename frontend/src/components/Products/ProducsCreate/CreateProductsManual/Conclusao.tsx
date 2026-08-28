@@ -1,10 +1,17 @@
+import { useEffect } from "react";
 import { ArrowRight, CheckCircleIcon, Plus } from "@phosphor-icons/react";
 import { useProductContext } from "@/Context/ProductContext";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 function ConclusaoManual() {
   const { produtosEmCadastro, setCurrentStep, setProdutosEmCadastro } = useProductContext();
+  const { setDirty } = useUnsavedChanges();
+
+  useEffect(() => {
+    setDirty(false);
+  }, [setDirty]);
 
   const totalQtd = produtosEmCadastro.reduce(
     (s, i) => s + i.quantidade_produto,

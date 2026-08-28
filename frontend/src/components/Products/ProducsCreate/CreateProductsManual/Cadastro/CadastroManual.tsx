@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -11,6 +12,7 @@ import AddProductDialog from "./AddProductDialog";
 import ProductRow from "./ProductRow";
 import { Link } from "react-router-dom";
 import EditProductDialog from "./EditProductDialog";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 function EmptyProductList() {
   return (
@@ -37,6 +39,17 @@ function CadastroManual() {
     setCurrentStep,
     produtoEmEdicao,
   } = useProductContext();
+
+  const { setDirty } = useUnsavedChanges();
+  const isFirstProdutosRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstProdutosRender.current) {
+      isFirstProdutosRender.current = false;
+      return;
+    }
+    setDirty(true);
+  }, [produtosEmCadastro, setDirty]);
 
   const hasProducts = produtosEmCadastro.length > 0;
 

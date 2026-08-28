@@ -16,6 +16,7 @@ import {
     AvisoMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
+import { ErroController } from "../models/utils.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 import { obterModoHomologacaoML } from "./configuracao.js";
 
@@ -741,6 +742,14 @@ const mapearAtributosML = (
         .filter((a) => a.codigo_atributo_ml)
         .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: formatarValorAtributoML(a.valor, a.nome_unidade) }));
 
+// Avisos que o ML devolve na validação não reprovam o anúncio (ver validarAnuncioMercadoLivre),
+// mas dizem o que ele vai mudar por conta própria — frete grátis obrigatório, atributo ignorado.
+// Sem repetição, porque na família o mesmo aviso vem uma vez por membro.
+const sufixoAvisosValidacao = (avisos: AvisoMercadoLivre[]): string => {
+    const mensagens = [...new Set(avisos.map((a) => a.mensagem))];
+    return mensagens.length > 0 ? ` Avisos do Mercado Livre: ${mensagens.join(" | ")}` : "";
+};
+
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
 export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise<ResultadoCriacaoAnuncio> => {
@@ -761,12 +770,12 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
     const accessToken = await obterTokenAcessoMercadoLivre();
 
     const payload: Record<string, unknown> = {
-        title: dados.titulo_anuncio,
-        // Contas migradas para o modelo User Products exigem family_name: o nome genérico que
-        // agrupa as variações de um mesmo produto. Sem ele o ML recusa com body.required_fields.
-        // Num anúncio de produto único a família tem um membro só, então o nome genérico é o
-        // próprio título do anúncio — e não o nome_produto, que costuma trazer a variação junto
-        // ("Air Force azul 40") e não serve como nome de família.
+        // Modelo User Products (ver documentação/referencias-api-mercado-livre): quem escreve o
+        // título é o ML, compondo family_name + os atributos de variação do item — verificado na
+        // conta em 28/08/2026, onde family_name "Calça Jeans Skinny Ri19..." vira o título
+        // "Calça Jeans Skinny Ri19... Azul Jeans 40". Por isso NÃO se manda "title": mandar o
+        // título já completo faria o ML repetir cor e tamanho no fim ("... Azul 40 Azul Jeans 40").
+        // O campo da tela pede justamente o nome genérico, sem variação.
         family_name: dados.titulo_anuncio,
         category_id: categoria.codigo_categoria_ml,
         price: dados.valor_venda_anuncio_item,
@@ -785,11 +794,18 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
     }
 
     if (await obterModoHomologacaoML()) {
-        await validarAnuncioMercadoLivre(accessToken, payload);
-        return { homologacao: true, mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre. Nada foi publicado.` };
+        const avisos = await validarAnuncioMercadoLivre(accessToken, payload);
+        return {
+            homologacao: true,
+            mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre. Nada foi publicado.${sufixoAvisosValidacao(avisos)}`,
+        };
     }
 
-    const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as { id: string; permalink: string };
+    const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as { id: string; permalink: string; title?: string };
+
+    // O título exibido é o que o ML compôs, não o que foi digitado — guardar o digitado deixaria a
+    // tela mostrando um título que não é o do anúncio, e a primeira sincronização o sobrescreveria.
+    const tituloPublicado = criado.title || dados.titulo_anuncio;
 
     if (dados.descricao_anuncio) {
         await atualizarDescricaoMercadoLivre(accessToken, criado.id, dados.descricao_anuncio);
@@ -800,7 +816,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
             tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
             titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
         ) values ('produto', null, ?, ?, ?, ?, 'ativo', ?, ?)`,
-        [produto.id_produto, criado.id, dados.titulo_anuncio, dados.tipo_anuncio, criado.permalink, dados.descricao_anuncio ?? null],
+        [produto.id_produto, criado.id, tituloPublicado, dados.tipo_anuncio, criado.permalink, dados.descricao_anuncio ?? null],
     )) as { insertId: number };
     const idAnuncio = resultado.insertId;
 
@@ -822,10 +838,27 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
     return buscarAnuncioDetalhe(idAnuncio);
 };
 
-// Cria um anúncio a partir de uma família: publica um único item no ML com "variations" nativas
-// (uma por produto-membro), usando os atributos marcados como variante_categoria_atributo para
-// montar attribute_combinations. Atributos obrigatórios não-variante vão fixos na raiz do item,
-// a partir do primeiro membro (todos devem concordar, senão é erro de cadastro a corrigir antes).
+// Encerra no ML anúncios recém-criados. Usado quando a publicação de uma família falha no meio:
+// os membros já publicados ficariam à venda sem nenhum registro local que os controle.
+const encerrarAnunciosPublicados = async (accessToken: string, codigos: string[]): Promise<string[]> => {
+    const naoEncerrados: string[] = [];
+    for (const codigo of codigos) {
+        try {
+            await atualizarAnuncioMercadoLivre(accessToken, codigo, { status: "closed" });
+        } catch {
+            naoEncerrados.push(codigo);
+        }
+    }
+    return naoEncerrados;
+};
+
+// Cria um anúncio a partir de uma família. No modelo User Products cada variação é um anúncio
+// próprio no ML (um MLB por membro), ligado aos irmãos pelo family_id que o ML atribui a partir do
+// family_name — o array "variations" do formato antigo não é aceito nessas contas. Então aqui se
+// publica um POST /items por membro, com o mesmo family_name, e localmente o grupo é guardado no
+// mesmo formato que a sincronização já usa: anúncio-pai "FAM-{family_id}" com um anuncio_item por
+// MLB. Assim criação e importação convergem, e editar/pausar/sincronizar família (que já iteram os
+// MLBs dos itens) funcionam igual para anúncio criado aqui e para anúncio importado.
 export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise<ResultadoCriacaoAnuncio> => {
     if (dados.itens.length === 0) throw { status: 400, message: "Informe ao menos um produto da família" };
 
@@ -854,81 +887,110 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
         await verificarSkuDisponivel(m.produto.id_produto, m.produto.nome_produto);
     }
 
+    // Atributos de variação continuam importando localmente: são eles que nomeiam a variação na
+    // tela (atributos_anuncio_item). No payload do ML vão junto dos demais, no "attributes" do
+    // próprio membro — é o que diferencia um irmão do outro dentro da família.
     const idsAtributosVariante = new Set(
         atributosCategoria.filter((a) => a.variante_categoria_atributo).map((a) => a.id_atributo),
     );
-
-    // Atributos fixos (não-variante) tirados do primeiro membro — os mesmos para todos.
-    const atributosFixos = membros[0].atributos.filter((a) => !idsAtributosVariante.has(a.id_atributo));
 
     const familias = (await db.query(
         `select nome_familia from familia where id_familia = ?`,
         [dados.id_familia],
     )) as { nome_familia: string }[];
-    const nomeFamilia = familias[0]?.nome_familia ?? null;
+    // O nome da família é exatamente o nome genérico que o ML espera em family_name — ver
+    // criarAnuncioProduto para por que o título completo não serve.
+    const nomeFamilia = familias[0]?.nome_familia ?? dados.titulo_anuncio;
 
     const accessToken = await obterTokenAcessoMercadoLivre();
 
-    const payload: Record<string, unknown> = {
-        title: dados.titulo_anuncio,
-        // Aqui a família do ML é a família do sistema, então o nome dela é o family_name — ver
-        // criarAnuncioProduto para o porquê do campo.
-        family_name: nomeFamilia ?? dados.titulo_anuncio,
-        category_id: categoria.codigo_categoria_ml,
-        currency_id: "BRL",
-        buying_mode: "buy_it_now",
-        condition: "new",
-        listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
-        attributes: mapearAtributosML(atributosFixos),
-        variations: membros.map((m) => ({
-            attribute_combinations: [
-                ...m.atributos
-                    .filter((a) => idsAtributosVariante.has(a.id_atributo) && a.codigo_atributo_ml)
-                    .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: formatarValorAtributoML(a.valor, a.nome_unidade) })),
-                { id: "SELLER_SKU", value_name: m.produto.sku_produto },
-            ],
-            price: m.item.valor_venda_anuncio_item,
-            available_quantity: m.item.quantidade_anuncio_item,
-        })),
-    };
+    const imagensOrdenadas = [...dados.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
 
-    if (dados.imagens.length > 0) {
-        payload.pictures = [...dados.imagens]
-            .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
-            .map((img) => ({ source: img.url_imagem }));
-    }
+    const montarPayloadMembro = (m: typeof membros[number]): Record<string, unknown> => {
+        const payload: Record<string, unknown> = {
+            family_name: nomeFamilia,
+            category_id: categoria.codigo_categoria_ml,
+            price: m.item.valor_venda_anuncio_item,
+            currency_id: "BRL",
+            available_quantity: m.item.quantidade_anuncio_item,
+            buying_mode: "buy_it_now",
+            condition: "new",
+            listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
+            attributes: [...mapearAtributosML(m.atributos), { id: "SELLER_SKU", value_name: m.produto.sku_produto }],
+        };
+        if (imagensOrdenadas.length > 0) {
+            payload.pictures = imagensOrdenadas.map((img) => ({ source: img.url_imagem }));
+        }
+        return payload;
+    };
 
     if (await obterModoHomologacaoML()) {
-        await validarAnuncioMercadoLivre(accessToken, payload);
-        return { homologacao: true, mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre, com ${dados.itens.length} variações. Nada foi publicado.` };
+        const avisos: AvisoMercadoLivre[] = [];
+        for (const m of membros) {
+            avisos.push(...await validarAnuncioMercadoLivre(accessToken, montarPayloadMembro(m)));
+        }
+        return {
+            homologacao: true,
+            mensagem: `"${nomeFamilia}" passaria na validação do Mercado Livre, com ${dados.itens.length} anúncios (um por variação). Nada foi publicado.${sufixoAvisosValidacao(avisos)}`,
+        };
     }
 
-    const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as {
-        id: string;
-        permalink: string;
-        variations: { id: number }[];
-    };
+    type MembroPublicado = { membro: typeof membros[number]; id: string; permalink: string; familyId: string | null };
+    const publicados: MembroPublicado[] = [];
 
-    if (dados.descricao_anuncio) {
-        await atualizarDescricaoMercadoLivre(accessToken, criado.id, dados.descricao_anuncio);
+    try {
+        for (const m of membros) {
+            const criado = (await criarAnuncioMercadoLivre(accessToken, montarPayloadMembro(m))) as {
+                id: string;
+                permalink: string;
+                family_id?: number | string | null;
+            };
+            publicados.push({
+                membro: m,
+                id: criado.id,
+                permalink: criado.permalink,
+                familyId: criado.family_id != null ? String(criado.family_id) : null,
+            });
+
+            if (dados.descricao_anuncio) {
+                await atualizarDescricaoMercadoLivre(accessToken, criado.id, dados.descricao_anuncio);
+            }
+        }
+    } catch (erro) {
+        // Publicação parcial: o que já subiu fica à venda sem controle nenhum aqui. Encerra antes de
+        // propagar o erro, e se algum não puder ser encerrado diz qual, para o usuário resolver no ML.
+        const original = (erro as ErroController)?.message ?? "Falha ao publicar a família no Mercado Livre";
+        const naoEncerrados = await encerrarAnunciosPublicados(accessToken, publicados.map((p) => p.id));
+        const sufixo = naoEncerrados.length > 0
+            ? ` Atenção: não foi possível encerrar ${naoEncerrados.join(", ")} — encerre manualmente no Mercado Livre.`
+            : publicados.length > 0
+                ? ` Os ${publicados.length} anúncios já publicados foram encerrados; nada ficou no ar.`
+                : "";
+        throw { status: (erro as ErroController)?.status ?? 502, message: `${original}${sufixo}` };
     }
+
+    // family_id é atribuído pelo ML e é o que agrupa os irmãos. Se o POST não o devolveu, relê os
+    // itens criados para pegá-lo — sem ele o grupo local não casaria com o que a sincronização monta.
+    let familyId = publicados.find((p) => p.familyId)?.familyId ?? null;
+    if (!familyId) {
+        const relidos = await buscarAnunciosEmLoteMercadoLivre(accessToken, publicados.map((p) => p.id));
+        familyId = relidos.find((a) => a.family_id != null)?.family_id?.toString() ?? null;
+    }
+
+    const codigoAnuncio = `${PREFIXO_FAMILIA}${familyId ?? publicados[0].id}`;
 
     const resultado = (await db.query(
         `insert into anuncio (
             tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
             titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
         ) values ('familia', ?, null, ?, ?, ?, 'ativo', ?, ?)`,
-        [dados.id_familia, criado.id, dados.titulo_anuncio, dados.tipo_anuncio, criado.permalink, dados.descricao_anuncio ?? null],
+        [dados.id_familia, codigoAnuncio, nomeFamilia, dados.tipo_anuncio, publicados[0].permalink, dados.descricao_anuncio ?? null],
     )) as { insertId: number };
     const idAnuncio = resultado.insertId;
 
-    for (let i = 0; i < membros.length; i++) {
-        const m = membros[i];
-        const idVariacaoML = criado.variations?.[i]?.id;
-        if (idVariacaoML === undefined) continue;
-
+    for (const p of publicados) {
         const atributosVariante: Record<string, string> = {};
-        for (const a of m.atributos) {
+        for (const a of p.membro.atributos) {
             if (idsAtributosVariante.has(a.id_atributo)) atributosVariante[a.nome_atributo] = a.valor;
         }
 
@@ -939,19 +1001,19 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             ) values (?, ?, ?, ?, ?, ?, 'ativo', ?)`,
             [
                 idAnuncio,
-                m.produto.id_produto,
-                `${criado.id}-VAR-${idVariacaoML}`,
-                m.produto.nome_produto,
-                m.item.valor_venda_anuncio_item,
-                m.item.quantidade_anuncio_item,
+                p.membro.produto.id_produto,
+                p.id,
+                p.membro.produto.nome_produto,
+                p.membro.item.valor_venda_anuncio_item,
+                p.membro.item.quantidade_anuncio_item,
                 Object.keys(atributosVariante).length > 0 ? JSON.stringify(atributosVariante) : null,
             ],
         )) as { insertId: number };
 
-        for (let j = 0; j < dados.imagens.length; j++) {
+        for (let j = 0; j < imagensOrdenadas.length; j++) {
             await db.query(
                 `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`,
-                [resultadoItem.insertId, dados.imagens[j].url_imagem, j],
+                [resultadoItem.insertId, imagensOrdenadas[j].url_imagem, j],
             );
         }
     }

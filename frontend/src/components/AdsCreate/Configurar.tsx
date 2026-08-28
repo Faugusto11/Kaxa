@@ -4,6 +4,7 @@ import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, Packa
 
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel } from "@/model/anuncioModel";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
@@ -42,6 +43,7 @@ function fmt(n: number) {
 
 const Configurar = () => {
   const { selecaoCriacao, setCurrentStep, setDadosCriacao, enviarImagemAnuncio } = useAnuncioContext();
+  const { setDirty } = useUnsavedChanges();
 
   const nome = selecaoCriacao?.tipo === "produto" ? selecaoCriacao.produto.nome_produto : selecaoCriacao?.familia.familia.nome_familia ?? "";
   const idCategoria = selecaoCriacao?.tipo === "produto"
@@ -168,6 +170,7 @@ const Configurar = () => {
 
   function definirValorAtributo(idProduto: number, idAtributo: number, valor: string) {
     setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [idAtributo]: valor } }));
+    setDirty(true);
   }
 
   async function salvarDadosProduto(idProduto: number) {
@@ -231,6 +234,7 @@ const Configurar = () => {
         }
         const { url } = await enviarImagemAnuncio(arquivo);
         setImagens((prev) => [...prev, url]);
+        setDirty(true);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem.");
@@ -247,6 +251,7 @@ const Configurar = () => {
       copia.unshift(img);
       return copia;
     });
+    setDirty(true);
   }
 
   function moverImagem(indice: number, direcao: -1 | 1) {
@@ -257,17 +262,19 @@ const Configurar = () => {
       [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
       return copia;
     });
+    setDirty(true);
   }
 
   function removerImagem(indice: number) {
     setImagens((prev) => prev.filter((_, i) => i !== indice));
+    setDirty(true);
   }
 
   function avancar() {
     if (!selecaoCriacao) return;
 
     if (!titulo.trim()) {
-      toast.error("Informe o título do anúncio.");
+      toast.error("Informe o nome do anúncio.");
       return;
     }
     if (imagens.length === 0) {
@@ -344,7 +351,7 @@ const Configurar = () => {
   }
 
   return (
-    <div>
+    <div onChangeCapture={() => setDirty(true)}>
       {/* Selected item bar */}
       <div className="flex items-center gap-3 bg-card border border-border shadow-sm rounded-xl px-4 py-3 mb-5">
         <div className="w-10 h-10 rounded-lg bg-muted border border-border flex-shrink-0 flex items-center justify-center">
@@ -497,7 +504,7 @@ const Configurar = () => {
           {/* Title */}
           <div>
             <label className="block text-xs font-bold text-foreground/80 mb-1.5">
-              Título do Anúncio <span className="text-destructive">*</span>
+              Nome do Anúncio <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
@@ -507,7 +514,10 @@ const Configurar = () => {
               className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
             <div className="flex justify-between mt-1">
-              <p className="text-xs text-muted-foreground">Máximo 60 caracteres — seja específico para melhorar o posicionamento.</p>
+              <p className="text-xs text-muted-foreground">
+                Nome genérico, <strong>sem cor e sem tamanho</strong>: o Mercado Livre monta o título
+                final acrescentando os atributos de variação. Máximo 60 caracteres.
+              </p>
               <span className="text-xs text-muted-foreground flex-shrink-0">{titulo.length}/60</span>
             </div>
           </div>
@@ -613,7 +623,7 @@ const Configurar = () => {
                 return (
                   <label
                     key={t}
-                    onClick={() => setTipoAnuncio(t)}
+                    onClick={() => { setTipoAnuncio(t); setDirty(true); }}
                     className={`flex gap-3 p-4 border-2 rounded-xl cursor-pointer ${isChecked ? "border-primary bg-primary/10" : "border-border"}`}
                   >
                     <input type="radio" readOnly checked={isChecked} className="mt-0.5 flex-shrink-0 accent-primary" />

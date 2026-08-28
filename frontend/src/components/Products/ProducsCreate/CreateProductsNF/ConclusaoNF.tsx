@@ -1,12 +1,19 @@
+import { useEffect } from "react";
 import { ArrowRight, Plus, CheckCircle } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import { Link } from "react-router-dom";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 function ConclusaoNF() {
   const { notaNFe, produtosEmCadastro, resetFluxoNFe, resultadoNFe } =
     useProductContext();
+  const { setDirty } = useUnsavedChanges();
+
+  useEffect(() => {
+    setDirty(false);
+  }, [setDirty]);
 
   const totalQtd = produtosEmCadastro.reduce(
     (s, i) => s + i.quantidade_produto,

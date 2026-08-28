@@ -31,6 +31,7 @@ import { TableEmptyRow } from "@/components/ui/table-states";
 import type { ProductModel } from "@/model/productModel";
 import { useProductContext } from "@/Context/ProductContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import toast from "react-hot-toast";
 
 type FamiliaDetalhe = {
@@ -44,6 +45,7 @@ const EditFamilie = () => {
 
   const { allProducts } = useProductContext();
   const { deletarFamilia, editarFamilia, vincularProduto, desvincularProduto } = useFamiliesContext();
+  const { setDirty } = useUnsavedChanges();
 
   const [familia, setFamilia] = useState<FamiliaDetalhe | null>(null);
   const [produtos, setProdutos] = useState<ProductModel[]>([]);
@@ -85,6 +87,10 @@ const EditFamilie = () => {
     setProdutosFiltrados(produtos);
     setPaginaAtual(0);
   }, [produtos]);
+
+  useEffect(() => {
+    return () => setDirty(false);
+  }, [setDirty]);
 
   async function carregarFamilia() {
     try {
@@ -159,6 +165,7 @@ const EditFamilie = () => {
       await editarFamilia(Number(id), novoNome);
       setFamilia((prev) => (prev ? { ...prev, nome_familia: novoNome } : prev));
       toast.success("Nome atualizado.");
+      setDirty(false);
       setEditarNomeOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao atualizar nome.");
@@ -173,6 +180,7 @@ const EditFamilie = () => {
     try {
       await vincularProduto(Number(id), Number(produtoParaAdicionar));
       toast.success("Produto adicionado à família.");
+      setDirty(false);
       setAdicionarOpen(false);
       setProdutoParaAdicionar("");
       await carregarFamilia();
@@ -450,12 +458,22 @@ const EditFamilie = () => {
               <input
                 className="mt-1.5 w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-2 focus:ring-ring transition-all"
                 value={novoNome}
-                onChange={(e) => setNovoNome(e.target.value)}
+                onChange={(e) => { setNovoNome(e.target.value); setDirty(true); }}
                 required
               />
             </div>
             <DialogFooter className="flex gap-2 justify-end">
-              <Button type="button" variant="outline" onClick={() => setEditarNomeOpen(false)}>Cancelar</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setNovoNome(familia?.nome_familia ?? "");
+                  setDirty(false);
+                  setEditarNomeOpen(false);
+                }}
+              >
+                Cancelar
+              </Button>
               <Button type="submit" disabled={salvandoNome} className="bg-primary text-primary-foreground hover:bg-primary/90">
                 {salvandoNome ? "Salvando..." : "Salvar"}
               </Button>
@@ -475,7 +493,10 @@ const EditFamilie = () => {
               Selecionar produto
             </Label>
             <div className="mt-1.5">
-              <Select value={produtoParaAdicionar} onValueChange={setProdutoParaAdicionar}>
+              <Select
+                value={produtoParaAdicionar}
+                onValueChange={(v) => { setProdutoParaAdicionar(v); setDirty(true); }}
+              >
                 <SelectTrigger className="w-full bg-card">
                   <SelectValue placeholder="Escolha um produto..." />
                 </SelectTrigger>
@@ -496,7 +517,16 @@ const EditFamilie = () => {
             </div>
           </div>
           <DialogFooter className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setAdicionarOpen(false)}>Cancelar</Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setProdutoParaAdicionar("");
+                setDirty(false);
+                setAdicionarOpen(false);
+              }}
+            >
+              Cancelar
+            </Button>
             <Button
               disabled={!produtoParaAdicionar || adicionando}
               onClick={confirmarAdicionar}

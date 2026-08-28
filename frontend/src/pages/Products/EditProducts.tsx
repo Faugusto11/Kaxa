@@ -16,6 +16,7 @@ import {
 import { useProductContext } from "@/Context/ProductContext";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoModel } from "@/model/categoriaModel";
 
 const inputBase =
@@ -27,6 +28,7 @@ const EditProducts = () => {
   const { actualProduct, editarProduto } = useProductContext();
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
+  const { setDirty } = useUnsavedChanges();
   const navigate = useNavigate();
 
   const [nome, setNome] = useState("");
@@ -92,6 +94,10 @@ const EditProducts = () => {
       .catch(() => setAtributosObrigatorios([]));
   }, [categoria]);
 
+  useEffect(() => {
+    return () => setDirty(false);
+  }, [setDirty]);
+
   if (!actualProduct) return null;
 
   async function handleSalvar() {
@@ -127,6 +133,7 @@ const EditProducts = () => {
           .map((a) => ({ id_atributo: a.id_atributo, valor: valoresAtributos[a.id_atributo].trim() })),
       });
       toast.success("Produto atualizado com sucesso!");
+      setDirty(false);
       navigate("/produtos");
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao salvar produto.");
@@ -136,7 +143,10 @@ const EditProducts = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-4xl">
+    <div
+      className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-4xl"
+      onChangeCapture={() => setDirty(true)}
+    >
       {/* Back button */}
       <div className="mb-4">
         <Link to="/produtos">
@@ -284,7 +294,7 @@ const EditProducts = () => {
                   opcional
                 </Badge>
               </Label>
-              <Select value={familia} onValueChange={setFamilia}>
+              <Select value={familia} onValueChange={(v) => { setDirty(true); setFamilia(v); }}>
                 <SelectTrigger className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto">
                   <SelectValue placeholder="Selecione uma família" />
                 </SelectTrigger>
@@ -303,7 +313,7 @@ const EditProducts = () => {
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 Categoria <span className="text-destructive">*</span>
               </Label>
-              <Select value={categoria} onValueChange={setCategoria}>
+              <Select value={categoria} onValueChange={(v) => { setDirty(true); setCategoria(v); }}>
                 <SelectTrigger className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto">
                   <SelectValue placeholder="Selecione uma categoria" />
                 </SelectTrigger>

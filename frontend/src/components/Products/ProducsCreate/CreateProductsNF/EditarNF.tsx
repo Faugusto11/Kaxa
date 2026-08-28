@@ -22,11 +22,13 @@ import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { ProductModel } from "@/model/productModel";
 import type { AtributoModel } from "@/model/categoriaModel";
 import { useState } from "react";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 function EditarNF() {
   const { notaNFe, produtosEmCadastro, setProdutosEmCadastro, setCurrentStep, restaurarItensNFe } =
     useProductContext();
   const { allCategories } = useCategorieContext();
+  const { setDirty } = useUnsavedChanges();
 
   // cache: id_categoria → required attrs
   const [atributosCache, setAtributosCache] = useState<Record<number, AtributoModel[]>>({});
@@ -48,6 +50,7 @@ function EditarNF() {
   }
 
   async function handleCategoriaChange(idx: number, categoriaId: number) {
+    setDirty(true);
     updateItem(idx, "id_categoria", categoriaId);
     updateItem(idx, "atributos", []);
 
@@ -110,7 +113,7 @@ function EditarNF() {
   });
 
   return (
-    <div>
+    <div onChangeCapture={() => setDirty(true)}>
       {/* Informações da nota */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-6 py-4 flex items-center justify-between border-b border-border">
@@ -268,7 +271,10 @@ function EditarNF() {
                     </td>
                     <td className="pr-3 py-2">
                       <button
-                        onClick={() => setProdutosEmCadastro((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          setDirty(true);
+                          setProdutosEmCadastro((prev) => prev.filter((_, i) => i !== idx));
+                        }}
                         className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                         title="Remover item"
                       >

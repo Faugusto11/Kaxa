@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, ArrowLeft, Trash } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
@@ -14,11 +14,17 @@ import {
 } from "@/components/ui/select";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useProductContext } from "@/Context/ProductContext";
+import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 
 const CreateFamilie = () => {
   const navigate = useNavigate();
   const { allProducts } = useProductContext();
   const { adicionarFamilia } = useFamiliesContext();
+  const { setDirty } = useUnsavedChanges();
+
+  useEffect(() => {
+    return () => setDirty(false);
+  }, [setDirty]);
 
   const [nomeFamilia, setNomeFamilia] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -37,6 +43,7 @@ const CreateFamilie = () => {
         .filter((id) => !isNaN(id) && id > 0);
       await adicionarFamilia(nomeFamilia.trim(), idsProdutos);
       toast.success("Família cadastrada com sucesso!");
+      setDirty(false);
       navigate("/familias");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao cadastrar família.");
@@ -46,14 +53,17 @@ const CreateFamilie = () => {
   };
 
   const addProductRow = () => {
+    setDirty(true);
     setProdutos([...produtos, { id: Date.now(), produtoId: "" }]);
   };
 
   const removeProductRow = (id: number) => {
+    setDirty(true);
     setProdutos(produtos.filter((p) => p.id !== id));
   };
 
   const updateProductRow = (id: number, value: string) => {
+    setDirty(true);
     setProdutos(
       produtos.map((p) => (p.id === id ? { ...p, produtoId: value } : p)),
     );
@@ -79,7 +89,7 @@ const CreateFamilie = () => {
           </div>
         </header>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6" onChangeCapture={() => setDirty(true)}>
           <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
             <div className="px-6 py-4 flex flex-col gap-2 border-b border-border">
               <div className="text-base font-bold text-foreground">
