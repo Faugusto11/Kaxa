@@ -1,4 +1,5 @@
 import { ArrowLeft } from "@phosphor-icons/react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
@@ -11,7 +12,12 @@ import Configurar from "../../components/AdsCreate/Configurar";
 const STEPS = ["Selecionar", "Configurar", "Revisar", "Concluído"];
 
 const AdsCreate = () => {
-  const { currentStep } = useAnuncioContext();
+  const { currentStep, resetCriacao } = useAnuncioContext();
+
+  useEffect(() => {
+    return () => resetCriacao();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">

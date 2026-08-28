@@ -126,7 +126,7 @@ const ModalVincularFamilia = ({ anuncio, vinculos, onConfirm, onClose }: ModalVi
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !salvando) onClose(); }}>
       <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border min-w-0">
           <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <LinkIcon size={16} className="text-primary" />
             Vincular Anúncio
