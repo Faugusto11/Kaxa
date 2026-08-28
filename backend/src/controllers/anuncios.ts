@@ -251,9 +251,9 @@ export const editar = async (req: Request, res: Response) => {
             return res.status(400).json({ error: "O título do anúncio deve ter no máximo 60 caracteres." });
         }
 
-        const anuncio = await editarAnuncio(id, dados);
+        const { anuncio, avisos } = await editarAnuncio(id, dados);
 
-        return res.json({ message: "Anúncio atualizado com sucesso", anuncio });
+        return res.json({ message: "Anúncio atualizado com sucesso", anuncio, avisos });
     } catch (error) {
         return responderErro(res, error);
     }
@@ -299,8 +299,8 @@ export const alterarStatus = async (req: Request, res: Response) => {
             return res.status(400).json({ error: "status inválido" });
         }
 
-        await alterarStatusAnuncio(id, status);
-        return res.json({ message: "Status atualizado com sucesso", status });
+        const avisos = await alterarStatusAnuncio(id, status);
+        return res.json({ message: "Status atualizado com sucesso", status, avisos });
     } catch (error) {
         return responderErro(res, error);
     }

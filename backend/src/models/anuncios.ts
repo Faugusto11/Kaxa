@@ -57,6 +57,14 @@ export type EdicaoAnuncio = {
     imagens?: EdicaoImagem[];
 };
 
+// Resultado de uma edição: o anúncio já regravado mais os avisos que o Mercado Livre devolveu
+// junto de um 200 OK. Um PUT bem-sucedido não garante que tudo foi aplicado (ver
+// extrairAvisosMercadoLivre em utils/mercadoLivre.ts), então os avisos precisam chegar à tela.
+export type ResultadoEdicaoAnuncio = {
+    anuncio: AnuncioComItens;
+    avisos: string[];
+};
+
 // Payload de criação: publica um anúncio novo no ML a partir de um produto ou de uma família
 // (variações nativas do ML). Imagens já devem estar hospedadas no ML (ver POST /anuncios/imagens,
 // que sobe a imagem independente do anúncio existir).

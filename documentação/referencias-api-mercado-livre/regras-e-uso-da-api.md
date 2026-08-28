@@ -1,0 +1,164 @@
+# Mercado Livre API — Regras e uso
+
+Documento de referência geral da integração com a API do Mercado Livre. Reúne as regras da API que
+o código precisa respeitar e como cada uma está (ou não está) implementada aqui.
+
+> **Como esta documentação é obtida.** As páginas oficiais (`developers.mercadolivre.com.br`,
+> `developers.mercadolibre.com.ar`, `global-selling.mercadolibre.com`) ficam atrás de proteção
+> anti-bot da Cloudflare e devolvem **HTTP 403** para `WebFetch` e `curl`. Confirmado novamente em
+> 28/08/2026. **Busca na web funciona**: o conteúdo dessas páginas está indexado e pode ser
+> consultado por `WebSearch`, de preferência restringindo aos domínios oficiais. Esse é o caminho
+> a usar quando for preciso conferir a doc.
+>
+> Portanto este arquivo é um resumo compilado, não um dump literal. Quando houver dúvida sobre o
+> comportamento atual, valide contra a API com um token válido antes de confiar neste resumo.
+
+---
+
+## 1. Endpoints que existem por item
+
+Sondagem por código HTTP em 28/08/2026 (403 = rota existe e exige token; 404 = rota não existe):
+
+| Sub-recurso de `/items/{id}` | Existe? |
+| --- | --- |
+| `/description` | sim |
+| `/available_upgrades` | sim |
+| `/available_listing_types` | sim |
+| `/restrictions` | **não** |
+| `/modifiable_fields` | **não** |
+| `/allowed_updates` | **não** |
+| `/editable_fields` | **não** |
+| `/settings`, `/actions`, `/sale_terms` | **não** |
+
+**Não existe endpoint que informe quais campos são editáveis em um anúncio específico.** As regras
+de bloqueio são documentação em prosa, não dado consultável. Por isso elas precisam estar
+codificadas aqui — é o que faz `anuncioPossuiVenda()` em `backend/src/services/anuncios.ts`.
+
+---
+
+## 2. O que pode ser alterado via `PUT /items/{id}`
+
+**Sempre editável (item ativo):** `available_quantity`, `price`, `video`, `pictures`,
+`description`, `shipping`.
+
+**Bloqueado quando o item tem vendas (`sold_quantity > 0`):** `title`, `condition`, `buying_mode`.
+
+**Outras restrições:**
+
+- `listing_type` só pode ser alterado **uma vez**.
+- Item vinculado a produto de catálogo (`catalog_listing: true`) **não permite trocar a categoria**,
+  que pertence ao produto do catálogo.
+- Atributos marcados como `read_only` não podem ser enviados nem alterados pelo vendedor.
+- O ML exige enviar **todos** os ids de variação no array `variations`; variações ausentes do array
+  são **removidas** do anúncio.
+
+**Implementado no projeto:**
+
+- Bloqueio de título após venda: `anuncioPossuiVenda()` verifica `sold_quantity` (raiz, por variação
+  e por MLB membro em anúncio de família), tanto no `editarAnuncio` (400 se violado) quanto via
+  `possui_venda_anuncio` em `GET /api/anuncios/:id/detalhe`, que deixa o campo somente leitura em
+  `AdsEdit.tsx`. Detalhes em `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+- Atributos `read_only` nunca entram no sistema: o filtro de importação em
+  `backend/src/controllers/categorias.ts` já exclui `hidden` e `read_only`.
+- Array completo de variações: tratado no `editarAnuncio`, com comentário no ponto.
+
+**Não implementado** (o sistema não expõe essas operações hoje, então não há risco imediato):
+alteração de `listing_type` e troca de categoria em item de catálogo.
+
+---
+
+## 3. Automação de preços — resposta 200 que não aplica o preço
+
+Regra em vigor desde **18/03/2026**. Quando o anúncio tem **automação de preços ativa**:
+
+| Requisição | Resposta do ML |
+| --- | --- |
+| `PUT /items/{id}` com **apenas** `price` | **400 Bad Request** |
+| `PUT /items/{id}` com `price` **junto de outros campos** | **200 OK**, o preço é **ignorado**, e vem um `warning` na resposta |
+
+Esta é a regra mais perigosa da lista, porque o caminho de falha é um **sucesso aparente**.
+
+**Implementado no projeto:**
+
+- Do **400** o código está livre por construção: nos três caminhos do `editarAnuncio` (item único,
+  família e variações) `price` sempre viaja junto de `available_quantity`. Nunca mandamos preço
+  sozinho. Se algum código futuro mandar, esta é a causa do 400.
+- Do **200 com preço ignorado** o tratamento é explícito:
+  - `extrairAvisosMercadoLivre()` em `backend/src/utils/mercadoLivre.ts` lê os warnings da resposta.
+    A leitura é tolerante de propósito (aceita string solta ou objeto com `message`/`text`/`cause`,
+    em `warnings` ou `warning`), porque o formato do array não é documentado de forma estável. O que
+    não for reconhecido é serializado, para nunca sumir com um aviso.
+  - `ehAvisoDePrecoNaoAplicado()` marca qualquer aviso que mencione preço. A checagem é
+    deliberadamente ampla: errar desconfiando do preço custa uma mensagem a mais; errar confiando
+    grava no banco um valor que o ML recusou.
+  - Quando há aviso de preço, `persistirEdicaoLocal(..., ignorarPreco = true)` **não regrava o preço
+    local**. É isso que impede o banco de divergir do ML — e é o que protege o cálculo de lucro do
+    módulo financeiro (issues #25/#26), que lê `valor_venda_anuncio_item`.
+  - Os avisos sobem no JSON de `PUT /api/anuncios/:id` e `PATCH /api/anuncios/:id/status` no campo
+    `avisos`, e viram toasts em `AdsEdit.tsx` e `Ads.tsx`.
+
+> **Verificação pendente.** O formato exato do array de warnings não pôde ser confirmado contra a
+> API — não havia token disponível na hora da implementação. O parser foi escrito tolerante por
+> causa disso. Na primeira edição de um anúncio com automação de preços ativa, confira o log e,
+> se o formato real for diferente, ajuste `normalizarAviso()`.
+
+---
+
+## 4. Mensagens de erro não são localizadas
+
+A API **não** traduz mensagens de erro. Verificado contra o token de produção em 24/08/2026:
+`/pictures/items/upload` responde **sempre em espanhol** e `/items/validate` **sempre em inglês**,
+com ou sem `Accept-Language` (`pt-BR`, `pt_BR` e `en-US` devolvem texto idêntico). Não existe
+header, query param ou `site_id` que mude isso.
+
+Por isso a tradução das mensagens conhecidas é feita localmente em `traduzirMensagemErroML()`
+(`backend/src/utils/mercadoLivre.ts`), preservando os números que o ML calcula (ex.: as dimensões
+da imagem depois do corte de bordas brancas). Mensagem desconhecida volta no original, para nunca
+esconder do usuário o motivo real da recusa.
+
+---
+
+## 5. Imagens
+
+- Limites: até 10MB, JPG/JPEG/PNG, **mínimo 500px** em um dos lados.
+- Os 500px são medidos **depois** que o ML remove as bordas brancas. Uma imagem de 500x500 com
+  moldura branca é recusada pelo tamanho pós-corte.
+- Na **edição** de item ativo, fotos já hospedadas no ML devem ser referenciadas pelo `id` extraído
+  da URL `mlstatic`, **não** por `source`. Reenviar uma foto existente como `source` faz o ML
+  recusar com "Cannot update item". Só uploads novos vão como `source`.
+- O ML substitui o **array inteiro** de `pictures`; a primeira é a capa.
+
+---
+
+## 6. Validação sem publicar
+
+`POST /items/validate` aceita o mesmo payload de `POST /items` e responde `204` se passaria ou `400`
+com a lista de erros, **sem criar nada**. Serve para homologar a criação de anúncio.
+
+Limites: valida **só a criação**. Não existe dry-run para `PUT /items/{id}` nem para mudança de
+status — esses exigem um MLB real. Para homologar edição/pausa sem sujar a conta de produção, o
+caminho é o usuário de teste (`POST /users/test_user`).
+
+**Não implementado no projeto.**
+
+---
+
+## 7. Sincronização
+
+Não há agendador: nada no backend usa `setInterval`, `cron` ou dependência de scheduling. A
+sincronização de anúncios acontece **apenas por clique**, em `POST /api/anuncios/sincronizar-ml`
+(conta inteira, em lotes de 20) e `POST /api/anuncios/:id/sincronizar` (um anúncio). Abrir
+`/anuncios` lê só o banco local.
+
+O único comportamento automático é a **renovação do token**, em `obterTokenAcessoMercadoLivre()`,
+que renova sob demanda quando o token guardado expirou.
+
+---
+
+## Fontes
+
+- <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
+- <https://developers.mercadolivre.com.br/pt_br/automatizacoes-de-precos>
+- <https://developers.mercadolivre.com.br/en_us/services-sync-listings>
+- <https://global-selling.mercadolibre.com/devsite/sync-and-modify-listings-gs>
+- <https://developers.mercadolibre.com.ar/en_us/catalog-listing>

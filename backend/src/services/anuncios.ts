@@ -8,9 +8,12 @@ import {
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
     buscarUsuarioMercadoLivre,
+    extrairAvisosMercadoLivre,
+    ehAvisoDePrecoNaoAplicado,
     AnuncioML,
+    AvisoMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, ImagemAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
+import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 
 const LOTE_ML = 20;
@@ -892,8 +895,24 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
 
 // Edita um anúncio: monta o payload do ML, faz o PUT, atualiza descrição (endpoint separado)
 // e só então persiste as mudanças no banco local para manter consistência com o ML.
-export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<AnuncioComItens> => {
+// Explicação em português do único aviso do ML que tem consequência para os dados locais. O texto
+// original do ML vem junto na lista, então o usuário vê os dois.
+const MENSAGEM_PRECO_IGNORADO =
+    "O Mercado Livre não aplicou o novo preço porque este anúncio tem automação de preços ativa. " +
+    "O preço no sistema foi mantido igual ao do Mercado Livre para os dois não divergirem.";
+
+// Traduz os avisos crus em mensagens para a tela. Quando há aviso de preço, a explicação nossa vem
+// primeiro, porque é ela que diz o que aconteceu com o dado local.
+const formatarAvisos = (avisos: AvisoMercadoLivre[]): string[] => {
+    const doML = avisos.map((a) => `Mercado Livre: ${a.mensagem}`);
+    return avisos.some(ehAvisoDePrecoNaoAplicado) ? [MENSAGEM_PRECO_IGNORADO, ...doML] : doML;
+};
+
+export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+
+    // Avisos acumulados de todos os PUTs feitos nesta edição (família manda um por membro).
+    const avisos: AvisoMercadoLivre[] = [];
 
     if (
         dados.titulo_anuncio !== undefined &&
@@ -932,11 +951,13 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             }
             if (novoStatusML) payloadItem.status = novoStatusML;
             if (Object.keys(payloadItem).length > 0) {
-                await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
+                const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
+                avisos.push(...extrairAvisosMercadoLivre(resposta));
             }
         }
 
-        return persistirEdicaoLocal(idAnuncio, dados);
+        const anuncioFamilia = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(ehAvisoDePrecoNaoAplicado));
+        return { anuncio: anuncioFamilia, avisos: formatarAvisos(avisos) };
     }
 
     const payload: Record<string, unknown> = {};
@@ -990,7 +1011,8 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         const accessToken = await obterTokenAcessoMercadoLivre();
 
         if (Object.keys(payload).length > 0) {
-            await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
+            const resposta = await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
+            avisos.push(...extrairAvisosMercadoLivre(resposta));
         }
 
         if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {
@@ -998,11 +1020,18 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         }
     }
 
-    return persistirEdicaoLocal(idAnuncio, dados);
+    const anuncio = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(ehAvisoDePrecoNaoAplicado));
+    return { anuncio, avisos: formatarAvisos(avisos) };
 };
 
 // Persiste no banco as mudanças do anúncio e de seus itens (após sucesso no ML).
-const persistirEdicaoLocal = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<AnuncioComItens> => {
+// ignorarPreco: o ML respondeu 200 mas avisou que não aplicou o preço (automação de preços ativa).
+// Nesse caso o preço local NÃO é regravado — gravar o valor recusado faria o banco divergir do ML.
+const persistirEdicaoLocal = async (
+    idAnuncio: number,
+    dados: EdicaoAnuncio,
+    ignorarPreco = false,
+): Promise<AnuncioComItens> => {
     const campos: string[] = [];
     const valores: unknown[] = [];
 
@@ -1018,8 +1047,12 @@ const persistirEdicaoLocal = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     for (const item of dados.itens ?? []) {
         // available_quantity = 0 no ML pausa o item; reflete isso no status local.
         const statusItem = item.status_anuncio_item ?? (Number(item.quantidade_anuncio_item) === 0 ? "pausado" : undefined);
-        const setItem: string[] = ["valor_venda_anuncio_item = ?", "quantidade_anuncio_item = ?"];
-        const valoresItem: unknown[] = [item.valor_venda_anuncio_item, item.quantidade_anuncio_item];
+        const setItem: string[] = ["quantidade_anuncio_item = ?"];
+        const valoresItem: unknown[] = [item.quantidade_anuncio_item];
+        if (!ignorarPreco) {
+            setItem.unshift("valor_venda_anuncio_item = ?");
+            valoresItem.unshift(item.valor_venda_anuncio_item);
+        }
         if (statusItem) { setItem.push("status_anuncio_item = ?"); valoresItem.push(statusItem); }
         valoresItem.push(item.id_anuncio_item, idAnuncio);
         await db.query(
@@ -1060,29 +1093,36 @@ const persistirEdicaoLocal = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 };
 
 // Altera apenas o status do anúncio (ação rápida de pausar/ativar/encerrar).
+// Retorna os avisos que o ML devolveu junto do 200. Aqui o payload é só status, então não há risco
+// de preço ignorado — mas um 200 com warning continua sendo informação que o usuário precisa ver.
 export const alterarStatusAnuncio = async (
     idAnuncio: number,
     status: "ativo" | "pausado" | "encerrado",
-): Promise<void> => {
+): Promise<string[]> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+    const avisos: AvisoMercadoLivre[] = [];
 
     if (ehAnuncioFamilia(detalhe.codigo_anuncio)) {
         // Pai de família: aplica o status em cada MLB membro individualmente.
         const accessToken = await obterTokenAcessoMercadoLivre();
         for (const item of detalhe.itens) {
             if (!ehCodigoMLB(item.codigo_anuncio_item)) continue;
-            await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, {
+            const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, {
                 status: STATUS_LOCAL_PARA_ML[status],
             });
+            avisos.push(...extrairAvisosMercadoLivre(resposta));
         }
     } else if (ehCodigoMLB(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
-        await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
+        const resposta = await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
             status: STATUS_LOCAL_PARA_ML[status],
         });
+        avisos.push(...extrairAvisosMercadoLivre(resposta));
     }
 
     await db.query(`update anuncio set status_anuncio = ? where id_anuncio = ?`, [status, idAnuncio]);
+
+    return formatarAvisos(avisos);
 };
 
 // ======================= SINCRONIZAÇÃO INDIVIDUAL =======================

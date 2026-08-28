@@ -1,0 +1,124 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+TCC Etec Fernando Prestes — ERP web system for Modamym (fashion/cosmetics). Manages inventory, NF-e fiscal entry (Sefaz/SOAP), and Mercado Livre ad/sales integration.
+
+## Commands
+
+### Local Development (without Docker)
+
+Backend — requires `.env` at the **repo root** (copy from `.env.example`). Every script
+loads it via `--env-file-if-exists=../.env`, so the same file serves local runs and Docker:
+```bash
+cd backend
+npm run start          # tsx watch (hot reload)
+npm run start:dev      # tsx single run
+npm run build          # tsc compile to dist/
+npm run start:prod     # node dist/server.js (after build)
+npm run seed           # seed initial data
+```
+
+The `.env` holds **only** infrastructure: server (`HOST`/`PORT`/`NODE_ENV`/`FRONTEND_URL`),
+database (`DB_*`), JWT (`JWT_*`) and `APP_ENCRYPTION_KEY`. Integration credentials
+(Mercado Livre client id/secret/redirect URI, A1 certificate path/password) live in the
+`configuracao_sistema` table and are set through the Settings page — secrets encrypted
+with `APP_ENCRYPTION_KEY`.
+
+Frontend:
+```bash
+cd frontend
+npm run dev            # Vite dev server on :5173
+npm run build          # tsc + vite build
+npm run lint           # eslint
+npm run preview        # preview production build locally
+```
+
+### Docker (recommended for full stack)
+
+```bash
+# Create .env at repo root from .env.example (APP_ENCRYPTION_KEY is required)
+docker compose up --build   # backend runs the dev target (tsx watch) + Vite HMR
+docker compose down
+docker compose down -v   # also wipes MariaDB volume
+```
+
+Seed after Docker start:
+```bash
+docker exec projeto-mm-backend npm run seed
+```
+
+Default local access: frontend `:5173`, backend `:3000`, MariaDB `:3306`.
+
+## Architecture
+
+### Backend (`backend/src/`)
+
+Layered Express **v5** REST API — no ORM, raw MariaDB queries:
+
+```
+routes/      → Express routers, one file per domain
+controllers/ → request/response handlers, calls services
+services/    → business logic, DB queries
+models/      → TypeScript interfaces and types only
+utils/       → shared infrastructure
+middlewares/ → Express middleware
+```
+
+Key utils:
+- `utils/banco.ts` — exports singleton `db` (MariaDB pool, `connectionLimit: 5`, `bigIntAsNumber: true`)
+- `utils/mercadoLivre.ts` — Mercado Livre API HTTP helpers; `obterTokenAcessoMercadoLivre()` handles token refresh from DB
+- `utils/xml.ts` — NF-e XML parsing (fast-xml-parser)
+- `utils/criptografia.ts` — AES-256 encryption for secrets stored in DB (ML tokens, cert passwords); key from `APP_ENCRYPTION_KEY` env var
+- `models/utils.ts` — `ErroController` type (`{ status?, message?, details? }`); services throw it, controllers catch and forward to `res.status()`
+
+Auth: JWT via **jose** stored in httpOnly cookie. Passwords hashed with **argon2**. `middlewares/autenticacao.ts` exports `exigirAutenticacao` — apply to any protected router.
+
+Static uploads served at `/uploads` (local ad images).
+
+Domains: `autenticacao`, `produtos`, `categorias`, `familias`, `anuncios`, `atributos`, `configuracoes`. `financeiro` exists only as a stub route (`GET /api/financeiro` returns a placeholder message) — real faturamento/lucro logic isn't implemented yet. There is no `vendas` domain yet either (no routes/controllers/services, no frontend page).
+
+### Frontend (`frontend/src/`)
+
+React 19 SPA with Vite + **Tailwind v4** (`@tailwindcss/vite` plugin, no postcss). React Router v7. Icons via `@phosphor-icons/react`. All `/api/*` calls proxied to backend via `VITE_API_PROXY_TARGET` (default `http://127.0.0.1:3000`).
+
+```
+pages/       → full page components, one dir per domain
+components/  → ui/ (shadcn/radix primitives), domain subdirs, Sidebar/, Header
+Context/     → AuthContext, ProductContext, CategoriesContext, FamiliesContext, AdsContext, SidebarContext
+middleware/  → ProtectedRoute component
+model/       → TypeScript interfaces mirroring backend models
+lib/utils.ts → cn() helper (clsx + tailwind-merge)
+```
+
+Path alias `@` → `src/` (configured in vite.config.ts and tsconfig).
+
+Auth flow: `AuthContext` manages `session` (bool | null) and `alterarSenha` flag. `null` = loading. `ProtectedRoute` redirects unauthenticated users. All fetch calls use `credentials: "include"`.
+
+Route map: `/` Home, `/produtos` Products (+ `/produtos/view/:id`, `/produtos/criar/manual`, `/produtos/criar/xml`, `/produtos/editar`), `/categorias` (+ `/categorias/criar`, `/categorias/editar/:id`), `/anuncios` (+ `/anuncios/criar`, `/anuncios/editar/:id`), `/financeiro` (stub page, see below), `/familias` (+ `/familias/criar`, `/familias/view/:id`), `/configuracoes`. Auth routes: `/login`, `/recuperar-senha`, `/alterar-senha`.
+
+### Database
+
+MariaDB schema in `banco de dados/kanzas-bd.sql`. Docker auto-applies it on first start. Seed data in `kanzas-seed.sql`, applied via `npm run seed`.
+
+### Key integrations
+
+- **Mercado Livre**: OAuth2, tokens stored encrypted in DB. `sincronizarAnunciosML()` in `services/anuncios.ts` batch-fetches in lots of 20.
+
+  **`documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md` is the reference file for the Mercado Livre API in this project.** It holds the API's rules and how the codebase uses them: which fields `PUT /items/{id}` accepts and what gets blocked after a sale, the price-automation warning, image limits, error-message localization, `POST /items/validate`, and how sync is triggered. **Read it before touching any ML integration code, and update it whenever you learn a new API rule or change how one is handled** — a rule discovered and then left undocumented will be rediscovered the hard way. Item-specific details about the title live alongside it in `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+
+  Accessing the official docs: `developers.mercadolivre.com.br` and `global-selling.mercadolibre.com` sit behind Cloudflare and return 403 to `WebFetch`/`curl` — but **`WebSearch` works**, since those pages are indexed; restrict it to the official domains. Verify against a live token (`GET /items/{id}`) when in doubt.
+
+  The two rules most likely to bite:
+  - Once an item has `sold_quantity > 0`, the ML API rejects changes to `title` (also `condition`/`buying_mode`) via `PUT /items/{id}`. Enforced by `anuncioPossuiVenda()` in `services/anuncios.ts` and surfaced as `possui_venda_anuncio` from `GET /api/anuncios/:id/detalhe`.
+  - With price automation active on an ad, a `PUT` carrying only `price` returns 400, and a `PUT` carrying `price` alongside other fields returns **200 while silently ignoring the price**, with a warning in the response body. Never send `price` alone, and never assume a 200 means everything was applied: `extrairAvisosMercadoLivre()` reads the warnings, and `persistirEdicaoLocal(..., ignorarPreco)` skips writing a price the ML refused, so the local DB can't drift from ML.
+- **NF-e Sefaz**: XML upload flow in `CreateProductsXML` page; backend parses XML and creates products from NF-e data.
+- **A1 Certificate — out of scope**: dropped from the project. There is no `.pfx` mount, no `A1_CERTIFICATE_HOST_PATH` env var, no column in `configuracao_sistema`, and no route or UI for it. Don't reintroduce any of it. NF-e support is limited to parsing uploaded XML, which needs no certificate — only signing/querying Sefaz over SOAP would, and that isn't implemented.
+
+## Roadmap (tracked via GitHub milestones/issues on Kanzas-TCC/Projeto-MM-TCC)
+
+Current milestone: **Módulo de Anúncios** — ad creation/edit/status/sync flows are implemented; remaining open work is issue #15 (ad management refinements) and #10 (ad registration screen design).
+
+Next up, **not yet started in code**: `venda`/`venda_item` sales sync from Mercado Livre (#23), automatic stock deduction on confirmed sale (#38), and the real `/financeiro` faturamento/lucro logic (#25/#26) replacing today's stub. Don't assume a `vendas` domain or working `/financeiro` endpoints exist until these land.

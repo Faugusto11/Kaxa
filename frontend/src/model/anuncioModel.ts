@@ -77,6 +77,14 @@ export interface EdicaoAnuncioModel {
   imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
 }
 
+// Um PUT no ML pode voltar 200 e ainda assim não ter aplicado tudo (ex.: preço recusado por
+// automação de preços ativa no anúncio). Esses avisos vêm junto da resposta e precisam ser
+// mostrados — senão a tela diz "salvo com sucesso" para algo que o ML não gravou.
+export interface ResultadoEdicaoAnuncioModel {
+  anuncio: AnuncioDetalheModel;
+  avisos: string[];
+}
+
 // ── Criação de anúncio (wizard /anuncios/criar) ──
 
 export interface AtributoProdutoMLModel {
@@ -140,9 +148,9 @@ export interface AnunciosContextModel {
   resetCriacao: () => void;
   anuncioCriado: AnuncioDetalheModel | null;
   buscarDetalheAnuncio: (id: number | string) => Promise<AnuncioDetalheModel>;
-  editarAnuncio: (id: number | string, dados: EdicaoAnuncioModel) => Promise<AnuncioDetalheModel>;
+  editarAnuncio: (id: number | string, dados: EdicaoAnuncioModel) => Promise<ResultadoEdicaoAnuncioModel>;
   criarAnuncio: (dados: CriacaoAnuncioModel) => Promise<AnuncioDetalheModel>;
-  alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<void>;
+  alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<string[]>;
   sincronizarAnuncio: (id: number) => Promise<AnuncioDetalheModel>;
   excluirAnuncio: (id: number) => Promise<void>;
   enviarImagemAnuncio: (arquivo: File) => Promise<{ id: string; url: string }>;

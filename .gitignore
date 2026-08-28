@@ -2,6 +2,10 @@ node_modules/
 backend/dist/
 .env
 *.md
+# A regra *.md acima ignora todo markdown do repositório, o que também engolia a documentação do
+# projeto — ela existia só na máquina de quem escreveu e sumiria em um clone limpo.
+!CLAUDE.md
+!documentação/**/*.md
 *.log
 *.chc
 package-lock.json

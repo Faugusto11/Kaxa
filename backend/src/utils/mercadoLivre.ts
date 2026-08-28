@@ -444,6 +444,60 @@ export const traduzirMensagemErroML = (mensagem: unknown): string | null => {
   return null;
 };
 
+// ==================== AVISOS (WARNINGS) DO MERCADO LIVRE ====================
+//
+// Um PUT /items pode responder 200 OK e mesmo assim não ter aplicado tudo o que foi enviado. O caso
+// documentado é a automação de preços: desde 18/03/2026, quando o anúncio tem automação ativa e a
+// requisição manda "price" junto de outros campos, o ML responde 200, IGNORA o preço e devolve um
+// warning avisando. Se "price" for o único campo da requisição a resposta é 400 — situação em que
+// este código não cai, porque price e available_quantity sempre viajam juntos (ver editarAnuncio).
+//
+// Ignorar esses avisos faz o banco local divergir do ML em silêncio: gravaríamos um preço que o ML
+// nunca aceitou, e o financeiro calcularia lucro em cima dele. Ver
+// documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
+//
+// O formato do array de warnings não é documentado de forma estável, então a leitura é tolerante:
+// aceita string solta ou objeto com message/text/cause, tanto em "warnings" quanto em "warning".
+// O que não for reconhecido vira JSON, para nunca engolir um aviso por não saber lê-lo.
+
+export type AvisoMercadoLivre = { codigo: string | null; mensagem: string };
+
+const normalizarAviso = (bruto: unknown): AvisoMercadoLivre | null => {
+  if (typeof bruto === "string") {
+    return bruto.trim() ? { codigo: null, mensagem: bruto.trim() } : null;
+  }
+
+  if (bruto && typeof bruto === "object") {
+    const obj = bruto as Record<string, unknown>;
+    const texto = [obj.message, obj.text, obj.cause, obj.description].find(
+      (v): v is string => typeof v === "string" && v.trim() !== "",
+    );
+    const codigo = typeof obj.code === "string" ? obj.code : null;
+    return { codigo, mensagem: texto ?? JSON.stringify(bruto) };
+  }
+
+  return null;
+};
+
+export const extrairAvisosMercadoLivre = (resposta: unknown): AvisoMercadoLivre[] => {
+  if (!resposta || typeof resposta !== "object") return [];
+
+  const obj = resposta as Record<string, unknown>;
+  const brutos = [obj.warnings, obj.warning].flatMap((v) =>
+    Array.isArray(v) ? v : v === undefined || v === null ? [] : [v],
+  );
+
+  return brutos
+    .map(normalizarAviso)
+    .filter((a): a is AvisoMercadoLivre => a !== null);
+};
+
+// Qualquer aviso que mencione preço é tratado como "o preço não foi aplicado". A checagem é
+// deliberadamente ampla: errar para o lado de desconfiar do preço enviado só custa uma mensagem a
+// mais ao usuário, enquanto deixar passar grava no banco um valor que o ML recusou.
+export const ehAvisoDePrecoNaoAplicado = (aviso: AvisoMercadoLivre): boolean =>
+  /price|precio|pre[çc]o/i.test(`${aviso.codigo ?? ""} ${aviso.mensagem}`);
+
 // Limites do ML: até 10MB, JPG/JPEG/PNG, mínimo 500x500px.
 export const enviarImagemMercadoLivre = async (
   accessToken: string,

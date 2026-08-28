@@ -4,6 +4,7 @@ import type {
     AnunciosContextModel,
     CriacaoAnuncioModel,
     EdicaoAnuncioModel,
+    ResultadoEdicaoAnuncioModel,
     SelecaoCriacaoAnuncio,
 } from "@/model/anuncioModel";
 import {
@@ -65,7 +66,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return data as AnuncioDetalheModel;
     }
 
-    async function editarAnuncio(id: number | string, dados: EdicaoAnuncioModel): Promise<AnuncioDetalheModel> {
+    async function editarAnuncio(id: number | string, dados: EdicaoAnuncioModel): Promise<ResultadoEdicaoAnuncioModel> {
         const res = await fetch(`/api/anuncios/${id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -78,7 +79,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             throw new Error(detalhe || data.error || "Erro ao salvar anúncio.");
         }
         await buscaTodosAnuncios();
-        return data.anuncio as AnuncioDetalheModel;
+        return { anuncio: data.anuncio as AnuncioDetalheModel, avisos: (data.avisos ?? []) as string[] };
     }
 
     async function criarAnuncio(dados: CriacaoAnuncioModel): Promise<AnuncioDetalheModel> {
@@ -98,7 +99,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return data.anuncio as AnuncioDetalheModel;
     }
 
-    async function alterarStatusAnuncio(id: number, status: "ativo" | "pausado" | "encerrado"): Promise<void> {
+    async function alterarStatusAnuncio(id: number, status: "ativo" | "pausado" | "encerrado"): Promise<string[]> {
         const res = await fetch(`/api/anuncios/${id}/status`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -110,6 +111,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
             throw new Error(detalhe || data.error || "Erro ao atualizar status.");
         }
+        return (data.avisos ?? []) as string[];
     }
 
     async function sincronizarAnuncio(id: number): Promise<AnuncioDetalheModel> {

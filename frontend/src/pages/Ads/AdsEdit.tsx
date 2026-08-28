@@ -18,6 +18,14 @@ const STATUS_OPCOES: { value: StatusAnuncio; label: string }[] = [
 const formatarPreco = (valor: number) =>
   valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+// O ML pode responder 200 e ainda assim não aplicar parte do que foi enviado (ver
+// extrairAvisosMercadoLivre no backend). Duração longa porque o usuário sai da tela em seguida.
+const mostrarAvisos = (avisos: string[]) => {
+  for (const aviso of avisos) {
+    toast(aviso, { icon: "⚠️", duration: 12000 });
+  }
+};
+
 const AdsEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -135,7 +143,7 @@ const AdsEdit = () => {
     setSalvando(true);
     const toastId = toast.loading("Salvando alterações...");
     try {
-      await editarAnuncio(id, {
+      const { avisos } = await editarAnuncio(id, {
         titulo_anuncio: titulo.trim(),
         descricao_anuncio: descricao,
         status_anuncio: status,
@@ -148,6 +156,7 @@ const AdsEdit = () => {
       });
 
       toast.success("Anúncio atualizado com sucesso.", { id: toastId });
+      mostrarAvisos(avisos);
       navigate("/anuncios");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar.", { id: toastId });
