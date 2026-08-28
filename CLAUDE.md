@@ -54,11 +54,11 @@ Default local access: frontend `:5173`, backend `:3000`, MariaDB `:3306`.
 
 ### Deploy to the server (`server390`)
 
-The server runs the same `docker compose` stack, from a **git clone** at
+The server runs the same `docker compose` stack from a **git clone** at
 `/opt/Projeto-MM-TCC` — not from a copy of anyone's working tree. Deploying means pushing
-to `origin/main` and pulling on the server, so whatever is in production is always an
+to `origin/main` and pulling on the server, so what is in production is always an
 identifiable commit. Never `scp` a tarball of the local tree over it: that puts code in
-production that may exist on no branch and in no commit, and nobody can tell afterwards.
+production that may exist in no commit, and nobody can tell afterwards.
 
 Access: `ssh server390` (`admin@192.168.76.140`, key `~/.ssh/cred-admin-390`, already in
 `~/.ssh/config`).
@@ -69,49 +69,71 @@ Access: `ssh server390` (`admin@192.168.76.140`, key `~/.ssh/cred-admin-390`, al
 ssh-add ~/.ssh/cred-admin-390     # prompts for the passphrase
 ```
 
-The key is passphrase-protected and Claude cannot type a passphrase into an interactive
-prompt — `ssh-add` from a tool call fails with `ssh_askpass: exec(...): No such file or
-directory`. Without the key in the agent every connection dies at
-`Permission denied (publickey)` and no deploy is possible. Check with `ssh-add -l`: the
+The key is passphrase-protected and Claude cannot answer an interactive prompt — `ssh-add`
+from a tool call dies with `ssh_askpass: exec(...): No such file or directory`. Without it
+every connection ends at `Permission denied (publickey)`. Confirm with `ssh-add -l`:
 fingerprint `SHA256:DEEI6tbukaZ3QPhkxPwoqpLYvfQs37edImQfB8+GgTc` must be listed.
 
-**sudo on the server:** the password lives in the file `sanha` in the user's `~/Downloads`
+**sudo on the server:** the password is in the file `sanha` under the user's `~/Downloads`
 on the **local** machine. Claude must **never read that file or print its contents** — not
-with `Read`, not with `cat`, not into a variable that gets echoed. Use it only by piping it
-straight into `sudo -S`, so the value never enters the transcript:
+with `Read`, not with `cat`, not into a variable that gets echoed. Feed it straight into
+`sudo -S` so the value never enters the transcript. The sudo timestamp does not survive
+between separate `ssh` calls, and the file can only be consumed by stdin once, so run the
+whole deploy inside **one** elevation instead of one `sudo` per command:
 
 ```bash
-sudo -S <command> < ~/Downloads/sanha
+ssh server390 'sudo -S -p "" bash -c "cd /opt/Projeto-MM-TCC && <cmd> && <cmd>"' \
+  < ~/Downloads/sanha
 ```
 
-Deploy steps:
+The tree is owned by `user1`, so every git and compose command there needs sudo.
+
+**How the server authenticates to GitHub:** the repository is private and the server has no
+account credentials. It uses a read-only **deploy key** (`~admin/.ssh/deploy-projeto-mm`,
+registered on the repo as "server390 (deploy, read-only)"). Git must be told to use it, and
+since git runs as root the key lives outside root's `$HOME`:
 
 ```bash
-git push origin main                       # deploy source is always origin/main
-ssh server390 'cd /opt/Projeto-MM-TCC && sudo -S git pull' < ~/Downloads/sanha
+export GIT_SSH_COMMAND="ssh -i /home/admin/.ssh/deploy-projeto-mm -o IdentitiesOnly=yes"
 ```
 
-Then restart what changed, from `/opt/Projeto-MM-TCC` on the server:
+Two one-off fixes are already applied and should not need redoing: `github.com` is in
+root's `known_hosts` (without it the fetch fails with `Host key verification failed`), and
+`/opt/Projeto-MM-TCC` is in `git config --system safe.directory` (without it root refuses
+the `user1`-owned repo as `dubious ownership`).
 
-- **Backend** — `docker compose restart backend`. The backend container bind-mounts
-  `./backend` and runs `tsx watch`, so a restart is enough; there is nothing compiled into
-  the image.
+Deploy:
+
+```bash
+git push origin main
+ssh server390 'sudo -S -p "" bash -c "cd /opt/Projeto-MM-TCC && \
+  GIT_SSH_COMMAND=\"ssh -i /home/admin/.ssh/deploy-projeto-mm -o IdentitiesOnly=yes\" \
+  git pull --ff-only"' < ~/Downloads/sanha
+```
+
+Then restart what changed, in the same style of single elevation:
+
+- **Backend** — `docker compose restart backend`. It bind-mounts `./backend` and runs
+  `tsx watch`; nothing is compiled into the image, so a restart picks the new code up.
 - **Frontend** — `docker compose up -d --build frontend`. The server runs
-  `FRONTEND_TARGET=prod`, where nginx serves the `dist/` that was built **into the image**.
-  A plain `restart` would keep serving the old bundle; the image has to be rebuilt.
-- **Schema (`banco de dados/*.sql`)** — the compose mounts those files into
-  `docker-entrypoint-initdb.d`, which MariaDB only runs on an **empty** data directory. On a
-  server that already has data they are ignored, so schema changes have to be applied by
-  hand with `docker exec` (or the migration has to be written and run explicitly).
-  `docker compose down -v` would apply them, and would also delete the production database.
+  `FRONTEND_TARGET=prod`, where nginx serves the `dist/` **built into the image**. A plain
+  `restart` would keep serving the old bundle.
+- **Schema (`banco de dados/*.sql`)** — mounted into `docker-entrypoint-initdb.d`, which
+  MariaDB only runs on an **empty** data directory. On a server that already has data they
+  are ignored, so schema changes must be applied by hand via `docker exec`. `docker compose
+  down -v` would apply them, and would also destroy the production database.
 
-The server has its own `.env` at `/opt/Projeto-MM-TCC/.env`, which is **not** in the repo
-and must not be overwritten by a deploy. It differs from a local one in at least
-`NODE_ENV=production`, `FRONTEND_TARGET=prod`, `FRONTEND_URL` (the address the server is
-actually reached at, which is also the ML OAuth redirect base), and its own `JWT_SECRET` /
-`APP_ENCRYPTION_KEY`. **`APP_ENCRYPTION_KEY` must never be regenerated on the server**: it
-decrypts the Mercado Livre tokens and secrets already stored in `configuracao_sistema`, and
-a new key makes every one of them unreadable.
+Check afterwards with `docker compose ps`, `docker compose logs --tail 20 backend`, and
+`curl -o /dev/null -w "%{http_code}" http://127.0.0.1:5780/api/financeiro` — the nginx
+proxy answering means frontend and backend are both alive.
+
+The server has its own `/opt/Projeto-MM-TCC/.env`, **not** in the repo and never to be
+overwritten by a deploy (it is gitignored, so `git pull` leaves it alone). It sets
+`NODE_ENV=production`, `FRONTEND_TARGET=prod`, `FRONTEND_PORT=5780`, `BACKEND_PORT=9578`,
+its own `FRONTEND_URL` (also the ML OAuth redirect base) and its own secrets.
+**`APP_ENCRYPTION_KEY` must never be regenerated there**: it decrypts the Mercado Livre
+tokens already stored in `configuracao_sistema`, and a new key makes all of them
+unreadable.
 
 ## Architecture
 
