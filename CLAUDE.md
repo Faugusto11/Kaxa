@@ -102,10 +102,19 @@ root's `known_hosts` (without it the fetch fails with `Host key verification fai
 `/opt/Projeto-MM-TCC` is in `git config --system safe.directory` (without it root refuses
 the `user1`-owned repo as `dubious ownership`).
 
-Deploy:
+Deploy — the source of truth is the developer's local commits: nothing reaches the server
+until it is both committed **and** pushed. An edit still sitting in the working tree is
+invisible to the deploy, and that is the first thing to check when the server looks
+unchanged after one — compare `git log --oneline -1` locally against the same command on
+the server; if the hashes differ, the code never left the machine.
 
 ```bash
+# on the local machine
+git status                 # nothing modified that was meant to go along
+git log --oneline -1       # this is the commit that will end up in production
 git push origin main
+
+# then, pulling that same commit onto the server
 ssh server390 'sudo -S -p "" bash -c "cd /opt/Projeto-MM-TCC && \
   GIT_SSH_COMMAND=\"ssh -i /home/admin/.ssh/deploy-projeto-mm -o IdentitiesOnly=yes\" \
   git pull --ff-only"' < ~/Downloads/sanha
