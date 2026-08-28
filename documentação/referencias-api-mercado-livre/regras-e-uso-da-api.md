@@ -159,6 +159,14 @@ Duas coisas que o modo **não** cobre, e por isso ficam no aviso da tela:
 - As imagens sobem para a conta em `POST /pictures/items/upload` no momento do upload, na etapa de
   configuração, muito antes da validação. A homologação não desfaz isso.
 
+O erro de validação **não** vem numa frase pronta. O corpo do 400 traz em `message` uma chave
+interna (`body.required_fields`, `validation_error`) e o motivo real em `cause`, uma lista com uma
+entrada por problema — cada uma com `code`, `message` e `references`. Mostrar `message` direto ao
+usuário exibe a chave crua, que não diz o que corrigir: `descreverErroMercadoLivre()`
+(`utils/mercadoLivre.ts`) junta as mensagens de `cause`, deduplicadas (um campo faltando gera uma
+entrada por variação), e o corpo inteiro vai para o log, porque `references` é o que identifica qual
+atributo foi recusado.
+
 ---
 
 ## 7. Sincronização

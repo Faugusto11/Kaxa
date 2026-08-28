@@ -44,14 +44,48 @@ const obterConfiguracaoToken = async (): Promise<DadosTokenMercadoLivre> => {
 };
 
 // Converte erros do Axios em um erro padronizado para os controllers responderem corretamente.
+// Num 400 de validação o campo "message" traz só a chave interna do ML ("body.required_fields",
+// "validation_error"), que não diz nada a quem está cadastrando: o motivo real está em "cause", uma
+// lista com uma entrada por problema encontrado. Junta essas entradas numa frase — é isso que o
+// frontend mostra. Sem isso o usuário via "body.required_fields" e não tinha como saber o que
+// faltava.
+const descreverErroMercadoLivre = (dados: unknown): string | null => {
+  const corpo = dados as { message?: unknown; cause?: unknown } | undefined;
+  const causa = corpo?.cause;
+
+  const motivos = (Array.isArray(causa) ? causa : causa ? [causa] : [])
+    .map((item) => {
+      if (typeof item === "string") return item;
+      const obj = item as { message?: unknown; code?: unknown } | null;
+      const texto = [obj?.message, obj?.code].find((v) => typeof v === "string" && v.trim());
+      return typeof texto === "string" ? texto.trim() : null;
+    })
+    .filter((texto): texto is string => !!texto);
+
+  // Repetido é comum: um campo faltando gera uma entrada por variação do anúncio.
+  const unicos = [...new Set(motivos)];
+  if (unicos.length > 0) return unicos.join(" | ");
+
+  return typeof corpo?.message === "string" && corpo.message.trim() ? corpo.message : null;
+};
+
 const tratarErroMercadoLivre = (error: unknown): never => {
   const axiosError = error as AxiosError;
 
   if (axiosError.response) {
+    const dados = axiosError.response.data;
+    const descricao = descreverErroMercadoLivre(dados);
+    const mensagem = traduzirMensagemErroML(descricao) ?? descricao ?? "Erro na API do Mercado Livre";
+
+    // O corpo inteiro no log: a frase montada perde campos do "cause" (references, cause_id) que
+    // são o que permite descobrir qual atributo o ML recusou.
+    console.error("Erro do Mercado Livre:", JSON.stringify(dados));
+
     const erro: ErroMercadoLivre = {
       status: axiosError.response.status,
-      message: "Erro na API do Mercado Livre",
-      details: axiosError.response.data,
+      message: mensagem,
+      // details.message é o que o frontend exibe — vai a frase legível, não a chave interna.
+      details: dados && typeof dados === "object" ? { ...dados, message: mensagem } : dados,
     };
 
     throw erro;
@@ -482,6 +516,13 @@ export const validarAnuncioMercadoLivre = async (
 // calcula (ex.: as dimensões pós-corte da imagem). Mensagem desconhecida volta no original, para
 // nunca esconder do usuário o motivo real da recusa.
 const TRADUCOES_ERRO_ML: { padrao: RegExp; traduzir: (m: RegExpMatchArray) => string }[] = [
+  {
+    // Chave interna que o ML devolve em "message" quando o corpo não tem tudo o que a categoria
+    // exige. Só cai aqui quando "cause" veio vazio — com causa, quem fala é ela, que é específica.
+    padrao: /^body\.required_fields$/i,
+    traduzir: () =>
+      "O Mercado Livre recusou o anúncio por campos obrigatórios faltando, mas não informou quais. Verifique os atributos obrigatórios da categoria e se o anúncio tem ao menos uma imagem.",
+  },
   {
     // "...La imagen subida, procesados los bordes blancos, tiene un tamaño de 474px x 474px"
     padrao: /m[íi]nimo\s+500\s+p[íi]xeles[\s\S]*?(\d+)\s*px\s*x\s*(\d+)\s*px/i,
