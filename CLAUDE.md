@@ -139,12 +139,7 @@ proxy answering means frontend and backend are both alive.
 The server has its own `/opt/Projeto-MM-TCC/.env`, **not** in the repo and never to be
 overwritten by a deploy (it is gitignored, so `git pull` leaves it alone). It sets
 `NODE_ENV=production`, `FRONTEND_TARGET=prod`, `FRONTEND_PORT=5780`, `BACKEND_PORT=9578`,
-its own `FRONTEND_URL` (also the ML OAuth redirect base) and its own secrets. It may also set
-`MODO_HOMOLOGACAO_ML=true`, which makes ad creation call `POST /items/validate` instead of
-`POST /items` — the ML answers whether the payload would pass and **nothing is created**, in the ML
-or in the database. It covers creation only; editing and pause/reactivate still hit the real
-account, and images are already uploaded to it by then. Changing it needs
-`docker compose restart backend`.
+its own `FRONTEND_URL` (also the ML OAuth redirect base) and its own secrets.
 **`APP_ENCRYPTION_KEY` must never be regenerated there**: it decrypts the Mercado Livre
 tokens already stored in `configuracao_sistema`, and a new key makes all of them
 unreadable.

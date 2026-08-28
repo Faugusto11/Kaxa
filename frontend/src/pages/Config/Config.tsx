@@ -12,6 +12,7 @@ type ConfiguracaoSistema = {
     idUsuario: number | null;
     dataExpiracao: string | null;
   };
+  modoHomologacaoML: boolean;
 };
 
 type CredenciaisML = {
@@ -41,6 +42,8 @@ const Config = () => {
   const [conectandoML, setConectandoML] = useState(false);
   const [desconectandoML, setDesconectandoML] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [modoHomologacao, setModoHomologacao] = useState(false);
+  const [salvandoHomologacao, setSalvandoHomologacao] = useState(false);
 
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
@@ -75,6 +78,7 @@ const Config = () => {
       setStatusML(dados.mercadoLivre.status);
       setIdUsuarioML(dados.mercadoLivre.idUsuario);
       setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
+      setModoHomologacao(dados.modoHomologacaoML === true);
       setClientId(credenciais.clientId ?? "");
       setClientSecretConfigurado(credenciais.clientSecretConfigurado);
       setRedirectUri(credenciais.redirectUri ?? "");
@@ -89,6 +93,27 @@ const Config = () => {
   useEffect(() => {
     carregarConfiguracoes(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
+
+  const alternarModoHomologacao = async (ativo: boolean) => {
+    setSalvandoHomologacao(true);
+    try {
+      const res = await fetch("/api/configuracoes/mercado-livre/homologacao", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ativo }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao alterar o modo homologação.");
+
+      setModoHomologacao(ativo);
+      toast.success(data.message);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao alterar o modo homologação.");
+    } finally {
+      setSalvandoHomologacao(false);
+    }
+  };
 
   useEffect(() => {
     const resultado = searchParams.get("ml");
@@ -414,6 +439,44 @@ const Config = () => {
               {desconectandoML ? "Desconectando..." : "Desconectar"}
             </button>
           )}
+        </div>
+      </section>
+
+      {/* Modo homologação */}
+      <section className="bg-card rounded-xl shadow-sm border border-border p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+              <Link size={18} className="text-modamym-green" />
+              Modo Homologação
+            </h2>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Com ele ligado, criar um anúncio não publica: o sistema manda o mesmo conteúdo ao Mercado
+              Livre apenas para validação, que responde se passaria ou aponta os erros. Nada é criado no
+              Mercado Livre nem no sistema.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={modoHomologacao}
+            disabled={salvandoHomologacao || carregando}
+            onClick={() => alternarModoHomologacao(!modoHomologacao)}
+            className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-modamym-green" : "bg-muted-foreground/30"}`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${modoHomologacao ? "translate-x-6" : "translate-x-1"}`}
+            />
+          </button>
+        </div>
+
+        <div className="mt-4 bg-muted rounded-lg px-4 py-3 text-sm text-muted-foreground">
+          <p className="font-semibold text-foreground mb-1">O que ele não cobre</p>
+          <p>
+            O Mercado Livre não tem ambiente de testes: só a criação pode ser validada sem publicar.
+            Editar e pausar/reativar anúncios existentes continuam valendo de verdade, e as imagens
+            enviadas na configuração do anúncio sobem para a sua conta antes da validação.
+          </p>
         </div>
       </section>
 

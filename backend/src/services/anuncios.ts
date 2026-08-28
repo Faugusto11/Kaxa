@@ -4,8 +4,8 @@ import {
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
     buscarDescricaoMercadoLivre,
+    buscarTarifaMercadoLivre,
     criarAnuncioMercadoLivre,
-    modoHomologacaoML,
     validarAnuncioMercadoLivre,
     listarAnunciosMercadoLivre,
     obterTokenAcessoMercadoLivre,
@@ -17,6 +17,7 @@ import {
 } from "../utils/mercadoLivre.js";
 import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
+import { obterModoHomologacaoML } from "./configuracao.js";
 
 // Em modo homologação a criação não produz anúncio nenhum — nem no ML nem no banco —, então não
 // há AnuncioComItens para devolver. A união obriga quem chama a decidir o que fazer nos dois casos,
@@ -628,6 +629,39 @@ const buscarCategoriaParaAnuncio = async (idCategoria: number) => {
     return { categoria, atributos };
 };
 
+// Tarifa que o ML cobrará por uma venda deste preço/tipo, consultada na hora. Substitui o
+// percentual chumbado que a tela usava: ele não acompanhava mudança de tarifa nem variação por
+// categoria, e ignorava a parcela fixa por unidade — o que inflava a margem exibida nos itens
+// baratos, justamente onde ela é mais apertada.
+export const consultarTarifaAnuncio = async (
+    preco: number,
+    tipoAnuncio: "classico" | "premium",
+    idCategoria?: number | null,
+) => {
+    if (!Number.isFinite(preco) || preco <= 0) {
+        throw { status: 400, message: "Informe um preço maior que zero" };
+    }
+
+    let codigoCategoriaML: string | null = null;
+    if (idCategoria) {
+        const linhas = (await db.query(
+            `select codigo_categoria_ml from categoria where id_categoria = ?`,
+            [idCategoria],
+        )) as { codigo_categoria_ml: string | null }[];
+        codigoCategoriaML = linhas[0]?.codigo_categoria_ml ?? null;
+    }
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const { tarifa, detalhes } = (await buscarTarifaMercadoLivre(
+        accessToken,
+        preco,
+        TIPO_ANUNCIO_PARA_LISTING_TYPE[tipoAnuncio],
+        codigoCategoriaML,
+    )) as { tarifa: number; detalhes: unknown };
+
+    return { preco, tipo_anuncio: tipoAnuncio, tarifa, detalhes };
+};
+
 // Garante que o produto tem valor preenchido para todo atributo obrigatório da categoria e que
 // esse atributo tem código do ML configurado (sem isso não há como publicar). Lança 400 com os
 // nomes faltantes, listados de uma vez (evita o usuário descobrir um por um).
@@ -744,7 +778,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
             .map((img) => ({ source: img.url_imagem }));
     }
 
-    if (modoHomologacaoML()) {
+    if (await obterModoHomologacaoML()) {
         await validarAnuncioMercadoLivre(accessToken, payload);
         return { homologacao: true, mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre. Nada foi publicado.` };
     }
@@ -849,7 +883,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             .map((img) => ({ source: img.url_imagem }));
     }
 
-    if (modoHomologacaoML()) {
+    if (await obterModoHomologacaoML()) {
         await validarAnuncioMercadoLivre(accessToken, payload);
         return { homologacao: true, mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre, com ${dados.itens.length} variações. Nada foi publicado.` };
     }

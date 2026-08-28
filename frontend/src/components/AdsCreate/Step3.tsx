@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowClockwise, Package, Rocket } from "@phosphor-icons/react";
 
@@ -8,29 +8,77 @@ function fmt(n: number) {
   return "R$ " + n.toFixed(2).replace(".", ",");
 }
 
-const TAXA_ML: Record<"classico" | "premium", number> = { classico: 0.11, premium: 0.16 };
-
 const Step3 = () => {
   const { selecaoCriacao, dadosCriacao, setCurrentStep, criarAnuncio, modoHomologacao } = useAnuncioContext();
   const [publicando, setPublicando] = useState(false);
+
+  // A tarifa vem do ML (GET /api/anuncios/tarifa), não de um percentual no código: ela varia por
+  // categoria, muda com o tempo e tem uma parcela fixa por unidade que uma conta de porcentagem
+  // simples ignora — o que inflava a margem exibida justamente nos itens mais baratos.
+  const [tarifa, setTarifa] = useState<number | null>(null);
+  const [carregandoTarifa, setCarregandoTarifa] = useState(false);
+  const [erroTarifa, setErroTarifa] = useState<string | null>(null);
+
+  const precos = !dadosCriacao
+    ? []
+    : dadosCriacao.tipo_origem_anuncio === "produto"
+      ? [dadosCriacao.valor_venda_anuncio_item]
+      : dadosCriacao.itens.map((i) => i.valor_venda_anuncio_item);
+  const precoMin = precos.length > 0 ? Math.min(...precos) : 0;
+  const precoMax = precos.length > 0 ? Math.max(...precos) : 0;
+  const tipoAnuncio = dadosCriacao?.tipo_anuncio;
+  const idCategoria = selecaoCriacao?.tipo === "produto"
+    ? selecaoCriacao.produto.id_categoria
+    : selecaoCriacao?.familia.produtos[0]?.id_categoria;
+
+  useEffect(() => {
+    if (!precoMin || !tipoAnuncio) return;
+
+    let cancelado = false;
+
+    (async () => {
+      setCarregandoTarifa(true);
+      setErroTarifa(null);
+      try {
+        const params = new URLSearchParams({ preco: String(precoMin), tipo: tipoAnuncio });
+        if (idCategoria) params.set("categoria", String(idCategoria));
+
+        const res = await fetch(`/api/anuncios/tarifa?${params}`, { credentials: "include" });
+        const data = await res.json();
+        if (cancelado) return;
+
+        if (!res.ok) {
+          setTarifa(null);
+          setErroTarifa(data.error || "Não foi possível consultar a tarifa.");
+          return;
+        }
+
+        setTarifa(data.tarifa);
+      } catch {
+        if (!cancelado) {
+          setTarifa(null);
+          setErroTarifa("Não foi possível consultar a tarifa.");
+        }
+      } finally {
+        if (!cancelado) setCarregandoTarifa(false);
+      }
+    })();
+
+    return () => { cancelado = true; };
+  }, [precoMin, tipoAnuncio, idCategoria]);
 
   if (!selecaoCriacao || !dadosCriacao) {
     return <p className="text-sm text-muted-foreground">Nenhum anúncio configurado. Volte e preencha os dados.</p>;
   }
 
-  const precos = dadosCriacao.tipo_origem_anuncio === "produto"
-    ? [dadosCriacao.valor_venda_anuncio_item]
-    : dadosCriacao.itens.map((i) => i.valor_venda_anuncio_item);
-  const precoMin = Math.min(...precos);
-  const precoMax = Math.max(...precos);
   const quantidadeTotal = dadosCriacao.tipo_origem_anuncio === "produto"
     ? dadosCriacao.quantidade_anuncio_item
     : dadosCriacao.itens.reduce((acc, i) => acc + i.quantidade_anuncio_item, 0);
 
   const custo = selecaoCriacao.tipo === "produto" ? selecaoCriacao.produto.custo_produto : undefined;
-  const taxaRate = TAXA_ML[dadosCriacao.tipo_anuncio];
-  const fee = precoMin * taxaRate;
-  const margem = custo !== undefined ? precoMin - custo - fee : undefined;
+  // Sem tarifa consultada não há margem para mostrar. Cair de volta num percentual chutado daria
+  // um número com cara de exato que ninguém saberia estar errado.
+  const margem = custo !== undefined && tarifa !== null ? precoMin - custo - tarifa : undefined;
   const margemPct = margem !== undefined && precoMin > 0 ? ((margem / precoMin) * 100).toFixed(1) : undefined;
 
   async function publicar() {
@@ -57,17 +105,6 @@ const Step3 = () => {
 
   return (
     <div>
-      {modoHomologacao && (
-        <div className="mb-5 rounded-2xl border border-warning bg-warning/10 px-5 py-4 text-sm text-foreground">
-          <p className="font-bold mb-1">Modo homologação ativo</p>
-          <p className="text-muted-foreground">
-            Este ambiente não publica. O anúncio é enviado ao Mercado Livre apenas para validação — ele responde se
-            passaria ou lista os erros, e nada é criado no ML nem no sistema. As imagens, essas já foram enviadas para
-            a sua conta no momento do upload.
-          </p>
-        </div>
-      )}
-
       {/* Preview card */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
@@ -113,12 +150,29 @@ const Step3 = () => {
         </div>
       </div>
 
+      {/* Tarifa consultada no ML falhou: diz por que a análise não aparece, em vez de sumir. */}
+      {custo !== undefined && erroTarifa && (
+        <div className="mb-5 rounded-2xl border border-border bg-muted px-5 py-4 text-sm">
+          <p className="font-bold mb-1">Análise financeira indisponível</p>
+          <p className="text-muted-foreground">
+            {erroTarifa} A tarifa vem do Mercado Livre, e sem ela a margem seria um chute. Isso não impede
+            {modoHomologacao ? " validar" : " publicar"} o anúncio.
+          </p>
+        </div>
+      )}
+
       {/* Financial analysis (só para produto único, onde temos custo unitário) */}
+      {custo !== undefined && carregandoTarifa && !erroTarifa && (
+        <div className="mb-5 rounded-2xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
+          Consultando a tarifa do Mercado Livre...
+        </div>
+      )}
+
       {margem !== undefined && margemPct !== undefined && (
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
           <div className="px-5 py-4 border-b border-border">
             <div className="text-sm font-bold text-foreground">Análise Financeira Estimada</div>
-            <div className="text-xs text-muted-foreground mt-0.5">Por unidade vendida, após comissão do ML</div>
+            <div className="text-xs text-muted-foreground mt-0.5">Por unidade vendida, com a tarifa consultada no Mercado Livre</div>
           </div>
           <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-muted rounded-xl p-4 border border-border">
@@ -131,7 +185,9 @@ const Step3 = () => {
             </div>
             <div className="bg-muted rounded-xl p-4 border border-border">
               <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Tarifa ML</div>
-              <div className="text-lg font-bold text-muted-foreground">{fmt(fee)} ({(taxaRate * 100).toFixed(0)}%)</div>
+              <div className="text-lg font-bold text-muted-foreground">
+                {fmt(tarifa ?? 0)} ({precoMin > 0 ? (((tarifa ?? 0) / precoMin) * 100).toFixed(1) : "0"}%)
+              </div>
             </div>
             <div className="bg-primary/10 rounded-xl p-4 border border-primary/20">
               <div className="text-xs text-primary font-semibold uppercase tracking-wider mb-1">Margem Líquida</div>

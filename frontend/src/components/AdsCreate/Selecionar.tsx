@@ -21,7 +21,7 @@ const Selecionar = () => {
   const { allProducts } = useProductContext();
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
-  const { setCurrentStep, selecaoCriacao, setSelecaoCriacao } = useAnuncioContext();
+  const { setCurrentStep, selecaoCriacao, setSelecaoCriacao, modoHomologacao } = useAnuncioContext();
 
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -67,6 +67,20 @@ const Selecionar = () => {
 
   return (
     <div>
+      {/* Aviso na PRIMEIRA etapa, não na de revisão: as imagens sobem para a conta do ML já na
+          configuração, então avisar só no fim seria avisar depois do único efeito irreversível. */}
+      {modoHomologacao && (
+        <div className="mb-4 rounded-2xl border border-warning bg-warning/10 px-5 py-4 text-sm text-foreground">
+          <p className="font-bold mb-1">Modo homologação ativo</p>
+          <p className="text-muted-foreground">
+            Este ambiente não publica anúncios. Ao finalizar, o anúncio é enviado ao Mercado Livre apenas para
+            validação — ele responde se passaria ou lista os erros, e nada é criado no ML nem no sistema. Duas
+            ressalvas: as imagens que você enviar sobem para a sua conta de verdade, e editar ou pausar anúncios
+            existentes continua valendo no Mercado Livre. Desligue em Configurações.
+          </p>
+        </div>
+      )}
+
       {/* Product list card */}
       <Card className="mb-4">
         <CardHeader className="px-5 py-4 border-b border-border">

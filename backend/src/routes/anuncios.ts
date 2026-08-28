@@ -1,5 +1,6 @@
 import { Router, raw } from "express";
 import {
+    consultarTarifa,
     alterarStatus,
     autenticarMercadoLivre,
     buscarAnuncio,
@@ -46,6 +47,8 @@ route.post(
     raw({ type: ["image/jpeg", "image/png"], limit: "10mb" }),
     enviarImagem,
 );
+// Antes de "/:id" para o Express não tratar "tarifa" como id de anúncio.
+route.get("/tarifa", exigirAutenticacao, consultarTarifa);
 route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
 route.put("/:id", exigirAutenticacao, editar);
 route.patch("/:id/status", exigirAutenticacao, alterarStatus);

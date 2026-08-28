@@ -139,16 +139,19 @@ Limites: valida **só a criação**. Não existe dry-run para `PUT /items/{id}` 
 status — esses exigem um MLB real. Para homologar edição/pausa sem sujar a conta de produção, o
 caminho é o usuário de teste (`POST /users/test_user`).
 
-**Implementado como modo homologação**, ligado por `MODO_HOMOLOGACAO_ML=true` no `.env` do
-ambiente. Com ele, `criarAnuncioProduto`/`criarAnuncioFamilia` montam o payload normalmente e
+**Implementado como modo homologação**, ligado pelo toggle na tela de Configurações e guardado em
+`configuracao_sistema.modo_homologacao_ml_configuracao_sistema` — no banco, e não em variável de
+ambiente, para quem vai testar poder ligar sem reiniciar container nem ter acesso ao servidor. Com ele, `criarAnuncioProduto`/`criarAnuncioFamilia` montam o payload normalmente e
 chamam `validarAnuncioMercadoLivre()` em vez de `criarAnuncioMercadoLivre()`: **nada é criado no ML
 nem no banco**. O service devolve `{ homologacao: true, mensagem }` em vez de um `AnuncioComItens`,
 o controller responde 200 (não 201) e a tela de revisão troca "Publicar" por "Validar" e não avança
 para a etapa Concluído — que falaria de um anúncio no ar e ofereceria um link inexistente.
 
-`GET /api/anuncios` devolve `modo_homologacao` junto da listagem, e é dele que sai o aviso na tela.
-Um modo que muda o que o botão "Publicar" faz sem aparecer em lugar nenhum é armadilha para quem
-esquecer que ligou.
+`GET /api/anuncios` devolve `modo_homologacao` junto da listagem, e é dele que sai o aviso — exibido
+na **primeira** etapa da criação, não na revisão: as imagens sobem para a conta já na etapa de
+configuração, então avisar no fim seria avisar depois do único efeito que o modo não desfaz. Um modo
+que muda o que o botão "Publicar" faz sem aparecer em lugar nenhum é armadilha para quem esquecer
+que ligou.
 
 Duas coisas que o modo **não** cobre, e por isso ficam no aviso da tela:
 
@@ -167,6 +170,8 @@ sincronização de anúncios acontece **apenas por clique**, em `POST /api/anunc
 
 O único comportamento automático é a **renovação do token**, em `obterTokenAcessoMercadoLivre()`,
 que renova sob demanda quando o token guardado expirou.
+
+---
 
 ## 8. `value_type` dos atributos da categoria
 
@@ -194,6 +199,27 @@ Duas consequências que valem lembrar:
   a tela grava o número puro.
 
 ---
+
+---
+
+## 9. Tarifa de venda — `listing_prices`
+
+`GET /sites/MLB/listing_prices?price={preco}&listing_type_id={tipo}` devolve, entre outros campos,
+`sale_fee_amount`: o que o ML cobrará por uma venda daquele preço naquele tipo de anúncio, **já
+composto** — percentual da categoria mais a parcela fixa por unidade. `category_id` é opcional mas
+importa, porque o percentual varia por categoria.
+
+Usado em `buscarTarifaMercadoLivre()` (`utils/mercadoLivre.ts`), exposto por
+`GET /api/anuncios/tarifa?preco=&tipo=&categoria=` e consumido pela etapa de revisão do anúncio.
+
+Antes disso a tela usava dois percentuais fixos no código (11% clássico, 16% premium). Isso errava
+de três formas: não acompanhava mudança de tarifa, não variava por categoria e ignorava a parcela
+fixa — que pesa proporcionalmente mais nos itens baratos, inflando a margem exibida justamente onde
+ela é mais apertada. Quando a consulta falha, a tela **não** volta a estimar: diz que a análise está
+indisponível, porque um número chutado com cara de exato é pior que número nenhum.
+
+Vale para o `/financeiro` (issues #25/#26): o lucro deve sair da mesma fonte, não de percentual
+recadastrado.
 
 ---
 

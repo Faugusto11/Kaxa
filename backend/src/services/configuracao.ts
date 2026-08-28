@@ -25,7 +25,8 @@ const buscarConfiguracaoExistente = async () => {
             codigo_recuperacao_configuracao_sistema,
             client_id_ml_configuracao_sistema,
             client_secret_ml_configuracao_sistema,
-            redirect_uri_ml_configuracao_sistema
+            redirect_uri_ml_configuracao_sistema,
+            modo_homologacao_ml_configuracao_sistema
         from configuracao_sistema
         where id_configuracao_sistema = ?`,
         [idConfiguracaoSistema],
@@ -102,7 +103,23 @@ const buscarStatusMercadoLivre = async (): Promise<StatusMercadoLivre> => {
 
 export const obterConfiguracaoPublicaSistema = async (): Promise<ConfiguracaoPublicaSistema> => {
     const statusML = await buscarStatusMercadoLivre();
-    return { mercadoLivre: statusML };
+    return { mercadoLivre: statusML, modoHomologacaoML: await obterModoHomologacaoML() };
+};
+
+// Modo homologação: criar anúncio só valida no ML (POST /items/validate) e não publica nada.
+// Fica no banco, e não em variável de ambiente, para poder ser ligado pela tela de Configurações
+// sem reiniciar o container — quem liga é quem vai testar, não quem tem acesso ao servidor.
+export const obterModoHomologacaoML = async (): Promise<boolean> => {
+    const configuracao = await buscarConfiguracaoSistema();
+    return !!configuracao.modo_homologacao_ml_configuracao_sistema;
+};
+
+export const salvarModoHomologacaoML = async (ativo: boolean) => {
+    await db.query(
+        `update configuracao_sistema set modo_homologacao_ml_configuracao_sistema = ?
+         where id_configuracao_sistema = ?`,
+        [ativo, idConfiguracaoSistema],
+    );
 };
 
 export const desconectarMercadoLivre = async () => {

@@ -21,6 +21,8 @@ create table configuracao_sistema (
     client_id_ml_configuracao_sistema varchar(100) null,
     client_secret_ml_configuracao_sistema text null,
     redirect_uri_ml_configuracao_sistema varchar(255) null,
+    -- Modo homologacao: criar anuncio so valida no ML (POST /items/validate) e nao publica nada.
+    modo_homologacao_ml_configuracao_sistema boolean not null default false,
 
     constraint chk_configuracao_sistema_id
         check (id_configuracao_sistema = 1)

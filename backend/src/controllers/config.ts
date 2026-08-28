@@ -4,6 +4,7 @@ import {
   obterConfiguracaoPublicaSistema,
   obterCredenciaisMLPublicas,
   salvarCredenciaisML,
+  salvarModoHomologacaoML,
   alterarSenhaComVerificacao,
 } from "../services/configuracao.js";
 import { ErroController } from "../models/utils.js";
@@ -24,6 +25,27 @@ export const listarConfiguracoes = async (req: Request, res: Response) => {
     const configuracao = await obterConfiguracaoPublicaSistema();
 
     return res.json(configuracao);
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const atualizarModoHomologacaoML = async (req: Request, res: Response) => {
+  try {
+    const { ativo } = req.body as { ativo?: unknown };
+
+    if (typeof ativo !== "boolean") {
+      return res.status(400).json({ error: "Informe 'ativo' como true ou false" });
+    }
+
+    await salvarModoHomologacaoML(ativo);
+
+    return res.json({
+      message: ativo
+        ? "Modo homologação ativado: criar anúncio passa a só validar no Mercado Livre."
+        : "Modo homologação desativado: criar anúncio volta a publicar no Mercado Livre.",
+      modoHomologacaoML: ativo,
+    });
   } catch (error) {
     return responderErro(res, error);
   }

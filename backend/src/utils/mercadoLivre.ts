@@ -409,10 +409,41 @@ export const criarAnuncioMercadoLivre = async (
   }
 };
 
-// Modo homologação: em vez de publicar, o backend só pergunta ao ML se o payload passaria.
-// Ligado por MODO_HOMOLOGACAO_ML no .env do ambiente — lido a cada chamada, e não uma vez na
-// carga do módulo, para que ligar ou desligar só precise de um restart do container.
-export const modoHomologacaoML = () => process.env.MODO_HOMOLOGACAO_ML === "true";
+// Tarifa real de venda, direto do ML: GET /sites/MLB/listing_prices?price=&listing_type_id=.
+// Responde com sale_fee_amount já composto (percentual da categoria + parcela fixa por unidade),
+// que é o que a conta local com percentual chumbado errava — o fixo pesa justamente nos itens
+// baratos, onde a margem é mais apertada. category_id importa: o percentual varia por categoria.
+export const buscarTarifaMercadoLivre = async (
+  accessToken: string,
+  preco: number,
+  listingTypeId: string,
+  categoryId?: string | null,
+) => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/sites/MLB/listing_prices`, {
+      params: {
+        price: preco,
+        listing_type_id: listingTypeId,
+        ...(categoryId ? { category_id: categoryId } : {}),
+      },
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    // Com listing_type_id o ML responde um objeto; sem ele, um array com todos os tipos.
+    const dados = Array.isArray(resposta.data) ? resposta.data[0] : resposta.data;
+
+    if (!dados || typeof dados.sale_fee_amount !== "number") {
+      throw { status: 502, message: "Mercado Livre não retornou a tarifa de venda" };
+    }
+
+    return {
+      tarifa: dados.sale_fee_amount as number,
+      detalhes: dados.sale_fee_details ?? null,
+    };
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
 
 // Pergunta ao ML se o payload de criação passaria, sem criar nada (POST /items/validate). Responde
 // 204 quando passaria; 400 traz a mesma lista de erros que um POST /items devolveria.

@@ -7,13 +7,13 @@ import {
     listarAnunciosMercadoLivre,
     obterRefreshTokenArmazenado,
     obterTokenAcessoMercadoLivre,
-    modoHomologacaoML,
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarVinculosDisponiveis, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
+import { obterModoHomologacaoML } from "../services/configuracao.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -105,6 +105,23 @@ export const renovarAutenticacaoMercadoLivre = async (req: Request, res: Respons
 
 // ======================= ANÚNCIOS LOCAIS =======================
 
+// Tarifa de venda do ML para um preço/tipo, consultada ao vivo pela tela de revisão.
+export const consultarTarifa = async (req: Request, res: Response) => {
+    try {
+        const preco = Number(req.query.preco);
+        const tipo = req.query.tipo?.toString();
+        const categoria = req.query.categoria ? Number(req.query.categoria) : null;
+
+        if (tipo !== "classico" && tipo !== "premium") {
+            return res.status(400).json({ error: "tipo deve ser 'classico' ou 'premium'" });
+        }
+
+        return res.json(await consultarTarifaAnuncio(preco, tipo, categoria));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
 // Retorna anúncios salvos no banco local com agregação de preço e estoque.
 export const listarAnuncios = async (req: Request, res: Response) => {
     try {
@@ -113,7 +130,7 @@ export const listarAnuncios = async (req: Request, res: Response) => {
         // Vai junto da listagem para a tela poder avisar que a criação não publica. Um modo que
         // muda o que o botão "Publicar" faz, sem aparecer em lugar nenhum, é armadilha para quem
         // esquecer que ligou.
-        return res.json({ anuncios, total: anuncios.length, modo_homologacao: modoHomologacaoML() });
+        return res.json({ anuncios, total: anuncios.length, modo_homologacao: await obterModoHomologacaoML() });
     } catch (error) {
         return responderErro(res, error);
     }

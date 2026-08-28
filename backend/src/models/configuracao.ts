@@ -5,6 +5,7 @@ export type ConfiguracaoSistema = {
     client_id_ml_configuracao_sistema: string | null;
     client_secret_ml_configuracao_sistema: string | null;
     redirect_uri_ml_configuracao_sistema: string | null;
+    modo_homologacao_ml_configuracao_sistema: boolean | number;
 };
 
 // Nunca devolve segredo ao frontend: só informa se ele já está cadastrado.
@@ -22,4 +23,5 @@ export type StatusMercadoLivre = {
 
 export type ConfiguracaoPublicaSistema = {
     mercadoLivre: StatusMercadoLivre;
+    modoHomologacaoML: boolean;
 };
