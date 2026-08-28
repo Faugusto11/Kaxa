@@ -61,6 +61,7 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
              ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
             [idProduto, attr.id_atributo, attr.valor.trim()],
           );
+          await registrarOpcaoDigitada(conn, attr.id_atributo, attr.valor);
         }
       }
 
@@ -145,6 +146,41 @@ export async function buscarAtributosProdutoML(idProduto: number): Promise<Atrib
     )) as AtributoProdutoML[];
 }
 
+// Um atributo com lista de opções descreve um conjunto de valores conhecidos — mas essa lista é um
+// espelho local (importada do ML ou digitada na categoria) e envelhece. Quando alguém preenche um
+// valor que não está nela, quem está incompleta é a lista: registra o valor como opção para que o
+// próximo produto possa escolhê-lo em vez de redigitar, e para que a grafia não divirja.
+// Só vale para atributos que JÁ têm ao menos uma opção. Num atributo de texto livre (Modelo,
+// Descrição) cada produto tem um valor diferente, e promovê-los a opção encheria a lista de ruído.
+export async function registrarOpcaoDigitada(
+  exec: Pick<typeof db, "query">,
+  idAtributo: number,
+  valor: string,
+) {
+  const valorLimpo = valor.trim();
+  if (!valorLimpo) return;
+
+  const existentes = (await exec.query(
+    `SELECT valor_atributo_opcao FROM atributo_opcao WHERE id_atributo = ?`,
+    [idAtributo],
+  )) as { valor_atributo_opcao: string }[];
+
+  // Nenhuma opção cadastrada: atributo de valor livre, não há lista para completar.
+  if (existentes.length === 0) return;
+
+  // Comparação sem caixa e sem espaço nas pontas para não criar "Azul" ao lado de "azul" — a
+  // unique key do banco depende da collation e não garante isso sozinha.
+  const jaExiste = existentes.some(
+    (o) => o.valor_atributo_opcao.trim().toLowerCase() === valorLimpo.toLowerCase(),
+  );
+  if (jaExiste) return;
+
+  await exec.query(
+    `INSERT IGNORE INTO atributo_opcao (id_atributo, valor_atributo_opcao) VALUES (?, ?)`,
+    [idAtributo, valorLimpo],
+  );
+}
+
 // Atualização enxuta usada pela tela de criação de anúncio: ajusta só o que o anúncio precisa
 // (valores dos atributos) e o custo unitário, que é dado interno da ferramenta. Não passa pelo
 // serviceEditarProduto porque ele reescreve o produto inteiro — daqui só chegam esses campos, e o
@@ -188,6 +224,7 @@ export async function atualizarDadosParaAnuncio(
        ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
       [idProduto, attr.id_atributo, valor],
     );
+    await registrarOpcaoDigitada(db, attr.id_atributo, valor);
   }
 
   return buscarAtributosProdutoML(idProduto);
@@ -242,6 +279,7 @@ export async function serviceEditarProduto(p: ProductModel) {
              VALUES (?, ?, ?)`,
             [p.id_produto, attr.id_atributo, attr.valor.trim()],
           );
+          await registrarOpcaoDigitada(db, attr.id_atributo, attr.valor);
         }
       }
       message = "Produto editado com sucesso";

@@ -153,6 +153,33 @@ sincronização de anúncios acontece **apenas por clique**, em `POST /api/anunc
 O único comportamento automático é a **renovação do token**, em `obterTokenAcessoMercadoLivre()`,
 que renova sob demanda quando o token guardado expirou.
 
+## 8. `value_type` dos atributos da categoria
+
+`GET /categories/{id}/attributes` devolve, para cada atributo, um `value_type` que define como o
+valor deve ser enviado em `attributes[].value_name`. Três casos importam ao projeto:
+
+| `value_type` | O que o ML espera | Como o projeto trata |
+| --- | --- | --- |
+| `list` | um dos `values[].name` da categoria (o ML casa o texto com o `value_id` quando reconhece) | a importação grava cada `values[].name` em `atributo_opcao`; a tela oferece a lista, mas **não bloqueia** valor fora dela |
+| `number_unit` | número **acompanhado da unidade** (`"100 mL"`); só o número é rejeitado ou mal interpretado | a importação grava o `default_unit` em `atributo.id_unidade`; o campo guarda só o número e `formatarValorAtributoML()` cola a unidade no envio |
+| `string` / `number` | texto ou número livre | campo de texto simples |
+
+O `value_type` **não** é gravado no banco — é inferido de volta pelo que a importação deixou: ter
+opções em `atributo_opcao` significa `list`, ter `id_unidade` significa `number_unit`. Isso basta
+para escolher o campo na tela, e evita uma coluna a mais para um dado que só a importação conhece.
+
+Duas consequências que valem lembrar:
+
+- **A lista de opções é um espelho local e envelhece.** Uma categoria ganha valores novos no ML sem
+  avisar. Por isso o campo aceita valor fora da lista, e `registrarOpcaoDigitada()`
+  (`services/produtos.ts`) promove esse valor a opção — mas só em atributos que **já têm** ao menos
+  uma opção, senão todo campo de texto livre viraria uma lista de lixo.
+- **Quem escreve a unidade é o backend.** Se a tela também escrevesse, o valor sairia como
+  `"100 mL mL"`. `formatarValorAtributoML()` só acrescenta a unidade quando ela ainda não está lá, e
+  a tela grava o número puro.
+
+---
+
 ---
 
 ## Fontes

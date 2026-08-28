@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, Package } from "@phosphor-icons/react";
 
+import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel } from "@/model/anuncioModel";
+import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
 const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
@@ -12,9 +14,27 @@ type AtributoCategoria = {
   id_atributo: number;
   nome_atributo: string;
   codigo_atributo_ml: string | null;
+  // Unidade padrão do ML para atributos number_unit (UNIT_VOLUME, WEIGHT...), gravada na
+  // importação dos atributos da categoria a partir do default_unit. Null nos demais tipos.
+  nome_unidade: string | null;
+  // Valores da lista do ML (value_type "list"), importados junto com a categoria.
+  // Vazio quando o atributo é texto ou número livre.
+  opcoes: AtributoOpcaoModel[];
   obrigatorio_categoria_atributo: boolean | number;
   variante_categoria_atributo: boolean | number;
 };
+
+// Quem escreve a unidade no valor enviado ao ML é o backend (formatarValorAtributoML, em
+// services/anuncios.ts), que só a acrescenta se ainda não estiver lá. O campo aqui guarda apenas o
+// número — mas valores antigos podem ter sido digitados com a unidade junto, e devolvê-los assim
+// deixaria o usuário editando "100 mL" num campo que promete só o número. Tira a unidade na
+// exibição e na gravação, para que os dois lados concordem sobre quem a escreve.
+function semUnidade(valor: string, nomeUnidade: string | null): string {
+  if (!nomeUnidade) return valor;
+  const limpo = valor.trim();
+  if (!limpo.toLowerCase().endsWith(nomeUnidade.toLowerCase())) return valor;
+  return limpo.slice(0, limpo.length - nomeUnidade.length).trim();
+}
 
 function fmt(n: number) {
   return "R$ " + n.toFixed(2).replace(".", ",");
@@ -155,7 +175,7 @@ const Configurar = () => {
     try {
       const atributos = (atributosCategoria ?? []).map((a) => ({
         id_atributo: a.id_atributo,
-        valor: (valoresAtributos[idProduto]?.[a.id_atributo] ?? "").trim(),
+        valor: semUnidade((valoresAtributos[idProduto]?.[a.id_atributo] ?? "").trim(), a.nome_unidade),
       }));
 
       const corpo: Record<string, unknown> = { atributos };
@@ -179,6 +199,16 @@ const Configurar = () => {
       if (!res.ok) throw new Error(data.error || "Erro ao salvar dados do produto.");
 
       toast.success("Dados do produto atualizados.");
+
+      // Um valor digitado fora da lista vira opção do atributo no backend. Relê a categoria para
+      // que ele apareça nas sugestões dos outros produtos da família sem recarregar a tela.
+      try {
+        const resCat = await fetch(`/api/categorias/${idCategoria}`, { credentials: "include" });
+        const dataCat = await resCat.json();
+        if (resCat.ok) setAtributosCategoria(dataCat.atributos ?? []);
+      } catch {
+        // sugestões seguem com a lista anterior — o valor já foi gravado no produto
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar dados do produto.");
     } finally {
@@ -385,13 +415,37 @@ const Configurar = () => {
                           </span>
                         )}
                       </label>
-                      <input
-                        type="text"
-                        value={valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? ""}
-                        onChange={(e) => definirValorAtributo(prod.id_produto, attr.id_atributo, e.target.value)}
-                        placeholder={attr.codigo_atributo_ml ? "Valor enviado ao Mercado Livre" : "Uso interno"}
-                        className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
-                      />
+                      {attr.opcoes.length > 0 ? (
+                        <OpcaoCombobox
+                          opcoes={attr.opcoes}
+                          value={valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? ""}
+                          onChange={(valor) => definirValorAtributo(prod.id_produto, attr.id_atributo, valor)}
+                          placeholder="Escolha ou digite um valor"
+                          inputClassName="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                        />
+                      ) : (
+                        <div className="relative">
+                          <input
+                            type="text"
+                            inputMode={attr.nome_unidade ? "decimal" : undefined}
+                            value={semUnidade(valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? "", attr.nome_unidade)}
+                            onChange={(e) => definirValorAtributo(prod.id_produto, attr.id_atributo, e.target.value)}
+                            placeholder={
+                              attr.nome_unidade
+                                ? `Somente o número, em ${attr.nome_unidade}`
+                                : attr.codigo_atributo_ml
+                                  ? "Valor enviado ao Mercado Livre"
+                                  : "Uso interno"
+                            }
+                            className={`w-full pl-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${attr.nome_unidade ? "pr-14" : "pr-4"}`}
+                          />
+                          {attr.nome_unidade && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">
+                              {attr.nome_unidade}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
 

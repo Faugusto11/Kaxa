@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 
 export const buscarProduto = async (req: Request, res: Response) => {
@@ -216,6 +216,7 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
                ON DUPLICATE KEY UPDATE valor_produto_atributo_opcao = VALUES(valor_produto_atributo_opcao)`,
               [idProduto, attr.id_atributo, attr.valor.trim()],
             );
+            await registrarOpcaoDigitada(conn, attr.id_atributo, attr.valor);
           }
         }
       }
