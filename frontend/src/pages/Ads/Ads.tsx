@@ -894,7 +894,12 @@ const Ads = () => {
                                 Pausar
                               </DropdownMenuItem>
                             ) : anuncio.status_anuncio === "pausado" ? (
-                              <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => alterarStatus(anuncio, "ativo")}>
+                              <DropdownMenuItem
+                                className="gap-2 cursor-pointer"
+                                disabled={anuncio.quantidade_total === 0}
+                                title={anuncio.quantidade_total === 0 ? "Sem estoque: informe uma quantidade antes de ativar" : undefined}
+                                onClick={() => alterarStatus(anuncio, "ativo")}
+                              >
                                 <PlayCircle size={14} />
                                 Ativar
                               </DropdownMenuItem>

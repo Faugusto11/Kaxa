@@ -1275,15 +1275,52 @@ export const alterarStatusAnuncio = async (
     const avisos: AvisoMercadoLivre[] = [];
 
     if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
-        // Pai de família: aplica o status em cada MLB membro individualmente.
+        // Pai de família: aplica o status em cada MLB membro individualmente. Um membro pode
+        // recusar (ex.: ativar com available_quantity 0), então cada PUT é isolado — os que
+        // derem certo são gravados no banco, e o status do pai reflete o estado REAL resultante,
+        // nunca o solicitado às cegas, para o banco não divergir do que ficou no ML.
         const accessToken = await obterTokenAcessoMercadoLivre();
+        const statusFinal = new Map<number, "ativo" | "pausado" | "encerrado">();
+        const falhas: string[] = [];
+
         for (const item of detalhe.itens) {
             if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
-            const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, {
-                status: STATUS_LOCAL_PARA_ML[status],
-            });
-            avisos.push(...extrairAvisosMercadoLivre(resposta));
+            try {
+                const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, {
+                    status: STATUS_LOCAL_PARA_ML[status],
+                });
+                avisos.push(...extrairAvisosMercadoLivre(resposta));
+                statusFinal.set(item.id_anuncio_item, status);
+                await db.query(`update anuncio_item set status_anuncio_item = ? where id_anuncio_item = ?`, [
+                    status,
+                    item.id_anuncio_item,
+                ]);
+            } catch (erro) {
+                statusFinal.set(item.id_anuncio_item, item.status_anuncio_item);
+                const motivo = (erro as ErroController)?.message ?? "erro desconhecido";
+                falhas.push(`${item.codigo_anuncio_item}: ${motivo}`);
+            }
         }
+
+        const agregado: "ativo" | "pausado" | "encerrado" = statusFinal.size === 0
+            ? status
+            : [...statusFinal.values()].includes("ativo")
+                ? "ativo"
+                : [...statusFinal.values()].includes("pausado")
+                    ? "pausado"
+                    : "encerrado";
+
+        await db.query(`update anuncio set status_anuncio = ? where id_anuncio = ?`, [agregado, idAnuncio]);
+
+        if (falhas.length > 0) {
+            throw {
+                status: 502,
+                message: `Não foi possível alterar o status de ${falhas.length} anúncio(s) da família: ${falhas.join("; ")}`,
+                details: formatarAvisos(avisos),
+            };
+        }
+
+        return formatarAvisos(avisos);
     } else if (isCodigoMLB(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         const resposta = await atualizarAnuncioMercadoLivre(accessToken, detalhe.codigo_anuncio, {
