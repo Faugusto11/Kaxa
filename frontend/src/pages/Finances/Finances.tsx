@@ -534,12 +534,25 @@ export default function FaturamentoLucro() {
                 <ul className="divide-y divide-border">
                   {compraNoModal.itens.map((item) => (
                     <li key={item.id_entrada_estoque_item} className="py-3">
-                      <p className="text-sm font-medium text-foreground break-words">
+                      <Link
+                        to={`/produtos/view/${item.id_produto}`}
+                        onClick={() => setCompraNoModal(null)}
+                        className="text-sm font-medium text-foreground break-words hover:text-primary hover:underline"
+                      >
                         {item.nome_produto ?? `Produto #${item.id_produto}`}
-                      </p>
+                      </Link>
                       <div className="flex items-center justify-between gap-4 mt-0.5">
                         <p className="text-xs text-muted-foreground">
-                          {item.sku_produto ? `${item.sku_produto} · ` : ""}
+                          {item.sku_produto ? (
+                            <Link
+                              to={`/produtos/view/${item.id_produto}`}
+                              onClick={() => setCompraNoModal(null)}
+                              className="font-mono hover:text-primary hover:underline"
+                            >
+                              {item.sku_produto}
+                            </Link>
+                          ) : null}
+                          {item.sku_produto ? " · " : ""}
                           {item.quantidade_entrada_estoque_item} un.
                         </p>
                         <p className="text-xs font-medium text-foreground shrink-0">
@@ -594,11 +607,13 @@ export default function FaturamentoLucro() {
                       </div>
                       <Link
                         to={`/anuncios/editar/${item.id_anuncio}`}
-                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground font-mono hover:text-primary hover:underline mt-1"
-                        title={item.titulo_anuncio}
+                        onClick={() => setVendaNoModal(null)}
+                        className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
                       >
-                        {item.codigo_anuncio_item}
-                        <ArrowSquareOut size={10} />
+                        <span className="truncate">
+                          {item.titulo_anuncio} <span className="font-mono">({item.codigo_anuncio_item})</span>
+                        </span>
+                        <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
                       </Link>
                     </li>
                   ))}

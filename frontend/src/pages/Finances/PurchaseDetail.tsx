@@ -123,7 +123,12 @@ export default function PurchaseDetail() {
                           {item.nome_produto ?? `Produto #${item.id_produto}`}
                         </Link>
                         {item.sku_produto && (
-                          <p className="text-[11px] text-muted-foreground font-mono mt-0.5">{item.sku_produto}</p>
+                          <Link
+                            to={`/produtos/view/${item.id_produto}`}
+                            className="block text-[11px] text-muted-foreground font-mono mt-0.5 hover:text-primary hover:underline w-fit"
+                          >
+                            {item.sku_produto}
+                          </Link>
                         )}
                       </td>
                       <td className="px-4 py-3 text-[11px] text-muted-foreground space-y-0.5">
