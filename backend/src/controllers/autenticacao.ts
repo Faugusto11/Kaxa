@@ -12,10 +12,17 @@ import {
   registrarSucesso,
 } from "../utils/loginRateLimit.js";
 
-// IP de origem, considerando o proxy na frente do backend (que repassa o endereço real em
-// x-forwarded-for). Usado pelo rate limit de login e de recuperação de senha.
-const obterIp = (req: Request) =>
-  (req.headers["x-forwarded-for"] as string)?.split(",")[0].trim() ?? req.ip ?? "unknown";
+// IP de origem, considerando o proxy na frente do backend. O nginx só ANEXA o IP real ao final de
+// um x-forwarded-for que o cliente já tenha mandado (proxy_set_header ... $proxy_add_x_forwarded_for),
+// nunca substitui — pegar o primeiro valor deixaria o cliente escolher seu próprio "IP" a cada
+// tentativa e zerar o lockout sozinho. O ÚLTIMO valor é sempre o que o nginx (o único hop confiável
+// entre o cliente e este processo) acabou de adicionar. Usado pelo rate limit de login e recuperação.
+const obterIp = (req: Request) => {
+  const cabecalho = req.headers["x-forwarded-for"];
+  const valor = Array.isArray(cabecalho) ? cabecalho[cabecalho.length - 1] : cabecalho;
+  const ultimo = valor?.split(",").pop()?.trim();
+  return ultimo || req.ip || "unknown";
+};
 
 const responderErro = (res: Response, error: unknown) => {
   const erro = error as ErroController;
@@ -29,10 +36,19 @@ const responderErro = (res: Response, error: unknown) => {
 };
 
 export const verificaCodigoRecuperacao = async (req: Request, res: Response) => {
+  const ip = obterIp(req);
+
   try {
-    const { codigoRecuperacao, id } = req.body
-    console.log(id)
-    const {status, message} = await verificaCodigo(codigoRecuperacao, id);
+    verificarRateLimit(ip);
+
+    const { codigoRecuperacao, id } = req.body;
+    const { status, message } = await verificaCodigo(codigoRecuperacao, id);
+
+    if (status === 200) {
+      registrarSucesso(ip);
+    } else {
+      registrarFalha(ip);
+    }
 
     return res.status(status).json(message);
   } catch (error) {

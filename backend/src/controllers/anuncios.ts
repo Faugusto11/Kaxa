@@ -15,6 +15,7 @@ import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
 import { obterModoHomologacaoML } from "../services/configuracao.js";
 import { ErroController } from "../models/utils.js";
+import { consumirState, emitirState } from "../utils/oauthState.js";
 
 const responderErro = (res: Response, error: unknown) => {
     const erro = error as ErroController;
@@ -29,10 +30,12 @@ const responderErro = (res: Response, error: unknown) => {
 
 // ======================= AUTH MERCADO LIVRE =======================
 
+// O state nunca vem do cliente: é gerado aqui (rota já autenticada) e validado sozinho no
+// callback, para o /callback público não poder ser chamado com o code de outra conta ML (ver
+// utils/oauthState.ts).
 export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
     try {
-        const state = req.query.state?.toString();
-        const urlAutorizacao = await gerarUrlAutorizacaoMercadoLivre(state);
+        const urlAutorizacao = await gerarUrlAutorizacaoMercadoLivre(emitirState());
 
         return res.json({ urlAutorizacao });
     } catch (error) {
@@ -42,8 +45,7 @@ export const gerarUrlAutorizacao = async (req: Request, res: Response) => {
 
 export const iniciarLoginMercadoLivre = async (req: Request, res: Response) => {
     try {
-        const state = req.query.state?.toString();
-        const urlAutorizacao = await gerarUrlAutorizacaoMercadoLivre(state);
+        const urlAutorizacao = await gerarUrlAutorizacaoMercadoLivre(emitirState());
 
         return res.redirect(urlAutorizacao);
     } catch (error) {
@@ -57,6 +59,16 @@ export const autenticarMercadoLivre = async (req: Request, res: Response) => {
 
     try {
         const codigoAutorizacao = req.query.code?.toString() || req.body.codigoAutorizacao;
+
+        // Rota pública (o ML não manda cookie de volta): sem o state emitido por gerarUrlAutorizacao/
+        // iniciarLoginMercadoLivre, qualquer code de terceiro seria trocado e sobrescreveria a única
+        // integração ML do sistema. Ver utils/oauthState.ts.
+        if (!consumirState(req.query.state?.toString() ?? req.body?.state)) {
+            if (req.method === "GET") {
+                return res.redirect(`${frontendUrl}/configuracoes?ml=erro`);
+            }
+            return res.status(400).json({ error: "State invalido ou expirado" });
+        }
 
         if (!codigoAutorizacao) {
             if (req.method === "GET") {

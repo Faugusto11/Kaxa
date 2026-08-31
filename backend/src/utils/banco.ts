@@ -18,5 +18,4 @@ export const db = createPool({
   bigIntAsNumber: true,
   insertIdAsNumber: true,
   decimalAsNumber: true,
-  multipleStatements: true
 });
