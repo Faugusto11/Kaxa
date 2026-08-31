@@ -41,6 +41,7 @@ export interface AnuncioItemDetalhe {
   quantidade_anuncio_item: number;
   status_anuncio_item: "ativo" | "pausado" | "encerrado";
   thumbnail: string | null;
+  atributos_anuncio_item: Record<string, string> | null;
 }
 
 export interface ImagemAnuncioModel {
@@ -73,6 +74,7 @@ export interface EdicaoAnuncioModel {
     id_anuncio_item: number;
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
+    status_anuncio_item?: "ativo" | "pausado" | "encerrado";
   }[];
   imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
 }

@@ -40,6 +40,8 @@ export type EdicaoAnuncioItem = {
     id_anuncio_item: number;
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
+    // Status individual do item (variação/MLB membro). Em anúncio de família cada membro pode ter
+    // um status independente no ML; quando ausente, cai no status_anuncio geral (ver editarAnuncio).
     status_anuncio_item?: "ativo" | "pausado" | "encerrado";
 };
 

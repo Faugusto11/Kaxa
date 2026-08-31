@@ -15,7 +15,7 @@ import {
     AnuncioML,
     AvisoMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
+import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 import { obterModoHomologacaoML } from "./configuracao.js";
@@ -1092,6 +1092,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 ? dados.titulo_anuncio
                 : undefined;
         let nomeEnviado = false;
+        // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
+        // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
+        // o banco divergindo do ML quando a família tem vários itens editados de uma vez.
+        const itensAplicados: EdicaoAnuncioItem[] = [];
+        const falhas: string[] = [];
 
         for (const item of detalhe.itens) {
             if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
@@ -1101,20 +1106,46 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 payloadItem.price = Number(recebido.valor_venda_anuncio_item);
                 payloadItem.available_quantity = Number(recebido.quantidade_anuncio_item);
             }
-            if (novoStatusML) payloadItem.status = novoStatusML;
-            if (novoNome && !nomeEnviado) {
-                payloadItem.family_name = novoNome;
-                nomeEnviado = true;
+            // Status por item tem prioridade: cada membro da família pode ficar num status
+            // diferente no ML (ex.: pausar só a cor que não vende). Sem override por item, cai no
+            // status geral enviado pra tela toda (compatibilidade com o toggle em massa antigo).
+            if (recebido?.status_anuncio_item && recebido.status_anuncio_item !== item.status_anuncio_item) {
+                payloadItem.status = STATUS_LOCAL_PARA_ML[recebido.status_anuncio_item];
+            } else if (novoStatusML) {
+                payloadItem.status = novoStatusML;
             }
-            if (Object.keys(payloadItem).length > 0) {
+            const enviaNomeNesteItem = novoNome !== undefined && !nomeEnviado;
+            if (enviaNomeNesteItem) payloadItem.family_name = novoNome;
+
+            if (Object.keys(payloadItem).length === 0) continue;
+
+            try {
                 const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
                 avisos.push(...extrairAvisosMercadoLivre(resposta));
+                if (enviaNomeNesteItem) nomeEnviado = true;
+                if (recebido) itensAplicados.push(recebido);
+            } catch (erro) {
+                const motivo = (erro as ErroController)?.message ?? "erro desconhecido";
+                falhas.push(`${item.codigo_anuncio_item}: ${motivo}`);
             }
         }
 
-        if (novoNome) await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
+        if (nomeEnviado) await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
 
-        const anuncioFamilia = await persistirEdicaoLocal(idAnuncio, dados, avisos.some(isAvisoDePrecoNaoAplicado));
+        const anuncioFamilia = await persistirEdicaoLocal(
+            idAnuncio,
+            { ...dados, itens: itensAplicados },
+            avisos.some(isAvisoDePrecoNaoAplicado),
+        );
+
+        if (falhas.length > 0) {
+            throw {
+                status: 502,
+                message: `Alguns itens da família não foram atualizados no Mercado Livre: ${falhas.join("; ")}`,
+                details: formatarAvisos(avisos),
+            };
+        }
+
         return { anuncio: anuncioFamilia, avisos: formatarAvisos(avisos) };
     }
 

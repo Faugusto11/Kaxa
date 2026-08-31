@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
@@ -16,8 +16,41 @@ const STATUS_OPCOES: { value: StatusAnuncio; label: string }[] = [
   { value: "encerrado", label: "Encerrado" },
 ];
 
-const formatarPreco = (valor: number) =>
-  valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Status por item só aceita ativo/pausado por aqui: reabrir um item encerrado no ML normalmente
+// não é possível, então esse estado fica só informativo (ver STATUS_CLASS abaixo).
+const STATUS_ITEM_OPCOES: { value: "ativo" | "pausado"; label: string }[] = [
+  { value: "ativo", label: "Ativo" },
+  { value: "pausado", label: "Pausado" },
+];
+
+const STATUS_ITEM_CLASSE: Record<"ativo" | "pausado" | "encerrado", string> = {
+  ativo: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  pausado: "bg-amber-100 text-amber-700 border-amber-200",
+  encerrado: "bg-muted text-muted-foreground border-border",
+};
+
+// Atributos de variação guardados por item (ver mapearAtributosVariacao no backend). Cor cai em
+// COLOR ou MAIN_COLOR conforme o que o ML devolveu — nunca os dois ao mesmo tempo.
+const LABEL_ATRIBUTO: Record<string, string> = {
+  COLOR: "Cor",
+  MAIN_COLOR: "Cor",
+  SIZE: "Tamanho",
+  GENDER: "Gênero",
+};
+
+const badgesAtributos = (atributos: Record<string, string> | null): { chave: string; label: string; valor: string }[] => {
+  if (!atributos) return [];
+  const chaves = ["COLOR", "MAIN_COLOR", "SIZE", "GENDER"].filter((c) => atributos[c]);
+  const vistos = new Set<string>();
+  const badges: { chave: string; label: string; valor: string }[] = [];
+  for (const chave of chaves) {
+    const label = LABEL_ATRIBUTO[chave];
+    if (vistos.has(label)) continue; // COLOR e MAIN_COLOR mapeiam pro mesmo rótulo "Cor"
+    vistos.add(label);
+    badges.push({ chave, label, valor: atributos[chave] });
+  }
+  return badges;
+};
 
 // O ML pode responder 200 e ainda assim não aplicar parte do que foi enviado (ver
 // extrairAvisosMercadoLivre no backend). Duração longa porque o usuário sai da tela em seguida.
@@ -83,6 +116,11 @@ const AdsEdit = () => {
     setItens((prev) => prev.map((i) => (i.id_anuncio_item === idItem ? { ...i, [campo]: valor } : i)));
   }
 
+  function atualizarStatusItem(idItem: number, statusItem: "ativo" | "pausado") {
+    setItens((prev) => prev.map((i) => (i.id_anuncio_item === idItem ? { ...i, status_anuncio_item: statusItem } : i)));
+    setDirty(true);
+  }
+
   async function adicionarImagens(arquivos: FileList | null) {
     if (!arquivos || arquivos.length === 0) return;
 
@@ -146,6 +184,10 @@ const AdsEdit = () => {
       toast.error("Preço e quantidade não podem ser negativos.");
       return;
     }
+    if (itens.some((i) => i.status_anuncio_item === "ativo" && i.quantidade_anuncio_item === 0)) {
+      toast.error("Informe uma quantidade em estoque antes de ativar uma variação.");
+      return;
+    }
     if (imagens.length === 0) {
       toast.error("O anúncio precisa de ao menos uma imagem.");
       return;
@@ -162,6 +204,7 @@ const AdsEdit = () => {
           id_anuncio_item: i.id_anuncio_item,
           valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
           quantidade_anuncio_item: Number(i.quantidade_anuncio_item),
+          status_anuncio_item: i.status_anuncio_item === "encerrado" ? undefined : i.status_anuncio_item,
         })),
         imagens: imagens.map((url, i) => ({ url_imagem: url, ordem_exibicao_imagem: i })),
       });
@@ -189,6 +232,13 @@ const AdsEdit = () => {
   }
 
   if (!anuncio) return null;
+
+  const ehFamilia = anuncio.codigo_anuncio.startsWith("FAM-");
+  const resumoStatusItens = ehFamilia
+    ? (["ativo", "pausado", "encerrado"] as const)
+        .map((s) => ({ s, n: itens.filter((i) => i.status_anuncio_item === s).length }))
+        .filter((r) => r.n > 0)
+    : [];
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-3xl" onChangeCapture={() => setDirty(true)}>
@@ -234,16 +284,34 @@ const AdsEdit = () => {
           {anuncio.codigo_anuncio.startsWith("FAM-") && " A mudança vale para todas as variações da família."}
         </p>
 
-        <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Status</label>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as StatusAnuncio)}
-          className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all mb-4"
-        >
-          {STATUS_OPCOES.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
-        </select>
+        {ehFamilia ? (
+          <>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Status</label>
+            <div className="flex flex-wrap items-center gap-1.5 mb-1">
+              {resumoStatusItens.map(({ s, n }) => (
+                <span key={s} className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_ITEM_CLASSE[s]}`}>
+                  {n} {STATUS_OPCOES.find((o) => o.value === s)?.label.toLowerCase()}
+                </span>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground mb-4">
+              Cada variação da família tem seu próprio status — ajuste em "Variações", mais abaixo.
+            </p>
+          </>
+        ) : (
+          <>
+            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Status</label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as StatusAnuncio)}
+              className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all mb-4"
+            >
+              {STATUS_OPCOES.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
+          </>
+        )}
 
         <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Descrição</label>
         <textarea
@@ -353,9 +421,19 @@ const AdsEdit = () => {
 
       {/* Itens / variações */}
       <div className="bg-card rounded-xl shadow-sm border border-border p-5 mb-6">
-        <h2 className="text-sm font-bold text-foreground mb-4">
-          {itens.length > 1 ? "Variações" : "Preço e estoque"}
-        </h2>
+        <div className="flex items-baseline justify-between mb-1">
+          <h2 className="text-sm font-bold text-foreground">
+            {ehFamilia ? "Variações" : "Preço e estoque"}
+          </h2>
+          {ehFamilia && (
+            <span className="text-[11px] text-muted-foreground">{itens.length} {itens.length === 1 ? "variação" : "variações"}</span>
+          )}
+        </div>
+        {ehFamilia && (
+          <p className="text-[11px] text-muted-foreground mb-4">
+            Preço, estoque e status de cada variação são independentes no Mercado Livre.
+          </p>
+        )}
 
         {itens.length === 0 ? (
           <div className="flex flex-col items-center gap-2 text-muted-foreground py-8">
@@ -363,51 +441,120 @@ const AdsEdit = () => {
             <span className="text-sm">Nenhum item neste anúncio.</span>
           </div>
         ) : (
-          <div className="space-y-3">
-            {itens.map((item) => (
-              <div key={item.id_anuncio_item} className="flex items-center gap-3 rounded-lg border border-border p-3">
-                <div className="h-12 w-12 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
-                  {item.thumbnail ? (
-                    <img src={item.thumbnail} alt="" className="h-full w-full object-cover" loading="lazy" />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center">
-                      <Megaphone className="h-4 w-4 text-border" />
+          <div className={`space-y-3 ${ehFamilia ? "mt-2" : ""}`}>
+            {itens.map((item) => {
+              const badges = badgesAtributos(item.atributos_anuncio_item);
+              const semEstoque = Number(item.quantidade_anuncio_item) === 0;
+              const encerrado = item.status_anuncio_item === "encerrado";
+
+              return (
+                <div
+                  key={item.id_anuncio_item}
+                  className={`rounded-lg border p-3 transition-colors ${
+                    encerrado ? "border-border bg-muted/40 opacity-70" : "border-border"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="h-14 w-14 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
+                      {item.thumbnail ? (
+                        <img src={item.thumbnail} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      ) : (
+                        <div className="h-full w-full flex items-center justify-center">
+                          <Megaphone className="h-4 w-4 text-border" />
+                        </div>
+                      )}
                     </div>
+
+                    <div className="flex-1 min-w-0">
+                      {badges.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 mb-1">
+                          {badges.map((b) => (
+                            <span
+                              key={b.chave}
+                              className="inline-flex items-center rounded-md bg-muted border border-border px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                            >
+                              <span className="text-muted-foreground mr-1">{b.label}:</span>{b.valor}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm font-medium text-foreground truncate" title={item.nome_anuncio_item ?? ""}>
+                          {item.nome_anuncio_item || "Item único"}
+                        </p>
+                      )}
+                      <p className="text-[10px] text-muted-foreground font-mono truncate">{item.codigo_anuncio_item}</p>
+                    </div>
+
+                    {ehFamilia && (
+                      <div className="flex-shrink-0">
+                        {encerrado ? (
+                          <span className={`inline-flex items-center px-2 py-1 rounded-md text-[11px] font-semibold border ${STATUS_ITEM_CLASSE.encerrado}`}>
+                            Encerrado
+                          </span>
+                        ) : (
+                          <div className="flex rounded-lg border border-border overflow-hidden text-[11px]">
+                            {STATUS_ITEM_OPCOES.map((opt) => (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                disabled={opt.value === "ativo" && semEstoque}
+                                title={opt.value === "ativo" && semEstoque ? "Sem estoque: informe uma quantidade para ativar" : undefined}
+                                onClick={() => atualizarStatusItem(item.id_anuncio_item, opt.value)}
+                                className={`px-2.5 py-1.5 font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                                  item.status_anuncio_item === opt.value
+                                    ? opt.value === "ativo"
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-amber-500 text-white"
+                                    : "bg-muted text-muted-foreground hover:bg-muted/70"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 mt-3">
+                    <div className="flex flex-col gap-1 flex-1">
+                      <label className="text-[10px] font-semibold text-muted-foreground uppercase">Preço (R$)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        disabled={encerrado}
+                        value={item.valor_venda_anuncio_item}
+                        onChange={(e) => atualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
+                        className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1 flex-1">
+                      <label className="text-[10px] font-semibold text-muted-foreground uppercase">Estoque</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="1"
+                        disabled={encerrado}
+                        value={item.quantidade_anuncio_item}
+                        onChange={(e) => atualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
+                        className={`w-full border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50 ${
+                          semEstoque && !encerrado ? "border-amber-300" : "border-border"
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {semEstoque && !encerrado && (
+                    <p className="flex items-center gap-1 text-[11px] text-amber-700 mt-2">
+                      <WarningCircle size={12} weight="fill" /> Sem estoque{item.status_anuncio_item === "ativo" ? " — o Mercado Livre pausa automaticamente" : ""}.
+                    </p>
                   )}
                 </div>
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate" title={item.nome_anuncio_item ?? ""}>
-                    {item.nome_anuncio_item || "Item único"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{formatarPreco(Number(item.valor_venda_anuncio_item))}</p>
-                </div>
-
-                <div className="flex flex-col gap-1 w-28 flex-shrink-0">
-                  <label className="text-[10px] font-semibold text-muted-foreground uppercase">Preço (R$)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={item.valor_venda_anuncio_item}
-                    onChange={(e) => atualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
-                    className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1 w-20 flex-shrink-0">
-                  <label className="text-[10px] font-semibold text-muted-foreground uppercase">Estoque</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="1"
-                    value={item.quantidade_anuncio_item}
-                    onChange={(e) => atualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
-                    className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
