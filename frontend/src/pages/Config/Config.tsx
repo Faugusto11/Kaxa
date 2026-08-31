@@ -7,7 +7,7 @@ import { useTheme } from "@/Context/ThemeContext";
 import logoMercadoLivre from "@/assets/mercado-livre.png";
 
 const IconeMercadoLivre = () => (
-  <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-white flex items-center justify-center overflow-hidden border border-border">
+  <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden border border-border">
     <img src={logoMercadoLivre} alt="Mercado Livre" className="w-8 h-8 object-contain" />
   </div>
 );

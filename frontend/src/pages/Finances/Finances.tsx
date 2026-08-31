@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
-import type { AgrupamentoLucroModel, CompraDetalheModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
+import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 
 type Aba = "geral" | "compras" | "vendas";
@@ -102,6 +102,7 @@ export default function FaturamentoLucro() {
   const [ranking, setRanking] = useState<LinhaRankingLucroModel[]>([]);
   const [vendas, setVendas] = useState<VendaDetalheModel[]>([]);
   const [compras, setCompras] = useState<CompraDetalheModel[]>([]);
+  const [itensCustoAusente, setItensCustoAusente] = useState<ItemCustoAusenteModel[]>([]);
 
   const [carregando, setCarregando] = useState(true);
   const [sincronizando, setSincronizando] = useState(false);
@@ -114,6 +115,7 @@ export default function FaturamentoLucro() {
 
   const [vendaNoModal, setVendaNoModal] = useState<VendaDetalheModel | null>(null);
   const [compraNoModal, setCompraNoModal] = useState<CompraDetalheModel | null>(null);
+  const [modalCustoAusenteAberto, setModalCustoAusenteAberto] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -129,25 +131,29 @@ export default function FaturamentoLucro() {
       const paramsCompras = new URLSearchParams(paramsBase);
       if (buscaCompras.trim()) paramsCompras.set("busca", buscaCompras.trim());
 
-      const [resResumo, resLucro, resVendas, resCompras] = await Promise.all([
+      const [resResumo, resLucro, resVendas, resCompras, resCustos] = await Promise.all([
         fetch(`/api/financeiro/resumo?${paramsBase.toString()}`, { credentials: "include" }),
         fetch(`/api/financeiro/lucro?${paramsBase.toString()}&agrupar_por=${agrupamento}`, { credentials: "include" }),
         fetch(`/api/vendas?${paramsVendas.toString()}`, { credentials: "include" }),
         fetch(`/api/financeiro/compras?${paramsCompras.toString()}`, { credentials: "include" }),
+        fetch(`/api/financeiro/custos?${paramsBase.toString()}`, { credentials: "include" }),
       ]);
       const dadosResumo = await resResumo.json();
       const dadosLucro = await resLucro.json();
       const dadosVendas = await resVendas.json();
       const dadosCompras = await resCompras.json();
+      const dadosCustos = await resCustos.json();
       if (!resResumo.ok) throw new Error(dadosResumo.error || "Erro ao carregar resumo financeiro.");
       if (!resLucro.ok) throw new Error(dadosLucro.error || "Erro ao carregar ranking de lucro.");
       if (!resVendas.ok) throw new Error(dadosVendas.error || "Erro ao carregar vendas.");
       if (!resCompras.ok) throw new Error(dadosCompras.error || "Erro ao carregar compras.");
+      if (!resCustos.ok) throw new Error(dadosCustos.error || "Erro ao carregar itens sem custo.");
 
       setResumo(dadosResumo as ResumoFinanceiroModel);
       setRanking((dadosLucro.linhas ?? []) as LinhaRankingLucroModel[]);
       setVendas((dadosVendas.vendas ?? []) as VendaDetalheModel[]);
       setCompras((dadosCompras.compras ?? []) as CompraDetalheModel[]);
+      setItensCustoAusente((dadosCustos.itens_com_custo_ausente ?? []) as ItemCustoAusenteModel[]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao carregar dados financeiros.");
     } finally {
@@ -263,14 +269,19 @@ export default function FaturamentoLucro() {
               )}
 
               {resumo && resumo.itens_com_custo_ausente > 0 && (
-                <div className="flex items-start gap-3 rounded-xl border border-warning bg-warning/10 p-4 mb-6">
+                <button
+                  type="button"
+                  onClick={() => setModalCustoAusenteAberto(true)}
+                  className="flex items-start gap-3 rounded-xl border border-warning bg-warning/10 p-4 mb-6 w-full text-left cursor-pointer hover:bg-warning/15 transition-colors"
+                >
                   <Warning className="h-5 w-5 text-warning-foreground shrink-0 mt-0.5" />
                   <p className="text-sm text-warning-foreground">
                     {resumo.itens_com_custo_ausente} item(ns) vendido(s) no período não tinham custo de produto
                     cadastrado — o lucro acima está subestimado para eles (tratados como custo zero). Cadastre o
-                    custo do produto para corrigir o cálculo.
+                    custo do produto para corrigir o cálculo.{" "}
+                    <span className="underline whitespace-nowrap">Ver itens</span>
                   </p>
-                </div>
+                </button>
               )}
 
               <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
@@ -575,6 +586,45 @@ export default function FaturamentoLucro() {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={modalCustoAusenteAberto} onOpenChange={setModalCustoAusenteAberto}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground">Itens sem custo cadastrado</DialogTitle>
+            <p className="text-xs text-muted-foreground">
+              O lucro do período está subestimado para estes itens — o custo foi tratado como zero.
+            </p>
+          </DialogHeader>
+
+          <div className="px-6 py-4 max-h-96 overflow-y-auto">
+            <ul className="divide-y divide-border">
+              {itensCustoAusente.map((item, indice) => (
+                <li key={`${item.id_venda}-${item.codigo_anuncio_item}-${indice}`} className="py-3">
+                  <p className="text-sm font-medium text-foreground break-words">
+                    {item.nome_produto ?? "Sem vínculo com produto do sistema"}
+                  </p>
+                  <div className="flex items-center justify-between gap-4 mt-0.5">
+                    <p className="text-xs text-muted-foreground">
+                      Pedido {item.cod_venda} · {formatarData(item.data_venda)} · {item.quantidade_venda_item} un.
+                    </p>
+                    <p className="text-xs font-medium text-foreground shrink-0">
+                      {formatarPreco(item.valor_venda_item)} / un.
+                    </p>
+                  </div>
+                  <Link
+                    to={`/financeiro/vendas/${item.id_venda}`}
+                    onClick={() => setModalCustoAusenteAberto(false)}
+                    className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
+                  >
+                    <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
+                    <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </DialogContent>
       </Dialog>
 
