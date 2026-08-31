@@ -476,7 +476,20 @@ const AdsEdit = () => {
                             {item.nome_anuncio_item || "Item único"}
                           </p>
                         ) : null}
-                        <p className="text-[10px] text-muted-foreground font-mono truncate">{item.codigo_anuncio_item}</p>
+                        {item.permalink_anuncio_item ? (
+                          <a
+                            href={item.permalink_anuncio_item}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Ver anúncio no Mercado Livre"
+                            className="inline-flex items-center gap-1 text-[10px] text-muted-foreground font-mono truncate hover:text-primary hover:underline"
+                          >
+                            {item.codigo_anuncio_item}
+                            <ArrowSquareOut size={10} className="flex-shrink-0" />
+                          </a>
+                        ) : (
+                          <p className="text-[10px] text-muted-foreground font-mono truncate">{item.codigo_anuncio_item}</p>
+                        )}
                       </div>
 
                       {ehFamilia && (

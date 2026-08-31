@@ -50,6 +50,8 @@ export interface AnuncioItemDetalhe {
   status_anuncio_item: "ativo" | "pausado" | "encerrado";
   atributos_anuncio_item: Record<string, string> | null;
   imagens: ImagemAnuncioModel[];
+  // Link público do MLB (como o comprador vê no Mercado Livre). Null em item ainda não publicado.
+  permalink_anuncio_item: string | null;
 }
 
 export interface AnuncioDetalheModel {

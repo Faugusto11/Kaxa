@@ -261,6 +261,10 @@ create table anuncio_item (
     quantidade_anuncio_item int not null default 0,
     status_anuncio_item enum('ativo', 'pausado', 'encerrado') not null default 'ativo',
     atributos_anuncio_item json null,
+    -- Link público do MLB no Mercado Livre (como o comprador vê), devolvido pela própria API em
+    -- "permalink". Cada MLB tem o seu — inclusive dentro da mesma família — por isso é por item,
+    -- não no anúncio-pai.
+    permalink_anuncio_item varchar(500) null,
 
     unique key uk_anuncio_item_codigo (id_anuncio, codigo_anuncio_item),
     key idx_anuncio_item_produto (id_produto),

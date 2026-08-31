@@ -27,6 +27,9 @@ export type AnuncioItem = {
     quantidade_anuncio_item: number;
     status_anuncio_item: "ativo" | "pausado" | "encerrado";
     atributos_anuncio_item: Record<string, string> | null;
+    // Link público do MLB (como o comprador vê), devolvido pela API em "permalink". Null em item
+    // ainda não publicado (rascunho) ou sincronizado antes dessa coluna existir.
+    permalink_anuncio_item: string | null;
     // Galeria própria do item: no ML cada MLB (variação/membro de família) tem seu próprio array de
     // pictures — o anúncio-pai em si não tem imagens. Exceção: itens de variação NATIVA do ML
     // ("-VAR-{id}", ver persistirAnuncioComVariacoes) compartilham fisicamente um único MLB, então

@@ -260,19 +260,22 @@ const upsertAnuncioItem = async (
     quantidade: number,
     status: "ativo" | "pausado" | "encerrado",
     atributos: Record<string, string> | null,
+    permalink: string | null,
 ): Promise<number | undefined> => {
     const resultadoItem = (await db.query(
         `insert into anuncio_item (
             id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
-            valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item
-        ) values (?, null, ?, ?, ?, ?, ?, ?)
+            valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
+            permalink_anuncio_item
+        ) values (?, null, ?, ?, ?, ?, ?, ?, ?)
         on duplicate key update
             nome_anuncio_item = values(nome_anuncio_item),
             valor_venda_anuncio_item = values(valor_venda_anuncio_item),
             quantidade_anuncio_item = values(quantidade_anuncio_item),
             status_anuncio_item = values(status_anuncio_item),
-            atributos_anuncio_item = values(atributos_anuncio_item)`,
-        [idAnuncio, codigoItem, nomeItem, valor, quantidade, status, atributos ? JSON.stringify(atributos) : null],
+            atributos_anuncio_item = values(atributos_anuncio_item),
+            permalink_anuncio_item = values(permalink_anuncio_item)`,
+        [idAnuncio, codigoItem, nomeItem, valor, quantidade, status, atributos ? JSON.stringify(atributos) : null, permalink],
     )) as { insertId: number };
 
     return resultadoItem.insertId || (await db.query(
@@ -342,7 +345,7 @@ const persistirAnuncioComVariacoes = async (accessToken: string, anuncio: Anunci
         const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
         codigos.push(codigoItem);
         const nomeItem = variacao.attribute_combinations.map((a) => `${a.name}: ${a.value_name}`).join(" / ");
-        const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null);
+        const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null, anuncio.permalink);
         if (idItem) await sincronizarImagensItem(idItem, fotos);
     }
     await removerItensOrfaos(idAnuncio, codigos);
@@ -367,7 +370,7 @@ const persistirAnuncioFamilia = async (accessToken: string, familyId: string, me
         const idItem = await upsertAnuncioItem(
             idAnuncio, membro.id, montarNomeVariacaoFamilia(membro),
             membro.price, membro.available_quantity, normalizarStatusML(membro.status),
-            montarAtributosVariacao(membro),
+            montarAtributosVariacao(membro), membro.permalink,
         );
         if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(membro));
     }
@@ -385,7 +388,7 @@ const persistirAnuncioAvulso = async (accessToken: string, anuncio: AnuncioML) =
     );
 
     const codigoItem = `${anuncio.id}-UNICO`;
-    const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null);
+    const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null, anuncio.permalink);
     if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(anuncio));
     await removerItensOrfaos(idAnuncio, [codigoItem]);
 
@@ -527,7 +530,7 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
         `select
             ai.id_anuncio_item, ai.id_anuncio, ai.id_produto, ai.codigo_anuncio_item,
             ai.nome_anuncio_item, ai.valor_venda_anuncio_item, ai.quantidade_anuncio_item,
-            ai.status_anuncio_item, ai.atributos_anuncio_item
+            ai.status_anuncio_item, ai.atributos_anuncio_item, ai.permalink_anuncio_item
         from anuncio_item ai
         where ai.id_anuncio = ?
         order by ai.id_anuncio_item asc`,
@@ -825,9 +828,10 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
     const resultadoItem = (await db.query(
         `insert into anuncio_item (
             id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
-            valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item
-        ) values (?, ?, ?, null, ?, ?, 'ativo', null)`,
-        [idAnuncio, produto.id_produto, `${criado.id}-UNICO`, dados.valor_venda_anuncio_item, dados.quantidade_anuncio_item],
+            valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
+            permalink_anuncio_item
+        ) values (?, ?, ?, null, ?, ?, 'ativo', null, ?)`,
+        [idAnuncio, produto.id_produto, `${criado.id}-UNICO`, dados.valor_venda_anuncio_item, dados.quantidade_anuncio_item, criado.permalink],
     )) as { insertId: number };
 
     for (let i = 0; i < dados.imagens.length; i++) {
@@ -999,8 +1003,9 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
         const resultadoItem = (await db.query(
             `insert into anuncio_item (
                 id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
-                valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item
-            ) values (?, ?, ?, ?, ?, ?, 'ativo', ?)`,
+                valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
+                permalink_anuncio_item
+            ) values (?, ?, ?, ?, ?, ?, 'ativo', ?, ?)`,
             [
                 idAnuncio,
                 p.membro.produto.id_produto,
@@ -1009,6 +1014,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
                 p.membro.item.valor_venda_anuncio_item,
                 p.membro.item.quantidade_anuncio_item,
                 Object.keys(atributosVariante).length > 0 ? JSON.stringify(atributosVariante) : null,
+                p.permalink,
             ],
         )) as { insertId: number };
 
