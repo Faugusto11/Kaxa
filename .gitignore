@@ -3,8 +3,8 @@ backend/dist/
 .env
 *.md
 # A regra *.md acima ignora todo markdown do repositório, o que também engolia a documentação do
-# projeto — ela existia só na máquina de quem escreveu e sumiria em um clone limpo.
-!CLAUDE.md
+# projeto — ela existia só na máquina de quem escreveu e sumiria em um clone limpo. CLAUDE.md fica
+# de fora de propósito: é nota de desenvolvimento/organização pessoal e nunca deve ser commitada.
 !documentação/**/*.md
 *.log
 *.chc
