@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowClockwise, ChartLineUp, Package, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ChartLineUp, Eye, Package, Receipt, Warning, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import type { AgrupamentoLucroModel, CompraDetalheModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
@@ -54,6 +55,16 @@ const valorVenda = (venda: VendaDetalheModel) =>
 const quantidadeTotalVenda = (venda: VendaDetalheModel) =>
   venda.itens.reduce((soma, item) => soma + item.quantidade_venda_item, 0);
 
+const quantidadeTotalCompra = (compra: CompraDetalheModel) =>
+  compra.itens.reduce((soma, item) => soma + item.quantidade_entrada_estoque_item, 0);
+
+// Resumo curto e de largura previsível para a coluna "Itens" — a lista completa (nomes de produto
+// podem ser bem longos, e uma compra/venda pode ter vários produtos diferentes) só aparece no
+// modal de detalhe, aberto pelo botão "Ver". Colocar a lista inteira na célula da tabela é o que
+// quebrava o layout antes.
+const resumoItens = (totalProdutos: number, totalUnidades: number) =>
+  `${totalProdutos} ${totalProdutos === 1 ? "produto" : "produtos"} · ${totalUnidades} un.`;
+
 export default function FaturamentoLucro() {
   const [aba, setAba] = useState<Aba>("geral");
 
@@ -68,6 +79,9 @@ export default function FaturamentoLucro() {
   const [dataDe, setDataDe] = useState("");
   const [dataAte, setDataAte] = useState("");
   const [filtroStatusVenda, setFiltroStatusVenda] = useState<StatusVenda | "">("");
+
+  const [compraSelecionada, setCompraSelecionada] = useState<CompraDetalheModel | null>(null);
+  const [vendaSelecionada, setVendaSelecionada] = useState<VendaDetalheModel | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -311,14 +325,15 @@ export default function FaturamentoLucro() {
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Data</th>
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Itens</th>
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Valor total</th>
+                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {carregando ? (
-                    <TableLoadingRow colSpan={5} texto="Carregando compras..." />
+                    <TableLoadingRow colSpan={6} texto="Carregando compras..." />
                   ) : compras.length === 0 ? (
                     <TableEmptyRow
-                      colSpan={5}
+                      colSpan={6}
                       icone={Package}
                       titulo="Nenhuma compra encontrada"
                       dica="Entradas de estoque cadastradas em Produtos (manual ou por NF-e) aparecem aqui."
@@ -326,7 +341,7 @@ export default function FaturamentoLucro() {
                   ) : (
                     compras.map((compra) => (
                       <tr key={compra.id_entrada_estoque} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">
+                        <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground max-w-[200px] truncate">
                           {compra.fornecedor_entrada_estoque}
                         </td>
                         <td className="px-4 md:px-6 py-4">
@@ -334,20 +349,23 @@ export default function FaturamentoLucro() {
                             {ORIGEM_COMPRA_LABEL[compra.origem_entrada_estoque]}
                           </Badge>
                         </td>
-                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">
+                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
                           {formatarData(compra.data_entrada_estoque)}
                         </td>
-                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">
-                          <div className="flex flex-col gap-0.5 max-h-24 overflow-y-auto">
-                            {compra.itens.map((item) => (
-                              <span key={item.id_entrada_estoque_item} className="truncate max-w-[220px]">
-                                {item.quantidade_entrada_estoque_item}x {item.nome_produto ?? `Produto #${item.id_produto}`}
-                              </span>
-                            ))}
-                          </div>
+                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
+                          {resumoItens(compra.itens.length, quantidadeTotalCompra(compra))}
                         </td>
-                        <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">
+                        <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
                           {formatarPreco(compra.valor_total_entrada)}
+                        </td>
+                        <td className="px-4 md:px-6 py-4 text-right">
+                          <button
+                            onClick={() => setCompraSelecionada(compra)}
+                            title="Ver detalhes da compra"
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                          >
+                            <Eye size={17} />
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -393,8 +411,8 @@ export default function FaturamentoLucro() {
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Cidade/UF</th>
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Itens</th>
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Valor</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Qtd. itens</th>
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Status</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -405,37 +423,32 @@ export default function FaturamentoLucro() {
                 ) : (
                   vendas.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">{venda.cod_venda}</td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarData(venda.data_venda)}</td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">
+                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">{venda.cod_venda}</td>
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">{formatarData(venda.data_venda)}</td>
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
                         {venda.cidade_venda && venda.estado_venda
                           ? `${venda.cidade_venda}/${venda.estado_venda}`
                           : "—"}
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">
-                        <div className="flex flex-col gap-0.5 max-h-24 overflow-y-auto">
-                          {venda.itens.map((item) => (
-                            <Link
-                              key={item.id_venda_item}
-                              to={`/anuncios/editar/${item.id_anuncio}`}
-                              className="hover:text-primary hover:underline truncate max-w-[220px]"
-                              title={item.titulo_anuncio}
-                            >
-                              {item.quantidade_venda_item}x {item.nome_produto ?? item.codigo_anuncio_item}
-                            </Link>
-                          ))}
-                        </div>
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
+                        {resumoItens(venda.itens.length, quantidadeTotalVenda(venda))}
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">
+                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
                         {formatarPreco(valorVenda(venda))}
-                      </td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">
-                        {quantidadeTotalVenda(venda)} {quantidadeTotalVenda(venda) === 1 ? "item" : "itens"}
                       </td>
                       <td className="px-4 md:px-6 py-4">
                         <Badge className={STATUS_VENDA_CLASS[venda.status_venda]}>
                           {STATUS_VENDA_LABEL[venda.status_venda]}
                         </Badge>
+                      </td>
+                      <td className="px-4 md:px-6 py-4 text-right">
+                        <button
+                          onClick={() => setVendaSelecionada(venda)}
+                          title="Ver detalhes da venda"
+                          className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                        >
+                          <Eye size={17} />
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -445,6 +458,129 @@ export default function FaturamentoLucro() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!compraSelecionada} onOpenChange={(v) => { if (!v) setCompraSelecionada(null); }}>
+        <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden gap-0">
+          {compraSelecionada && (
+            <>
+              <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+                <DialogTitle className="text-base font-semibold text-foreground">
+                  {compraSelecionada.fornecedor_entrada_estoque}
+                </DialogTitle>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Badge className="bg-muted text-muted-foreground">
+                    {ORIGEM_COMPRA_LABEL[compraSelecionada.origem_entrada_estoque]}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {formatarData(compraSelecionada.data_entrada_estoque)}
+                  </span>
+                  {compraSelecionada.chave_nfe_entrada_estoque && (
+                    <span className="text-xs text-muted-foreground font-mono truncate">
+                      NF-e {compraSelecionada.chave_nfe_entrada_estoque}
+                    </span>
+                  )}
+                </div>
+              </DialogHeader>
+
+              <div className="px-6 py-4 max-h-96 overflow-y-auto">
+                <ul className="divide-y divide-border">
+                  {compraSelecionada.itens.map((item) => (
+                    <li key={item.id_entrada_estoque_item} className="py-3 flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground break-words">
+                          {item.nome_produto ?? `Produto #${item.id_produto}`}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {item.quantidade_entrada_estoque_item} un. × {formatarPreco(item.custo_unitario_entrada_item)}
+                        </p>
+                      </div>
+                      <p className="text-sm font-medium text-foreground shrink-0">
+                        {formatarPreco(item.quantidade_entrada_estoque_item * item.custo_unitario_entrada_item)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-between">
+                <span className="text-sm font-medium text-muted-foreground">Total da compra</span>
+                <span className="text-base font-bold text-foreground">
+                  {formatarPreco(compraSelecionada.valor_total_entrada)}
+                </span>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!vendaSelecionada} onOpenChange={(v) => { if (!v) setVendaSelecionada(null); }}>
+        <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden gap-0">
+          {vendaSelecionada && (
+            <>
+              <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+                <DialogTitle className="text-base font-semibold text-foreground">
+                  Pedido {vendaSelecionada.cod_venda}
+                </DialogTitle>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Badge className={STATUS_VENDA_CLASS[vendaSelecionada.status_venda]}>
+                    {STATUS_VENDA_LABEL[vendaSelecionada.status_venda]}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">{formatarData(vendaSelecionada.data_venda)}</span>
+                  {vendaSelecionada.cidade_venda && vendaSelecionada.estado_venda && (
+                    <span className="text-xs text-muted-foreground">
+                      {vendaSelecionada.cidade_venda}/{vendaSelecionada.estado_venda}
+                    </span>
+                  )}
+                  {vendaSelecionada.status_venda === "pago" && (
+                    <Badge
+                      className={
+                        vendaSelecionada.baixa_estoque_aplicada_venda
+                          ? "bg-primary/15 text-primary"
+                          : "bg-muted text-muted-foreground"
+                      }
+                    >
+                      Estoque {vendaSelecionada.baixa_estoque_aplicada_venda ? "baixado" : "pendente"}
+                    </Badge>
+                  )}
+                </div>
+              </DialogHeader>
+
+              <div className="px-6 py-4 max-h-96 overflow-y-auto">
+                <ul className="divide-y divide-border">
+                  {vendaSelecionada.itens.map((item) => (
+                    <li key={item.id_venda_item} className="py-3 flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/anuncios/editar/${item.id_anuncio}`}
+                          className="text-sm font-medium text-foreground break-words hover:text-primary hover:underline"
+                        >
+                          {item.nome_produto ?? item.codigo_anuncio_item}
+                        </Link>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {item.quantidade_venda_item} un. × {formatarPreco(item.valor_venda_item)} · {item.codigo_anuncio_item}
+                        </p>
+                        {item.custo_venda_item === null && (
+                          <p className="text-xs text-warning-foreground mt-0.5 flex items-center gap-1">
+                            <Warning size={12} /> Sem custo cadastrado
+                          </p>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-foreground shrink-0">
+                        {formatarPreco(item.valor_venda_item * item.quantidade_venda_item)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-between">
+                <span className="text-sm font-medium text-muted-foreground">Total do pedido</span>
+                <span className="text-base font-bold text-foreground">{formatarPreco(valorVenda(vendaSelecionada))}</span>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
