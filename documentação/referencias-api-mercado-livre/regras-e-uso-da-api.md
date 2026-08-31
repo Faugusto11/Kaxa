@@ -128,6 +128,21 @@ esconder do usuário o motivo real da recusa.
   recusar com "Cannot update item". Só uploads novos vão como `source`.
 - O ML substitui o **array inteiro** de `pictures`; a primeira é a capa.
 
+**Galeria é por item, não por anúncio.** No modelo User Products cada MLB (cada variação/membro de
+família) tem seu próprio `pictures` — o anúncio-pai em si não tem imagens, é só um agrupamento
+local (`FAM-{family_id}`) sem contrapartida direta no ML. Corrigido em 31/08/2026: até então
+`buscarAnuncioDetalhe()` unia as fotos de todos os itens numa lista só (deduplicada por URL) e
+`persistirEdicaoLocal()` só sabia gravar num "item primário" — então editar imagem de uma família
+não tinha como funcionar direito, e a tela mostrava a foto de uma variação como se fosse de todas.
+Agora `AnuncioItem.imagens` é por item, e `editarAnuncio()` manda o `pictures` de cada membro no
+PUT desse membro especificamente (`montarPicturesML()` em `services/anuncios.ts`).
+
+Exceção: item com **variação nativa do ML** (formato antigo, `codigo_anuncio_item` tipo
+`{MLB}-VAR-{id}`, ver `persistirAnuncioComVariacoes`) é um único MLB com sub-variações — as fotos
+são do MLB inteiro, fisicamente compartilhadas entre as variações, não por variação. `editarAnuncio`
+detecta esse caso (`temVariacoes`) e manda a galeria enviada por qualquer uma das variações como
+`pictures` no nível raiz do anúncio, depois replica o mesmo conteúdo pra todos os itens locais.
+
 ---
 
 ## 6. Validação sem publicar

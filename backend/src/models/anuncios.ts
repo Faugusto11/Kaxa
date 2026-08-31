@@ -11,6 +11,12 @@ export type Anuncio = {
     permalink_anuncio: string | null;
 };
 
+export type ImagemAnuncio = {
+    id_imagem: number;
+    url_imagem: string;
+    ordem_exibicao_imagem: number;
+};
+
 export type AnuncioItem = {
     id_anuncio_item: number;
     id_anuncio: number;
@@ -21,18 +27,21 @@ export type AnuncioItem = {
     quantidade_anuncio_item: number;
     status_anuncio_item: "ativo" | "pausado" | "encerrado";
     atributos_anuncio_item: Record<string, string> | null;
-};
-
-export type ImagemAnuncio = {
-    id_imagem: number;
-    url_imagem: string;
-    ordem_exibicao_imagem: number;
+    // Galeria própria do item: no ML cada MLB (variação/membro de família) tem seu próprio array de
+    // pictures — o anúncio-pai em si não tem imagens. Exceção: itens de variação NATIVA do ML
+    // ("-VAR-{id}", ver persistirAnuncioComVariacoes) compartilham fisicamente um único MLB, então
+    // essa galeria vem duplicada e igual entre os irmãos — não é um bug, é o que o ML permite ali.
+    imagens: ImagemAnuncio[];
 };
 
 export type AnuncioComItens = Anuncio & {
     itens: AnuncioItem[];
-    // Galeria do anúncio (persistida no item primário; ordem 0 = capa).
-    imagens: ImagemAnuncio[];
+};
+
+// Galeria final desejada para UM item, já na ordem (índice = ordem_exibicao_imagem, 0 = capa).
+export type EdicaoImagem = {
+    url_imagem: string;
+    ordem_exibicao_imagem: number;
 };
 
 // Payload de edição: campos opcionais do anúncio + itens (variações) a atualizar.
@@ -43,12 +52,8 @@ export type EdicaoAnuncioItem = {
     // Status individual do item (variação/MLB membro). Em anúncio de família cada membro pode ter
     // um status independente no ML; quando ausente, cai no status_anuncio geral (ver editarAnuncio).
     status_anuncio_item?: "ativo" | "pausado" | "encerrado";
-};
-
-// Galeria final desejada, já na ordem (índice = ordem_exibicao_imagem, 0 = capa).
-export type EdicaoImagem = {
-    url_imagem: string;
-    ordem_exibicao_imagem: number;
+    // Galeria própria do item. Ausente = não mexe nas fotos desse item.
+    imagens?: EdicaoImagem[];
 };
 
 export type EdicaoAnuncio = {
@@ -56,7 +61,6 @@ export type EdicaoAnuncio = {
     descricao_anuncio?: string | null;
     status_anuncio?: "rascunho" | "ativo" | "pausado" | "encerrado";
     itens?: EdicaoAnuncioItem[];
-    imagens?: EdicaoImagem[];
 };
 
 // Resultado de uma edição: o anúncio já regravado mais os avisos que o Mercado Livre devolveu

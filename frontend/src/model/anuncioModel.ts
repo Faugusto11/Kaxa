@@ -33,6 +33,14 @@ export interface Imagem {
 
 export type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 
+export interface ImagemAnuncioModel {
+  id_imagem: number;
+  url_imagem: string;
+  ordem_exibicao_imagem: number;
+}
+
+// Galeria própria do item: no Mercado Livre cada MLB (variação/membro de família) tem seu próprio
+// array de pictures — o anúncio em si não tem imagens, quem tem são as variações.
 export interface AnuncioItemDetalhe {
   id_anuncio_item: number;
   codigo_anuncio_item: string;
@@ -40,14 +48,8 @@ export interface AnuncioItemDetalhe {
   valor_venda_anuncio_item: number;
   quantidade_anuncio_item: number;
   status_anuncio_item: "ativo" | "pausado" | "encerrado";
-  thumbnail: string | null;
   atributos_anuncio_item: Record<string, string> | null;
-}
-
-export interface ImagemAnuncioModel {
-  id_imagem: number;
-  url_imagem: string;
-  ordem_exibicao_imagem: number;
+  imagens: ImagemAnuncioModel[];
 }
 
 export interface AnuncioDetalheModel {
@@ -60,7 +62,6 @@ export interface AnuncioDetalheModel {
   status_anuncio: StatusAnuncio;
   permalink_anuncio: string | null;
   itens: AnuncioItemDetalhe[];
-  imagens: ImagemAnuncioModel[];
   // true quando o anúncio (ou algum MLB membro, em anúncio de família) já teve venda no ML —
   // a partir da primeira venda o título não pode mais ser alterado (regra do próprio Mercado Livre).
   possui_venda_anuncio: boolean;
@@ -75,8 +76,8 @@ export interface EdicaoAnuncioModel {
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
     status_anuncio_item?: "ativo" | "pausado" | "encerrado";
+    imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
   }[];
-  imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
 }
 
 // Um PUT no ML pode voltar 200 e ainda assim não ter aplicado tudo (ex.: preço recusado por

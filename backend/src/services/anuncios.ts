@@ -15,7 +15,7 @@ import {
     AnuncioML,
     AvisoMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
+import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, EdicaoImagem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 import { obterModoHomologacaoML } from "./configuracao.js";
@@ -523,26 +523,22 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
         throw { status: 404, message: "Anúncio não encontrado" };
     }
 
-    const itens = (await db.query(
+    const itensBrutos = (await db.query(
         `select
             ai.id_anuncio_item, ai.id_anuncio, ai.id_produto, ai.codigo_anuncio_item,
             ai.nome_anuncio_item, ai.valor_venda_anuncio_item, ai.quantidade_anuncio_item,
-            ai.status_anuncio_item, ai.atributos_anuncio_item,
-            (
-                select img.url_imagem from imagem img
-                where img.id_anuncio_item = ai.id_anuncio_item
-                order by img.ordem_exibicao_imagem asc limit 1
-            ) as thumbnail
+            ai.status_anuncio_item, ai.atributos_anuncio_item
         from anuncio_item ai
         where ai.id_anuncio = ?
         order by ai.id_anuncio_item asc`,
         [idAnuncio],
-    )) as (AnuncioItem & { thumbnail: string | null })[];
+    )) as AnuncioItem[];
 
-    // Galeria do anúncio = TODAS as fotos de TODOS os itens (capa + variações), na ordem dos itens
-    // e depois pela ordem de exibição (0 = capa). Deduplica por URL para não repetir fotos comuns
-    // entre variações. Reindexa ordem_exibicao_imagem sequencialmente para o frontend.
-    const imagensBrutas = itens.length > 0
+    // Galeria: cada item tem a sua própria (é assim que o ML modela — o anúncio-pai não tem
+    // imagens, quem tem são os MLBs/variações). Nada de deduplicar entre itens: duas variações
+    // podem legitimamente usar a mesma foto, e fundir tudo numa lista só foi o bug relatado —
+    // a tela mostrava a foto de uma variação como se fosse de todas.
+    const imagensBrutas = itensBrutos.length > 0
         ? ((await db.query(
             `select img.id_imagem, img.url_imagem, img.ordem_exibicao_imagem, img.id_anuncio_item
              from imagem img
@@ -553,15 +549,19 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
         )) as (ImagemAnuncio & { id_anuncio_item: number })[])
         : [];
 
-    const vistas = new Set<string>();
-    const imagens: ImagemAnuncio[] = [];
+    const imagensPorItem = new Map<number, ImagemAnuncio[]>();
     for (const img of imagensBrutas) {
-        if (vistas.has(img.url_imagem)) continue;
-        vistas.add(img.url_imagem);
-        imagens.push({ id_imagem: img.id_imagem, url_imagem: img.url_imagem, ordem_exibicao_imagem: imagens.length });
+        const lista = imagensPorItem.get(img.id_anuncio_item) ?? [];
+        lista.push({ id_imagem: img.id_imagem, url_imagem: img.url_imagem, ordem_exibicao_imagem: lista.length });
+        imagensPorItem.set(img.id_anuncio_item, lista);
     }
 
-    return { ...anuncio, itens, imagens };
+    const itens: AnuncioItem[] = itensBrutos.map((item) => ({
+        ...item,
+        imagens: imagensPorItem.get(item.id_anuncio_item) ?? [],
+    }));
+
+    return { ...anuncio, itens };
 };
 
 // Verifica no ML se o anúncio (ou, em anúncio de família, algum de seus MLBs membros/variações)
@@ -1058,6 +1058,18 @@ const reconciliarFamilyId = async (accessToken: string, idAnuncio: number, detal
     await db.query(`update anuncio set codigo_anuncio = ? where id_anuncio = ?`, [codigoAtual, idAnuncio]);
 };
 
+// Monta o array "pictures" do payload do ML a partir da galeria editada de UM item. Fotos já
+// hospedadas no ML precisam ser referenciadas pelo id extraído da URL mlstatic — reenviar uma
+// existente como "source" faz o ML recusar com "Cannot update item". Só upload novo (URL local
+// do próprio sistema) vai como source. O ML substitui o array inteiro; a primeira é a capa.
+const montarPicturesML = (imagens: EdicaoImagem[]): ({ id: string } | { source: string })[] =>
+    [...imagens]
+        .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
+        .map((img) => {
+            const idML = img.url_imagem.match(/(\d+-ML[A-Z]\d+)/);
+            return idML ? { id: idML[1] } : { source: img.url_imagem };
+        });
+
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
@@ -1114,6 +1126,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             } else if (novoStatusML) {
                 payloadItem.status = novoStatusML;
             }
+            // Galeria própria do membro: cada MLB da família tem seu próprio array de pictures no
+            // ML, então a edição de imagem vai junto do PUT desse item específico, nunca dos outros.
+            if (recebido?.imagens !== undefined) {
+                payloadItem.pictures = montarPicturesML(recebido.imagens);
+            }
             const enviaNomeNesteItem = novoNome !== undefined && !nomeEnviado;
             if (enviaNomeNesteItem) payloadItem.family_name = novoNome;
 
@@ -1165,6 +1182,10 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
     const temVariacoes = detalhe.itens.some((i) => extrairIdVariacaoML(i.codigo_anuncio_item) !== null);
 
+    // Galeria pra persistir localmente depois do PUT: por padrão é a que veio da tela, item por
+    // item. Só muda no caso de variação nativa, tratado abaixo.
+    let itensParaPersistir = dados.itens;
+
     if (temVariacoes) {
         // ML exige enviar TODAS as variações; ausências são apagadas. Usa valor recebido ou o atual.
         payload.variations = detalhe.itens
@@ -1179,31 +1200,33 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 };
             })
             .filter((v) => v !== null);
+
+        // Variação NATIVA do ML é um único MLB com sub-variações: as fotos são do anúncio como um
+        // todo, não por variação (ver persistirAnuncioComVariacoes). Pega a galeria que qualquer
+        // item mandou (a tela envia a mesma pra todos nesse caso) e aplica no nível raiz; depois
+        // replica pra todos os itens locais, porque fisicamente é a mesma galeria no ML.
+        const galeriaCompartilhada = detalhe.itens
+            .map((item) => itensRecebidos.get(item.id_anuncio_item)?.imagens)
+            .find((imgs) => imgs !== undefined);
+        if (galeriaCompartilhada !== undefined) {
+            payload.pictures = montarPicturesML(galeriaCompartilhada);
+            itensParaPersistir = (dados.itens ?? []).map((i) => ({ ...i, imagens: galeriaCompartilhada }));
+        }
     } else if (detalhe.itens.length > 0) {
-        // Item único: preço e quantidade vão no nível raiz do anúncio.
+        // Item único: preço, quantidade e galeria vão no nível raiz do anúncio (só existe um MLB).
         const item = detalhe.itens[0];
         const recebido = itensRecebidos.get(item.id_anuncio_item);
         payload.price = Number(recebido?.valor_venda_anuncio_item ?? item.valor_venda_anuncio_item);
         payload.available_quantity = Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item);
-    }
-
-    // Galeria: ML substitui o array inteiro (1ª = capa). Fotos já hospedadas no ML devem ser
-    // referenciadas pelo id (extraído da URL mlstatic), não por "source" — reenviar uma foto
-    // existente como source em item ativo faz o ML rejeitar com "Cannot update item". Só uploads
-    // novos (URLs locais) vão como source.
-    if (dados.imagens !== undefined && dados.imagens.length > 0) {
-        payload.pictures = [...dados.imagens]
-            .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
-            .map((img) => {
-                const idML = img.url_imagem.match(/(\d+-ML[A-Z]\d+)/);
-                return idML ? { id: idML[1] } : { source: img.url_imagem };
-            });
+        if (recebido?.imagens !== undefined) {
+            payload.pictures = montarPicturesML(recebido.imagens);
+        }
     }
 
     // O que se grava como título local é o title que o ML devolve depois do PUT, não o nome
     // digitado: o ML recompõe o title juntando o family_name aos atributos de variação, então
     // gravar o digitado deixaria a tela mostrando um título diferente do que está no anúncio.
-    let dadosPersistir = dados;
+    let dadosPersistir: EdicaoAnuncio = { ...dados, itens: itensParaPersistir };
 
     if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
@@ -1214,7 +1237,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
             const tituloML = (resposta as { title?: unknown } | null)?.title;
             if (payload.family_name !== undefined && typeof tituloML === "string" && tituloML.trim()) {
-                dadosPersistir = { ...dados, titulo_anuncio: tituloML };
+                dadosPersistir = { ...dadosPersistir, titulo_anuncio: tituloML };
             }
         }
 
@@ -1262,31 +1285,16 @@ const persistirEdicaoLocal = async (
             `update anuncio_item set ${setItem.join(", ")} where id_anuncio_item = ? and id_anuncio = ?`,
             valoresItem,
         );
-    }
 
-    // Galeria: regrava as imagens do item primário na ordem recebida (0 = capa). Não se aplica a
-    // anúncio-pai de família: lá a galeria mostrada é a união das fotos de todos os MLBs (cada um com
-    // a sua), então regravá-la no item primário misturaria fotos de variações diferentes.
-    const codigoLinhas = (await db.query(
-        `select codigo_anuncio from anuncio where id_anuncio = ?`,
-        [idAnuncio],
-    )) as { codigo_anuncio: string }[];
-    const isFamilia = codigoLinhas[0] ? isAnuncioFamilia(codigoLinhas[0].codigo_anuncio) : false;
-
-    if (dados.imagens !== undefined && !isFamilia) {
-        const primario = (await db.query(
-            `select id_anuncio_item from anuncio_item where id_anuncio = ? order by id_anuncio_item asc limit 1`,
-            [idAnuncio],
-        )) as { id_anuncio_item: number }[];
-
-        const idItemPrimario = primario[0]?.id_anuncio_item;
-        if (idItemPrimario) {
-            await db.query(`delete from imagem where id_anuncio_item = ?`, [idItemPrimario]);
-            const ordenadas = [...dados.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
+        // Galeria própria do item: cada MLB tem a sua no ML, então cada um também tem a sua aqui.
+        // Ausente = não mexe (edição que não tocou em imagens dele).
+        if (item.imagens !== undefined) {
+            await db.query(`delete from imagem where id_anuncio_item = ?`, [item.id_anuncio_item]);
+            const ordenadas = [...item.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
             for (let i = 0; i < ordenadas.length; i++) {
                 await db.query(
                     `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`,
-                    [idItemPrimario, ordenadas[i].url_imagem, i],
+                    [item.id_anuncio_item, ordenadas[i].url_imagem, i],
                 );
             }
         }
