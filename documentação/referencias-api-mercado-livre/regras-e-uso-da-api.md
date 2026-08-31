@@ -364,6 +364,12 @@ não desconta o estoque outra vez. Pedido cancelado **não** estorna estoque já
 futura, fora do escopo de #38 (o pedido só some do que entra no financeiro, porque `/financeiro`
 ignora venda com `status_venda = 'cancelado'`).
 
+**Comprador** vem em `pedido.buyer` — `nickname` é público e quase sempre presente; `first_name`/
+`last_name` dependem do cadastro do comprador no ML e podem faltar por privacidade. Por isso
+`venda` grava os dois em colunas separadas (`nome_comprador_venda`, `apelido_comprador_venda`) em
+vez de compor um único "nome" — a tela de detalhe da venda cai para o nickname quando o nome
+completo não vem. **Também não verificado contra um pedido real ainda.**
+
 **Custo por item de venda** (`venda_item.custo_venda_item`) é `produto.custo_produto × quantidade`
 no momento do sync — não é recalculado depois se o custo do produto mudar. Item cujo `id_produto`
 não tinha custo cadastrado grava `custo_venda_item = null`; `/financeiro` trata isso como custo zero

@@ -46,6 +46,10 @@ export type CompraItemDetalhe = {
     id_entrada_estoque_item: number;
     id_produto: number;
     nome_produto: string | null;
+    sku_produto: string | null;
+    gtin_produto: string | null;
+    ncm_produto: string | null;
+    cest_produto: string | null;
     quantidade_entrada_estoque_item: number;
     custo_unitario_entrada_item: number;
 };
@@ -56,6 +60,7 @@ export type CompraDetalhe = {
     chave_nfe_entrada_estoque: string | null;
     fornecedor_entrada_estoque: string;
     data_entrada_estoque: Date | string;
+    observacao_entrada_estoque: string;
     valor_total_entrada: number;
     itens: CompraItemDetalhe[];
 };
@@ -64,4 +69,6 @@ export type FiltroCompras = {
     data_de?: string;
     data_ate?: string;
     id_produto?: number;
+    // Busca livre por fornecedor, chave de NF-e, nome do produto ou SKU interno.
+    busca?: string;
 };

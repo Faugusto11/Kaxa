@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { custosAusentesFinanceiro, listarCompras, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
+import { buscarCompraDetalhe, custosAusentesFinanceiro, listarCompras, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
 import { listarVendas } from "../services/vendas.js";
 import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
@@ -20,6 +20,9 @@ const filtrosDaQuery = (req: Request): FiltroFinanceiro => ({
     id_produto: req.query.id_produto ? Number(req.query.id_produto) : undefined,
 });
 
+const buscaDaQuery = (req: Request): string | undefined =>
+    typeof req.query.busca === "string" ? req.query.busca : undefined;
+
 export const resumo = async (req: Request, res: Response) => {
     try {
         const dados = await resumoFinanceiro(filtrosDaQuery(req));
@@ -32,7 +35,7 @@ export const resumo = async (req: Request, res: Response) => {
 export const vendas = async (req: Request, res: Response) => {
     try {
         const filtros = filtrosDaQuery(req);
-        const dados = await listarVendas({ ...filtros, status: "pago" });
+        const dados = await listarVendas({ ...filtros, status: "pago", busca: buscaDaQuery(req) });
         return res.json({ vendas: dados });
     } catch (error) {
         return responderErro(res, error);
@@ -68,9 +71,19 @@ export const compras = async (req: Request, res: Response) => {
             data_de: typeof req.query.data_de === "string" ? req.query.data_de : undefined,
             data_ate: typeof req.query.data_ate === "string" ? req.query.data_ate : undefined,
             id_produto: req.query.id_produto ? Number(req.query.id_produto) : undefined,
+            busca: buscaDaQuery(req),
         };
         const dados = await listarCompras(filtros);
         return res.json({ compras: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const compraDetalhe = async (req: Request, res: Response) => {
+    try {
+        const dados = await buscarCompraDetalhe(String(req.params.id));
+        return res.json(dados);
     } catch (error) {
         return responderErro(res, error);
     }

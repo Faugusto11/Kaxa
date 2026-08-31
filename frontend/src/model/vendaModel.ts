@@ -9,6 +9,7 @@ export interface VendaItemDetalheModel {
   titulo_anuncio: string;
   id_produto: number | null;
   nome_produto: string | null;
+  sku_produto: string | null;
   quantidade_venda_item: number;
   valor_venda_item: number;
   custo_venda_item: number | null;
@@ -23,6 +24,8 @@ export interface VendaDetalheModel {
   valor_total_venda: number;
   status_venda: StatusVenda;
   baixa_estoque_aplicada_venda: boolean;
+  nome_comprador_venda: string | null;
+  apelido_comprador_venda: string | null;
   itens: VendaItemDetalheModel[];
 }
 
@@ -32,6 +35,7 @@ export interface FiltroVendasModel {
   status?: StatusVenda;
   id_anuncio?: number;
   id_produto?: number;
+  busca?: string;
 }
 
 export interface ResultadoSincronizacaoVendasModel {

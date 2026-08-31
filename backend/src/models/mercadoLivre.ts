@@ -80,4 +80,13 @@ export type PedidoMercadoLivre = {
       city?: { id?: string; name?: string };
     };
   };
+  // nickname é público e quase sempre presente; first_name/last_name dependem de o comprador ter
+  // preenchido o cadastro e nem sempre voltam (privacidade do ML) — daí os dois serem guardados
+  // separados no banco em vez de um único "nome".
+  buyer?: {
+    id?: number;
+    nickname?: string;
+    first_name?: string;
+    last_name?: string;
+  };
 };

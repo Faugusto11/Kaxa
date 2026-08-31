@@ -1,5 +1,6 @@
 import { db } from "../utils/banco.js";
 import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, ResumoFinanceiro } from "../models/financeiro.js";
+import { ErroController } from "../models/utils.js";
 
 type LinhaBase = {
     id_venda: number;
@@ -165,11 +166,64 @@ type LinhaCompra = {
     chave_nfe_entrada_estoque: string | null;
     fornecedor_entrada_estoque: string;
     data_entrada_estoque: Date | string;
+    observacao_entrada_estoque: string;
     id_entrada_estoque_item: number;
     id_produto: number;
     nome_produto: string | null;
+    sku_produto: string | null;
+    gtin_produto: string | null;
+    ncm_produto: string | null;
+    cest_produto: string | null;
     quantidade_entrada_estoque_item: number;
     custo_unitario_entrada_item: number;
+};
+
+const SELECT_COMPRA_ITENS = `
+    select
+        e.id_entrada_estoque, e.origem_entrada_estoque, e.chave_nfe_entrada_estoque,
+        e.fornecedor_entrada_estoque, e.data_entrada_estoque, e.observacao_entrada_estoque,
+        ei.id_entrada_estoque_item, ei.id_produto, ei.quantidade_entrada_estoque_item, ei.custo_unitario_entrada_item,
+        p.nome_produto, p.sku_produto, p.gtin_produto, p.ncm_produto, p.cest_produto
+    from entrada_estoque e
+    join entrada_estoque_item ei on ei.id_entrada_estoque = e.id_entrada_estoque
+    join produto p on p.id_produto = ei.id_produto
+`;
+
+const agruparLinhasEmCompras = (linhas: LinhaCompra[]): CompraDetalhe[] => {
+    const compras = new Map<number, CompraDetalhe>();
+
+    for (const linha of linhas) {
+        if (!compras.has(linha.id_entrada_estoque)) {
+            compras.set(linha.id_entrada_estoque, {
+                id_entrada_estoque: linha.id_entrada_estoque,
+                origem_entrada_estoque: linha.origem_entrada_estoque,
+                chave_nfe_entrada_estoque: linha.chave_nfe_entrada_estoque,
+                fornecedor_entrada_estoque: linha.fornecedor_entrada_estoque,
+                data_entrada_estoque: linha.data_entrada_estoque,
+                observacao_entrada_estoque: linha.observacao_entrada_estoque,
+                valor_total_entrada: 0,
+                itens: [],
+            });
+        }
+
+        const compra = compras.get(linha.id_entrada_estoque)!;
+        compra.itens.push({
+            id_entrada_estoque_item: linha.id_entrada_estoque_item,
+            id_produto: linha.id_produto,
+            nome_produto: linha.nome_produto,
+            sku_produto: linha.sku_produto,
+            gtin_produto: linha.gtin_produto,
+            ncm_produto: linha.ncm_produto,
+            cest_produto: linha.cest_produto,
+            quantidade_entrada_estoque_item: linha.quantidade_entrada_estoque_item,
+            custo_unitario_entrada_item: linha.custo_unitario_entrada_item,
+        });
+        compra.valor_total_entrada = Number(
+            (compra.valor_total_entrada + linha.quantidade_entrada_estoque_item * linha.custo_unitario_entrada_item).toFixed(2),
+        );
+    }
+
+    return [...compras.values()];
 };
 
 // Aba "Compras" do financeiro: gastos da empresa vindos da entrada de estoque (NF-e ou cadastro
@@ -190,52 +244,35 @@ export const listarCompras = async (filtros: FiltroCompras): Promise<CompraDetal
         condicoes.push("ei.id_produto = ?");
         parametros.push(filtros.id_produto);
     }
+    if (filtros.busca?.trim()) {
+        const termo = `%${filtros.busca.trim()}%`;
+        condicoes.push(
+            "(e.fornecedor_entrada_estoque like ? or e.chave_nfe_entrada_estoque like ? or p.nome_produto like ? or p.sku_produto like ?)",
+        );
+        parametros.push(termo, termo, termo, termo);
+    }
 
     const where = condicoes.length ? `where ${condicoes.join(" and ")}` : "";
 
     const linhas = (await db.query(
-        `select
-            e.id_entrada_estoque, e.origem_entrada_estoque, e.chave_nfe_entrada_estoque,
-            e.fornecedor_entrada_estoque, e.data_entrada_estoque,
-            ei.id_entrada_estoque_item, ei.id_produto, ei.quantidade_entrada_estoque_item, ei.custo_unitario_entrada_item,
-            p.nome_produto
-         from entrada_estoque e
-         join entrada_estoque_item ei on ei.id_entrada_estoque = e.id_entrada_estoque
-         join produto p on p.id_produto = ei.id_produto
-         ${where}
-         order by e.data_entrada_estoque desc, e.id_entrada_estoque desc`,
+        `${SELECT_COMPRA_ITENS} ${where} order by e.data_entrada_estoque desc, e.id_entrada_estoque desc`,
         parametros,
     )) as LinhaCompra[];
 
-    const compras = new Map<number, CompraDetalhe>();
+    return agruparLinhasEmCompras(linhas);
+};
 
-    for (const linha of linhas) {
-        if (!compras.has(linha.id_entrada_estoque)) {
-            compras.set(linha.id_entrada_estoque, {
-                id_entrada_estoque: linha.id_entrada_estoque,
-                origem_entrada_estoque: linha.origem_entrada_estoque,
-                chave_nfe_entrada_estoque: linha.chave_nfe_entrada_estoque,
-                fornecedor_entrada_estoque: linha.fornecedor_entrada_estoque,
-                data_entrada_estoque: linha.data_entrada_estoque,
-                valor_total_entrada: 0,
-                itens: [],
-            });
-        }
+export const buscarCompraDetalhe = async (id: number | string): Promise<CompraDetalhe> => {
+    const linhas = (await db.query(
+        `${SELECT_COMPRA_ITENS} where e.id_entrada_estoque = ?`,
+        [id],
+    )) as LinhaCompra[];
 
-        const compra = compras.get(linha.id_entrada_estoque)!;
-        compra.itens.push({
-            id_entrada_estoque_item: linha.id_entrada_estoque_item,
-            id_produto: linha.id_produto,
-            nome_produto: linha.nome_produto,
-            quantidade_entrada_estoque_item: linha.quantidade_entrada_estoque_item,
-            custo_unitario_entrada_item: linha.custo_unitario_entrada_item,
-        });
-        compra.valor_total_entrada = Number(
-            (compra.valor_total_entrada + linha.quantidade_entrada_estoque_item * linha.custo_unitario_entrada_item).toFixed(2),
-        );
+    if (!linhas[0]) {
+        throw { status: 404, message: "Compra não encontrada" } as ErroController;
     }
 
-    return [...compras.values()];
+    return agruparLinhasEmCompras(linhas)[0];
 };
 
 // Itens com custo ausente, para a tela sinalizar (não ocultar) dados incompletos — #25/#26.

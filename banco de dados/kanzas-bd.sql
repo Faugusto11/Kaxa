@@ -392,6 +392,10 @@ create table venda (
     valor_total_venda decimal(10,2) not null,
     status_venda enum('pago', 'cancelado') not null default 'pago',
     baixa_estoque_aplicada_venda boolean not null default false,
+    -- Comprador do pedido: nickname é público e quase sempre vem; nome completo depende do
+    -- cadastro do comprador no ML e pode faltar (privacidade) — por isso os dois, separados.
+    nome_comprador_venda varchar(150) null,
+    apelido_comprador_venda varchar(60) null,
 
     unique key uk_venda_codigo (cod_venda),
     key idx_venda_data (data_venda),

@@ -15,6 +15,7 @@ const filtrosDaQuery = (req: Request): FiltroVendas => ({
     status: req.query.status === "pago" || req.query.status === "cancelado" ? req.query.status : undefined,
     id_anuncio: req.query.id_anuncio ? Number(req.query.id_anuncio) : undefined,
     id_produto: req.query.id_produto ? Number(req.query.id_produto) : undefined,
+    busca: typeof req.query.busca === "string" ? req.query.busca : undefined,
 });
 
 export const listar = async (req: Request, res: Response) => {

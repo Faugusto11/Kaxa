@@ -19,6 +19,13 @@ const extrairUF = (siglaEstado: string | undefined): string | null => {
 const statusVendaDoPedido = (pedido: PedidoMercadoLivre): "pago" | "cancelado" =>
     pedido.status === "cancelled" ? "cancelado" : "pago";
 
+// nickname é público e quase sempre presente; first_name/last_name dependem do cadastro do
+// comprador e podem faltar — nome completo então volta null em vez de string vazia.
+const nomeCompradorDoPedido = (pedido: PedidoMercadoLivre): string | null => {
+    const nome = [pedido.buyer?.first_name, pedido.buyer?.last_name].filter(Boolean).join(" ").trim();
+    return nome || null;
+};
+
 // Upsert de uma venda; devolve o id local (existente ou recém-criado), porque INSERT ... ON
 // DUPLICATE KEY UPDATE não garante o insertId do MariaDB quando a linha já existia.
 const upsertVenda = async (pedido: PedidoMercadoLivre): Promise<{ idVenda: number; inserida: boolean }> => {
@@ -30,6 +37,8 @@ const upsertVenda = async (pedido: PedidoMercadoLivre): Promise<{ idVenda: numbe
     const estado = extrairUF(pedido.shipping?.receiver_address?.state?.id);
     const cidade = pedido.shipping?.receiver_address?.city?.name ?? null;
     const status = statusVendaDoPedido(pedido);
+    const nomeComprador = nomeCompradorDoPedido(pedido);
+    const apelidoComprador = pedido.buyer?.nickname ?? null;
 
     if (existente[0]) {
         await db.query(
@@ -38,17 +47,21 @@ const upsertVenda = async (pedido: PedidoMercadoLivre): Promise<{ idVenda: numbe
                 cidade_venda = ?,
                 data_venda = ?,
                 valor_total_venda = ?,
-                status_venda = ?
+                status_venda = ?,
+                nome_comprador_venda = ?,
+                apelido_comprador_venda = ?
              where id_venda = ?`,
-            [estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, existente[0].id_venda],
+            [estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador, existente[0].id_venda],
         );
         return { idVenda: existente[0].id_venda, inserida: false };
     }
 
     const resultado = await db.query(
-        `insert into venda (cod_venda, estado_venda, cidade_venda, data_venda, valor_total_venda, status_venda)
-         values (?, ?, ?, ?, ?, ?)`,
-        [String(pedido.id), estado, cidade, new Date(pedido.date_created), pedido.total_amount, status],
+        `insert into venda (
+            cod_venda, estado_venda, cidade_venda, data_venda, valor_total_venda, status_venda,
+            nome_comprador_venda, apelido_comprador_venda
+         ) values (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [String(pedido.id), estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador],
     );
     return { idVenda: Number(resultado.insertId), inserida: true };
 };
@@ -161,6 +174,65 @@ export const sincronizarVendasML = async (): Promise<ResultadoSincronizacaoVenda
     return resultado;
 };
 
+// Colunas usadas tanto em listarVendas quanto em buscarVendaDetalhe — mantidas num único lugar
+// para as duas nunca divergirem no formato de linha que devolvem.
+const SELECT_VENDA_ITENS = `
+    select
+        v.id_venda, v.cod_venda, v.estado_venda, v.cidade_venda, v.data_venda,
+        v.valor_total_venda, v.status_venda, v.baixa_estoque_aplicada_venda,
+        v.nome_comprador_venda, v.apelido_comprador_venda,
+        vi.id_venda_item, vi.id_anuncio_item, vi.quantidade_venda_item, vi.valor_venda_item, vi.custo_venda_item,
+        ai.codigo_anuncio_item, ai.id_produto,
+        a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
+        p.nome_produto, p.sku_produto
+    from venda v
+    join venda_item vi on vi.id_venda = v.id_venda
+    join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+    join anuncio a on a.id_anuncio = ai.id_anuncio
+    left join produto p on p.id_produto = ai.id_produto
+`;
+
+type LinhaVenda = Venda & VendaItemDetalhe & { id_anuncio: number };
+
+const agruparLinhasEmVendas = (linhas: LinhaVenda[]): VendaDetalhe[] => {
+    const vendas = new Map<number, VendaDetalhe>();
+
+    for (const linha of linhas) {
+        if (!vendas.has(linha.id_venda)) {
+            vendas.set(linha.id_venda, {
+                id_venda: linha.id_venda,
+                cod_venda: linha.cod_venda,
+                estado_venda: linha.estado_venda,
+                cidade_venda: linha.cidade_venda,
+                data_venda: linha.data_venda,
+                valor_total_venda: linha.valor_total_venda,
+                status_venda: linha.status_venda,
+                baixa_estoque_aplicada_venda: linha.baixa_estoque_aplicada_venda,
+                nome_comprador_venda: linha.nome_comprador_venda,
+                apelido_comprador_venda: linha.apelido_comprador_venda,
+                itens: [],
+            });
+        }
+
+        vendas.get(linha.id_venda)!.itens.push({
+            id_venda_item: linha.id_venda_item,
+            id_anuncio_item: linha.id_anuncio_item,
+            codigo_anuncio_item: linha.codigo_anuncio_item,
+            id_anuncio: linha.id_anuncio,
+            codigo_anuncio: linha.codigo_anuncio,
+            titulo_anuncio: linha.titulo_anuncio,
+            id_produto: linha.id_produto,
+            nome_produto: linha.nome_produto,
+            sku_produto: linha.sku_produto,
+            quantidade_venda_item: linha.quantidade_venda_item,
+            valor_venda_item: linha.valor_venda_item,
+            custo_venda_item: linha.custo_venda_item,
+        });
+    }
+
+    return [...vendas.values()];
+};
+
 const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
     const condicoes: string[] = [];
     const parametros: (string | number)[] = [];
@@ -185,6 +257,11 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
         condicoes.push("ai.id_produto = ?");
         parametros.push(filtros.id_produto);
     }
+    if (filtros.busca?.trim()) {
+        const termo = `%${filtros.busca.trim()}%`;
+        condicoes.push("(v.cod_venda like ? or p.nome_produto like ? or p.sku_produto like ? or ai.codigo_anuncio_item like ? or a.titulo_anuncio like ?)");
+        parametros.push(termo, termo, termo, termo, termo);
+    }
 
     return { where: condicoes.length ? `where ${condicoes.join(" and ")}` : "", parametros };
 };
@@ -196,102 +273,22 @@ export const listarVendas = async (filtros: FiltroVendas): Promise<VendaDetalhe[
     const { where, parametros } = CONDICOES_FILTRO(filtros);
 
     const linhas = (await db.query(
-        `select
-            v.id_venda, v.cod_venda, v.estado_venda, v.cidade_venda, v.data_venda,
-            v.valor_total_venda, v.status_venda, v.baixa_estoque_aplicada_venda,
-            vi.id_venda_item, vi.id_anuncio_item, vi.quantidade_venda_item, vi.valor_venda_item, vi.custo_venda_item,
-            ai.codigo_anuncio_item, ai.id_produto,
-            a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
-            p.nome_produto
-         from venda v
-         join venda_item vi on vi.id_venda = v.id_venda
-         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
-         join anuncio a on a.id_anuncio = ai.id_anuncio
-         left join produto p on p.id_produto = ai.id_produto
-         ${where}
-         order by v.data_venda desc, v.id_venda desc`,
+        `${SELECT_VENDA_ITENS} ${where} order by v.data_venda desc, v.id_venda desc`,
         parametros,
-    )) as (Venda & VendaItemDetalhe & { id_anuncio: number })[];
+    )) as LinhaVenda[];
 
-    const vendas = new Map<number, VendaDetalhe>();
-
-    for (const linha of linhas) {
-        if (!vendas.has(linha.id_venda)) {
-            vendas.set(linha.id_venda, {
-                id_venda: linha.id_venda,
-                cod_venda: linha.cod_venda,
-                estado_venda: linha.estado_venda,
-                cidade_venda: linha.cidade_venda,
-                data_venda: linha.data_venda,
-                valor_total_venda: linha.valor_total_venda,
-                status_venda: linha.status_venda,
-                baixa_estoque_aplicada_venda: linha.baixa_estoque_aplicada_venda,
-                itens: [],
-            });
-        }
-
-        vendas.get(linha.id_venda)!.itens.push({
-            id_venda_item: linha.id_venda_item,
-            id_anuncio_item: linha.id_anuncio_item,
-            codigo_anuncio_item: linha.codigo_anuncio_item,
-            id_anuncio: linha.id_anuncio,
-            codigo_anuncio: linha.codigo_anuncio,
-            titulo_anuncio: linha.titulo_anuncio,
-            id_produto: linha.id_produto,
-            nome_produto: linha.nome_produto,
-            quantidade_venda_item: linha.quantidade_venda_item,
-            valor_venda_item: linha.valor_venda_item,
-            custo_venda_item: linha.custo_venda_item,
-        });
-    }
-
-    return [...vendas.values()];
+    return agruparLinhasEmVendas(linhas);
 };
 
 export const buscarVendaDetalhe = async (id: number | string): Promise<VendaDetalhe> => {
     const linhas = (await db.query(
-        `select
-            v.id_venda, v.cod_venda, v.estado_venda, v.cidade_venda, v.data_venda,
-            v.valor_total_venda, v.status_venda, v.baixa_estoque_aplicada_venda,
-            vi.id_venda_item, vi.id_anuncio_item, vi.quantidade_venda_item, vi.valor_venda_item, vi.custo_venda_item,
-            ai.codigo_anuncio_item, ai.id_produto,
-            a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
-            p.nome_produto
-         from venda v
-         join venda_item vi on vi.id_venda = v.id_venda
-         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
-         join anuncio a on a.id_anuncio = ai.id_anuncio
-         left join produto p on p.id_produto = ai.id_produto
-         where v.id_venda = ?`,
+        `${SELECT_VENDA_ITENS} where v.id_venda = ?`,
         [id],
-    )) as (Venda & VendaItemDetalhe & { id_anuncio: number })[];
+    )) as LinhaVenda[];
 
     if (!linhas[0]) {
         throw { status: 404, message: "Venda não encontrada" } as ErroController;
     }
 
-    const primeira = linhas[0];
-    return {
-        id_venda: primeira.id_venda,
-        cod_venda: primeira.cod_venda,
-        estado_venda: primeira.estado_venda,
-        cidade_venda: primeira.cidade_venda,
-        data_venda: primeira.data_venda,
-        valor_total_venda: primeira.valor_total_venda,
-        status_venda: primeira.status_venda,
-        baixa_estoque_aplicada_venda: primeira.baixa_estoque_aplicada_venda,
-        itens: linhas.map((linha) => ({
-            id_venda_item: linha.id_venda_item,
-            id_anuncio_item: linha.id_anuncio_item,
-            codigo_anuncio_item: linha.codigo_anuncio_item,
-            id_anuncio: linha.id_anuncio,
-            codigo_anuncio: linha.codigo_anuncio,
-            titulo_anuncio: linha.titulo_anuncio,
-            id_produto: linha.id_produto,
-            nome_produto: linha.nome_produto,
-            quantidade_venda_item: linha.quantidade_venda_item,
-            valor_venda_item: linha.valor_venda_item,
-            custo_venda_item: linha.custo_venda_item,
-        })),
-    };
+    return agruparLinhasEmVendas(linhas)[0];
 };

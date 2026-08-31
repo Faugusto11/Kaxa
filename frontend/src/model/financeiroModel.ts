@@ -39,6 +39,10 @@ export interface CompraItemDetalheModel {
   id_entrada_estoque_item: number;
   id_produto: number;
   nome_produto: string | null;
+  sku_produto: string | null;
+  gtin_produto: string | null;
+  ncm_produto: string | null;
+  cest_produto: string | null;
   quantidade_entrada_estoque_item: number;
   custo_unitario_entrada_item: number;
 }
@@ -49,6 +53,7 @@ export interface CompraDetalheModel {
   chave_nfe_entrada_estoque: string | null;
   fornecedor_entrada_estoque: string;
   data_entrada_estoque: string;
+  observacao_entrada_estoque: string;
   valor_total_entrada: number;
   itens: CompraItemDetalheModel[];
 }
