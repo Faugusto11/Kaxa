@@ -502,11 +502,6 @@ const Config = () => {
 
       {aba === "conexoes" && (
         <div className="space-y-6">
-          <p className="text-sm text-muted-foreground">
-            Integrações externas que o sistema usa para sincronizar dados. No momento só o Mercado Livre
-            está disponível.
-          </p>
-
           {/* Card do conector, no estilo de um provedor de integração (nome, ícone, status, ações) */}
           <section className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
             <div className="flex items-start justify-between gap-4 p-6">
