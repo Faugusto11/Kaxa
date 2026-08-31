@@ -1,8 +1,7 @@
-import { SidebarSimple, Eye, EyeSlash, Sun, Moon } from "@phosphor-icons/react";
+import { SidebarSimple, Eye, EyeSlash } from "@phosphor-icons/react";
 import { useLocation } from "react-router-dom";
 import { useSidebar } from "@/Context/SidebarContext";
 import { useDemoMode } from "@/Context/DemoModeContext";
-import { useTheme } from "@/Context/ThemeContext";
 
 // Títulos por rota exata. Rotas com parâmetro (:id) entram em routePrefixTitles.
 const routeTitles: Record<string, string> = {
@@ -40,7 +39,6 @@ const Header = () => {
   const { pathname } = useLocation();
   const { handleToggle, isPinned } = useSidebar();
   const { demoMode, toggleDemoMode } = useDemoMode();
-  const { theme, toggleTheme } = useTheme();
   const title = getTitle(pathname);
 
   return (
@@ -59,13 +57,6 @@ const Header = () => {
         {title}
       </h1>
       <div className="ml-auto flex items-center gap-2">
-        <button
-          onClick={toggleTheme}
-          title={theme === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"}
-          className="flex items-center justify-center w-9 h-9 rounded-lg text-muted-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07] transition-colors duration-150"
-        >
-          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
         <button
           onClick={toggleDemoMode}
           title={demoMode ? "Desativar modo apresentação" : "Ativar modo apresentação"}

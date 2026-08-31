@@ -1,10 +1,17 @@
-import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck } from "@phosphor-icons/react";
+import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Storefront, CaretDown } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import { useTheme } from "@/Context/ThemeContext";
 
 type StatusML = "desconectado" | "conectado" | "erro";
+type Aba = "geral" | "conexoes";
+
+const ABAS: { chave: Aba; label: string }[] = [
+  { chave: "geral", label: "Geral" },
+  { chave: "conexoes", label: "Conexões" },
+];
 
 type ConfiguracaoSistema = {
   mercadoLivre: {
@@ -35,6 +42,10 @@ const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
 
 const Config = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { theme, toggleTheme } = useTheme();
+
+  const abaInicial: Aba = searchParams.get("aba") === "conexoes" || searchParams.get("ml") ? "conexoes" : "geral";
+  const [aba, setAba] = useState<Aba>(abaInicial);
 
   const [statusML, setStatusML] = useState<StatusML>("desconectado");
   const [idUsuarioML, setIdUsuarioML] = useState<number | null>(null);
@@ -45,6 +56,7 @@ const Config = () => {
   const [modoHomologacao, setModoHomologacao] = useState(false);
   const [salvandoHomologacao, setSalvandoHomologacao] = useState(false);
 
+  const [credenciaisAbertas, setCredenciaisAbertas] = useState(false);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [clientSecretConfigurado, setClientSecretConfigurado] = useState(false);
@@ -82,6 +94,7 @@ const Config = () => {
       setClientId(credenciais.clientId ?? "");
       setClientSecretConfigurado(credenciais.clientSecretConfigurado);
       setRedirectUri(credenciais.redirectUri ?? "");
+      if (!credenciais.clientId) setCredenciaisAbertas(true);
     } catch {
       toast.error("Erro ao carregar configurações.");
     } finally {
@@ -119,10 +132,12 @@ const Config = () => {
     const resultado = searchParams.get("ml");
     if (resultado === "conectado") {
       toast.success("Mercado Livre conectado com sucesso!");
+      setAba("conexoes"); // eslint-disable-line react-hooks/set-state-in-effect
       setSearchParams({}, { replace: true });
-      carregarConfiguracoes(); // eslint-disable-line react-hooks/set-state-in-effect
+      carregarConfiguracoes();
     } else if (resultado === "erro") {
       toast.error("Falha ao conectar com o Mercado Livre.");
+      setAba("conexoes");
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -266,326 +281,409 @@ const Config = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl space-y-6">
-
-      <section className="bg-card rounded-xl shadow-sm border border-border p-6">
-        <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
-          <Key size={18} className="text-modamym-green" />
-          Credenciais — Mercado Livre
-        </h2>
-        <p className="text-sm text-muted-foreground mb-5">
-          Client ID e Client Secret do app registrado no{" "}
-          <span className="font-medium text-foreground">Mercado Livre Developers</span>.
-          O Secret é armazenado criptografado.
-        </p>
-        <form onSubmit={salvarCredenciais} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Client ID
-              </label>
-              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
-                <input
-                  type={mostrarClientId ? "text" : "password"}
-                  value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
-                  placeholder="Ex: 123456789"
-                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMostrarClientId((v) => !v)}
-                  className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-                  tabIndex={-1}
-                >
-                  {mostrarClientId ? <EyeSlash size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Client Secret
-                {clientSecretConfigurado && (
-                  <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
-                )}
-              </label>
-              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
-                <input
-                  type={mostrarClientSecret ? "text" : "password"}
-                  value={clientSecret}
-                  onChange={(e) => setClientSecret(e.target.value)}
-                  placeholder={clientSecretConfigurado ? "Deixe em branco para manter o atual" : "Cole o Client Secret aqui"}
-                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setMostrarClientSecret((v) => !v)}
-                  className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-                  tabIndex={-1}
-                >
-                  {mostrarClientSecret ? <EyeSlash size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-              Redirect URI
-            </label>
-            <input
-              type="text"
-              value={redirectUri}
-              onChange={(e) => setRedirectUri(e.target.value)}
-              placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
-              className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
-                         placeholder:text-muted-foreground focus:outline-none focus:ring-2
-                         focus:ring-modamym-green/40 focus:border-modamym-green"
-            />
-            <p className="text-xs text-muted-foreground">
-              Deve ser exatamente a mesma URL cadastrada no app do Mercado Livre Developers.
-            </p>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={salvandoCredenciais}
-              className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {salvandoCredenciais ? "Salvando..." : "Salvar credenciais"}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section className="bg-card rounded-xl shadow-sm border border-border p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Link size={18} className="text-modamym-green" />
-              Integração — Mercado Livre
-            </h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              OAuth 2.0 — autorize o acesso à conta do vendedor após configurar
-              as credenciais acima.
-            </p>
-          </div>
-          <span
-            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${badgeML}`}
-          >
-            {labelML}
-          </span>
-        </div>
-
-        {statusML === "conectado" && (idUsuarioML || dataExpiracaoML) && (
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {idUsuarioML && (
-              <div className="bg-muted rounded-lg px-4 py-3">
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                  Seller ID
-                </p>
-                <p className="text-sm font-semibold text-foreground mt-0.5 font-mono">
-                  <Redacted>{idUsuarioML}</Redacted>
-                </p>
-              </div>
-            )}
-            {dataExpiracaoML && (
-              <div className="bg-muted rounded-lg px-4 py-3">
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                  Token válido até
-                </p>
-                <p className="text-sm font-semibold text-foreground mt-0.5">
-                  {new Date(dataExpiracaoML).toLocaleString("pt-BR")}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {statusML === "erro" && (
-          <p className="mt-3 text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-2.5">
-            O token de acesso está inválido ou expirou. Reconecte para restaurar
-            a integração.
-          </p>
-        )}
-
-        <div className="mt-5 flex gap-3">
-          {statusML !== "conectado" ? (
-            <div className="flex flex-col gap-1.5">
-              <button
-                onClick={conectarML}
-                disabled={conectandoML || !credenciaisMLOk}
-                title={!credenciaisMLOk ? "Configure e salve o Client ID, o Client Secret e a Redirect URI primeiro" : undefined}
-                className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
-                           hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Link size={16} />
-                {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
-              </button>
-              {!credenciaisMLOk && (
-                <p className="text-xs text-muted-foreground">
-                  Configure e salve as credenciais acima para habilitar.
-                </p>
-              )}
-            </div>
-          ) : (
-            <button
-              onClick={desconectarML}
-              disabled={desconectandoML}
-              className="flex items-center gap-2 bg-card text-destructive border border-destructive/30 px-5 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-destructive/10 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <LinkBreak size={16} />
-              {desconectandoML ? "Desconectando..." : "Desconectar"}
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* Modo homologação */}
-      <section className="bg-card rounded-xl shadow-sm border border-border p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Link size={18} className="text-modamym-green" />
-              Modo Homologação
-            </h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Com ele ligado, criar um anúncio não publica: o sistema manda o mesmo conteúdo ao Mercado
-              Livre apenas para validação, que responde se passaria ou aponta os erros. Nada é criado no
-              Mercado Livre nem no sistema.
-            </p>
-          </div>
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 mb-6">
+        {ABAS.map((tab) => (
           <button
-            type="button"
-            role="switch"
-            aria-checked={modoHomologacao}
-            disabled={salvandoHomologacao || carregando}
-            onClick={() => alternarModoHomologacao(!modoHomologacao)}
-            className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-modamym-green" : "bg-muted-foreground/30"}`}
+            key={tab.chave}
+            onClick={() => setAba(tab.chave)}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              aba === tab.chave
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${modoHomologacao ? "translate-x-6" : "translate-x-1"}`}
-            />
+            {tab.label}
           </button>
-        </div>
+        ))}
+      </div>
 
-        <div className="mt-4 bg-muted rounded-lg px-4 py-3 text-sm text-muted-foreground">
-          <p className="font-semibold text-foreground mb-1">O que ele não cobre</p>
-          <p>
-            O Mercado Livre não tem ambiente de testes: só a criação pode ser validada sem publicar.
-            Editar e pausar/reativar anúncios existentes continuam valendo de verdade, e as imagens
-            enviadas na configuração do anúncio sobem para a sua conta antes da validação.
-          </p>
-        </div>
-      </section>
-
-      {/* Alterar senha */}
-      <section className="bg-card rounded-xl shadow-sm border border-border p-6">
-        <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
-          <LockKey size={18} className="text-modamym-green" />
-          Alterar Senha
-        </h2>
-        <p className="text-sm text-muted-foreground mb-5">
-          Confirme a senha atual antes de definir a nova.
-        </p>
-        <form onSubmit={handleAlterarSenha} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
-              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
-                <input
-                  type={mostrarSenhaAtual ? "text" : "password"}
-                  value={senhaAtual}
-                  onChange={(e) => setSenhaAtual(e.target.value)}
-                  placeholder="••••••••"
-                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  required
-                />
-                <button type="button" onClick={() => setMostrarSenhaAtual((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
-                  {mostrarSenhaAtual ? <EyeSlash size={16} /> : <Eye size={16} />}
-                </button>
+      {aba === "geral" && (
+        <div className="space-y-6">
+          {/* Aparência */}
+          <section className="bg-card rounded-xl shadow-sm border border-border p-6">
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
+              {theme === "dark" ? <Moon size={18} className="text-modamym-green" /> : <Sun size={18} className="text-modamym-green" />}
+              Aparência
+            </h2>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-foreground">Tema</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Escolha entre o tema claro e o escuro.</p>
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
-              <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
-                <input
-                  type={mostrarNovaSenha ? "text" : "password"}
-                  value={novaSenha}
-                  onChange={(e) => setNovaSenha(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  required
-                />
-                <button type="button" onClick={() => setMostrarNovaSenha((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
-                  {mostrarNovaSenha ? <EyeSlash size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
-              <div className={`flex items-center bg-muted border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
-                confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-border"
-              }`}>
-                <input
-                  type="password"
-                  value={confirmarSenha}
-                  onChange={(e) => setConfirmarSenha(e.target.value)}
-                  placeholder="Repita a nova senha"
-                  className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  required
-                />
-              </div>
-              {confirmarSenha && novaSenha !== confirmarSenha && (
-                <p className="text-xs text-destructive">As senhas não conferem.</p>
-              )}
-            </div>
-          </div>
-
-          {codigoRecuperacao && (
-            <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <ShieldCheck className="h-4 w-4" />
-                Novo código de recuperação
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Guarde este código em local seguro. Ele é exibido apenas agora e substitui o anterior.
-                Use-o para recuperar o acesso caso esqueça a senha.
-              </p>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 select-all rounded-md bg-background border border-border px-3 py-2 font-mono text-sm tracking-wider">
-                  {codigoRecuperacao}
-                </code>
+              <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 flex-shrink-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(codigoRecuperacao);
-                    toast.success("Código copiado.");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors"
+                  onClick={() => theme !== "light" && toggleTheme()}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    theme === "light" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
                 >
-                  <Copy className="h-4 w-4" />
-                  Copiar
+                  <Sun size={14} />
+                  Claro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => theme !== "dark" && toggleTheme()}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    theme === "dark" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Moon size={14} />
+                  Escuro
                 </button>
               </div>
             </div>
-          )}
+          </section>
 
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={salvandoSenha || (!!confirmarSenha && novaSenha !== confirmarSenha)}
-              className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
-                         hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {salvandoSenha ? "Salvando..." : "Alterar senha"}
-            </button>
-          </div>
-        </form>
-      </section>
+          {/* Modo homologação */}
+          <section className="bg-card rounded-xl shadow-sm border border-border p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <Link size={18} className="text-modamym-green" />
+                  Modo Homologação
+                </h2>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Com ele ligado, criar um anúncio não publica: o sistema manda o mesmo conteúdo ao Mercado
+                  Livre apenas para validação, que responde se passaria ou aponta os erros. Nada é criado no
+                  Mercado Livre nem no sistema.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={modoHomologacao}
+                disabled={salvandoHomologacao || carregando}
+                onClick={() => alternarModoHomologacao(!modoHomologacao)}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-modamym-green" : "bg-muted-foreground/30"}`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${modoHomologacao ? "translate-x-6" : "translate-x-1"}`}
+                />
+              </button>
+            </div>
+
+            <div className="mt-4 bg-muted rounded-lg px-4 py-3 text-sm text-muted-foreground">
+              <p className="font-semibold text-foreground mb-1">O que ele não cobre</p>
+              <p>
+                O Mercado Livre não tem ambiente de testes: só a criação pode ser validada sem publicar.
+                Editar e pausar/reativar anúncios existentes continuam valendo de verdade, e as imagens
+                enviadas na configuração do anúncio sobem para a sua conta antes da validação.
+              </p>
+            </div>
+          </section>
+
+          {/* Alterar senha */}
+          <section className="bg-card rounded-xl shadow-sm border border-border p-6">
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
+              <LockKey size={18} className="text-modamym-green" />
+              Alterar Senha
+            </h2>
+            <p className="text-sm text-muted-foreground mb-5">
+              Confirme a senha atual antes de definir a nova.
+            </p>
+            <form onSubmit={handleAlterarSenha} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
+                  <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                    <input
+                      type={mostrarSenhaAtual ? "text" : "password"}
+                      value={senhaAtual}
+                      onChange={(e) => setSenhaAtual(e.target.value)}
+                      placeholder="••••••••"
+                      className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                      required
+                    />
+                    <button type="button" onClick={() => setMostrarSenhaAtual((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
+                      {mostrarSenhaAtual ? <EyeSlash size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
+                  <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                    <input
+                      type={mostrarNovaSenha ? "text" : "password"}
+                      value={novaSenha}
+                      onChange={(e) => setNovaSenha(e.target.value)}
+                      placeholder="Mínimo 6 caracteres"
+                      className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                      required
+                    />
+                    <button type="button" onClick={() => setMostrarNovaSenha((v) => !v)} className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0" tabIndex={-1}>
+                      {mostrarNovaSenha ? <EyeSlash size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
+                  <div className={`flex items-center bg-muted border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
+                    confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-border"
+                  }`}>
+                    <input
+                      type="password"
+                      value={confirmarSenha}
+                      onChange={(e) => setConfirmarSenha(e.target.value)}
+                      placeholder="Repita a nova senha"
+                      className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                      required
+                    />
+                  </div>
+                  {confirmarSenha && novaSenha !== confirmarSenha && (
+                    <p className="text-xs text-destructive">As senhas não conferem.</p>
+                  )}
+                </div>
+              </div>
+
+              {codigoRecuperacao && (
+                <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+                    <ShieldCheck className="h-4 w-4" />
+                    Novo código de recuperação
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Guarde este código em local seguro. Ele é exibido apenas agora e substitui o anterior.
+                    Use-o para recuperar o acesso caso esqueça a senha.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 select-all rounded-md bg-background border border-border px-3 py-2 font-mono text-sm tracking-wider">
+                      {codigoRecuperacao}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(codigoRecuperacao);
+                        toast.success("Código copiado.");
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      <Copy className="h-4 w-4" />
+                      Copiar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={salvandoSenha || (!!confirmarSenha && novaSenha !== confirmarSenha)}
+                  className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                             hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {salvandoSenha ? "Salvando..." : "Alterar senha"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {aba === "conexoes" && (
+        <div className="space-y-6">
+          <p className="text-sm text-muted-foreground">
+            Integrações externas que o sistema usa para sincronizar dados. No momento só o Mercado Livre
+            está disponível.
+          </p>
+
+          {/* Card do conector, no estilo de um provedor de integração (nome, ícone, status, ações) */}
+          <section className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+            <div className="flex items-start justify-between gap-4 p-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-modamym-green/15 flex items-center justify-center">
+                  <Storefront size={22} className="text-modamym-green" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-foreground">Mercado Livre</h2>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    OAuth 2.0 — sincroniza anúncios, vendas e estoque com a conta do vendedor.
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${badgeML}`}
+              >
+                {labelML}
+              </span>
+            </div>
+
+            {statusML === "conectado" && (idUsuarioML || dataExpiracaoML) && (
+              <div className="px-6 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {idUsuarioML && (
+                  <div className="bg-muted rounded-lg px-4 py-3">
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
+                      Seller ID
+                    </p>
+                    <p className="text-sm font-semibold text-foreground mt-0.5 font-mono">
+                      <Redacted>{idUsuarioML}</Redacted>
+                    </p>
+                  </div>
+                )}
+                {dataExpiracaoML && (
+                  <div className="bg-muted rounded-lg px-4 py-3">
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
+                      Token válido até
+                    </p>
+                    <p className="text-sm font-semibold text-foreground mt-0.5">
+                      {new Date(dataExpiracaoML).toLocaleString("pt-BR")}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {statusML === "erro" && (
+              <div className="px-6 pb-2">
+                <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-2.5">
+                  O token de acesso está inválido ou expirou. Reconecte para restaurar a integração.
+                </p>
+              </div>
+            )}
+
+            <div className="px-6 pb-6 pt-2 flex gap-3">
+              {statusML !== "conectado" ? (
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    onClick={conectarML}
+                    disabled={conectandoML || !credenciaisMLOk}
+                    title={!credenciaisMLOk ? "Configure e salve o Client ID, o Client Secret e a Redirect URI primeiro" : undefined}
+                    className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                               hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <Link size={16} />
+                    {conectandoML ? "Redirecionando..." : "Conectar ao Mercado Livre"}
+                  </button>
+                  {!credenciaisMLOk && (
+                    <p className="text-xs text-muted-foreground">
+                      Configure e salve as credenciais abaixo para habilitar.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <button
+                  onClick={desconectarML}
+                  disabled={desconectandoML}
+                  className="flex items-center gap-2 bg-card text-destructive border border-destructive/30 px-5 py-2.5 rounded-lg text-sm font-semibold
+                             hover:bg-destructive/10 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <LinkBreak size={16} />
+                  {desconectandoML ? "Desconectando..." : "Desconectar"}
+                </button>
+              )}
+            </div>
+
+            {/* Credenciais do app, recolhidas — mesmo padrão de "configuração avançada" de um conector */}
+            <div className="border-t border-border">
+              <button
+                type="button"
+                onClick={() => setCredenciaisAbertas((v) => !v)}
+                className="w-full flex items-center justify-between gap-4 px-6 py-3.5 text-left hover:bg-muted/50 transition-colors"
+              >
+                <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Key size={15} className="text-muted-foreground" />
+                  Credenciais do app
+                </span>
+                <CaretDown
+                  size={14}
+                  className={`text-muted-foreground transition-transform ${credenciaisAbertas ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {credenciaisAbertas && (
+                <div className="px-6 pb-6">
+                  <p className="text-sm text-muted-foreground mb-5">
+                    Client ID e Client Secret do app registrado no{" "}
+                    <span className="font-medium text-foreground">Mercado Livre Developers</span>.
+                    O Secret é armazenado criptografado.
+                  </p>
+                  <form onSubmit={salvarCredenciais} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                          Client ID
+                        </label>
+                        <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                          <input
+                            type={mostrarClientId ? "text" : "password"}
+                            value={clientId}
+                            onChange={(e) => setClientId(e.target.value)}
+                            placeholder="Ex: 123456789"
+                            className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setMostrarClientId((v) => !v)}
+                            className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                            tabIndex={-1}
+                          >
+                            {mostrarClientId ? <EyeSlash size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                          Client Secret
+                          {clientSecretConfigurado && (
+                            <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
+                          )}
+                        </label>
+                        <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                          <input
+                            type={mostrarClientSecret ? "text" : "password"}
+                            value={clientSecret}
+                            onChange={(e) => setClientSecret(e.target.value)}
+                            placeholder={clientSecretConfigurado ? "Deixe em branco para manter o atual" : "Cole o Client Secret aqui"}
+                            className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setMostrarClientSecret((v) => !v)}
+                            className="px-2.5 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                            tabIndex={-1}
+                          >
+                            {mostrarClientSecret ? <EyeSlash size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        Redirect URI
+                      </label>
+                      <input
+                        type="text"
+                        value={redirectUri}
+                        onChange={(e) => setRedirectUri(e.target.value)}
+                        placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
+                        className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
+                                   placeholder:text-muted-foreground focus:outline-none focus:ring-2
+                                   focus:ring-modamym-green/40 focus:border-modamym-green"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Deve ser exatamente a mesma URL cadastrada no app do Mercado Livre Developers.
+                      </p>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={salvandoCredenciais}
+                        className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                                   hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        {salvandoCredenciais ? "Salvando..." : "Salvar credenciais"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };
