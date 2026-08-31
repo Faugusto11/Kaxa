@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowClockwise, ArrowRight, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import type { AgrupamentoLucroModel, CompraDetalheModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
@@ -110,6 +111,9 @@ export default function FaturamentoLucro() {
   const [filtroStatusVenda, setFiltroStatusVenda] = useState<StatusVenda | "">("");
   const [buscaVendas, setBuscaVendas] = useState("");
   const [buscaCompras, setBuscaCompras] = useState("");
+
+  const [vendaNoModal, setVendaNoModal] = useState<VendaDetalheModel | null>(null);
+  const [compraNoModal, setCompraNoModal] = useState<CompraDetalheModel | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -392,8 +396,14 @@ export default function FaturamentoLucro() {
                         <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
                           {formatarData(compra.data_entrada_estoque)}
                         </td>
-                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
-                          {resumoItens(compra.itens.length, quantidadeTotalCompra(compra))}
+                        <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap">
+                          <button
+                            onClick={() => setCompraNoModal(compra)}
+                            className="text-muted-foreground hover:text-primary hover:underline cursor-pointer"
+                            title="Ver itens desta compra"
+                          >
+                            {resumoItens(compra.itens.length, quantidadeTotalCompra(compra))}
+                          </button>
                         </td>
                         <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
                           {formatarPreco(compra.valor_total_entrada)}
@@ -474,8 +484,14 @@ export default function FaturamentoLucro() {
                           ? `${venda.cidade_venda}/${venda.estado_venda}`
                           : "—"}
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
-                        {resumoItens(venda.itens.length, quantidadeTotalVenda(venda))}
+                      <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap">
+                        <button
+                          onClick={() => setVendaNoModal(venda)}
+                          className="text-muted-foreground hover:text-primary hover:underline cursor-pointer"
+                          title="Ver itens desta venda"
+                        >
+                          {resumoItens(venda.itens.length, quantidadeTotalVenda(venda))}
+                        </button>
                       </td>
                       <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
                         {formatarPreco(valorVenda(venda))}
@@ -502,6 +518,106 @@ export default function FaturamentoLucro() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!compraNoModal} onOpenChange={(v) => { if (!v) setCompraNoModal(null); }}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          {compraNoModal && (
+            <>
+              <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+                <DialogTitle className="text-base font-semibold text-foreground">
+                  {compraNoModal.fornecedor_entrada_estoque}
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground">{formatarData(compraNoModal.data_entrada_estoque)}</p>
+              </DialogHeader>
+
+              <div className="px-6 py-4 max-h-96 overflow-y-auto">
+                <ul className="divide-y divide-border">
+                  {compraNoModal.itens.map((item) => (
+                    <li key={item.id_entrada_estoque_item} className="py-3">
+                      <p className="text-sm font-medium text-foreground break-words">
+                        {item.nome_produto ?? `Produto #${item.id_produto}`}
+                      </p>
+                      <div className="flex items-center justify-between gap-4 mt-0.5">
+                        <p className="text-xs text-muted-foreground">
+                          {item.sku_produto ? `${item.sku_produto} · ` : ""}
+                          {item.quantidade_entrada_estoque_item} un.
+                        </p>
+                        <p className="text-xs font-medium text-foreground shrink-0">
+                          {formatarPreco(item.custo_unitario_entrada_item)} / un.
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="px-6 py-3 border-t border-border bg-muted flex justify-end">
+                <Link
+                  to={`/financeiro/compras/${compraNoModal.id_entrada_estoque}`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  onClick={() => setCompraNoModal(null)}
+                >
+                  Ver detalhes completos <ArrowRight size={13} />
+                </Link>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!vendaNoModal} onOpenChange={(v) => { if (!v) setVendaNoModal(null); }}>
+        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+          {vendaNoModal && (
+            <>
+              <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+                <DialogTitle className="text-base font-semibold text-foreground">
+                  Pedido {vendaNoModal.cod_venda}
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground">{formatarData(vendaNoModal.data_venda)}</p>
+              </DialogHeader>
+
+              <div className="px-6 py-4 max-h-96 overflow-y-auto">
+                <ul className="divide-y divide-border">
+                  {vendaNoModal.itens.map((item) => (
+                    <li key={item.id_venda_item} className="py-3">
+                      <p className="text-sm font-medium text-foreground break-words">
+                        {item.nome_produto ?? "Sem vínculo com produto do sistema"}
+                      </p>
+                      <div className="flex items-center justify-between gap-4 mt-0.5">
+                        <p className="text-xs text-muted-foreground">
+                          {item.sku_produto ? `${item.sku_produto} · ` : ""}
+                          {item.quantidade_venda_item} un.
+                        </p>
+                        <p className="text-xs font-medium text-foreground shrink-0">
+                          {formatarPreco(item.valor_venda_item)} / un.
+                        </p>
+                      </div>
+                      <Link
+                        to={`/anuncios/editar/${item.id_anuncio}`}
+                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground font-mono hover:text-primary hover:underline mt-1"
+                        title={item.titulo_anuncio}
+                      >
+                        {item.codigo_anuncio_item}
+                        <ArrowSquareOut size={10} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="px-6 py-3 border-t border-border bg-muted flex justify-end">
+                <Link
+                  to={`/financeiro/vendas/${vendaNoModal.id_venda}`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  onClick={() => setVendaNoModal(null)}
+                >
+                  Ver detalhes completos <ArrowRight size={13} />
+                </Link>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
