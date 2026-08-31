@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import { custosAusentesFinanceiro, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
+import { custosAusentesFinanceiro, listarCompras, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
 import { listarVendas } from "../services/vendas.js";
-import { AgrupamentoLucro, FiltroFinanceiro } from "../models/financeiro.js";
+import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -57,6 +57,20 @@ export const custos = async (req: Request, res: Response) => {
     try {
         const dados = await custosAusentesFinanceiro(filtrosDaQuery(req));
         return res.json({ itens_com_custo_ausente: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const compras = async (req: Request, res: Response) => {
+    try {
+        const filtros: FiltroCompras = {
+            data_de: typeof req.query.data_de === "string" ? req.query.data_de : undefined,
+            data_ate: typeof req.query.data_ate === "string" ? req.query.data_ate : undefined,
+            id_produto: req.query.id_produto ? Number(req.query.id_produto) : undefined,
+        };
+        const dados = await listarCompras(filtros);
+        return res.json({ compras: dados });
     } catch (error) {
         return responderErro(res, error);
     }

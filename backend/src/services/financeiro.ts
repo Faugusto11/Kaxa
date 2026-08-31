@@ -1,5 +1,5 @@
 import { db } from "../utils/banco.js";
-import { AgrupamentoLucro, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, ResumoFinanceiro } from "../models/financeiro.js";
+import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, ResumoFinanceiro } from "../models/financeiro.js";
 
 type LinhaBase = {
     id_venda: number;
@@ -157,6 +157,85 @@ export const lucroPorAgrupamento = async (
             lucro: Number(grupo.lucro.toFixed(2)),
         }))
         .sort((a, b) => b.lucro - a.lucro);
+};
+
+type LinhaCompra = {
+    id_entrada_estoque: number;
+    origem_entrada_estoque: "NFE" | "MANUAL";
+    chave_nfe_entrada_estoque: string | null;
+    fornecedor_entrada_estoque: string;
+    data_entrada_estoque: Date | string;
+    id_entrada_estoque_item: number;
+    id_produto: number;
+    nome_produto: string | null;
+    quantidade_entrada_estoque_item: number;
+    custo_unitario_entrada_item: number;
+};
+
+// Aba "Compras" do financeiro: gastos da empresa vindos da entrada de estoque (NF-e ou cadastro
+// manual em Produtos) — o outro lado do fluxo de caixa, ao lado das vendas.
+export const listarCompras = async (filtros: FiltroCompras): Promise<CompraDetalhe[]> => {
+    const condicoes: string[] = [];
+    const parametros: (string | number)[] = [];
+
+    if (filtros.data_de) {
+        condicoes.push("e.data_entrada_estoque >= ?");
+        parametros.push(filtros.data_de);
+    }
+    if (filtros.data_ate) {
+        condicoes.push("e.data_entrada_estoque <= ?");
+        parametros.push(filtros.data_ate);
+    }
+    if (filtros.id_produto) {
+        condicoes.push("ei.id_produto = ?");
+        parametros.push(filtros.id_produto);
+    }
+
+    const where = condicoes.length ? `where ${condicoes.join(" and ")}` : "";
+
+    const linhas = (await db.query(
+        `select
+            e.id_entrada_estoque, e.origem_entrada_estoque, e.chave_nfe_entrada_estoque,
+            e.fornecedor_entrada_estoque, e.data_entrada_estoque,
+            ei.id_entrada_estoque_item, ei.id_produto, ei.quantidade_entrada_estoque_item, ei.custo_unitario_entrada_item,
+            p.nome_produto
+         from entrada_estoque e
+         join entrada_estoque_item ei on ei.id_entrada_estoque = e.id_entrada_estoque
+         join produto p on p.id_produto = ei.id_produto
+         ${where}
+         order by e.data_entrada_estoque desc, e.id_entrada_estoque desc`,
+        parametros,
+    )) as LinhaCompra[];
+
+    const compras = new Map<number, CompraDetalhe>();
+
+    for (const linha of linhas) {
+        if (!compras.has(linha.id_entrada_estoque)) {
+            compras.set(linha.id_entrada_estoque, {
+                id_entrada_estoque: linha.id_entrada_estoque,
+                origem_entrada_estoque: linha.origem_entrada_estoque,
+                chave_nfe_entrada_estoque: linha.chave_nfe_entrada_estoque,
+                fornecedor_entrada_estoque: linha.fornecedor_entrada_estoque,
+                data_entrada_estoque: linha.data_entrada_estoque,
+                valor_total_entrada: 0,
+                itens: [],
+            });
+        }
+
+        const compra = compras.get(linha.id_entrada_estoque)!;
+        compra.itens.push({
+            id_entrada_estoque_item: linha.id_entrada_estoque_item,
+            id_produto: linha.id_produto,
+            nome_produto: linha.nome_produto,
+            quantidade_entrada_estoque_item: linha.quantidade_entrada_estoque_item,
+            custo_unitario_entrada_item: linha.custo_unitario_entrada_item,
+        });
+        compra.valor_total_entrada = Number(
+            (compra.valor_total_entrada + linha.quantidade_entrada_estoque_item * linha.custo_unitario_entrada_item).toFixed(2),
+        );
+    }
+
+    return [...compras.values()];
 };
 
 // Itens com custo ausente, para a tela sinalizar (não ocultar) dados incompletos — #25/#26.

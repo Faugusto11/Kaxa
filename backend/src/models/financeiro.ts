@@ -39,3 +39,29 @@ export type ItemCustoAusente = {
     quantidade_venda_item: number;
     valor_venda_item: number;
 };
+
+// Aba "Compras" do financeiro: gasto da empresa registrado em entrada_estoque (NF-e ou cadastro
+// manual de produto), não em venda — é o outro lado do fluxo de caixa.
+export type CompraItemDetalhe = {
+    id_entrada_estoque_item: number;
+    id_produto: number;
+    nome_produto: string | null;
+    quantidade_entrada_estoque_item: number;
+    custo_unitario_entrada_item: number;
+};
+
+export type CompraDetalhe = {
+    id_entrada_estoque: number;
+    origem_entrada_estoque: "NFE" | "MANUAL";
+    chave_nfe_entrada_estoque: string | null;
+    fornecedor_entrada_estoque: string;
+    data_entrada_estoque: Date | string;
+    valor_total_entrada: number;
+    itens: CompraItemDetalhe[];
+};
+
+export type FiltroCompras = {
+    data_de?: string;
+    data_ate?: string;
+    id_produto?: number;
+};
