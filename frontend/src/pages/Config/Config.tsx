@@ -1,16 +1,14 @@
-import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, CaretDown } from "@phosphor-icons/react";
+import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Desktop, CaretDown } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useTheme } from "@/Context/ThemeContext";
+import logoMercadoLivre from "@/assets/mercado-livre.png";
 
 const IconeMercadoLivre = () => (
-  <div
-    className="flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center font-black text-[15px] tracking-tight"
-    style={{ backgroundColor: "#FFE600", color: "#2D3277" }}
-  >
-    ML
+  <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-white flex items-center justify-center overflow-hidden border border-border">
+    <img src={logoMercadoLivre} alt="Mercado Livre" className="w-8 h-8 object-contain" />
   </div>
 );
 
@@ -51,7 +49,7 @@ const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
 
 const Config = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, preferencia, setPreferencia } = useTheme();
 
   const abaInicial: Aba = searchParams.get("aba") === "conexoes" || searchParams.get("ml") ? "conexoes" : "geral";
   const [aba, setAba] = useState<Aba>(abaInicial);
@@ -318,14 +316,14 @@ const Config = () => {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-foreground">Tema</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Escolha entre o tema claro e o escuro.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Escolha entre o tema claro, o escuro ou o do sistema.</p>
               </div>
               <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 flex-shrink-0">
                 <button
                   type="button"
-                  onClick={() => theme !== "light" && toggleTheme()}
+                  onClick={() => setPreferencia("light")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    theme === "light" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                    preferencia === "light" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Sun size={14} />
@@ -333,13 +331,23 @@ const Config = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => theme !== "dark" && toggleTheme()}
+                  onClick={() => setPreferencia("dark")}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    theme === "dark" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                    preferencia === "dark" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Moon size={14} />
                   Escuro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreferencia("system")}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    preferencia === "system" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Desktop size={14} />
+                  Sistema
                 </button>
               </div>
             </div>

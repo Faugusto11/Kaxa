@@ -1,35 +1,47 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
+type Preferencia = "light" | "dark" | "system";
 type Theme = "light" | "dark";
 
 interface ThemeContextType {
+  preferencia: Preferencia;
   theme: Theme;
-  toggleTheme: () => void;
+  setPreferencia: (preferencia: Preferencia) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType>({
+  preferencia: "system",
   theme: "light",
-  toggleTheme: () => {},
+  setPreferencia: () => {},
 });
 
-export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
-  const getSystemTheme = (): Theme =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+const getSystemTheme = (): Theme =>
+  window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
-  const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem("theme") as Theme | null;
-    return stored ?? getSystemTheme();
+export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
+  const [preferencia, setPreferencia] = useState<Preferencia>(() => {
+    const stored = localStorage.getItem("theme");
+    return stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
   });
 
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("theme", theme);
-  }, [theme]);
+  const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme);
 
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handler = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? "dark" : "light");
+    media.addEventListener("change", handler);
+    return () => media.removeEventListener("change", handler);
+  }, []);
+
+  const theme: Theme = preferencia === "system" ? systemTheme : preferencia;
+
+  useEffect(() => {
+    localStorage.setItem("theme", preferencia);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [preferencia, theme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ preferencia, theme, setPreferencia }}>
       {children}
     </ThemeContext.Provider>
   );
