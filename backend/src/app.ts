@@ -8,6 +8,7 @@ import routerFamilias from "./routes/familias.js";
 import routerCategorias from "./routes/categorias.js";
 import routerAtributos from "./routes/atributos.js";
 import routerAnuncios from "./routes/anuncios.js";
+import routerVendas from "./routes/vendas.js";
 import routerFinancas from "./routes/financeiro.js";
 import routerConfiguracoes from "./routes/config.js";
 import routerAutenticacao from "./routes/autenticacao.js";
@@ -62,6 +63,7 @@ const createApp = () => {
   app.use("/api/atributos", routerAtributos);
   app.use("/api/familias", routerFamilias);
   app.use("/api/anuncios", routerAnuncios);
+  app.use("/api/vendas", routerVendas);
   app.use("/api/financeiro", routerFinancas);
   app.use("/api/configuracoes", routerConfiguracoes);
 

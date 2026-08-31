@@ -60,3 +60,24 @@ export type AtributoCategoriaMercadoLivre = {
   allowed_units?: { id: string; name: string }[];
   default_unit?: string;
 };
+
+// Pedido devolvido por GET /orders/search (results[]) e GET /orders/{id} — mesmo formato nos dois.
+// receiver_address costuma vir só dentro de "shipping" e nem sempre completo (depende do modo de
+// envio); por isso os campos de endereço são opcionais aqui e nulos no banco quando ausentes.
+export type PedidoMercadoLivre = {
+  id: number;
+  status: string; // "paid" | "cancelled" | "confirmed" | "payment_required" | ... (ML define mais)
+  date_created: string;
+  total_amount: number;
+  order_items: {
+    item: { id: string; title?: string };
+    quantity: number;
+    unit_price: number;
+  }[];
+  shipping?: {
+    receiver_address?: {
+      state?: { id?: string; name?: string };
+      city?: { id?: string; name?: string };
+    };
+  };
+};

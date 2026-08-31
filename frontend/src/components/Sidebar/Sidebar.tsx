@@ -3,6 +3,7 @@ import {
   Cube,
   CaretDown,
   CurrencyDollar,
+  Receipt,
   SquaresFour,
   Stack,
   SignOut,
@@ -412,6 +413,12 @@ const Sidebar = () => {
           </DesktopDropdown>
 
           <DirectItem
+            to="/vendas"
+            icon={<Receipt size={22} />}
+            label="Vendas"
+          />
+
+          <DirectItem
             to="/financeiro"
             icon={<CurrencyDollar size={22} />}
             label="Financeiro"
@@ -576,6 +583,16 @@ const Sidebar = () => {
               Criar Anúncio
             </MobileSubItem>
           </MobileDropdown>
+
+          <div className="border-t border-white/[0.08] my-2" />
+
+          <MobileItem
+            to="/vendas"
+            icon={<Receipt size={22} />}
+            onClose={closeMobile}
+          >
+            Vendas
+          </MobileItem>
 
           <div className="border-t border-white/[0.08] my-2" />
 

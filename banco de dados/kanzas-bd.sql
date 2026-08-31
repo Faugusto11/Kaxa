@@ -378,17 +378,25 @@ create table entrada_estoque_item (
 -- ==========================================
 
 -- Venda representa o pedido recebido do Mercado Livre.
+-- Regra obrigatória da aplicação (#38): baixa_estoque_aplicada_venda vira true na primeira
+-- sincronização que decrementa o estoque a partir dessa venda, e nunca mais depois disso — evita
+-- baixa duplicada ao rodar o sync de novo sobre um pedido já processado.
 create table venda (
     id_venda int auto_increment primary key,
     cod_venda varchar(80) not null,
-    estado_venda varchar(2) not null,
-    cidade_venda varchar(100) not null,
+    -- Nulo quando o pedido do ML não trouxe endereço de entrega completo (nem todo pedido expõe
+    -- receiver_address em /orders/search — ver documentação/referencias-api-mercado-livre).
+    estado_venda varchar(2) null,
+    cidade_venda varchar(100) null,
     data_venda datetime not null,
     valor_total_venda decimal(10,2) not null,
+    status_venda enum('pago', 'cancelado') not null default 'pago',
+    baixa_estoque_aplicada_venda boolean not null default false,
 
     unique key uk_venda_codigo (cod_venda),
     key idx_venda_data (data_venda),
     key idx_venda_estado_cidade (estado_venda, cidade_venda),
+    key idx_venda_status (status_venda),
 
     constraint chk_venda_valor_total
         check (valor_total_venda >= 0)
@@ -403,6 +411,8 @@ create table venda_item (
     valor_venda_item decimal(10,2) not null,
     custo_venda_item decimal(10,2) null,
 
+    -- Evita duplicar o item ao rodar o sync de novo sobre o mesmo pedido.
+    unique key uk_venda_item_venda_anuncio_item (id_venda, id_anuncio_item),
     key idx_venda_item_venda (id_venda),
     key idx_venda_item_anuncio_item (id_anuncio_item),
 

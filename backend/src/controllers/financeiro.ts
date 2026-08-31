@@ -1,0 +1,63 @@
+import { Request, Response } from "express";
+import { custosAusentesFinanceiro, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
+import { listarVendas } from "../services/vendas.js";
+import { AgrupamentoLucro, FiltroFinanceiro } from "../models/financeiro.js";
+import { ErroController } from "../models/utils.js";
+
+const responderErro = (res: Response, error: unknown) => {
+    const erro = error as ErroController;
+    console.error(error);
+    return res.status(erro.status || 500).json({ error: erro.message || "Erro interno", details: erro.details });
+};
+
+const AGRUPAMENTOS_VALIDOS: AgrupamentoLucro[] = ["produto", "familia", "anuncio", "dia", "semana", "mes"];
+
+const filtrosDaQuery = (req: Request): FiltroFinanceiro => ({
+    data_de: typeof req.query.data_de === "string" ? req.query.data_de : undefined,
+    data_ate: typeof req.query.data_ate === "string" ? req.query.data_ate : undefined,
+    id_anuncio: req.query.id_anuncio ? Number(req.query.id_anuncio) : undefined,
+    id_familia: req.query.id_familia ? Number(req.query.id_familia) : undefined,
+    id_produto: req.query.id_produto ? Number(req.query.id_produto) : undefined,
+});
+
+export const resumo = async (req: Request, res: Response) => {
+    try {
+        const dados = await resumoFinanceiro(filtrosDaQuery(req));
+        return res.json(dados);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const vendas = async (req: Request, res: Response) => {
+    try {
+        const filtros = filtrosDaQuery(req);
+        const dados = await listarVendas({ ...filtros, status: "pago" });
+        return res.json({ vendas: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const lucro = async (req: Request, res: Response) => {
+    try {
+        const agruparPorQuery = req.query.agrupar_por;
+        const agruparPor: AgrupamentoLucro = AGRUPAMENTOS_VALIDOS.includes(agruparPorQuery as AgrupamentoLucro)
+            ? (agruparPorQuery as AgrupamentoLucro)
+            : "produto";
+
+        const dados = await lucroPorAgrupamento(filtrosDaQuery(req), agruparPor);
+        return res.json({ agrupado_por: agruparPor, linhas: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const custos = async (req: Request, res: Response) => {
+    try {
+        const dados = await custosAusentesFinanceiro(filtrosDaQuery(req));
+        return res.json({ itens_com_custo_ausente: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};

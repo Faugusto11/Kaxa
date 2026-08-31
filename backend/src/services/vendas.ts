@@ -1,0 +1,297 @@
+import { db } from "../utils/banco.js";
+import {
+    buscarConfiguracaoMercadoLivre,
+    buscarPedidosMercadoLivre,
+    obterTokenAcessoMercadoLivre,
+} from "../utils/mercadoLivre.js";
+import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
+import { FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
+import { ErroController } from "../models/utils.js";
+
+// Estado (UF) vem como sigla de 2 letras em receiver_address.state.id (ex.: "BR-SP"); guarda só o
+// sufixo, que é o que cabe na coluna (varchar(2), igual ao resto do sistema já usa para UF).
+const extrairUF = (siglaEstado: string | undefined): string | null => {
+    if (!siglaEstado) return null;
+    const partes = siglaEstado.split("-");
+    return (partes[partes.length - 1] || "").slice(0, 2).toUpperCase() || null;
+};
+
+const statusVendaDoPedido = (pedido: PedidoMercadoLivre): "pago" | "cancelado" =>
+    pedido.status === "cancelled" ? "cancelado" : "pago";
+
+// Upsert de uma venda; devolve o id local (existente ou recém-criado), porque INSERT ... ON
+// DUPLICATE KEY UPDATE não garante o insertId do MariaDB quando a linha já existia.
+const upsertVenda = async (pedido: PedidoMercadoLivre): Promise<{ idVenda: number; inserida: boolean }> => {
+    const existente = (await db.query(
+        "select id_venda from venda where cod_venda = ?",
+        [String(pedido.id)],
+    )) as { id_venda: number }[];
+
+    const estado = extrairUF(pedido.shipping?.receiver_address?.state?.id);
+    const cidade = pedido.shipping?.receiver_address?.city?.name ?? null;
+    const status = statusVendaDoPedido(pedido);
+
+    if (existente[0]) {
+        await db.query(
+            `update venda set
+                estado_venda = ?,
+                cidade_venda = ?,
+                data_venda = ?,
+                valor_total_venda = ?,
+                status_venda = ?
+             where id_venda = ?`,
+            [estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, existente[0].id_venda],
+        );
+        return { idVenda: existente[0].id_venda, inserida: false };
+    }
+
+    const resultado = await db.query(
+        `insert into venda (cod_venda, estado_venda, cidade_venda, data_venda, valor_total_venda, status_venda)
+         values (?, ?, ?, ?, ?, ?)`,
+        [String(pedido.id), estado, cidade, new Date(pedido.date_created), pedido.total_amount, status],
+    );
+    return { idVenda: Number(resultado.insertId), inserida: true };
+};
+
+// Aplica a baixa de estoque de uma venda "pago" ainda não processada (#38). Idempotente: o guard
+// "baixa_estoque_aplicada_venda = false" no UPDATE garante que rodar o sync de novo sobre o mesmo
+// pedido não decrementa o estoque uma segunda vez, mesmo que duas sincronizações rodem em paralelo.
+const aplicarBaixaEstoque = async (idVenda: number): Promise<boolean> => {
+    const resultado = await db.query(
+        "update venda set baixa_estoque_aplicada_venda = true where id_venda = ? and baixa_estoque_aplicada_venda = false",
+        [idVenda],
+    );
+    if (Number(resultado.affectedRows) === 0) return false;
+
+    const itens = (await db.query(
+        `select vi.quantidade_venda_item, ai.id_produto, ai.id_anuncio_item
+         from venda_item vi
+         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         where vi.id_venda = ?`,
+        [idVenda],
+    )) as { quantidade_venda_item: number; id_produto: number | null; id_anuncio_item: number }[];
+
+    for (const item of itens) {
+        if (item.id_produto) {
+            await db.query(
+                "update produto set quantidade_produto = greatest(0, quantidade_produto - ?) where id_produto = ?",
+                [item.quantidade_venda_item, item.id_produto],
+            );
+        }
+        // Mantém a quantidade exibida no anúncio coerente até a próxima sincronização de anúncios
+        // trazer o available_quantity real do ML.
+        await db.query(
+            "update anuncio_item set quantidade_anuncio_item = greatest(0, quantidade_anuncio_item - ?) where id_anuncio_item = ?",
+            [item.quantidade_venda_item, item.id_anuncio_item],
+        );
+    }
+
+    return true;
+};
+
+// Busca pedidos pago/cancelado no ML, grava em venda/venda_item e baixa o estoque das vendas pagas
+// ainda não processadas. Cobre as issues #23 (sincronização/visualização) e #38 (baixa de estoque).
+export const sincronizarVendasML = async (): Promise<ResultadoSincronizacaoVendas> => {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const configuracao = await buscarConfiguracaoMercadoLivre();
+    const idUsuario = configuracao?.id_usuario_token_mercado_livre;
+
+    if (!idUsuario) {
+        throw { status: 400, message: "Conecte o Mercado Livre pelo OAuth em Configurações" } as ErroController;
+    }
+
+    const [pagos, cancelados] = await Promise.all([
+        buscarPedidosMercadoLivre(accessToken, idUsuario, "paid"),
+        buscarPedidosMercadoLivre(accessToken, idUsuario, "cancelled"),
+    ]);
+    const pedidos = [...pagos, ...cancelados];
+
+    const resultado: ResultadoSincronizacaoVendas = {
+        pedidos_encontrados: pedidos.length,
+        vendas_inseridas: 0,
+        vendas_atualizadas: 0,
+        baixas_estoque_aplicadas: 0,
+        avisos: [],
+    };
+
+    for (const pedido of pedidos) {
+        const { idVenda, inserida } = await upsertVenda(pedido);
+        if (inserida) resultado.vendas_inseridas++;
+        else resultado.vendas_atualizadas++;
+
+        for (const itemPedido of pedido.order_items ?? []) {
+            const anuncioItem = (await db.query(
+                `select ai.id_anuncio_item, ai.id_produto, p.custo_produto
+                 from anuncio_item ai
+                 left join produto p on p.id_produto = ai.id_produto
+                 where ai.codigo_anuncio_item = ?
+                 limit 1`,
+                [itemPedido.item.id],
+            )) as { id_anuncio_item: number; id_produto: number | null; custo_produto: number | null }[];
+
+            if (!anuncioItem[0]) {
+                resultado.avisos.push(
+                    `Pedido ${pedido.id}: item ${itemPedido.item.id} não está vinculado a nenhum anúncio cadastrado localmente.`,
+                );
+                continue;
+            }
+
+            const custo =
+                anuncioItem[0].custo_produto !== null
+                    ? Number((anuncioItem[0].custo_produto * itemPedido.quantity).toFixed(2))
+                    : null;
+
+            await db.query(
+                `insert into venda_item (id_venda, id_anuncio_item, quantidade_venda_item, valor_venda_item, custo_venda_item)
+                 values (?, ?, ?, ?, ?)
+                 on duplicate key update
+                    quantidade_venda_item = values(quantidade_venda_item),
+                    valor_venda_item = values(valor_venda_item),
+                    custo_venda_item = values(custo_venda_item)`,
+                [idVenda, anuncioItem[0].id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
+            );
+        }
+
+        if (statusVendaDoPedido(pedido) === "pago") {
+            const aplicou = await aplicarBaixaEstoque(idVenda);
+            if (aplicou) resultado.baixas_estoque_aplicadas++;
+        }
+    }
+
+    return resultado;
+};
+
+const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
+    const condicoes: string[] = [];
+    const parametros: (string | number)[] = [];
+
+    if (filtros.data_de) {
+        condicoes.push("v.data_venda >= ?");
+        parametros.push(filtros.data_de);
+    }
+    if (filtros.data_ate) {
+        condicoes.push("v.data_venda <= ?");
+        parametros.push(filtros.data_ate);
+    }
+    if (filtros.status) {
+        condicoes.push("v.status_venda = ?");
+        parametros.push(filtros.status);
+    }
+    if (filtros.id_anuncio) {
+        condicoes.push("a.id_anuncio = ?");
+        parametros.push(filtros.id_anuncio);
+    }
+    if (filtros.id_produto) {
+        condicoes.push("ai.id_produto = ?");
+        parametros.push(filtros.id_produto);
+    }
+
+    return { where: condicoes.length ? `where ${condicoes.join(" and ")}` : "", parametros };
+};
+
+// Lista vendas para consulta (tela /vendas e a lista de "vendas usadas no cálculo" do /financeiro).
+// Uma linha por venda_item, já com o vínculo até anúncio e produto — é o formato que as duas telas
+// consomem, e agrupar por venda de novo no front seria refazer o join que o banco já fez.
+export const listarVendas = async (filtros: FiltroVendas): Promise<VendaDetalhe[]> => {
+    const { where, parametros } = CONDICOES_FILTRO(filtros);
+
+    const linhas = (await db.query(
+        `select
+            v.id_venda, v.cod_venda, v.estado_venda, v.cidade_venda, v.data_venda,
+            v.valor_total_venda, v.status_venda, v.baixa_estoque_aplicada_venda,
+            vi.id_venda_item, vi.id_anuncio_item, vi.quantidade_venda_item, vi.valor_venda_item, vi.custo_venda_item,
+            ai.codigo_anuncio_item, ai.id_produto,
+            a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
+            p.nome_produto
+         from venda v
+         join venda_item vi on vi.id_venda = v.id_venda
+         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         join anuncio a on a.id_anuncio = ai.id_anuncio
+         left join produto p on p.id_produto = ai.id_produto
+         ${where}
+         order by v.data_venda desc, v.id_venda desc`,
+        parametros,
+    )) as (Venda & VendaItemDetalhe & { id_anuncio: number })[];
+
+    const vendas = new Map<number, VendaDetalhe>();
+
+    for (const linha of linhas) {
+        if (!vendas.has(linha.id_venda)) {
+            vendas.set(linha.id_venda, {
+                id_venda: linha.id_venda,
+                cod_venda: linha.cod_venda,
+                estado_venda: linha.estado_venda,
+                cidade_venda: linha.cidade_venda,
+                data_venda: linha.data_venda,
+                valor_total_venda: linha.valor_total_venda,
+                status_venda: linha.status_venda,
+                baixa_estoque_aplicada_venda: linha.baixa_estoque_aplicada_venda,
+                itens: [],
+            });
+        }
+
+        vendas.get(linha.id_venda)!.itens.push({
+            id_venda_item: linha.id_venda_item,
+            id_anuncio_item: linha.id_anuncio_item,
+            codigo_anuncio_item: linha.codigo_anuncio_item,
+            id_anuncio: linha.id_anuncio,
+            codigo_anuncio: linha.codigo_anuncio,
+            titulo_anuncio: linha.titulo_anuncio,
+            id_produto: linha.id_produto,
+            nome_produto: linha.nome_produto,
+            quantidade_venda_item: linha.quantidade_venda_item,
+            valor_venda_item: linha.valor_venda_item,
+            custo_venda_item: linha.custo_venda_item,
+        });
+    }
+
+    return [...vendas.values()];
+};
+
+export const buscarVendaDetalhe = async (id: number | string): Promise<VendaDetalhe> => {
+    const linhas = (await db.query(
+        `select
+            v.id_venda, v.cod_venda, v.estado_venda, v.cidade_venda, v.data_venda,
+            v.valor_total_venda, v.status_venda, v.baixa_estoque_aplicada_venda,
+            vi.id_venda_item, vi.id_anuncio_item, vi.quantidade_venda_item, vi.valor_venda_item, vi.custo_venda_item,
+            ai.codigo_anuncio_item, ai.id_produto,
+            a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
+            p.nome_produto
+         from venda v
+         join venda_item vi on vi.id_venda = v.id_venda
+         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         join anuncio a on a.id_anuncio = ai.id_anuncio
+         left join produto p on p.id_produto = ai.id_produto
+         where v.id_venda = ?`,
+        [id],
+    )) as (Venda & VendaItemDetalhe & { id_anuncio: number })[];
+
+    if (!linhas[0]) {
+        throw { status: 404, message: "Venda não encontrada" } as ErroController;
+    }
+
+    const primeira = linhas[0];
+    return {
+        id_venda: primeira.id_venda,
+        cod_venda: primeira.cod_venda,
+        estado_venda: primeira.estado_venda,
+        cidade_venda: primeira.cidade_venda,
+        data_venda: primeira.data_venda,
+        valor_total_venda: primeira.valor_total_venda,
+        status_venda: primeira.status_venda,
+        baixa_estoque_aplicada_venda: primeira.baixa_estoque_aplicada_venda,
+        itens: linhas.map((linha) => ({
+            id_venda_item: linha.id_venda_item,
+            id_anuncio_item: linha.id_anuncio_item,
+            codigo_anuncio_item: linha.codigo_anuncio_item,
+            id_anuncio: linha.id_anuncio,
+            codigo_anuncio: linha.codigo_anuncio,
+            titulo_anuncio: linha.titulo_anuncio,
+            id_produto: linha.id_produto,
+            nome_produto: linha.nome_produto,
+            quantidade_venda_item: linha.quantidade_venda_item,
+            valor_venda_item: linha.valor_venda_item,
+            custo_venda_item: linha.custo_venda_item,
+        })),
+    };
+};

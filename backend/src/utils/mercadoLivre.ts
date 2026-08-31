@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
 import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
-import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
@@ -369,6 +369,48 @@ export const listarAnunciosMercadoLivre = async (
     return { results: todos };
   } catch (error) {
     tratarErroMercadoLivre(error);
+  }
+};
+
+// Busca pedidos do vendedor via GET /orders/search, paginado (limit 50, igual ao resto do
+// arquivo). Ao contrário de /items/search, aqui os resultados já vêm completos (order_items,
+// shipping, total_amount) — não é preciso um segundo GET por pedido.
+// order.status filtra no servidor; usado para trazer só "paid" e "cancelled" (as únicas situações
+// que #23/#38 tratam — os demais status são etapas intermediárias do pedido, sem baixa de estoque).
+export const buscarPedidosMercadoLivre = async (
+  accessToken: string,
+  idUsuario: string | number,
+  status: "paid" | "cancelled",
+): Promise<PedidoMercadoLivre[]> => {
+  try {
+    const pedidos: PedidoMercadoLivre[] = [];
+    const LIMITE = 50;
+    let offset = 0;
+
+    while (true) {
+      const resposta = await axios.get(`${mercadoLivreApiUrl}/orders/search`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: {
+          seller: idUsuario,
+          "order.status": status,
+          sort: "date_desc",
+          limit: LIMITE,
+          offset,
+        },
+      });
+
+      const resultados: PedidoMercadoLivre[] = resposta.data?.results ?? [];
+      pedidos.push(...resultados);
+
+      const total: number = resposta.data?.paging?.total ?? 0;
+      offset += LIMITE;
+
+      if (offset >= total || resultados.length === 0) break;
+    }
+
+    return pedidos;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
   }
 };
 

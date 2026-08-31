@@ -1,20 +1,198 @@
-import { ChartLineUp } from "@phosphor-icons/react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
+import { ChartLineUp, Warning } from "@phosphor-icons/react";
+import { Badge } from "@/components/ui/badge";
+import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
+import type { AgrupamentoLucroModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
+
+const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
+  produto: "Produto",
+  familia: "Família",
+  anuncio: "Anúncio",
+  dia: "Dia",
+  semana: "Semana",
+  mes: "Mês",
+};
+
+const formatarPreco = (valor: number) =>
+  valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function FaturamentoLucro() {
-  return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center gap-4">
-        <div className="bg-muted text-muted-foreground p-5 rounded-full">
-          <ChartLineUp size={32} />
-        </div>
-        <div className="space-y-1.5">
-          <h1 className="text-lg font-bold text-foreground">Faturamento e Lucro</h1>
-          <p className="text-sm text-muted-foreground max-w-md">
-            Ainda não há vendas registradas. Os indicadores de faturamento,
-            custos e lucro aparecerão aqui assim que houver movimentação.
-          </p>
+  const [resumo, setResumo] = useState<ResumoFinanceiroModel | null>(null);
+  const [ranking, setRanking] = useState<LinhaRankingLucroModel[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("produto");
+  const [dataDe, setDataDe] = useState("");
+  const [dataAte, setDataAte] = useState("");
+
+  const carregar = useCallback(async () => {
+    setCarregando(true);
+    try {
+      const params = new URLSearchParams();
+      if (dataDe) params.set("data_de", dataDe);
+      if (dataAte) params.set("data_ate", dataAte);
+
+      const [resResumo, resLucro] = await Promise.all([
+        fetch(`/api/financeiro/resumo?${params.toString()}`, { credentials: "include" }),
+        fetch(`/api/financeiro/lucro?${params.toString()}&agrupar_por=${agrupamento}`, { credentials: "include" }),
+      ]);
+      const dadosResumo = await resResumo.json();
+      const dadosLucro = await resLucro.json();
+      if (!resResumo.ok) throw new Error(dadosResumo.error || "Erro ao carregar resumo financeiro.");
+      if (!resLucro.ok) throw new Error(dadosLucro.error || "Erro ao carregar ranking de lucro.");
+
+      setResumo(dadosResumo as ResumoFinanceiroModel);
+      setRanking((dadosLucro.linhas ?? []) as LinhaRankingLucroModel[]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao carregar dados financeiros.");
+    } finally {
+      setCarregando(false);
+    }
+  }, [dataDe, dataAte, agrupamento]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  if (!carregando && resumo && resumo.total_vendas === 0) {
+    return (
+      <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+        <div className="min-h-[60vh] flex flex-col items-center justify-center text-center gap-4">
+          <div className="bg-muted text-muted-foreground p-5 rounded-full">
+            <ChartLineUp size={32} />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-bold text-foreground">Faturamento e Lucro</h1>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Ainda não há vendas registradas. Sincronize os pedidos em{" "}
+              <Link to="/vendas" className="text-primary hover:underline">
+                Vendas
+              </Link>{" "}
+              para os indicadores de faturamento, custos e lucro aparecerem aqui.
+            </p>
+          </div>
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+        <h1 className="text-lg font-bold text-foreground">Faturamento e Lucro</h1>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="date"
+            value={dataDe}
+            onChange={(e) => setDataDe(e.target.value)}
+            className="px-3 py-2.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <input
+            type="date"
+            value={dataAte}
+            onChange={(e) => setDataAte(e.target.value)}
+            className="px-3 py-2.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+        </div>
+      </div>
+
+      {resumo && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          {[
+            { label: "Faturamento", valor: formatarPreco(resumo.faturamento), cor: "text-foreground" },
+            { label: "Custo", valor: formatarPreco(resumo.custo), cor: "text-foreground" },
+            { label: "Lucro", valor: formatarPreco(resumo.lucro), cor: resumo.lucro >= 0 ? "text-primary" : "text-destructive" },
+            { label: "Vendas no período", valor: resumo.total_vendas, cor: "text-foreground" },
+          ].map(({ label, valor, cor }) => (
+            <div key={label} className="rounded-xl shadow-sm border border-border bg-card p-4">
+              <p className="text-xs text-muted-foreground font-medium">{label}</p>
+              <p className={`text-xl md:text-2xl font-bold mt-2 ${cor}`}>{valor}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {resumo && resumo.itens_com_custo_ausente > 0 && (
+        <div className="flex items-start gap-3 rounded-xl border border-warning bg-warning/10 p-4 mb-6">
+          <Warning className="h-5 w-5 text-warning-foreground shrink-0 mt-0.5" />
+          <p className="text-sm text-warning-foreground">
+            {resumo.itens_com_custo_ausente} item(ns) vendido(s) no período não tinham custo de produto cadastrado —
+            o lucro acima está subestimado para eles (tratados como custo zero). Cadastre o custo do produto para
+            corrigir o cálculo.
+          </p>
+        </div>
+      )}
+
+      <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+        <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-border">
+          <h2 className="text-sm font-bold text-foreground">Ranking de lucro</h2>
+          <div className="relative">
+            <select
+              value={agrupamento}
+              onChange={(e) => setAgrupamento(e.target.value as AgrupamentoLucroModel)}
+              className="appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              {Object.entries(AGRUPAMENTO_LABEL).map(([valor, label]) => (
+                <option key={valor} value={valor}>
+                  Por {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left border-collapse min-w-[640px] md:min-w-0">
+            <thead className="bg-muted/50 border-b border-border">
+              <tr>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  {AGRUPAMENTO_LABEL[agrupamento]}
+                </th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Faturamento</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Custo</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Lucro</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dados</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {carregando ? (
+                <TableLoadingRow colSpan={5} texto="Carregando ranking..." />
+              ) : ranking.length === 0 ? (
+                <TableEmptyRow colSpan={5} icone={ChartLineUp} titulo="Nenhum dado no período selecionado" />
+              ) : (
+                ranking.map((linha) => (
+                  <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">{linha.rotulo}</td>
+                    <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.faturamento)}</td>
+                    <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.custo)}</td>
+                    <td className={`px-4 md:px-6 py-4 text-sm font-medium ${linha.lucro >= 0 ? "text-primary" : "text-destructive"}`}>
+                      {formatarPreco(linha.lucro)}
+                    </td>
+                    <td className="px-4 md:px-6 py-4">
+                      {linha.itens_com_custo_ausente > 0 ? (
+                        <Badge className="bg-warning text-warning-foreground">
+                          {linha.itens_com_custo_ausente} sem custo
+                        </Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Completo</span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground mt-4">
+        Só vendas com status pago entram nesse cálculo. Veja a lista completa de pedidos em{" "}
+        <Link to="/vendas" className="text-primary hover:underline">
+          Vendas
+        </Link>
+        .
+      </p>
     </div>
   );
 }

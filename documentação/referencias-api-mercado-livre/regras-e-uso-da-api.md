@@ -331,6 +331,47 @@ recadastrado.
 
 ---
 
+## 10. Pedidos (vendas) — `orders/search` (#23, #38)
+
+`GET /orders/search?seller={id}&order.status={status}&sort=date_desc` traz os pedidos do vendedor.
+Ao contrário de `/items/search` (que só devolve IDs), aqui `results[]` já vem com o pedido completo
+— `order_items[]` (cada um com `item.id` = o MLB vendido, `quantity`, `unit_price`), `status`,
+`date_created`, `total_amount` e `shipping.receiver_address` — então não precisa de um segundo GET
+por pedido, como precisaria em `/items`. Implementado em `buscarPedidosMercadoLivre()`
+(`utils/mercadoLivre.ts`), chamado por `sincronizarVendasML()` (`services/vendas.ts`).
+
+**Status usados:** só `paid` e `cancelled` são buscados (dois GETs separados, `order.status` filtra
+no servidor). Os demais (`confirmed`, `payment_required`, etc.) são etapas intermediárias do
+checkout, sem baixa de estoque nem relevância para o financeiro — ficam de fora.
+
+**Endereço nem sempre vem completo.** `shipping.receiver_address` depende do modo de envio do
+pedido e pode faltar. Por isso `venda.estado_venda`/`cidade_venda` são colunas nulas (migradas de
+`not null` para `null` nesta feature) — melhor gravar a venda sem endereço do que falhar a
+sincronização inteira por um campo que a API não garante.
+**Não verificado contra um pedido real ainda** (implementado só a partir da documentação/schema da
+API) — quando houver o primeiro pedido de teste, confirmar o formato de `shipping.receiver_address`
+e ajustar `extrairUF()`/o parse de cidade em `services/vendas.ts` se necessário.
+
+**Vínculo com o anúncio local.** Cada `order_items[].item.id` é buscado em `anuncio_item` por
+`codigo_anuncio_item` (o MLB). Pedido de um item nunca sincronizado localmente (anúncio excluído,
+ou nunca vinculado) ainda grava a venda, mas sem aquele `venda_item` — e entra na lista de avisos
+devolvida por `POST /vendas/sincronizar-ml`, para não desaparecer em silêncio.
+
+**Baixa de estoque é idempotente por venda, não por item.** `venda.baixa_estoque_aplicada_venda`
+vira `true` num único `UPDATE ... WHERE baixa_estoque_aplicada_venda = false`; só quando esse
+`UPDATE` afeta uma linha é que o estoque é decrementado. Rodar o sync de novo sobre o mesmo pedido
+não desconta o estoque outra vez. Pedido cancelado **não** estorna estoque já baixado — é uma regra
+futura, fora do escopo de #38 (o pedido só some do que entra no financeiro, porque `/financeiro`
+ignora venda com `status_venda = 'cancelado'`).
+
+**Custo por item de venda** (`venda_item.custo_venda_item`) é `produto.custo_produto × quantidade`
+no momento do sync — não é recalculado depois se o custo do produto mudar. Item cujo `id_produto`
+não tinha custo cadastrado grava `custo_venda_item = null`; `/financeiro` trata isso como custo zero
+mas sinaliza a quantidade de itens nessa situação (`itens_com_custo_ausente`), em vez de esconder a
+lacuna atrás de um lucro que parece exato.
+
+---
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
