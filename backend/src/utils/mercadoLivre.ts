@@ -414,6 +414,23 @@ export const buscarPedidosMercadoLivre = async (
   }
 };
 
+// Busca um único pedido pelo id (GET /orders/{id}) — usado pelo webhook de notificações (#43), que
+// só recebe a referência do recurso ("resource": "/orders/123"), nunca o pedido completo.
+export const buscarPedidoMercadoLivrePorId = async (
+  accessToken: string,
+  idPedido: string | number,
+): Promise<PedidoMercadoLivre> => {
+  try {
+    const resposta = await axios.get<PedidoMercadoLivre>(`${mercadoLivreApiUrl}/orders/${idPedido}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Busca os dados completos de um anúncio pelo código MLB-XXXXXX retornado pelo Mercado Livre.
 export const buscarAnuncioMercadoLivre = async (
   accessToken: string,

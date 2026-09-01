@@ -1381,6 +1381,26 @@ export const alterarStatusAnuncio = async (
 
 // ======================= SINCRONIZAÇÃO INDIVIDUAL =======================
 
+// Resolve o id_anuncio local a partir de um código MLB de item recebido do ML (ex.: numa
+// notificação de webhook "items"/"items_prices" — ver #43). Cobre os dois formatos em que um MLB
+// de item aparece: como o próprio codigo_anuncio do anúncio (avulso ou com variações nativas do
+// ML) ou como codigo_anuncio_item de um membro de família (anuncio_item.codigo_anuncio_item).
+// Devolve null quando o item ainda não foi sincronizado localmente nenhuma vez — nesse caso não há
+// o que atualizar; ele só aparece depois do próximo sync completo (#21/#22).
+export const buscarIdAnuncioPorCodigoItemML = async (codigoItemML: string): Promise<number | null> => {
+    const porAnuncio = (await db.query(
+        `select id_anuncio from anuncio where codigo_anuncio = ? limit 1`,
+        [codigoItemML],
+    )) as { id_anuncio: number }[];
+    if (porAnuncio[0]) return porAnuncio[0].id_anuncio;
+
+    const porItem = (await db.query(
+        `select id_anuncio from anuncio_item where codigo_anuncio_item = ? limit 1`,
+        [codigoItemML],
+    )) as { id_anuncio: number }[];
+    return porItem[0]?.id_anuncio ?? null;
+};
+
 // Recarrega do ML apenas UM anúncio local, sem varrer a conta inteira (que custa uma requisição de
 // descrição por anúncio). Reaproveita os mesmos persistidores do sync em lote, então título, preço,
 // quantidade, status, descrição e galeria ficam com a mesma forma nos dois caminhos. Os vínculos

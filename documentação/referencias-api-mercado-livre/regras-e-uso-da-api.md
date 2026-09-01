@@ -378,6 +378,72 @@ lacuna atrás de um lucro que parece exato.
 
 ---
 
+## 11. Notificações (webhooks) — `orders_v2`, `items`, `items_prices`, `shipments` (#43)
+
+Uma **única URL de callback por aplicação**, cadastrada no painel "Minhas aplicações" (não por
+tópico) — os tópicos que ela recebe são marcados em checkboxes na mesma tela. O corpo é sempre o
+mesmo formato, qualquer que seja o tópico, e **não traz os dados do recurso**, só a referência:
+
+```json
+{
+  "_id": "...",
+  "resource": "/orders/2000003508...",
+  "user_id": 123456,
+  "topic": "orders_v2",
+  "application_id": 123456,
+  "attempts": 1,
+  "sent": "2026-...",
+  "received": "2026-..."
+}
+```
+
+É preciso um `GET {resource}` separado (com o access token do vendedor) para obter o conteúdo —
+`buscarPedidoMercadoLivrePorId()` para `orders_v2`, o multiget de `buscarAnunciosEmLoteMercadoLivre()`
+(via `sincronizarAnuncioIndividual()`) para `items`/`items_prices`.
+
+**Tópicos relevantes ao projeto e o que dispara cada um:**
+
+| Tópico | Cobre | Tratado como |
+| --- | --- | --- |
+| `orders_v2` | Pedido criado ou mudou de status (inclui `paid`, `cancelled`) | processa: reaproveita `processarPedidoVenda()`, o mesmo pipeline do sync manual (`services/vendas.ts`) |
+| `items` | Qualquer mudança de estado do item — inclusive **unilaterais do próprio ML**: pausa automática por `available_quantity = 0` (e reativação ao repor estoque), pausa preventiva por "alteração incomum de preço", moderações | processa: `sincronizarAnuncioIndividual()`, o mesmo usado pelo botão "Sincronizar" de um anúncio |
+| `items_prices` | Criação/alteração/exclusão do preço do item | processa: igual a `items` |
+| `shipments` | Mudança de status de envio | **só audita** — o sistema não tem nenhum campo de status de envio para atualizar; ver `venda`/`venda_item` no schema |
+
+Não existe um tópico dedicado a "automação de preço pausada" (ex.: um `item_price_automation`) — o
+sinal chega pelos dois tópicos acima (`items` para o status, `items_prices` para o valor).
+
+**Requisitos técnicos da URL de callback:** HTTPS obrigatório (mesma exigência do redirect URI do
+OAuth). A documentação **não é consistente** quanto ao timeout aceito antes de reenvio/desativação
+por "fallback" — uma página fala em responder em até 20s, outra em ~500ms. Por isso a implementação
+trata a resposta como o ponto crítico: `receberEvento()` (`controllers/integracoesMercadoLivre.ts`)
+manda o `200` **antes** de processar, e só então chama o processamento — nunca bloqueia a resposta
+numa chamada à API do ML. Processamento é inline (não enfileirado): volume esperado é baixo e o
+trabalho por notificação é pequeno.
+
+**Validação de origem.** O ML não assina o payload, então qualquer um pode fazer `POST` na rota. A
+defesa tem duas camadas: (1) `user_id`/`application_id` do payload são comparados com o que está
+gravado em `token_mercado_livre`/`configuracao_sistema` antes de processar — notificação de outra
+conta é ignorada; (2) mesmo que os IDs sejam forjados, o `GET {resource}` usa o **nosso** access
+token, que só enxerga os recursos do vendedor conectado — um `resource` de outra conta simplesmente
+falha na busca, não vaza dado de terceiro.
+
+**Auditoria.** Toda notificação recebida (payload bruto, resultado — `processada`/`ignorada`/`erro`
+— e o detalhe) é gravada em `notificacao_mercado_livre`
+(`GET /api/integracoes/mercado-livre/eventos`, autenticado) — o ML não garante entrega única nem
+ordem, e pode reenviar a mesma notificação; sem esse histórico não haveria como investigar depois.
+
+**Implementado no projeto:** `POST /api/integracoes/mercado-livre/eventos` (pública, sem
+`exigirAutenticacao` — o ML não manda cookie de sessão, igual à `/api/anuncios/callback` do OAuth) e
+`GET /api/integracoes/mercado-livre/eventos` (autenticada). Lógica em
+`services/integracoesMercadoLivre.ts`.
+
+A URL de callback cadastrada no painel do app precisa apontar para
+`.../api/integracoes/mercado-livre/eventos` (não para `/api/anuncios/notificacoes`, caminho que
+nunca teve rota nenhuma no backend). Ver #43.
+
+---
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
@@ -385,3 +451,10 @@ lacuna atrás de um lucro que parece exato.
 - <https://developers.mercadolivre.com.br/en_us/services-sync-listings>
 - <https://global-selling.mercadolibre.com/devsite/sync-and-modify-listings-gs>
 - <https://developers.mercadolibre.com.ar/en_us/catalog-listing>
+- <https://developers.mercadolivre.com.br/pt_br/produto-receba-notificacoes>
+- <https://developers.mercadolivre.com.br/pt_br/recebendo-notificacoes>
+- <https://developers.mercadolivre.com.br/en_us/products-receive-notifications>
+- <https://global-selling.mercadolibre.com/devsite/receive-notifications>
+- <https://developers.mercadolivre.com.br/pt_br/gerenciar-moderacoes>
+- <https://developers.mercadolivre.com.br/pt_br/com-pausa>
+- <https://developers.mercadolivre.com.br/pt_br/concorrencia-em-catalogo>

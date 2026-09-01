@@ -102,6 +102,57 @@ const aplicarBaixaEstoque = async (idVenda: number): Promise<boolean> => {
     return true;
 };
 
+// Grava um único pedido (upsert de venda + venda_item) e aplica a baixa de estoque se pago.
+// Extraído do loop de sincronizarVendasML para ser reaproveitado pelo webhook de notificações
+// (#43): o processamento de "um pedido" é o mesmo, só muda de onde o pedido veio (busca em lote no
+// sync manual vs. GET individual disparado por uma notificação orders_v2).
+export const processarPedidoVenda = async (
+    pedido: PedidoMercadoLivre,
+): Promise<{ idVenda: number; inserida: boolean; baixaEstoqueAplicada: boolean; avisos: string[] }> => {
+    const avisos: string[] = [];
+    const { idVenda, inserida } = await upsertVenda(pedido);
+
+    for (const itemPedido of pedido.order_items ?? []) {
+        const anuncioItem = (await db.query(
+            `select ai.id_anuncio_item, ai.id_produto, p.custo_produto
+             from anuncio_item ai
+             left join produto p on p.id_produto = ai.id_produto
+             where ai.codigo_anuncio_item = ?
+             limit 1`,
+            [itemPedido.item.id],
+        )) as { id_anuncio_item: number; id_produto: number | null; custo_produto: number | null }[];
+
+        if (!anuncioItem[0]) {
+            avisos.push(
+                `Pedido ${pedido.id}: item ${itemPedido.item.id} não está vinculado a nenhum anúncio cadastrado localmente.`,
+            );
+            continue;
+        }
+
+        const custo =
+            anuncioItem[0].custo_produto !== null
+                ? Number((anuncioItem[0].custo_produto * itemPedido.quantity).toFixed(2))
+                : null;
+
+        await db.query(
+            `insert into venda_item (id_venda, id_anuncio_item, quantidade_venda_item, valor_venda_item, custo_venda_item)
+             values (?, ?, ?, ?, ?)
+             on duplicate key update
+                quantidade_venda_item = values(quantidade_venda_item),
+                valor_venda_item = values(valor_venda_item),
+                custo_venda_item = values(custo_venda_item)`,
+            [idVenda, anuncioItem[0].id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
+        );
+    }
+
+    let baixaEstoqueAplicada = false;
+    if (statusVendaDoPedido(pedido) === "pago") {
+        baixaEstoqueAplicada = await aplicarBaixaEstoque(idVenda);
+    }
+
+    return { idVenda, inserida, baixaEstoqueAplicada, avisos };
+};
+
 // Busca pedidos pago/cancelado no ML, grava em venda/venda_item e baixa o estoque das vendas pagas
 // ainda não processadas. Cobre as issues #23 (sincronização/visualização) e #38 (baixa de estoque).
 export const sincronizarVendasML = async (): Promise<ResultadoSincronizacaoVendas> => {
@@ -128,47 +179,11 @@ export const sincronizarVendasML = async (): Promise<ResultadoSincronizacaoVenda
     };
 
     for (const pedido of pedidos) {
-        const { idVenda, inserida } = await upsertVenda(pedido);
+        const { inserida, baixaEstoqueAplicada, avisos } = await processarPedidoVenda(pedido);
         if (inserida) resultado.vendas_inseridas++;
         else resultado.vendas_atualizadas++;
-
-        for (const itemPedido of pedido.order_items ?? []) {
-            const anuncioItem = (await db.query(
-                `select ai.id_anuncio_item, ai.id_produto, p.custo_produto
-                 from anuncio_item ai
-                 left join produto p on p.id_produto = ai.id_produto
-                 where ai.codigo_anuncio_item = ?
-                 limit 1`,
-                [itemPedido.item.id],
-            )) as { id_anuncio_item: number; id_produto: number | null; custo_produto: number | null }[];
-
-            if (!anuncioItem[0]) {
-                resultado.avisos.push(
-                    `Pedido ${pedido.id}: item ${itemPedido.item.id} não está vinculado a nenhum anúncio cadastrado localmente.`,
-                );
-                continue;
-            }
-
-            const custo =
-                anuncioItem[0].custo_produto !== null
-                    ? Number((anuncioItem[0].custo_produto * itemPedido.quantity).toFixed(2))
-                    : null;
-
-            await db.query(
-                `insert into venda_item (id_venda, id_anuncio_item, quantidade_venda_item, valor_venda_item, custo_venda_item)
-                 values (?, ?, ?, ?, ?)
-                 on duplicate key update
-                    quantidade_venda_item = values(quantidade_venda_item),
-                    valor_venda_item = values(valor_venda_item),
-                    custo_venda_item = values(custo_venda_item)`,
-                [idVenda, anuncioItem[0].id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
-            );
-        }
-
-        if (statusVendaDoPedido(pedido) === "pago") {
-            const aplicou = await aplicarBaixaEstoque(idVenda);
-            if (aplicou) resultado.baixas_estoque_aplicadas++;
-        }
+        if (baixaEstoqueAplicada) resultado.baixas_estoque_aplicadas++;
+        resultado.avisos.push(...avisos);
     }
 
     return resultado;

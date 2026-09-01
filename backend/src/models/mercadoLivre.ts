@@ -90,3 +90,29 @@ export type PedidoMercadoLivre = {
     last_name?: string;
   };
 };
+
+// Corpo padrão de uma notificação (webhook) do Mercado Livre — mesmo formato para qualquer topic
+// (orders_v2, shipments, items, items_prices...). O payload NÃO traz os dados do recurso, só a
+// referência em "resource"; é preciso um GET separado para buscar o conteúdo (ver #43).
+export type NotificacaoMercadoLivre = {
+  _id: string;
+  resource: string;
+  user_id: number;
+  topic: string;
+  application_id: number;
+  attempts: number;
+  sent: string;
+  received: string;
+};
+
+// Linha de notificacao_mercado_livre — histórico/auditoria devolvido por
+// GET /api/integracoes/mercado-livre/eventos.
+export type NotificacaoMercadoLivreLog = {
+  id_notificacao_mercado_livre: number;
+  codigo_notificacao_mercado_livre: string;
+  topico_notificacao_mercado_livre: string;
+  recurso_notificacao_mercado_livre: string;
+  status_notificacao_mercado_livre: "processada" | "ignorada" | "erro";
+  detalhe_notificacao_mercado_livre: string | null;
+  recebida_em_notificacao_mercado_livre: Date | string;
+};

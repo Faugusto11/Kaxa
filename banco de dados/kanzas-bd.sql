@@ -441,3 +441,23 @@ create table venda_item (
     constraint chk_venda_item_custo
         check (custo_venda_item is null or custo_venda_item >= 0)
 );
+
+-- Auditoria das notificações (webhooks) recebidas do Mercado Livre em
+-- POST /api/integracoes/mercado-livre/eventos (issue #43). O ML não garante entrega única nem
+-- ordem, e pode reenviar a mesma notificação — guardar o payload bruto e o resultado de cada
+-- tentativa é o que permite investigar reentrega/duplicidade depois, sem depender de log de
+-- aplicação (que gira).
+create table notificacao_mercado_livre (
+    id_notificacao_mercado_livre int auto_increment primary key,
+    -- "_id" do payload do ML; não é unique porque o próprio ML pode reenviar a mesma notificação.
+    codigo_notificacao_mercado_livre varchar(80) not null,
+    topico_notificacao_mercado_livre varchar(40) not null,
+    recurso_notificacao_mercado_livre varchar(255) not null,
+    payload_notificacao_mercado_livre json not null,
+    status_notificacao_mercado_livre enum('processada', 'ignorada', 'erro') not null,
+    detalhe_notificacao_mercado_livre text null,
+    recebida_em_notificacao_mercado_livre datetime not null default current_timestamp,
+
+    key idx_notificacao_ml_topico (topico_notificacao_mercado_livre),
+    key idx_notificacao_ml_recebida (recebida_em_notificacao_mercado_livre)
+);
