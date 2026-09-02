@@ -26,6 +26,9 @@ type AuthProviderProps = {
 
 const AuthContext = createContext<AuthContextModel | null>(null);
 
+// Chave do aviso de sessão expirada, gravado antes do reload e consumido pela tela de login.
+export const AVISO_SESSAO_EXPIRADA = "sessaoExpirada";
+
 export const useAuthContext = () => {
   const ctx = useContext(AuthContext);
   if (!ctx) {
@@ -97,8 +100,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       if (!sessaoExpiradaTratadaRef.current) {
         sessaoExpiradaTratadaRef.current = true;
         setSession(false);
-        toast.error("Sua sessão expirou. Faça login novamente.");
-        navigate("/login");
+        // Recarrega de verdade em vez de navegar pelo router: a sessão morreu e tudo que os
+        // contexts (produtos, famílias, categorias, anúncios) têm em memória é lixo de uma
+        // sessão que não existe mais. `replace` para o botão voltar não trazer de volta a tela
+        // vazia. O aviso vai por sessionStorage porque o toast não sobrevive ao carregamento.
+        sessionStorage.setItem(AVISO_SESSAO_EXPIRADA, "1");
+        window.location.replace("/login");
       }
 
       // A promessa fica pendente de propósito: a sessão acabou, estamos indo para o login e a
@@ -111,7 +118,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return () => {
       window.fetch = fetchOriginal;
     };
-  }, [navigate]);
+  }, []);
 
   function copiarCodigo() {
     if (!codigoRecuperacao) return;

@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useAuthContext } from "@/Context/AuthContext";
-import { useState } from "react";
+import { AVISO_SESSAO_EXPIRADA, useAuthContext } from "@/Context/AuthContext";
+import { useEffect, useState } from "react";
 import { Eye, EyeSlash, Lock, SignIn, MaskHappy } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { useDemoMode } from "@/Context/DemoModeContext";
@@ -12,6 +12,14 @@ function Login() {
   const { handleLogin, senha, setSenha, tempoEspera } = useAuthContext();
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const { demoMode, toggleDemoMode } = useDemoMode();
+
+  // O redirect por sessão expirada recarrega a página, e um toast disparado antes disso morre
+  // junto. Quem avisa é esta tela, já no carregamento novo.
+  useEffect(() => {
+    if (!sessionStorage.getItem(AVISO_SESSAO_EXPIRADA)) return;
+    sessionStorage.removeItem(AVISO_SESSAO_EXPIRADA);
+    toast.error("Sua sessão expirou. Faça login novamente.");
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<Element>) {
     e.preventDefault();
