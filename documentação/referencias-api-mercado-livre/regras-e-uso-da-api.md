@@ -378,7 +378,7 @@ lacuna atrás de um lucro que parece exato.
 
 ---
 
-## 11. Notificações (webhooks) — `orders_v2`, `items`, `items_prices`, `shipments` (#43)
+## 11. Notificações (webhooks) — `orders_v2`, `items`, `items_prices`, `payments`, `shipments` (#43, #44)
 
 Uma **única URL de callback por aplicação**, cadastrada no painel "Minhas aplicações" (não por
 tópico) — os tópicos que ela recebe são marcados em checkboxes na mesma tela. O corpo é sempre o
@@ -440,7 +440,44 @@ ordem, e pode reenviar a mesma notificação; sem esse histórico não haveria c
 
 A URL de callback cadastrada no painel do app precisa apontar para
 `.../api/integracoes/mercado-livre/eventos` (não para `/api/anuncios/notificacoes`, caminho que
-nunca teve rota nenhuma no backend). Ver #43.
+nunca teve rota nenhuma no backend). Ver #43. Cadastrada em 02/09/2026; a partir daí os tópicos
+começaram a chegar de fato (`items`, `orders_v2`, `payments`, `shipments` e `public_candidates`,
+esse último não solicitado e ignorado).
+
+### `payments` — outra API, outro domínio (#44)
+
+O tópico `payments` **não é do Mercado Livre**: o recurso vive na API do **Mercado Pago**, em outro
+domínio. O access token do vendedor é o mesmo, a URL base não:
+
+- `resource` chega como `/collections/{id}` — o id da collection **é** o id do pagamento
+- o GET correspondente é `https://api.mercadopago.com/v1/payments/{id}`; montar `/v1/payments` sobre
+  `api.mercadolibre.com` devolve 404
+
+O vínculo com o pedido do marketplace vem no objeto `order`, **não** num `order_id` de topo —
+verificado contra a API com um pagamento real da conta conectada (02/09/2026):
+
+```json
+{
+  "id": 174173829021,
+  "status": "approved",
+  "status_detail": "accredited",
+  "order": { "id": "2000018064235188", "type": "mercadolibre" },
+  "operation_type": "regular_payment"
+}
+```
+
+Esse `order.id` é exatamente o valor gravado em `venda.cod_venda` — confirmado contra o banco de
+produção, onde ele casa com a venda correspondente. Pagamento sem `order` é cobrança avulsa do
+Mercado Pago, sem pedido do Mercado Livre: ignorado.
+
+**Regra de reversão.** Só `status` `refunded` e `charged_back` devolvem mercadoria ao estoque
+(`reverterBaixaEstoque()` em `services/vendas.ts`, espelho de `aplicarBaixaEstoque()` com o guard
+invertido, e a venda passa a `cancelado`). `in_mediation` é auditado sem reverter nada — a mediação
+pode terminar sem estorno, e reverter cedo demais devolveria ao estoque uma peça que ainda está com
+o comprador. Os demais status não exigem ação.
+
+Este tópico é complementar a `orders_v2`, não redundante: o pedido também acaba virando
+`cancelled` lá, mas mais tarde e sem o motivo granular (estorno voluntário × chargeback × mediação).
 
 ---
 
@@ -453,6 +490,7 @@ nunca teve rota nenhuma no backend). Ver #43.
 - <https://developers.mercadolibre.com.ar/en_us/catalog-listing>
 - <https://developers.mercadolivre.com.br/pt_br/produto-receba-notificacoes>
 - <https://developers.mercadolivre.com.br/pt_br/recebendo-notificacoes>
+- <https://www.mercadopago.com.br/developers/pt/reference/payments/_payments_id/get>
 - <https://developers.mercadolivre.com.br/en_us/products-receive-notifications>
 - <https://global-selling.mercadolibre.com/devsite/receive-notifications>
 - <https://developers.mercadolivre.com.br/pt_br/gerenciar-moderacoes>

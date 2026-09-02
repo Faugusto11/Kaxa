@@ -1,10 +1,13 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
 import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
-import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
+// Pagamentos vivem em outra API (Mercado Pago), em outro domínio — o access_token do vendedor é
+// o mesmo, mas a URL base não: montar /v1/payments sobre mercadoLivreApiUrl devolve 404.
+const mercadoPagoApiUrl = "https://api.mercadopago.com";
 const mercadoLivreAuthUrl = "https://auth.mercadolivre.com.br/authorization";
 
 // ======================= TIPAGENS =====================
@@ -422,6 +425,24 @@ export const buscarPedidoMercadoLivrePorId = async (
 ): Promise<PedidoMercadoLivre> => {
   try {
     const resposta = await axios.get<PedidoMercadoLivre>(`${mercadoLivreApiUrl}/orders/${idPedido}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Busca um pagamento na API do Mercado Pago (GET /v1/payments/{id}) — usado pelo webhook do tópico
+// "payments" (#44), que só recebe a referência "/collections/{id}". O id da collection é o id do
+// pagamento.
+export const buscarPagamentoMercadoPago = async (
+  accessToken: string,
+  idPagamento: string | number,
+): Promise<PagamentoMercadoPago> => {
+  try {
+    const resposta = await axios.get<PagamentoMercadoPago>(`${mercadoPagoApiUrl}/v1/payments/${idPagamento}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 

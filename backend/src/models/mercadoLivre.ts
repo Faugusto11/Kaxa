@@ -91,6 +91,23 @@ export type PedidoMercadoLivre = {
   };
 };
 
+// Pagamento da API do Mercado Pago (GET /v1/payments/{id}) — outra API, outro domínio, mesmo
+// access_token do vendedor. É o recurso apontado pelas notificações do tópico "payments" (#44),
+// cujo "resource" chega como "/collections/{id}".
+//
+// O vínculo com o pedido do Mercado Livre vem no objeto `order` — verificado contra a API com um
+// pagamento real da conta conectada (02/09/2026): `order: { id: "2000018064235188", type:
+// "mercadolibre" }`, e esse `id` é exatamente o `cod_venda` gravado localmente. Não há `order_id`
+// no topo da resposta; o campo abaixo é só tolerância a respostas mais antigas. Um pagamento sem
+// nenhum dos dois é cobrança avulsa do Mercado Pago, sem pedido do marketplace.
+export type PagamentoMercadoPago = {
+  id: number;
+  status: string;
+  status_detail?: string;
+  order?: { id?: number | string; type?: string };
+  order_id?: number | string;
+};
+
 // Corpo padrão de uma notificação (webhook) do Mercado Livre — mesmo formato para qualquer topic
 // (orders_v2, shipments, items, items_prices...). O payload NÃO traz os dados do recurso, só a
 // referência em "resource"; é preciso um GET separado para buscar o conteúdo (ver #43).

@@ -102,6 +102,62 @@ const aplicarBaixaEstoque = async (idVenda: number): Promise<boolean> => {
     return true;
 };
 
+// Devolve ao estoque o que uma venda já baixou (#44). Espelho exato de aplicarBaixaEstoque: o
+// guard "baixa_estoque_aplicada_venda = true" no UPDATE torna a reversão idempotente — um mesmo
+// estorno notificado duas vezes (o ML reenvia notificações e não garante entrega única) reabastece
+// uma vez só, porque a segunda passagem não encontra mais a linha nesse estado.
+export const reverterBaixaEstoque = async (idVenda: number): Promise<boolean> => {
+    const resultado = await db.query(
+        "update venda set baixa_estoque_aplicada_venda = false where id_venda = ? and baixa_estoque_aplicada_venda = true",
+        [idVenda],
+    );
+    if (Number(resultado.affectedRows) === 0) return false;
+
+    const itens = (await db.query(
+        `select vi.quantidade_venda_item, ai.id_produto, ai.id_anuncio_item
+         from venda_item vi
+         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         where vi.id_venda = ?`,
+        [idVenda],
+    )) as { quantidade_venda_item: number; id_produto: number | null; id_anuncio_item: number }[];
+
+    for (const item of itens) {
+        if (item.id_produto) {
+            await db.query(
+                "update produto set quantidade_produto = quantidade_produto + ? where id_produto = ?",
+                [item.quantidade_venda_item, item.id_produto],
+            );
+        }
+        // Mesma coerência temporária da baixa: a quantidade do anúncio volta ao que era até a
+        // próxima sincronização trazer o available_quantity real do ML.
+        await db.query(
+            "update anuncio_item set quantidade_anuncio_item = quantidade_anuncio_item + ? where id_anuncio_item = ?",
+            [item.quantidade_venda_item, item.id_anuncio_item],
+        );
+    }
+
+    return true;
+};
+
+// Busca uma venda local pelo código do pedido no Mercado Livre. Devolve null quando o pedido nunca
+// foi sincronizado — caso legítimo, tratado como notificação ignorada pelo webhook.
+export const buscarVendaPorCodigo = async (
+    codVenda: string,
+): Promise<{ id_venda: number; status_venda: string; baixa_estoque_aplicada_venda: number | boolean } | null> => {
+    const linhas = (await db.query(
+        "select id_venda, status_venda, baixa_estoque_aplicada_venda from venda where cod_venda = ?",
+        [codVenda],
+    )) as { id_venda: number; status_venda: string; baixa_estoque_aplicada_venda: number | boolean }[];
+
+    return linhas[0] ?? null;
+};
+
+// Marca a venda como cancelada. O evento de pagamento chega antes de orders_v2 refletir o
+// cancelamento, então o status é corrigido aqui em vez de esperar a próxima notificação de pedido.
+export const marcarVendaCancelada = async (idVenda: number): Promise<void> => {
+    await db.query("update venda set status_venda = 'cancelado' where id_venda = ?", [idVenda]);
+};
+
 // Grava um único pedido (upsert de venda + venda_item) e aplica a baixa de estoque se pago.
 // Extraído do loop de sincronizarVendasML para ser reaproveitado pelo webhook de notificações
 // (#43): o processamento de "um pedido" é o mesmo, só muda de onde o pedido veio (busca em lote no
