@@ -57,19 +57,20 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return () => clearTimeout(id);
   }, [tempoEspera]);
 
-  // Interceptor global de fetch: qualquer chamada a /api/* que volte 401 fora das rotas de
-  // autenticação (onde 401 é uma resposta esperada, não expiração de sessão) força logout do
+  // Interceptor global de fetch: um 401 de sessão inválida em qualquer chamada força logout do
   // estado local e redireciona para o login. Sem isso, cada página tratava o erro por conta
-  // própria e só exibia a mensagem "Token não informado" na tela, sem nunca redirecionar.
+  // própria e só exibia a mensagem do backend na tela, sem nunca redirecionar.
+  //
+  // Quem decide se o 401 é de sessão é o backend, pelo `codigo` no corpo (CODIGO_SESSAO_INVALIDA
+  // em middlewares/autenticacao.ts) — não o caminho da URL. A API usa 401 para outras coisas
+  // legítimas, como "Senha atual incorreta" em PUT /configuracoes/senha, e adivinhar pela rota
+  // fazia um erro de digitação na troca de senha derrubar a sessão.
   useEffect(() => {
     const fetchOriginal = window.fetch;
-    const rotasExcluidas = [
-      "/api/autenticacao/login",
-      "/api/autenticacao/sessao",
-      "/api/autenticacao/logout",
-      "/api/autenticacao/verifica-codigo",
-      "/api/autenticacao/alterar-senha",
-    ];
+    // As telas de autenticação tratam o próprio 401 e não devem disparar o aviso global: a
+    // checagem silenciosa de /sessao na abertura do site é justamente um 401 esperado.
+    const rotaDeAutenticacao = (caminho: string) =>
+      caminho.startsWith("/api/autenticacao/");
 
     window.fetch = async (...args) => {
       const resposta = await fetchOriginal(...args);
@@ -83,19 +84,28 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             : String(input);
       const caminho = url.startsWith("http") ? new URL(url).pathname : url;
 
-      if (
-        resposta.status === 401 &&
-        caminho.startsWith("/api/") &&
-        !rotasExcluidas.some((rota) => caminho.startsWith(rota)) &&
-        !sessaoExpiradaTratadaRef.current
-      ) {
+      if (resposta.status !== 401 || rotaDeAutenticacao(caminho)) return resposta;
+
+      // clone(): ler o corpo consome o stream, e o chamador ainda precisa do dele intacto.
+      const corpo = await resposta
+        .clone()
+        .json()
+        .catch(() => null);
+
+      if (corpo?.codigo !== "SESSAO_INVALIDA") return resposta;
+
+      if (!sessaoExpiradaTratadaRef.current) {
         sessaoExpiradaTratadaRef.current = true;
         setSession(false);
         toast.error("Sua sessão expirou. Faça login novamente.");
         navigate("/login");
       }
 
-      return resposta;
+      // A promessa fica pendente de propósito: a sessão acabou, estamos indo para o login e a
+      // tela que fez a chamada vai desmontar. Devolver a resposta faria cada página exibir o
+      // próprio toast de erro por cima do aviso acima — era o segundo toast, com a mensagem
+      // técnica do token.
+      return new Promise<Response>(() => {});
     };
 
     return () => {
