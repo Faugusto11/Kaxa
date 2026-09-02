@@ -72,7 +72,8 @@ export const buscaTodosProdutos = async (req: Request, res: Response) => {
 export const cadastrarProduto = async (req: Request, res: Response) => {
   try {
     const { produtos } = req.body;
-    const { status, message } = await serviceCadastrarProdutoManual(produtos);
+    const { status, message, conflitos } = await serviceCadastrarProdutoManual(produtos);
+    if (conflitos) return res.status(status).json({ conflitos });
     res.status(status).json(message);
   } catch (error) {
     console.error(error);
@@ -117,6 +118,54 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
     const chaveClean = String(chave_nfe).replace(/\D/g, "");
 
     conn = await db.getConnection();
+
+    // Detecta, antes de qualquer escrita, itens cujo GTIN já pertence a outro produto cadastrado
+    // (o casamento por SKU do fornecedor continua automático — serve só para reconhecer a mesma
+    // nota/produto em reimportações, não é o cenário de EAN duplicado que precisa de confirmação).
+    // Se algum item não trouxe resolução do usuário (acao_gtin_duplicado), interrompe sem alterar
+    // nada e devolve os conflitos para o front perguntar: somar ao estoque existente ou cadastrar novo.
+    const conflitos: {
+      index: number;
+      gtin: string;
+      produto_existente: { id_produto: number; nome_produto: string; sku_produto: string; quantidade_produto: number };
+    }[] = [];
+
+    for (let i = 0; i < itens.length; i++) {
+      const item = itens[i];
+      const skuItem = item.sku ? String(item.sku).trim() : "";
+      if (skuItem) {
+        const bySku = (await conn.query(
+          `SELECT id_produto FROM produto WHERE sku_produto = ? LIMIT 1`,
+          [skuItem],
+        )) as any[];
+        if (bySku.length > 0) continue; // casado por SKU: comportamento automático mantido
+      }
+
+      if (!item.gtin || item.acao_gtin_duplicado) continue;
+
+      const byGtin = (await conn.query(
+        `SELECT id_produto, nome_produto, sku_produto, quantidade_produto FROM produto WHERE gtin_produto = ? LIMIT 1`,
+        [item.gtin],
+      )) as any[];
+
+      if (byGtin.length > 0) {
+        conflitos.push({
+          index: i,
+          gtin: item.gtin,
+          produto_existente: {
+            id_produto: Number(byGtin[0].id_produto),
+            nome_produto: byGtin[0].nome_produto,
+            sku_produto: byGtin[0].sku_produto,
+            quantidade_produto: Number(byGtin[0].quantidade_produto),
+          },
+        });
+      }
+    }
+
+    if (conflitos.length > 0) {
+      return res.status(409).json({ conflitos });
+    }
+
     await conn.beginTransaction();
 
     // Reaproveita a entrada da nota se ela já existe (cadastro parcial anterior); senão cria.
@@ -158,22 +207,26 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
       let idProduto: number | null = null;
       let produtoNovo = false;
 
-      // Produto já cadastrado? Casa por GTIN OU SKU (código do fornecedor). Qualquer um que bata
-      // identifica o mesmo produto, evitando recriar duplicata na reimportação.
+      // Produto já cadastrado? Casa primeiro por SKU (código do fornecedor) — reconhece a mesma
+      // nota/produto em reimportações, sempre automático. Só recorre ao GTIN quando o SKU não
+      // bateu, e nesse caso respeita a resolução do usuário sobre o conflito: "novo" ignora o
+      // produto existente (cadastra outro mesmo com o GTIN repetido) e "somar" (ou nenhum conflito
+      // detectado na pré-checagem) reaproveita o produto encontrado.
       const skuItem = item.sku ? String(item.sku).trim() : "";
-      const condicoes: string[] = [];
-      const paramsBusca: any[] = [];
-      if (item.gtin) { condicoes.push("gtin_produto = ?"); paramsBusca.push(item.gtin); }
-      if (skuItem) { condicoes.push("sku_produto = ?"); paramsBusca.push(skuItem); }
-
-      if (condicoes.length > 0) {
-        const prodRows = (await conn.query(
-          `SELECT id_produto FROM produto WHERE ${condicoes.join(" OR ")} LIMIT 1`,
-          paramsBusca,
+      if (skuItem) {
+        const bySku = (await conn.query(
+          `SELECT id_produto FROM produto WHERE sku_produto = ? LIMIT 1`,
+          [skuItem],
         )) as any[];
-        if (prodRows.length > 0) {
-          idProduto = Number(prodRows[0].id_produto);
-        }
+        if (bySku.length > 0) idProduto = Number(bySku[0].id_produto);
+      }
+
+      if (!idProduto && item.gtin && item.acao_gtin_duplicado !== "novo") {
+        const byGtin = (await conn.query(
+          `SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1`,
+          [item.gtin],
+        )) as any[];
+        if (byGtin.length > 0) idProduto = Number(byGtin[0].id_produto);
       }
 
       if (!idProduto) {

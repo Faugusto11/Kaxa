@@ -1,4 +1,4 @@
-import { ProductModel } from "../models/produtos.js";
+import { ConflitoGtinModel, ProductModel } from "../models/produtos.js";
 import { db } from "../utils/banco.js";
 import { StatusCode } from "../utils/http-helper.js";
 
@@ -27,30 +27,73 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   let conn;
   try {
     conn = await db.getConnection();
+
+    // Detecta, antes de qualquer escrita, produtos com o mesmo GTIN já cadastrados. Quando o item
+    // não trouxe uma resolução do usuário (acao_gtin_duplicado), interrompe sem alterar nada e
+    // devolve os conflitos para o front perguntar: somar ao produto existente ou cadastrar mesmo assim.
+    const conflitos: ConflitoGtinModel[] = [];
+    for (let i = 0; i < produtos.length; i++) {
+      const p = produtos[i];
+      if (!p.gtin_produto || p.acao_gtin_duplicado) continue;
+
+      const existentes = (await conn.query(
+        `SELECT id_produto, nome_produto, sku_produto, quantidade_produto
+         FROM produto WHERE gtin_produto = ? LIMIT 1`,
+        [p.gtin_produto],
+      )) as any[];
+
+      if (existentes.length > 0) {
+        conflitos.push({
+          index: i,
+          gtin: p.gtin_produto,
+          produto_existente: {
+            id_produto: Number(existentes[0].id_produto),
+            nome_produto: existentes[0].nome_produto,
+            sku_produto: existentes[0].sku_produto,
+            quantidade_produto: Number(existentes[0].quantidade_produto),
+          },
+        });
+      }
+    }
+
+    if (conflitos.length > 0) {
+      return { status: StatusCode.conflict, message: "", conflitos };
+    }
+
     await conn.beginTransaction();
 
     for (const p of produtos) {
       const quantidade = Number(p.quantidade_produto ?? 0);
       const custo = Number(p.custo_produto ?? 0);
 
-      const values = [
-        p.id_familia ?? null,
-        p.id_categoria,
-        p.nome_produto,
-        quantidade,
-        custo,
-        p.sku_produto,
-        p.gtin_produto ?? null,
-        p.ncm_produto ?? null,
-        p.cest_produto ?? null,
-      ];
+      let idProduto: number;
 
-      const resultado = (await conn.query(query, values)) as {
-        affectedRows: number | bigint;
-        insertId: number | bigint;
-      };
+      if (p.acao_gtin_duplicado === "somar" && p.id_produto_gtin_duplicado) {
+        idProduto = p.id_produto_gtin_duplicado;
+        await conn.query(
+          "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
+          [quantidade, idProduto],
+        );
+      } else {
+        const values = [
+          p.id_familia ?? null,
+          p.id_categoria,
+          p.nome_produto,
+          quantidade,
+          custo,
+          p.sku_produto,
+          p.gtin_produto ?? null,
+          p.ncm_produto ?? null,
+          p.cest_produto ?? null,
+        ];
 
-      const idProduto = Number(resultado.insertId);
+        const resultado = (await conn.query(query, values)) as {
+          affectedRows: number | bigint;
+          insertId: number | bigint;
+        };
+
+        idProduto = Number(resultado.insertId);
+      }
 
       if (idProduto && p.atributos?.length) {
         for (const attr of p.atributos) {
@@ -69,7 +112,10 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       // de entradas do produto (origem MANUAL, sem chave de NF-e). Só lança item quando há
       // quantidade, pois a constraint chk_entrada_item_quantidade exige quantidade > 0.
       if (idProduto && quantidade > 0) {
-        const observacao = `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" via cadastro manual`;
+        const observacao =
+          p.acao_gtin_duplicado === "somar"
+            ? `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" somada ao estoque existente (GTIN duplicado)`
+            : `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" via cadastro manual`;
 
         const entradaResult = (await conn.query(
           `INSERT INTO entrada_estoque

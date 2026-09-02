@@ -8,6 +8,7 @@ import {
 import toast from "react-hot-toast";
 
 import {
+  type ConflitoGtinModel,
   type NFeParsedModel,
   type ProductContextModel,
   type ProductModel,
@@ -64,6 +65,12 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [categoriaIdNFe, setCategoriaIdNFe] = useState<number | null>(null);
   const [resultadoNFe, setResultadoNFe] = useState<ResultadoNFeModel | null>(null);
 
+  // Conflitos de GTIN já cadastrado em outro produto, devolvidos pelo backend (status 409) antes
+  // de qualquer escrita. Enquanto não nulos, a UI deve perguntar ao usuário "somar ao estoque
+  // existente" ou "cadastrar novo" para cada item, em vez de seguir o cadastro direto.
+  const [conflitosGtinManual, setConflitosGtinManual] = useState<ConflitoGtinModel[] | null>(null);
+  const [conflitosGtinNFe, setConflitosGtinNFe] = useState<ConflitoGtinModel[] | null>(null);
+
   // Processa dados de uma NF-e recebidos do backend
   function aplicarNFe(data: NFeParsedModel) {
     setNotaNFe(data);
@@ -93,9 +100,12 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     }
   }
 
-  // Salva a NF-e revisada no estoque (Step 3 → Step 4)
-  async function confirmarCadastroNFe() {
+  // Salva a NF-e revisada no estoque (Step 3 → Step 4). Aceita uma lista de produtos explícita
+  // (usada ao reenviar já com as resoluções de conflito de GTIN) para não depender do timing de
+  // atualização do estado produtosEmCadastro.
+  async function confirmarCadastroNFe(produtosOverride?: ProductModel[]) {
     if (!notaNFe) return;
+    const produtos = produtosOverride ?? produtosEmCadastro;
 
     setIsCadastrandoNFe(true);
     try {
@@ -107,7 +117,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
           chave_nfe: notaNFe.codigo_nfe,
           fornecedor: notaNFe.fornecedor,
           data_emissao: notaNFe.data_emissao,
-          itens: produtosEmCadastro.map((p) => ({
+          itens: produtos.map((p) => ({
             nome_produto: p.nome_produto,
             quantidade: p.quantidade_produto,
             custo_unitario: p.custo_produto,
@@ -117,11 +127,18 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
             ncm: p.ncm_produto ?? null,
             cest: p.cest_produto ?? null,
             atributos: p.atributos ?? [],
+            acao_gtin_duplicado: p.acao_gtin_duplicado,
           })),
         }),
       });
 
       const data = await res.json();
+
+      if (res.status === 409 && data.conflitos) {
+        setConflitosGtinNFe(data.conflitos as ConflitoGtinModel[]);
+        return;
+      }
+
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar no estoque.");
 
       const novos = (data.produtos as any[]).filter((p) => p.novo).length;
@@ -169,23 +186,77 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   }
 
   // ── Cadastro manual ─────────────────────────────────────────────────────────
-  async function confirmarCadastroManual() {
+  // Aceita uma lista de produtos explícita (usada ao reenviar já com as resoluções de conflito de
+  // GTIN) para não depender do timing de atualização do estado produtosEmCadastro.
+  async function confirmarCadastroManual(produtosOverride?: ProductModel[]) {
+    const produtos = produtosOverride ?? produtosEmCadastro;
     try {
       const res = await fetch("/api/produtos/cadastrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          produtos: produtosEmCadastro,
-        }),
+        body: JSON.stringify({ produtos }),
       });
+
       const data = await res.json();
+
+      if (res.status === 409 && data.conflitos) {
+        setConflitosGtinManual(data.conflitos as ConflitoGtinModel[]);
+        return;
+      }
+
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar produtos.");
       buscaTodosProdutos();
       setCurrentStep(3);
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao cadastrar produtos.");
     }
+  }
+
+  // Aplica a escolha do usuário (somar ao estoque existente ou cadastrar novo mesmo assim) a cada
+  // item em conflito e reenvia o cadastro manual já resolvido.
+  function resolverConflitosGtinManual(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
+    if (!conflitosGtinManual) return;
+    const atualizados = produtosEmCadastro.map((p, i) => {
+      const conflito = conflitosGtinManual.find((c) => c.index === i);
+      const resolucao = resolucoes[i];
+      if (!conflito || !resolucao) return p;
+      return {
+        ...p,
+        acao_gtin_duplicado: resolucao.acao,
+        id_produto_gtin_duplicado:
+          resolucao.acao === "somar" ? conflito.produto_existente.id_produto : undefined,
+      };
+    });
+    setProdutosEmCadastro(atualizados);
+    setConflitosGtinManual(null);
+    confirmarCadastroManual(atualizados);
+  }
+
+  function cancelarConflitosGtinManual() {
+    setConflitosGtinManual(null);
+  }
+
+  function resolverConflitosGtinNFe(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
+    if (!conflitosGtinNFe) return;
+    const atualizados = produtosEmCadastro.map((p, i) => {
+      const conflito = conflitosGtinNFe.find((c) => c.index === i);
+      const resolucao = resolucoes[i];
+      if (!conflito || !resolucao) return p;
+      return {
+        ...p,
+        acao_gtin_duplicado: resolucao.acao,
+        id_produto_gtin_duplicado:
+          resolucao.acao === "somar" ? conflito.produto_existente.id_produto : undefined,
+      };
+    });
+    setProdutosEmCadastro(atualizados);
+    setConflitosGtinNFe(null);
+    confirmarCadastroNFe(atualizados);
+  }
+
+  function cancelarConflitosGtinNFe() {
+    setConflitosGtinNFe(null);
   }
 
   async function editarProduto(produto: ProductModel) {
@@ -241,6 +312,12 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     deletarProduto,
     buscaTodosProdutos,
     editarProduto,
+    conflitosGtinManual,
+    resolverConflitosGtinManual,
+    cancelarConflitosGtinManual,
+    conflitosGtinNFe,
+    resolverConflitosGtinNFe,
+    cancelarConflitosGtinNFe,
   };
 
   return (

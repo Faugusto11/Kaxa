@@ -2,6 +2,7 @@ import { ArrowLeft, CircleNotch, UploadSimple } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
+import ConflitoGtinDialog from "@/components/Products/ProducsCreate/ConflitoGtinDialog";
 
 function ReadonlyTable() {
   const { produtosEmCadastro } = useProductContext();
@@ -81,6 +82,9 @@ function ConfirmacaoNF() {
     setCurrentStep,
     confirmarCadastroNFe,
     isCadastrandoNFe,
+    conflitosGtinNFe,
+    resolverConflitosGtinNFe,
+    cancelarConflitosGtinNFe,
   } = useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -162,7 +166,7 @@ function ConfirmacaoNF() {
 
       <div className="flex w-full items-center justify-end gap-3 mb-5">
         <Button
-          onClick={confirmarCadastroNFe}
+          onClick={() => confirmarCadastroNFe()}
           disabled={isCadastrandoNFe}
           className="gap-2"
         >
@@ -184,6 +188,12 @@ function ConfirmacaoNF() {
           <ArrowLeft /> Voltar e Editar
         </Button>
       </div>
+
+      <ConflitoGtinDialog
+        conflitos={conflitosGtinNFe}
+        onCancelar={cancelarConflitosGtinNFe}
+        onConfirmar={resolverConflitosGtinNFe}
+      />
     </div>
   );
 }

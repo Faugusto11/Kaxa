@@ -29,7 +29,7 @@ export interface ProductContextModel {
   erroConsultaNFe: string | null;
   isCadastrandoNFe: boolean;
   uploadXmlNFe: (xmlString: string) => Promise<void>;
-  confirmarCadastroNFe: () => Promise<void>;
+  confirmarCadastroNFe: (produtosOverride?: ProductModel[]) => Promise<void>;
   restaurarItensNFe: () => void;
   categoriaIdNFe: number | null;
   setCategoriaIdNFe: React.Dispatch<React.SetStateAction<number | null>>;
@@ -47,11 +47,17 @@ export interface ProductContextModel {
   currentStep: number,
   setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | undefined>>,
   produtoEmEdicao: ProductModel | undefined,
-  confirmarCadastroManual: () => void
+  confirmarCadastroManual: (produtosOverride?: ProductModel[]) => void
   resetFluxoNFe: () => void,
   deletarProduto: (id: number) => void,
   buscaTodosProdutos: () => void,
   editarProduto: (produto: ProductModel) => Promise<void>,
+  conflitosGtinManual: ConflitoGtinModel[] | null,
+  resolverConflitosGtinManual: (resolucoes: Record<number, { acao: "somar" | "novo" }>) => void,
+  cancelarConflitosGtinManual: () => void,
+  conflitosGtinNFe: ConflitoGtinModel[] | null,
+  resolverConflitosGtinNFe: (resolucoes: Record<number, { acao: "somar" | "novo" }>) => void,
+  cancelarConflitosGtinNFe: () => void,
 }
 
 // export interface ProductModel {
@@ -75,4 +81,23 @@ export interface ProductModel {
   ncm_produto: string | undefined,
   cest_produto: string | undefined,
   atributos?: { id_atributo: number; valor: string }[],
+  // Resolução de conflito de GTIN já duplicado em outro produto (ver ConflitoGtinModel abaixo):
+  // "somar" reaproveita id_produto_gtin_duplicado e incrementa o estoque dele em vez de criar um
+  // produto novo; "novo" ignora o produto existente e cadastra normalmente.
+  acao_gtin_duplicado?: "somar" | "novo",
+  id_produto_gtin_duplicado?: number,
+}
+
+// Produto já cadastrado com o mesmo GTIN de um item que está sendo cadastrado agora (cadastro
+// manual ou NF-e) — devolvido pelo backend (status 409) para o usuário escolher entre somar ao
+// estoque existente ou cadastrar um produto novo mesmo assim.
+export interface ConflitoGtinModel {
+  index: number;
+  gtin: string;
+  produto_existente: {
+    id_produto: number;
+    nome_produto: string;
+    sku_produto: string;
+    quantidade_produto: number;
+  };
 }
