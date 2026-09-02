@@ -124,20 +124,6 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return (data.avisos ?? []) as string[];
     }
 
-    async function sincronizarAnuncio(id: number): Promise<AnuncioDetalheModel> {
-        const res = await fetch(`/api/anuncios/${id}/sincronizar`, {
-            method: "POST",
-            credentials: "include",
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
-            throw new Error(detalhe || data.error || "Erro ao sincronizar anúncio.");
-        }
-        await buscaTodosAnuncios();
-        return data.anuncio as AnuncioDetalheModel;
-    }
-
     async function excluirAnuncio(id: number): Promise<void> {
         const res = await fetch(`/api/anuncios/${id}`, {
             method: "DELETE",
@@ -189,7 +175,6 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         criarAnuncio,
         modoHomologacao,
         alterarStatusAnuncio,
-        sincronizarAnuncio,
         excluirAnuncio,
         enviarImagemAnuncio,
     };

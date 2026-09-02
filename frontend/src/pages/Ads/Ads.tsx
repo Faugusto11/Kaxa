@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, CloudArrowDown } from "@phosphor-icons/react";
+import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -200,7 +200,7 @@ const SortIcon = ({ coluna, sortColuna, sortDirecao }: { coluna: string; sortCol
 
 const Ads = () => {
   const navigate = useNavigate();
-  const { alterarStatusAnuncio, sincronizarAnuncio, excluirAnuncio } = useAnuncioContext();
+  const { alterarStatusAnuncio, excluirAnuncio } = useAnuncioContext();
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -216,7 +216,6 @@ const Ads = () => {
   const [encerrando, setEncerrando] = useState(false);
   const [excluirAlvo, setExcluirAlvo] = useState<AnuncioListagem | null>(null);
   const [excluindo, setExcluindo] = useState(false);
-  const [sincronizandoId, setSincronizandoId] = useState<number | null>(null);
   const [vinculosDisponiveis, setVinculosDisponiveis] = useState<VinculosDisponiveis>({ familias: [], produtos: [] });
 
   useEffect(() => {
@@ -324,21 +323,6 @@ const Ads = () => {
       setEncerrarAlvo(null);
     } finally {
       setEncerrando(false);
-    }
-  }
-
-  // Recarrega do ML só este anúncio (o "Sincronizar ML" do topo varre a conta inteira).
-  async function sincronizarUm(anuncio: AnuncioListagem) {
-    setSincronizandoId(anuncio.id_anuncio);
-    const toastId = toast.loading("Sincronizando anúncio...");
-    try {
-      await sincronizarAnuncio(anuncio.id_anuncio);
-      toast.success("Anúncio sincronizado com o Mercado Livre.", { id: toastId });
-      await carregarAnuncios();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao sincronizar anúncio.", { id: toastId });
-    } finally {
-      setSincronizandoId(null);
     }
   }
 
@@ -802,14 +786,6 @@ const Ads = () => {
                             <DropdownMenuItem className="gap-2 cursor-pointer" onClick={() => navigate(`/anuncios/editar/${anuncio.id_anuncio}`)}>
                               <PencilSimple size={14} />
                               Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="gap-2 cursor-pointer"
-                              disabled={sincronizandoId === anuncio.id_anuncio}
-                              onClick={() => sincronizarUm(anuncio)}
-                            >
-                              <CloudArrowDown size={14} className={sincronizandoId === anuncio.id_anuncio ? "animate-pulse" : ""} />
-                              {sincronizandoId === anuncio.id_anuncio ? "Sincronizando..." : "Sincronizar"}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             {/* Anúncio publicado (ativo/pausado) só pode ser encerrado; a exclusão do
