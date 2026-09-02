@@ -8,7 +8,7 @@ import {
 import toast from "react-hot-toast";
 
 import {
-  type ConflitoGtinModel,
+  type ConflitoDuplicidadeModel,
   type NFeParsedModel,
   type ProductContextModel,
   type ProductModel,
@@ -65,11 +65,12 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [categoriaIdNFe, setCategoriaIdNFe] = useState<number | null>(null);
   const [resultadoNFe, setResultadoNFe] = useState<ResultadoNFeModel | null>(null);
 
-  // Conflitos de GTIN já cadastrado em outro produto, devolvidos pelo backend (status 409) antes
-  // de qualquer escrita. Enquanto não nulos, a UI deve perguntar ao usuário "somar ao estoque
-  // existente" ou "cadastrar novo" para cada item, em vez de seguir o cadastro direto.
-  const [conflitosGtinManual, setConflitosGtinManual] = useState<ConflitoGtinModel[] | null>(null);
-  const [conflitosGtinNFe, setConflitosGtinNFe] = useState<ConflitoGtinModel[] | null>(null);
+  // Conflitos de SKU ou GTIN já cadastrado em outro produto, devolvidos pelo backend (status 409)
+  // antes de qualquer escrita. Enquanto não nulos, a UI deve perguntar ao usuário "somar ao estoque
+  // existente" ou "cadastrar novo" (esta última só para conflito de GTIN) para cada item, em vez de
+  // seguir o cadastro direto.
+  const [conflitosDuplicidadeManual, setConflitosDuplicidadeManual] = useState<ConflitoDuplicidadeModel[] | null>(null);
+  const [conflitosDuplicidadeNFe, setConflitosDuplicidadeNFe] = useState<ConflitoDuplicidadeModel[] | null>(null);
 
   // Processa dados de uma NF-e recebidos do backend
   function aplicarNFe(data: NFeParsedModel) {
@@ -127,7 +128,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
             ncm: p.ncm_produto ?? null,
             cest: p.cest_produto ?? null,
             atributos: p.atributos ?? [],
-            acao_gtin_duplicado: p.acao_gtin_duplicado,
+            acao_duplicidade: p.acao_duplicidade,
           })),
         }),
       });
@@ -135,7 +136,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const data = await res.json();
 
       if (res.status === 409 && data.conflitos) {
-        setConflitosGtinNFe(data.conflitos as ConflitoGtinModel[]);
+        setConflitosDuplicidadeNFe(data.conflitos as ConflitoDuplicidadeModel[]);
         return;
       }
 
@@ -201,7 +202,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const data = await res.json();
 
       if (res.status === 409 && data.conflitos) {
-        setConflitosGtinManual(data.conflitos as ConflitoGtinModel[]);
+        setConflitosDuplicidadeManual(data.conflitos as ConflitoDuplicidadeModel[]);
         return;
       }
 
@@ -215,48 +216,48 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
 
   // Aplica a escolha do usuário (somar ao estoque existente ou cadastrar novo mesmo assim) a cada
   // item em conflito e reenvia o cadastro manual já resolvido.
-  function resolverConflitosGtinManual(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
-    if (!conflitosGtinManual) return;
+  function resolverConflitosDuplicidadeManual(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
+    if (!conflitosDuplicidadeManual) return;
     const atualizados = produtosEmCadastro.map((p, i) => {
-      const conflito = conflitosGtinManual.find((c) => c.index === i);
+      const conflito = conflitosDuplicidadeManual.find((c) => c.index === i);
       const resolucao = resolucoes[i];
       if (!conflito || !resolucao) return p;
       return {
         ...p,
-        acao_gtin_duplicado: resolucao.acao,
-        id_produto_gtin_duplicado:
+        acao_duplicidade: resolucao.acao,
+        id_produto_duplicado:
           resolucao.acao === "somar" ? conflito.produto_existente.id_produto : undefined,
       };
     });
     setProdutosEmCadastro(atualizados);
-    setConflitosGtinManual(null);
+    setConflitosDuplicidadeManual(null);
     confirmarCadastroManual(atualizados);
   }
 
-  function cancelarConflitosGtinManual() {
-    setConflitosGtinManual(null);
+  function cancelarConflitosDuplicidadeManual() {
+    setConflitosDuplicidadeManual(null);
   }
 
-  function resolverConflitosGtinNFe(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
-    if (!conflitosGtinNFe) return;
+  function resolverConflitosDuplicidadeNFe(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
+    if (!conflitosDuplicidadeNFe) return;
     const atualizados = produtosEmCadastro.map((p, i) => {
-      const conflito = conflitosGtinNFe.find((c) => c.index === i);
+      const conflito = conflitosDuplicidadeNFe.find((c) => c.index === i);
       const resolucao = resolucoes[i];
       if (!conflito || !resolucao) return p;
       return {
         ...p,
-        acao_gtin_duplicado: resolucao.acao,
-        id_produto_gtin_duplicado:
+        acao_duplicidade: resolucao.acao,
+        id_produto_duplicado:
           resolucao.acao === "somar" ? conflito.produto_existente.id_produto : undefined,
       };
     });
     setProdutosEmCadastro(atualizados);
-    setConflitosGtinNFe(null);
+    setConflitosDuplicidadeNFe(null);
     confirmarCadastroNFe(atualizados);
   }
 
-  function cancelarConflitosGtinNFe() {
-    setConflitosGtinNFe(null);
+  function cancelarConflitosDuplicidadeNFe() {
+    setConflitosDuplicidadeNFe(null);
   }
 
   async function editarProduto(produto: ProductModel) {
@@ -312,12 +313,12 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     deletarProduto,
     buscaTodosProdutos,
     editarProduto,
-    conflitosGtinManual,
-    resolverConflitosGtinManual,
-    cancelarConflitosGtinManual,
-    conflitosGtinNFe,
-    resolverConflitosGtinNFe,
-    cancelarConflitosGtinNFe,
+    conflitosDuplicidadeManual,
+    resolverConflitosDuplicidadeManual,
+    cancelarConflitosDuplicidadeManual,
+    conflitosDuplicidadeNFe,
+    resolverConflitosDuplicidadeNFe,
+    cancelarConflitosDuplicidadeNFe,
   };
 
   return (

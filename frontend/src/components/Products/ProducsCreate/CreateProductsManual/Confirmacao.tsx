@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
 import { useCategorieContext } from "@/Context/CategoriesContext";
-import ConflitoGtinDialog from "@/components/Products/ProducsCreate/ConflitoGtinDialog";
+import ConflitoDuplicidadeDialog from "@/components/Products/ProducsCreate/ConflitoDuplicidadeDialog";
 
 function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
 
@@ -84,9 +84,9 @@ function ConfirmacaoManual() {
     produtosEmCadastro,
     setCurrentStep,
     confirmarCadastroManual,
-    conflitosGtinManual,
-    resolverConflitosGtinManual,
-    cancelarConflitosGtinManual,
+    conflitosDuplicidadeManual,
+    resolverConflitosDuplicidadeManual,
+    cancelarConflitosDuplicidadeManual,
   } = useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -177,10 +177,10 @@ function ConfirmacaoManual() {
         </Button>
       </div>
 
-      <ConflitoGtinDialog
-        conflitos={conflitosGtinManual}
-        onCancelar={cancelarConflitosGtinManual}
-        onConfirmar={resolverConflitosGtinManual}
+      <ConflitoDuplicidadeDialog
+        conflitos={conflitosDuplicidadeManual}
+        onCancelar={cancelarConflitosDuplicidadeManual}
+        onConfirmar={resolverConflitosDuplicidadeManual}
       />
     </div>
   );

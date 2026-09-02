@@ -13,18 +13,24 @@ export interface ProductModel {
     ncm_produto: string | undefined,
     cest_produto: string | undefined,
     atributos?: { id_atributo: number; valor: string }[],
-    // Resolução de conflito de GTIN já duplicado em outro produto (ver serviceCadastrarProdutoManual
-    // e cadastrarPorNFe): "somar" reaproveita id_produto_gtin_duplicado e incrementa o estoque dele
-    // em vez de criar um produto novo; "novo" ignora o produto existente e cadastra normalmente.
-    acao_gtin_duplicado?: "somar" | "novo",
-    id_produto_gtin_duplicado?: number,
+    // Resolução de conflito de SKU ou GTIN já duplicado em outro produto (ver
+    // serviceCadastrarProdutoManual e cadastrarPorNFe): "somar" reaproveita id_produto_duplicado e
+    // incrementa o estoque dele em vez de criar um produto novo; "novo" ignora o produto existente e
+    // cadastra normalmente — só é uma opção válida para conflito de GTIN, já que SKU é único no banco
+    // (uk_produto_sku) e cadastrar "novo" mantendo o mesmo SKU sempre falharia na constraint.
+    acao_duplicidade?: "somar" | "novo",
+    id_produto_duplicado?: number,
 }
 
-// Produto já cadastrado com o mesmo GTIN de um item que está sendo cadastrado agora — devolvido
-// ao front para que o usuário escolha entre somar ao estoque existente ou criar um produto novo.
-export interface ConflitoGtinModel {
+// Produto já cadastrado com o mesmo SKU ou GTIN de um item que está sendo cadastrado agora —
+// devolvido ao front para que o usuário escolha entre somar ao estoque existente ou criar um produto
+// novo (esta última opção só faz sentido para tipo "gtin": SKU é a identidade única do produto no
+// banco — uk_produto_sku — então um conflito de SKU só pode ser resolvido somando ao existente ou
+// voltando e digitando outro SKU).
+export interface ConflitoDuplicidadeModel {
     index: number,
-    gtin: string,
+    tipo: "sku" | "gtin",
+    valor: string,
     produto_existente: {
         id_produto: number,
         nome_produto: string,

@@ -122,11 +122,12 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
     // Detecta, antes de qualquer escrita, itens cujo GTIN já pertence a outro produto cadastrado
     // (o casamento por SKU do fornecedor continua automático — serve só para reconhecer a mesma
     // nota/produto em reimportações, não é o cenário de EAN duplicado que precisa de confirmação).
-    // Se algum item não trouxe resolução do usuário (acao_gtin_duplicado), interrompe sem alterar
+    // Se algum item não trouxe resolução do usuário (acao_duplicidade), interrompe sem alterar
     // nada e devolve os conflitos para o front perguntar: somar ao estoque existente ou cadastrar novo.
     const conflitos: {
       index: number;
-      gtin: string;
+      tipo: "sku" | "gtin";
+      valor: string;
       produto_existente: { id_produto: number; nome_produto: string; sku_produto: string; quantidade_produto: number };
     }[] = [];
 
@@ -141,7 +142,7 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
         if (bySku.length > 0) continue; // casado por SKU: comportamento automático mantido
       }
 
-      if (!item.gtin || item.acao_gtin_duplicado) continue;
+      if (!item.gtin || item.acao_duplicidade) continue;
 
       const byGtin = (await conn.query(
         `SELECT id_produto, nome_produto, sku_produto, quantidade_produto FROM produto WHERE gtin_produto = ? LIMIT 1`,
@@ -151,7 +152,8 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
       if (byGtin.length > 0) {
         conflitos.push({
           index: i,
-          gtin: item.gtin,
+          tipo: "gtin",
+          valor: item.gtin,
           produto_existente: {
             id_produto: Number(byGtin[0].id_produto),
             nome_produto: byGtin[0].nome_produto,
@@ -221,7 +223,7 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
         if (bySku.length > 0) idProduto = Number(bySku[0].id_produto);
       }
 
-      if (!idProduto && item.gtin && item.acao_gtin_duplicado !== "novo") {
+      if (!idProduto && item.gtin && item.acao_duplicidade !== "novo") {
         const byGtin = (await conn.query(
           `SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1`,
           [item.gtin],

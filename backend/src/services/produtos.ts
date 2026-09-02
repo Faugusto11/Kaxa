@@ -1,4 +1,4 @@
-import { ConflitoGtinModel, ProductModel } from "../models/produtos.js";
+import { ConflitoDuplicidadeModel, ProductModel } from "../models/produtos.js";
 import { db } from "../utils/banco.js";
 import { StatusCode } from "../utils/http-helper.js";
 
@@ -28,13 +28,39 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   try {
     conn = await db.getConnection();
 
-    // Detecta, antes de qualquer escrita, produtos com o mesmo GTIN já cadastrados. Quando o item
-    // não trouxe uma resolução do usuário (acao_gtin_duplicado), interrompe sem alterar nada e
-    // devolve os conflitos para o front perguntar: somar ao produto existente ou cadastrar mesmo assim.
-    const conflitos: ConflitoGtinModel[] = [];
+    // Detecta, antes de qualquer escrita, produtos com o mesmo SKU ou GTIN já cadastrados. Quando o
+    // item não trouxe uma resolução do usuário (acao_duplicidade), interrompe sem alterar nada e
+    // devolve os conflitos para o front perguntar: somar ao produto existente ou cadastrar mesmo
+    // assim. SKU vem primeiro porque é a identidade única do produto no banco (uk_produto_sku) — o
+    // GTIN é opcional e não-único (variações diferentes podem ter o mesmo código de barras do
+    // fabricante), então só é checado quando o SKU do item não bateu com nada.
+    const conflitos: ConflitoDuplicidadeModel[] = [];
     for (let i = 0; i < produtos.length; i++) {
       const p = produtos[i];
-      if (!p.gtin_produto || p.acao_gtin_duplicado) continue;
+      if (p.acao_duplicidade) continue;
+
+      const porSku = (await conn.query(
+        `SELECT id_produto, nome_produto, sku_produto, quantidade_produto
+         FROM produto WHERE sku_produto = ? LIMIT 1`,
+        [p.sku_produto],
+      )) as any[];
+
+      if (porSku.length > 0) {
+        conflitos.push({
+          index: i,
+          tipo: "sku",
+          valor: p.sku_produto,
+          produto_existente: {
+            id_produto: Number(porSku[0].id_produto),
+            nome_produto: porSku[0].nome_produto,
+            sku_produto: porSku[0].sku_produto,
+            quantidade_produto: Number(porSku[0].quantidade_produto),
+          },
+        });
+        continue;
+      }
+
+      if (!p.gtin_produto) continue;
 
       const existentes = (await conn.query(
         `SELECT id_produto, nome_produto, sku_produto, quantidade_produto
@@ -45,7 +71,8 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       if (existentes.length > 0) {
         conflitos.push({
           index: i,
-          gtin: p.gtin_produto,
+          tipo: "gtin",
+          valor: p.gtin_produto,
           produto_existente: {
             id_produto: Number(existentes[0].id_produto),
             nome_produto: existentes[0].nome_produto,
@@ -68,8 +95,8 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
 
       let idProduto: number;
 
-      if (p.acao_gtin_duplicado === "somar" && p.id_produto_gtin_duplicado) {
-        idProduto = p.id_produto_gtin_duplicado;
+      if (p.acao_duplicidade === "somar" && p.id_produto_duplicado) {
+        idProduto = p.id_produto_duplicado;
         await conn.query(
           "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
           [quantidade, idProduto],
@@ -113,8 +140,8 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       // quantidade, pois a constraint chk_entrada_item_quantidade exige quantidade > 0.
       if (idProduto && quantidade > 0) {
         const observacao =
-          p.acao_gtin_duplicado === "somar"
-            ? `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" somada ao estoque existente (GTIN duplicado)`
+          p.acao_duplicidade === "somar"
+            ? `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" somada ao estoque existente (SKU/GTIN duplicado)`
             : `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" via cadastro manual`;
 
         const entradaResult = (await conn.query(
