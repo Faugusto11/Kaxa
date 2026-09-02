@@ -181,11 +181,17 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   async function verificaAutenticacao() {
     try {
+      // no-store: a resposta do Express vem sem Cache-Control, e uma sessão validada não pode
+      // correr o risco de ser respondida por nenhuma camada de cache no caminho.
       const res = await fetch("/api/autenticacao/sessao", {
         credentials: "include",
+        cache: "no-store",
       });
 
       if (res.status === 200) {
+        // Sessão boa de novo: o interceptor de 401 volta a poder disparar. Sem isso a flag ficaria
+        // presa em true depois de uma expiração e a próxima nunca redirecionaria.
+        sessaoExpiradaTratadaRef.current = false;
         setSession(true);
         return;
       }
@@ -265,6 +271,30 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   useEffect(() => {
     verificaAutenticacao();
+  }, []);
+
+  // O mount é um gatilho só, e ele não acontece quando a aba volta do bfcache ou da restauração de
+  // sessão do navegador: o React não remonta, `session` continua o `true` da vida anterior e o app
+  // segue navegável mostrando só erros de 401 em cada tela. Revalidar quando a aba volta a ficar
+  // visível (e no `pageshow` restaurado, que o Safari dispara sem mudar visibilidade) fecha esse
+  // caminho — é exatamente o "fechei o site, o token venceu, abri de novo".
+  useEffect(() => {
+    const revalidar = () => {
+      if (document.visibilityState !== "visible") return;
+      verificaAutenticacao();
+    };
+
+    const aoRestaurar = (evento: PageTransitionEvent) => {
+      if (evento.persisted) verificaAutenticacao();
+    };
+
+    document.addEventListener("visibilitychange", revalidar);
+    window.addEventListener("pageshow", aoRestaurar);
+
+    return () => {
+      document.removeEventListener("visibilitychange", revalidar);
+      window.removeEventListener("pageshow", aoRestaurar);
+    };
   }, []);
 
   const value: AuthContextModel = {
