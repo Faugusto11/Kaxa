@@ -127,7 +127,7 @@ export default function SaleDetail() {
                             {item.nome_produto ?? `Produto #${item.id_produto}`}
                           </Link>
                         ) : (
-                          <p className="text-sm text-muted-foreground break-words">Sem vínculo com produto do sistema</p>
+                          <p className="text-sm font-medium text-foreground break-words">{item.titulo_anuncio}</p>
                         )}
                         {item.sku_produto && item.id_produto && (
                           <Link
@@ -136,6 +136,9 @@ export default function SaleDetail() {
                           >
                             {item.sku_produto}
                           </Link>
+                        )}
+                        {!item.id_produto && (
+                          <p className="text-[10px] text-muted-foreground/70 mt-0.5">Sem vínculo com produto do sistema</p>
                         )}
                         {item.custo_venda_item === null && (
                           <p className="text-[11px] text-warning-foreground mt-0.5 flex items-center gap-1">
@@ -148,9 +151,7 @@ export default function SaleDetail() {
                           to={`/anuncios/editar/${item.id_anuncio}`}
                           className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline"
                         >
-                          <span className="break-words">
-                            {item.titulo_anuncio} <span className="font-mono">({item.codigo_anuncio_item})</span>
-                          </span>
+                          <span className="font-mono break-words">{item.codigo_anuncio_item}</span>
                           <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
                         </Link>
                       </td>

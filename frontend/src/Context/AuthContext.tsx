@@ -13,6 +13,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -46,12 +47,61 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [copiado, setCopiado] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState(false);
   const [tempoEspera, setTempoEspera] = useState<number>(0);
+  // Evita disparar o toast/redirect de sessão expirada mais de uma vez quando várias
+  // requisições em paralelo (páginas com múltiplos fetches) recebem 401 ao mesmo tempo.
+  const sessaoExpiradaTratadaRef = useRef(false);
 
   useEffect(() => {
     if (tempoEspera <= 0) return;
     const id = setTimeout(() => setTempoEspera((t) => Math.max(0, t - 1)), 1000);
     return () => clearTimeout(id);
   }, [tempoEspera]);
+
+  // Interceptor global de fetch: qualquer chamada a /api/* que volte 401 fora das rotas de
+  // autenticação (onde 401 é uma resposta esperada, não expiração de sessão) força logout do
+  // estado local e redireciona para o login. Sem isso, cada página tratava o erro por conta
+  // própria e só exibia a mensagem "Token não informado" na tela, sem nunca redirecionar.
+  useEffect(() => {
+    const fetchOriginal = window.fetch;
+    const rotasExcluidas = [
+      "/api/autenticacao/login",
+      "/api/autenticacao/sessao",
+      "/api/autenticacao/logout",
+      "/api/autenticacao/verifica-codigo",
+      "/api/autenticacao/alterar-senha",
+    ];
+
+    window.fetch = async (...args) => {
+      const resposta = await fetchOriginal(...args);
+
+      const input = args[0];
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof Request
+            ? input.url
+            : String(input);
+      const caminho = url.startsWith("http") ? new URL(url).pathname : url;
+
+      if (
+        resposta.status === 401 &&
+        caminho.startsWith("/api/") &&
+        !rotasExcluidas.some((rota) => caminho.startsWith(rota)) &&
+        !sessaoExpiradaTratadaRef.current
+      ) {
+        sessaoExpiradaTratadaRef.current = true;
+        setSession(false);
+        toast.error("Sua sessão expirou. Faça login novamente.");
+        navigate("/login");
+      }
+
+      return resposta;
+    };
+
+    return () => {
+      window.fetch = fetchOriginal;
+    };
+  }, [navigate]);
 
   function copiarCodigo() {
     if (!codigoRecuperacao) return;
@@ -65,6 +115,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     setCodigoRecuperacao(null);
     if (pendingNavigate) {
       setPendingNavigate(false);
+      sessaoExpiradaTratadaRef.current = false;
       setSession(true);
       navigate("/");
     }
@@ -110,6 +161,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         }
 
         sessionStorage.setItem("id", data.usuario.id);
+
+        sessaoExpiradaTratadaRef.current = false;
 
         if (data.codigoRecuperacao !== null) {
           // Mostra o dialog do código ANTES de redirecionar ao dashboard
