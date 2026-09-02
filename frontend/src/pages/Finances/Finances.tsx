@@ -643,9 +643,17 @@ export default function FaturamentoLucro() {
                 <ul className="divide-y divide-border">
                   {vendaNoModal.itens.map((item) => (
                     <li key={item.id_venda_item} className="py-3">
-                      <p className="text-sm font-medium text-foreground break-words">
-                        {item.nome_produto ?? item.titulo_anuncio}
-                      </p>
+                      {item.id_produto ? (
+                        <Link
+                          to={`/produtos/view/${item.id_produto}`}
+                          onClick={() => setVendaNoModal(null)}
+                          className="text-sm font-medium text-foreground hover:text-primary hover:underline break-words"
+                        >
+                          {item.nome_produto ?? `Produto #${item.id_produto}`}
+                        </Link>
+                      ) : (
+                        <p className="text-sm font-medium text-foreground break-words">{item.titulo_anuncio}</p>
+                      )}
                       <div className="flex items-center justify-between gap-4 mt-0.5">
                         <p className="text-xs text-muted-foreground">
                           {item.sku_produto ? `${item.sku_produto} · ` : ""}
@@ -655,7 +663,7 @@ export default function FaturamentoLucro() {
                           {formatarPreco(item.valor_venda_item)} / un.
                         </p>
                       </div>
-                      {!item.nome_produto && (
+                      {!item.id_produto && (
                         <p className="text-[10px] text-muted-foreground/70 mt-0.5">Sem vínculo com produto do sistema</p>
                       )}
                       <Link
