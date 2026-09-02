@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, CloudArrowDown } from "@phosphor-icons/react";
+import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, CloudArrowDown } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -764,12 +764,6 @@ const Ads = () => {
                     {/* Ações */}
                     <td className="px-4 md:px-6 py-4 text-right">
                       <div className="flex justify-end items-center gap-1.5">
-                        <Link to={`/anuncios/view/${anuncio.id_anuncio}`}>
-                          <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30" title="Ver detalhes">
-                            <Eye size={15} />
-                          </Button>
-                        </Link>
-
                         {anuncio.permalink_anuncio ? (
                           <a href={anuncio.permalink_anuncio} target="_blank" rel="noopener noreferrer">
                             <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border" title="Ver no Mercado Livre">

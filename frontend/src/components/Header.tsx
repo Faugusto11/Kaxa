@@ -26,7 +26,6 @@ const routePrefixTitles: [string, string][] = [
   ["/produtos/view/", "Detalhes do Produto"],
   ["/categorias/editar/", "Editar Categoria"],
   ["/anuncios/editar/", "Editar Anúncio"],
-  ["/anuncios/view/", "Detalhes do Anúncio"],
   ["/familias/editar/", "Editar Família"],
 ];
 
