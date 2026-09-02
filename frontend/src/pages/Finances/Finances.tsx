@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowClockwise, ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
@@ -105,7 +104,6 @@ export default function FaturamentoLucro() {
   const [itensCustoAusente, setItensCustoAusente] = useState<ItemCustoAusenteModel[]>([]);
 
   const [carregando, setCarregando] = useState(true);
-  const [sincronizando, setSincronizando] = useState(false);
   const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("produto");
   const [dataDe, setDataDe] = useState("");
   const [dataAte, setDataAte] = useState("");
@@ -166,27 +164,6 @@ export default function FaturamentoLucro() {
     return () => clearTimeout(timeout);
   }, [carregar]);
 
-  const sincronizarML = async () => {
-    setSincronizando(true);
-    try {
-      const res = await fetch("/api/vendas/sincronizar-ml", { method: "POST", credentials: "include" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao sincronizar vendas.");
-
-      toast.success(
-        `Sincronizado: ${data.vendas_inseridas} nova(s), ${data.vendas_atualizadas} atualizada(s), ${data.baixas_estoque_aplicadas} baixa(s) de estoque.`,
-      );
-      if (data.avisos?.length) {
-        toast(`${data.avisos.length} item(ns) de pedido sem anúncio vinculado localmente.`, { icon: "⚠️" });
-      }
-      await carregar();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao sincronizar vendas.");
-    } finally {
-      setSincronizando(false);
-    }
-  };
-
   const totalGastoCompras = compras.reduce((soma, c) => soma + c.valor_total_entrada, 0);
 
   return (
@@ -206,16 +183,6 @@ export default function FaturamentoLucro() {
             onChange={(e) => setDataAte(e.target.value)}
             className="px-3 py-2.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
           />
-          <Button
-            variant="outline"
-            onClick={sincronizarML}
-            disabled={sincronizando}
-            title="Sincronizar vendas com o Mercado Livre"
-            className="rounded-xl py-5"
-          >
-            <ArrowClockwise className={`h-4 w-4 flex-shrink-0 ${sincronizando ? "animate-spin" : ""}`} />
-            {sincronizando ? "Sincronizando..." : "Sincronizar ML"}
-          </Button>
         </div>
       </div>
 
@@ -245,7 +212,7 @@ export default function FaturamentoLucro() {
               <div className="space-y-1.5">
                 <h2 className="text-lg font-bold text-foreground">Ainda não há vendas registradas</h2>
                 <p className="text-sm text-muted-foreground max-w-md">
-                  Clique em "Sincronizar ML" para buscar os pedidos confirmados no Mercado Livre. Os
+                  As vendas confirmadas no Mercado Livre chegam automaticamente por notificação. Os
                   indicadores de faturamento, custos e lucro aparecem aqui assim que houver vendas.
                 </p>
               </div>

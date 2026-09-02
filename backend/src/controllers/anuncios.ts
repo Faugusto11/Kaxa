@@ -11,6 +11,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
 import { obterModoHomologacaoML } from "../services/configuracao.js";
@@ -78,6 +79,16 @@ export const autenticarMercadoLivre = async (req: Request, res: Response) => {
         }
 
         await trocarCodigoPorTokenMercadoLivre(codigoAutorizacao);
+
+        // Sincronização inicial forçada, só neste fluxo de conexão manual (o usuário desconecta e
+        // conecta a conta de novo) — nunca na renovação de token, que roda sozinha em segundo plano
+        // sem o usuário perceber. Os botões manuais "Sincronizar ML" foram removidos das telas de
+        // Anúncios e Vendas: a partir daqui a reconciliação normal é só via webhook (issue #43), e
+        // esta é a única sincronização em massa que sobra, disparada uma vez por conexão. Roda sem
+        // aguardar para não atrasar o redirect — falhas aqui não impedem a conexão, só ficam sem o
+        // catálogo inicial até o próximo webhook ou nova conexão.
+        sincronizarAnunciosML().catch((err) => console.error("Falha na sincronização automática de anúncios após conectar o Mercado Livre:", err));
+        sincronizarVendasML().catch((err) => console.error("Falha na sincronização automática de vendas após conectar o Mercado Livre:", err));
 
         // Callback OAuth (GET): redireciona ao frontend com sinal de sucesso.
         if (req.method === "GET") {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { ArrowClockwise, Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, CloudArrowDown } from "@phosphor-icons/react";
+import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, Eye, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, CloudArrowDown } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -204,8 +204,6 @@ const Ads = () => {
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const [sincronizando, setSincronizando] = useState(false);
-  const [progressoSync, setProgressoSync] = useState<number | null>(null);
 
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<StatusAnuncio | "">("");
@@ -260,77 +258,6 @@ const Ads = () => {
     }
   }
 
-  async function sincronizarML() {
-    setSincronizando(true);
-    setProgressoSync(0);
-    const toastId = toast.loading("Sincronizando com Mercado Livre... 0%");
-    try {
-      const res = await fetch("/api/anuncios/sincronizar-ml", {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (!res.ok || !res.body) {
-        toast.error("Erro ao sincronizar.", { id: toastId });
-        return;
-      }
-
-      // Lê o stream NDJSON linha a linha. Cada linha é um evento JSON:
-      // {tipo:"progresso",percent}, {tipo:"fim",...resultado} ou {tipo:"erro",error}.
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let finalizou = false;
-
-      const processarLinha = (linha: string) => {
-        const texto = linha.trim();
-        if (!texto) return;
-        let ev: { tipo?: string; percent?: number; inseridos?: number; atualizados?: number; error?: string };
-        try {
-          ev = JSON.parse(texto);
-        } catch {
-          return;
-        }
-        if (ev.tipo === "progresso") {
-          setProgressoSync(ev.percent ?? 0);
-          toast.loading(`Sincronizando com Mercado Livre... ${ev.percent ?? 0}%`, { id: toastId });
-        } else if (ev.tipo === "fim") {
-          finalizou = true;
-          setProgressoSync(100);
-          toast.success(
-            `Sincronizado: ${ev.inseridos ?? 0} novo${(ev.inseridos ?? 0) !== 1 ? "s" : ""}, ${ev.atualizados ?? 0} atualizado${(ev.atualizados ?? 0) !== 1 ? "s" : ""}.`,
-            { id: toastId },
-          );
-        } else if (ev.tipo === "erro") {
-          finalizou = true;
-          toast.error(ev.error || "Erro ao sincronizar.", { id: toastId });
-        }
-      };
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let quebra: number;
-        while ((quebra = buffer.indexOf("\n")) >= 0) {
-          processarLinha(buffer.slice(0, quebra));
-          buffer = buffer.slice(quebra + 1);
-        }
-      }
-      processarLinha(buffer);
-
-      if (!finalizou) {
-        toast.error("Sincronização interrompida.", { id: toastId });
-        return;
-      }
-      await carregarAnuncios();
-    } catch {
-      toast.error("Erro ao sincronizar.", { id: toastId });
-    } finally {
-      setSincronizando(false);
-      setProgressoSync(null);
-    }
-  }
 
   async function abrirModal(anuncio: AnuncioListagem) {
     await carregarVinculos();
@@ -574,19 +501,6 @@ const Ads = () => {
               )}
             </div>
 
-            <Button
-              variant="outline"
-              onClick={sincronizarML}
-              disabled={sincronizando}
-              title="Sincronizar com Mercado Livre"
-              className="rounded-xl py-5"
-            >
-              <ArrowClockwise className={`h-4 w-4 flex-shrink-0 ${sincronizando ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">
-                {sincronizando && progressoSync !== null ? `Sincronizando... ${progressoSync}%` : "Sincronizar ML"}
-              </span>
-            </Button>
-
             <Link to="/anuncios/criar">
               <Button className="rounded-xl py-5 w-full">
                 <Plus size={18} />
@@ -596,19 +510,6 @@ const Ads = () => {
           </div>
         </div>
       </div>
-
-      {/* Barra de progresso da sincronização */}
-      {sincronizando && progressoSync !== null && (
-        <div className="space-y-1">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-all duration-300"
-              style={{ width: `${progressoSync}%` }}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">Sincronizando anúncios com o Mercado Livre... {progressoSync}%</p>
-        </div>
-      )}
 
       {/* Tabela */}
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
@@ -731,7 +632,7 @@ const Ads = () => {
                   icone={Megaphone}
                   titulo={anuncios.length === 0 ? "Nenhum anúncio encontrado" : "Nenhum resultado para os filtros aplicados"}
                   dica={anuncios.length === 0 ? (
-                    <>Clique em <span className="font-medium">"Sincronizar ML"</span> para importar seus anúncios do Mercado Livre.</>
+                    <>Conecte a conta do Mercado Livre em <span className="font-medium">Configurações</span> para importar seus anúncios.</>
                   ) : undefined}
                 />
               ) : (
