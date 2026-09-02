@@ -24,6 +24,7 @@ import {
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
+import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 import type { AtributoModel } from "@/model/categoriaModel";
 
 interface ProductDialogProps {
@@ -169,11 +170,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 SKU <span className="text-destructive">*</span>
               </Label>
-              <input
+              <SkuSearchInput
                 maxLength={80}
-                className={inputBase}
+                inputClassName={inputBase}
                 placeholder="Ex: CAM-BRN-M"
-                onChange={(e) => setSKU(e.target.value)}
+                onChange={setSKU}
                 value={SKU}
               />
             </div>

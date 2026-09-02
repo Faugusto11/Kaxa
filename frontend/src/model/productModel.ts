@@ -29,7 +29,7 @@ export interface ProductContextModel {
   erroConsultaNFe: string | null;
   isCadastrandoNFe: boolean;
   uploadXmlNFe: (xmlString: string) => Promise<void>;
-  confirmarCadastroNFe: (produtosOverride?: ProductModel[]) => Promise<void>;
+  confirmarCadastroNFe: () => Promise<void>;
   restaurarItensNFe: () => void;
   categoriaIdNFe: number | null;
   setCategoriaIdNFe: React.Dispatch<React.SetStateAction<number | null>>;
@@ -47,27 +47,12 @@ export interface ProductContextModel {
   currentStep: number,
   setProdutoEmEdicao: React.Dispatch<React.SetStateAction<ProductModel | undefined>>,
   produtoEmEdicao: ProductModel | undefined,
-  confirmarCadastroManual: (produtosOverride?: ProductModel[]) => void
+  confirmarCadastroManual: () => void
   resetFluxoNFe: () => void,
   deletarProduto: (id: number) => void,
   buscaTodosProdutos: () => void,
   editarProduto: (produto: ProductModel) => Promise<void>,
-  conflitosDuplicidadeManual: ConflitoDuplicidadeModel[] | null,
-  resolverConflitosDuplicidadeManual: (resolucoes: Record<number, { acao: "somar" | "novo" }>) => void,
-  cancelarConflitosDuplicidadeManual: () => void,
-  conflitosDuplicidadeNFe: ConflitoDuplicidadeModel[] | null,
-  resolverConflitosDuplicidadeNFe: (resolucoes: Record<number, { acao: "somar" | "novo" }>) => void,
-  cancelarConflitosDuplicidadeNFe: () => void,
 }
-
-// export interface ProductModel {
-//     nome: string;
-//     qty: number;
-//     unit: number;
-//     ean: string;
-//     ncm: string;
-//     cest: string;
-// }
 
 export interface ProductModel {
   id_produto: number,
@@ -81,26 +66,17 @@ export interface ProductModel {
   ncm_produto: string | undefined,
   cest_produto: string | undefined,
   atributos?: { id_atributo: number; valor: string }[],
-  // Resolução de conflito de SKU ou GTIN já duplicado em outro produto (ver ConflitoDuplicidadeModel
-  // abaixo): "somar" reaproveita id_produto_duplicado e incrementa o estoque dele em vez de criar um
-  // produto novo; "novo" ignora o produto existente e cadastra normalmente — só é oferecido para
-  // conflito de GTIN, já que SKU é único no banco (uk_produto_sku).
-  acao_duplicidade?: "somar" | "novo",
-  id_produto_duplicado?: number,
 }
 
-// Produto já cadastrado com o mesmo SKU ou GTIN de um item que está sendo cadastrado agora (cadastro
-// manual ou NF-e) — devolvido pelo backend (status 409) para o usuário escolher entre somar ao
-// estoque existente ou cadastrar um produto novo mesmo assim (esta última opção só é oferecida
-// quando tipo === "gtin"; SKU é a identidade única do produto no banco).
-export interface ConflitoDuplicidadeModel {
-  index: number;
-  tipo: "sku" | "gtin";
-  valor: string;
-  produto_existente: {
-    id_produto: number;
-    nome_produto: string;
-    sku_produto: string;
-    quantidade_produto: number;
-  };
+// Resultado da busca de produtos por nome ou GTIN (GET /api/produtos/busca), usado pelo campo de SKU
+// nas telas de cadastro (manual e NF-e) para o usuário achar o SKU do produto já existente em vez de
+// digitar um SKU novo à toa — quando o SKU digitado bate com um produto existente, a quantidade é
+// somada a ele automaticamente no cadastro, sem perguntar nada (ver serviceCadastrarProdutoManual e
+// cadastrarPorNFe no backend).
+export interface ProdutoBuscaModel {
+  id_produto: number;
+  nome_produto: string;
+  sku_produto: string;
+  gtin_produto: string | null;
+  quantidade_produto: number;
 }

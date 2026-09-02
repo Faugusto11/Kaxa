@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 
 export const buscarProduto = async (req: Request, res: Response) => {
@@ -69,11 +69,22 @@ export const buscaTodosProdutos = async (req: Request, res: Response) => {
   }
 };
 
+// ── Busca de produtos por nome ou GTIN, usada pelo campo de SKU nas telas de cadastro ─────────
+export const buscarProdutosParaSku = async (req: Request, res: Response) => {
+  try {
+    const termo = typeof req.query.q === "string" ? req.query.q : "";
+    const produtos = await buscarProdutosPorTermo(termo);
+    return res.status(200).json({ produtos });
+  } catch (error) {
+    console.error(error);
+    return res.status(StatusCode.serverError).json({ error: "Erro interno" });
+  }
+};
+
 export const cadastrarProduto = async (req: Request, res: Response) => {
   try {
     const { produtos } = req.body;
-    const { status, message, conflitos } = await serviceCadastrarProdutoManual(produtos);
-    if (conflitos) return res.status(status).json({ conflitos });
+    const { status, message } = await serviceCadastrarProdutoManual(produtos);
     res.status(status).json(message);
   } catch (error) {
     console.error(error);
@@ -119,55 +130,6 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
 
     conn = await db.getConnection();
 
-    // Detecta, antes de qualquer escrita, itens cujo GTIN já pertence a outro produto cadastrado
-    // (o casamento por SKU do fornecedor continua automático — serve só para reconhecer a mesma
-    // nota/produto em reimportações, não é o cenário de EAN duplicado que precisa de confirmação).
-    // Se algum item não trouxe resolução do usuário (acao_duplicidade), interrompe sem alterar
-    // nada e devolve os conflitos para o front perguntar: somar ao estoque existente ou cadastrar novo.
-    const conflitos: {
-      index: number;
-      tipo: "sku" | "gtin";
-      valor: string;
-      produto_existente: { id_produto: number; nome_produto: string; sku_produto: string; quantidade_produto: number };
-    }[] = [];
-
-    for (let i = 0; i < itens.length; i++) {
-      const item = itens[i];
-      const skuItem = item.sku ? String(item.sku).trim() : "";
-      if (skuItem) {
-        const bySku = (await conn.query(
-          `SELECT id_produto FROM produto WHERE sku_produto = ? LIMIT 1`,
-          [skuItem],
-        )) as any[];
-        if (bySku.length > 0) continue; // casado por SKU: comportamento automático mantido
-      }
-
-      if (!item.gtin || item.acao_duplicidade) continue;
-
-      const byGtin = (await conn.query(
-        `SELECT id_produto, nome_produto, sku_produto, quantidade_produto FROM produto WHERE gtin_produto = ? LIMIT 1`,
-        [item.gtin],
-      )) as any[];
-
-      if (byGtin.length > 0) {
-        conflitos.push({
-          index: i,
-          tipo: "gtin",
-          valor: item.gtin,
-          produto_existente: {
-            id_produto: Number(byGtin[0].id_produto),
-            nome_produto: byGtin[0].nome_produto,
-            sku_produto: byGtin[0].sku_produto,
-            quantidade_produto: Number(byGtin[0].quantidade_produto),
-          },
-        });
-      }
-    }
-
-    if (conflitos.length > 0) {
-      return res.status(409).json({ conflitos });
-    }
-
     await conn.beginTransaction();
 
     // Reaproveita a entrada da nota se ela já existe (cadastro parcial anterior); senão cria.
@@ -209,11 +171,10 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
       let idProduto: number | null = null;
       let produtoNovo = false;
 
-      // Produto já cadastrado? Casa primeiro por SKU (código do fornecedor) — reconhece a mesma
-      // nota/produto em reimportações, sempre automático. Só recorre ao GTIN quando o SKU não
-      // bateu, e nesse caso respeita a resolução do usuário sobre o conflito: "novo" ignora o
-      // produto existente (cadastra outro mesmo com o GTIN repetido) e "somar" (ou nenhum conflito
-      // detectado na pré-checagem) reaproveita o produto encontrado.
+      // Produto já cadastrado? SKU é a identidade única do produto no banco (uk_produto_sku) — se já
+      // existe um produto com este SKU, é o mesmo produto: soma a quantidade a ele automaticamente,
+      // sem perguntar nada. O GTIN não entra nessa checagem (é opcional e não-único); a tela de
+      // cadastro já ajuda o usuário a achar o SKU certo via busca por nome/EAN antes de enviar.
       const skuItem = item.sku ? String(item.sku).trim() : "";
       if (skuItem) {
         const bySku = (await conn.query(
@@ -221,14 +182,6 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
           [skuItem],
         )) as any[];
         if (bySku.length > 0) idProduto = Number(bySku[0].id_produto);
-      }
-
-      if (!idProduto && item.gtin && item.acao_duplicidade !== "novo") {
-        const byGtin = (await conn.query(
-          `SELECT id_produto FROM produto WHERE gtin_produto = ? LIMIT 1`,
-          [item.gtin],
-        )) as any[];
-        if (byGtin.length > 0) idProduto = Number(byGtin[0].id_produto);
       }
 
       if (!idProduto) {

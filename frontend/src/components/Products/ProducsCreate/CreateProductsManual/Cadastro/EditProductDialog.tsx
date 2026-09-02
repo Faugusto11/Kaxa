@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
+import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 
 interface ProductDialogProps {
   open: boolean;
@@ -132,13 +133,11 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 SKU <span className="text-destructive">*</span>
               </Label>
-              <input
-                className={inputBase}
+              <SkuSearchInput
+                inputClassName={inputBase}
                 placeholder="Ex: CAM-BRN-M"
-                value={produtoEmEdicao?.sku_produto}
-                onChange={(e) =>
-                  handleProductInputChange(e.target.value, "sku_produto")
-                }
+                value={produtoEmEdicao?.sku_produto ?? ""}
+                onChange={(v) => handleProductInputChange(v, "sku_produto")}
               />
             </div>
           </div>

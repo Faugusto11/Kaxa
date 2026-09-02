@@ -8,7 +8,6 @@ import {
 import toast from "react-hot-toast";
 
 import {
-  type ConflitoDuplicidadeModel,
   type NFeParsedModel,
   type ProductContextModel,
   type ProductModel,
@@ -65,13 +64,6 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [categoriaIdNFe, setCategoriaIdNFe] = useState<number | null>(null);
   const [resultadoNFe, setResultadoNFe] = useState<ResultadoNFeModel | null>(null);
 
-  // Conflitos de SKU ou GTIN já cadastrado em outro produto, devolvidos pelo backend (status 409)
-  // antes de qualquer escrita. Enquanto não nulos, a UI deve perguntar ao usuário "somar ao estoque
-  // existente" ou "cadastrar novo" (esta última só para conflito de GTIN) para cada item, em vez de
-  // seguir o cadastro direto.
-  const [conflitosDuplicidadeManual, setConflitosDuplicidadeManual] = useState<ConflitoDuplicidadeModel[] | null>(null);
-  const [conflitosDuplicidadeNFe, setConflitosDuplicidadeNFe] = useState<ConflitoDuplicidadeModel[] | null>(null);
-
   // Processa dados de uma NF-e recebidos do backend
   function aplicarNFe(data: NFeParsedModel) {
     setNotaNFe(data);
@@ -101,12 +93,10 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     }
   }
 
-  // Salva a NF-e revisada no estoque (Step 3 → Step 4). Aceita uma lista de produtos explícita
-  // (usada ao reenviar já com as resoluções de conflito de GTIN) para não depender do timing de
-  // atualização do estado produtosEmCadastro.
-  async function confirmarCadastroNFe(produtosOverride?: ProductModel[]) {
+  // Salva a NF-e revisada no estoque (Step 3 → Step 4). Quando o SKU de um item já bate com um
+  // produto existente, o backend soma a quantidade a ele automaticamente — não há confirmação aqui.
+  async function confirmarCadastroNFe() {
     if (!notaNFe) return;
-    const produtos = produtosOverride ?? produtosEmCadastro;
 
     setIsCadastrandoNFe(true);
     try {
@@ -118,7 +108,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
           chave_nfe: notaNFe.codigo_nfe,
           fornecedor: notaNFe.fornecedor,
           data_emissao: notaNFe.data_emissao,
-          itens: produtos.map((p) => ({
+          itens: produtosEmCadastro.map((p) => ({
             nome_produto: p.nome_produto,
             quantidade: p.quantidade_produto,
             custo_unitario: p.custo_produto,
@@ -128,17 +118,11 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
             ncm: p.ncm_produto ?? null,
             cest: p.cest_produto ?? null,
             atributos: p.atributos ?? [],
-            acao_duplicidade: p.acao_duplicidade,
           })),
         }),
       });
 
       const data = await res.json();
-
-      if (res.status === 409 && data.conflitos) {
-        setConflitosDuplicidadeNFe(data.conflitos as ConflitoDuplicidadeModel[]);
-        return;
-      }
 
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar no estoque.");
 
@@ -187,24 +171,18 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   }
 
   // ── Cadastro manual ─────────────────────────────────────────────────────────
-  // Aceita uma lista de produtos explícita (usada ao reenviar já com as resoluções de conflito de
-  // GTIN) para não depender do timing de atualização do estado produtosEmCadastro.
-  async function confirmarCadastroManual(produtosOverride?: ProductModel[]) {
-    const produtos = produtosOverride ?? produtosEmCadastro;
+  // Quando o SKU de um item já bate com um produto existente, o backend soma a quantidade a ele
+  // automaticamente (SKU é a identidade única do produto no banco) — não há confirmação aqui.
+  async function confirmarCadastroManual() {
     try {
       const res = await fetch("/api/produtos/cadastrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ produtos }),
+        body: JSON.stringify({ produtos: produtosEmCadastro }),
       });
 
       const data = await res.json();
-
-      if (res.status === 409 && data.conflitos) {
-        setConflitosDuplicidadeManual(data.conflitos as ConflitoDuplicidadeModel[]);
-        return;
-      }
 
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar produtos.");
       buscaTodosProdutos();
@@ -212,52 +190,6 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao cadastrar produtos.");
     }
-  }
-
-  // Aplica a escolha do usuário (somar ao estoque existente ou cadastrar novo mesmo assim) a cada
-  // item em conflito e reenvia o cadastro manual já resolvido.
-  function resolverConflitosDuplicidadeManual(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
-    if (!conflitosDuplicidadeManual) return;
-    const atualizados = produtosEmCadastro.map((p, i) => {
-      const conflito = conflitosDuplicidadeManual.find((c) => c.index === i);
-      const resolucao = resolucoes[i];
-      if (!conflito || !resolucao) return p;
-      return {
-        ...p,
-        acao_duplicidade: resolucao.acao,
-        id_produto_duplicado:
-          resolucao.acao === "somar" ? conflito.produto_existente.id_produto : undefined,
-      };
-    });
-    setProdutosEmCadastro(atualizados);
-    setConflitosDuplicidadeManual(null);
-    confirmarCadastroManual(atualizados);
-  }
-
-  function cancelarConflitosDuplicidadeManual() {
-    setConflitosDuplicidadeManual(null);
-  }
-
-  function resolverConflitosDuplicidadeNFe(resolucoes: Record<number, { acao: "somar" | "novo" }>) {
-    if (!conflitosDuplicidadeNFe) return;
-    const atualizados = produtosEmCadastro.map((p, i) => {
-      const conflito = conflitosDuplicidadeNFe.find((c) => c.index === i);
-      const resolucao = resolucoes[i];
-      if (!conflito || !resolucao) return p;
-      return {
-        ...p,
-        acao_duplicidade: resolucao.acao,
-        id_produto_duplicado:
-          resolucao.acao === "somar" ? conflito.produto_existente.id_produto : undefined,
-      };
-    });
-    setProdutosEmCadastro(atualizados);
-    setConflitosDuplicidadeNFe(null);
-    confirmarCadastroNFe(atualizados);
-  }
-
-  function cancelarConflitosDuplicidadeNFe() {
-    setConflitosDuplicidadeNFe(null);
   }
 
   async function editarProduto(produto: ProductModel) {
@@ -313,12 +245,6 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     deletarProduto,
     buscaTodosProdutos,
     editarProduto,
-    conflitosDuplicidadeManual,
-    resolverConflitosDuplicidadeManual,
-    cancelarConflitosDuplicidadeManual,
-    conflitosDuplicidadeNFe,
-    resolverConflitosDuplicidadeNFe,
-    cancelarConflitosDuplicidadeNFe,
   };
 
   return (

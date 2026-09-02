@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
 import { useCategorieContext } from "@/Context/CategoriesContext";
-import ConflitoDuplicidadeDialog from "@/components/Products/ProducsCreate/ConflitoDuplicidadeDialog";
 
 function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
 
@@ -84,9 +83,6 @@ function ConfirmacaoManual() {
     produtosEmCadastro,
     setCurrentStep,
     confirmarCadastroManual,
-    conflitosDuplicidadeManual,
-    resolverConflitosDuplicidadeManual,
-    cancelarConflitosDuplicidadeManual,
   } = useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -176,12 +172,6 @@ function ConfirmacaoManual() {
           <ArrowLeft size={16} /> Voltar e Editar
         </Button>
       </div>
-
-      <ConflitoDuplicidadeDialog
-        conflitos={conflitosDuplicidadeManual}
-        onCancelar={cancelarConflitosDuplicidadeManual}
-        onConfirmar={resolverConflitosDuplicidadeManual}
-      />
     </div>
   );
 }

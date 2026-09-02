@@ -23,6 +23,7 @@ import type { ProductModel } from "@/model/productModel";
 import type { AtributoModel } from "@/model/categoriaModel";
 import { useState } from "react";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
+import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 
 function EditarNF() {
   const { notaNFe, produtosEmCadastro, setProdutosEmCadastro, setCurrentStep, restaurarItensNFe } =
@@ -167,10 +168,10 @@ function EditarNF() {
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-muted">
-                {["#", "Nome do Produto", "Categoria", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total", ""].map((h, i) => (
+                {["#", "Nome do Produto", "SKU", "Categoria", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total", ""].map((h, i) => (
                   <th
                     key={i}
-                    className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-2" : ""}`}
+                    className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 4 || i === 5 || i === 9 ? "text-right" : "text-left"} ${i === 9 ? "pr-2" : ""}`}
                   >
                     {h}
                   </th>
@@ -193,6 +194,16 @@ function EditarNF() {
                           className={inputBase}
                           value={item.nome_produto}
                           onChange={(e) => updateItem(idx, "nome_produto", e.target.value)}
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <div className="px-3.5 py-2 flex items-center min-w-[150px]">
+                        <SkuSearchInput
+                          inputClassName={`${inputBase} font-mono text-sm`}
+                          placeholder="SKU"
+                          value={item.sku_produto}
+                          onChange={(v) => updateItem(idx, "sku_produto", v)}
                         />
                       </div>
                     </td>

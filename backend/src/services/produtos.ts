@@ -1,6 +1,24 @@
-import { ConflitoDuplicidadeModel, ProductModel } from "../models/produtos.js";
+import { ProdutoBuscaModel, ProductModel } from "../models/produtos.js";
 import { db } from "../utils/banco.js";
 import { StatusCode } from "../utils/http-helper.js";
+
+// Busca produtos por nome ou GTIN para o campo de SKU nas telas de cadastro (manual e NF-e): em vez
+// de o usuário arriscar digitar um SKU novo para um produto que já existe, ele pesquisa por algo que
+// já sabe (nome ou código de barras) e reaproveita o SKU do resultado encontrado.
+export async function buscarProdutosPorTermo(termo: string): Promise<ProdutoBuscaModel[]> {
+  const termoLimpo = termo.trim();
+  if (!termoLimpo) return [];
+
+  const curinga = `%${termoLimpo}%`;
+  return (await db.query(
+    `SELECT id_produto, nome_produto, sku_produto, gtin_produto, quantidade_produto
+     FROM produto
+     WHERE nome_produto LIKE ? OR gtin_produto LIKE ? OR sku_produto LIKE ?
+     ORDER BY nome_produto ASC
+     LIMIT 20`,
+    [curinga, curinga, curinga],
+  )) as ProdutoBuscaModel[];
+}
 
 export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   let message = "";
@@ -28,65 +46,6 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   try {
     conn = await db.getConnection();
 
-    // Detecta, antes de qualquer escrita, produtos com o mesmo SKU ou GTIN já cadastrados. Quando o
-    // item não trouxe uma resolução do usuário (acao_duplicidade), interrompe sem alterar nada e
-    // devolve os conflitos para o front perguntar: somar ao produto existente ou cadastrar mesmo
-    // assim. SKU vem primeiro porque é a identidade única do produto no banco (uk_produto_sku) — o
-    // GTIN é opcional e não-único (variações diferentes podem ter o mesmo código de barras do
-    // fabricante), então só é checado quando o SKU do item não bateu com nada.
-    const conflitos: ConflitoDuplicidadeModel[] = [];
-    for (let i = 0; i < produtos.length; i++) {
-      const p = produtos[i];
-      if (p.acao_duplicidade) continue;
-
-      const porSku = (await conn.query(
-        `SELECT id_produto, nome_produto, sku_produto, quantidade_produto
-         FROM produto WHERE sku_produto = ? LIMIT 1`,
-        [p.sku_produto],
-      )) as any[];
-
-      if (porSku.length > 0) {
-        conflitos.push({
-          index: i,
-          tipo: "sku",
-          valor: p.sku_produto,
-          produto_existente: {
-            id_produto: Number(porSku[0].id_produto),
-            nome_produto: porSku[0].nome_produto,
-            sku_produto: porSku[0].sku_produto,
-            quantidade_produto: Number(porSku[0].quantidade_produto),
-          },
-        });
-        continue;
-      }
-
-      if (!p.gtin_produto) continue;
-
-      const existentes = (await conn.query(
-        `SELECT id_produto, nome_produto, sku_produto, quantidade_produto
-         FROM produto WHERE gtin_produto = ? LIMIT 1`,
-        [p.gtin_produto],
-      )) as any[];
-
-      if (existentes.length > 0) {
-        conflitos.push({
-          index: i,
-          tipo: "gtin",
-          valor: p.gtin_produto,
-          produto_existente: {
-            id_produto: Number(existentes[0].id_produto),
-            nome_produto: existentes[0].nome_produto,
-            sku_produto: existentes[0].sku_produto,
-            quantidade_produto: Number(existentes[0].quantidade_produto),
-          },
-        });
-      }
-    }
-
-    if (conflitos.length > 0) {
-      return { status: StatusCode.conflict, message: "", conflitos };
-    }
-
     await conn.beginTransaction();
 
     for (const p of produtos) {
@@ -94,9 +53,21 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       const custo = Number(p.custo_produto ?? 0);
 
       let idProduto: number;
+      let somouEmExistente = false;
 
-      if (p.acao_duplicidade === "somar" && p.id_produto_duplicado) {
-        idProduto = p.id_produto_duplicado;
+      // SKU é a identidade única do produto no banco (uk_produto_sku). Se já existe um produto com
+      // este SKU, é o mesmo produto: soma a quantidade a ele em vez de tentar inserir de novo (o que
+      // sempre falharia na constraint). O GTIN não entra nesta checagem — é opcional e não-único
+      // (variações diferentes podem legitimamente compartilhar o código de barras do fabricante); a
+      // tela de cadastro já ajuda o usuário a achar o SKU certo via busca por nome/EAN.
+      const existente = (await conn.query(
+        `SELECT id_produto FROM produto WHERE sku_produto = ? LIMIT 1`,
+        [p.sku_produto],
+      )) as any[];
+
+      if (existente.length > 0) {
+        idProduto = Number(existente[0].id_produto);
+        somouEmExistente = true;
         await conn.query(
           "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
           [quantidade, idProduto],
@@ -139,10 +110,9 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       // de entradas do produto (origem MANUAL, sem chave de NF-e). Só lança item quando há
       // quantidade, pois a constraint chk_entrada_item_quantidade exige quantidade > 0.
       if (idProduto && quantidade > 0) {
-        const observacao =
-          p.acao_duplicidade === "somar"
-            ? `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" somada ao estoque existente (SKU/GTIN duplicado)`
-            : `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" via cadastro manual`;
+        const observacao = somouEmExistente
+          ? `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" somada ao estoque existente (SKU já cadastrado)`
+          : `Entrada manual de ${quantidade} unidade(s) de "${p.nome_produto}" via cadastro manual`;
 
         const entradaResult = (await conn.query(
           `INSERT INTO entrada_estoque

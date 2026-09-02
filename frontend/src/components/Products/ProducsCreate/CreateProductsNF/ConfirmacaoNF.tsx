@@ -2,7 +2,6 @@ import { ArrowLeft, CircleNotch, UploadSimple } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
-import ConflitoDuplicidadeDialog from "@/components/Products/ProducsCreate/ConflitoDuplicidadeDialog";
 
 function ReadonlyTable() {
   const { produtosEmCadastro } = useProductContext();
@@ -15,6 +14,7 @@ function ReadonlyTable() {
             {[
               "#",
               "Nome do Produto",
+              "SKU",
               "Qtd.",
               "Valor Unit.",
               "EAN",
@@ -24,7 +24,7 @@ function ReadonlyTable() {
             ].map((h, i) => (
               <th
                 key={h}
-                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase border-b border-border ${i === 2 || i === 3 || i === 7 ? "text-right" : "text-left"} ${i === 7 ? "pr-5" : ""}`}
+                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-5" : ""}`}
               >
                 {h}
               </th>
@@ -42,6 +42,9 @@ function ReadonlyTable() {
               </td>
               <td className="px-3.5 py-3 text-sm font-semibold text-foreground">
                 {item.nome_produto}
+              </td>
+              <td className="px-3.5 py-3 font-mono text-sm text-muted-foreground">
+                {item.sku_produto || "—"}
               </td>
               <td className="px-3.5 py-3 text-sm font-bold text-foreground text-right">
                 {item.quantidade_produto}
@@ -82,9 +85,6 @@ function ConfirmacaoNF() {
     setCurrentStep,
     confirmarCadastroNFe,
     isCadastrandoNFe,
-    conflitosDuplicidadeNFe,
-    resolverConflitosDuplicidadeNFe,
-    cancelarConflitosDuplicidadeNFe,
   } = useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -188,12 +188,6 @@ function ConfirmacaoNF() {
           <ArrowLeft /> Voltar e Editar
         </Button>
       </div>
-
-      <ConflitoDuplicidadeDialog
-        conflitos={conflitosDuplicidadeNFe}
-        onCancelar={cancelarConflitosDuplicidadeNFe}
-        onConfirmar={resolverConflitosDuplicidadeNFe}
-      />
     </div>
   );
 }
