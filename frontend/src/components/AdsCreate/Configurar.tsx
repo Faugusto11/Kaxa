@@ -4,6 +4,7 @@ import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, Packa
 
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { chaveAtributo, chaveCusto, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel } from "@/model/anuncioModel";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
@@ -77,7 +78,7 @@ const Configurar = () => {
 
   // Edição ao vivo dos dados do produto (id_produto -> id_atributo -> valor) e do custo unitário.
   // O payload que vai ao ML é montado no backend a partir do produto, então ajustar aqui exige
-  // gravar no produto — por isso o botão "Salvar no produto" e não só estado local.
+  // gravar no produto: a gravação é automática (useAutoSalvarDadosProduto), campo a campo.
   // A família já chega com os atributos de cada membro; o produto único é semeado quando o fetch
   // abaixo responde.
   const [valoresAtributos, setValoresAtributos] = useState<Record<number, Record<number, string>>>(() =>
@@ -95,7 +96,22 @@ const Configurar = () => {
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, String(p.custo_produto ?? "")]))
       : {},
   );
-  const [salvandoProduto, setSalvandoProduto] = useState<number | null>(null);
+  // Um valor digitado fora da lista vira opção do atributo local no backend. Marcar aqui e reler a
+  // categoria depois da gravação faz a opção aparecer nas sugestões dos outros produtos da família
+  // sem recarregar a tela. Atributo do ML tem lista fechada e não gera opção nova, então não conta.
+  const recarregarOpcoes = useRef(false);
+
+  const { status: statusSalvamento, agendar, descarregar } = useAutoSalvarDadosProduto(async () => {
+    if (!recarregarOpcoes.current || !idCategoria) return;
+    recarregarOpcoes.current = false;
+    try {
+      const res = await fetch(`/api/categorias/${idCategoria}`, { credentials: "include" });
+      const data = await res.json();
+      if (res.ok) setAtributosCategoria(data.atributos ?? []);
+    } catch {
+      // sugestões seguem com a lista anterior — o valor já foi gravado no produto
+    }
+  });
 
   useEffect(() => {
     if (!idCategoria) return;
@@ -168,55 +184,54 @@ const Configurar = () => {
   const categoriaDivergente = selecaoCriacao.tipo === "familia" &&
     selecaoCriacao.familia.produtos.some((p) => p.id_categoria !== idCategoria);
 
-  function definirValorAtributo(idProduto: number, idAtributo: number, valor: string) {
-    setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [idAtributo]: valor } }));
-    setDirty(true);
+  // Não marca `setDirty`: o campo se grava sozinho, e o aviso de alterações não salvas ficaria
+  // mentindo. O que continua não salvo até "Avançar" são os dados do anúncio (título, fotos, preço).
+  function definirValorAtributo(attr: AtributoCategoria, idProduto: number, valor: string) {
+    const anterior = valoresAtributos[idProduto]?.[attr.id_atributo] ?? "";
+    setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [attr.id_atributo]: valor } }));
+
+    if (!attr.codigo_atributo_ml && attr.opcoes.length > 0) recarregarOpcoes.current = true;
+
+    agendar(
+      chaveAtributo(idProduto, attr.id_atributo),
+      {
+        idProduto,
+        // Só o campo editado: o PATCH faz upsert por atributo, e mandar a ficha inteira a cada tecla
+        // reescreveria linhas que ninguém tocou.
+        corpo: { atributos: [{ id_atributo: attr.id_atributo, valor: semUnidade(valor.trim(), attr.nome_unidade) }] },
+        reverter: (valorAnterior) =>
+          setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [attr.id_atributo]: valorAnterior } })),
+      },
+      semUnidade(anterior.trim(), attr.nome_unidade),
+    );
   }
 
-  async function salvarDadosProduto(idProduto: number) {
-    setSalvandoProduto(idProduto);
-    try {
-      const atributos = (atributosCategoria ?? []).map((a) => ({
-        id_atributo: a.id_atributo,
-        valor: semUnidade((valoresAtributos[idProduto]?.[a.id_atributo] ?? "").trim(), a.nome_unidade),
-      }));
+  function definirCusto(idProduto: number, valor: string) {
+    const anterior = custos[idProduto] ?? "";
+    setCustos((prev) => ({ ...prev, [idProduto]: valor }));
 
-      const corpo: Record<string, unknown> = { atributos };
-      const custoTexto = (custos[idProduto] ?? "").replace(",", ".").trim();
-      if (custoTexto) {
-        const custoNum = Number(custoTexto);
-        if (!Number.isFinite(custoNum) || custoNum < 0) {
-          toast.error("Custo unitário inválido.");
-          return;
-        }
-        corpo.custo_produto = custoNum;
-      }
+    const texto = valor.replace(",", ".").trim();
+    // Campo vazio é "sem custo informado" (null); texto inválido não vira requisição nenhuma — o
+    // usuário ainda está no meio da digitação e um 400 a cada tecla só atrapalharia.
+    if (texto && !(Number(texto) >= 0)) return;
 
-      const res = await fetch(`/api/produtos/${idProduto}/dados-anuncio`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(corpo),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao salvar dados do produto.");
+    agendar(
+      chaveCusto(idProduto),
+      {
+        idProduto,
+        corpo: { custo_produto: texto ? Number(texto) : null },
+        reverter: (valorAnterior) => setCustos((prev) => ({ ...prev, [idProduto]: valorAnterior })),
+      },
+      anterior.replace(",", ".").trim(),
+    );
+  }
 
-      toast.success("Dados do produto atualizados.");
-
-      // Um valor digitado fora da lista vira opção do atributo no backend. Relê a categoria para
-      // que ele apareça nas sugestões dos outros produtos da família sem recarregar a tela.
-      try {
-        const resCat = await fetch(`/api/categorias/${idCategoria}`, { credentials: "include" });
-        const dataCat = await resCat.json();
-        if (resCat.ok) setAtributosCategoria(dataCat.atributos ?? []);
-      } catch {
-        // sugestões seguem com a lista anterior — o valor já foi gravado no produto
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao salvar dados do produto.");
-    } finally {
-      setSalvandoProduto(null);
-    }
+  function RotuloSalvamento({ chave }: { chave: string }) {
+    const estado = statusSalvamento[chave];
+    if (!estado) return null;
+    const texto = estado === "salvando" ? "Salvando..." : estado === "salvo" ? "Salvo" : "Não salvo";
+    const cor = estado === "erro" ? "text-destructive" : estado === "salvo" ? "text-emerald-700" : "text-muted-foreground";
+    return <span className={`normal-case text-[10px] font-medium ${cor}`}>{texto}</span>;
   }
 
   async function adicionarImagens(arquivos: FileList | null) {
@@ -270,8 +285,13 @@ const Configurar = () => {
     setDirty(true);
   }
 
-  function avancar() {
+  async function avancar() {
     if (!selecaoCriacao) return;
+
+    // Quem digita um atributo e clica em "Avançar" no mesmo segundo ainda tem gravação no debounce.
+    // Sem esperar aqui, a validação de obrigatórios passaria com um valor que o banco não tem e o
+    // anúncio iria ao ML sem ele.
+    await descarregar();
 
     if (!titulo.trim()) {
       toast.error("Informe o nome do anúncio.");
@@ -286,7 +306,7 @@ const Configurar = () => {
       return;
     }
     if (faltantes.length > 0) {
-      toast.error(`Preencha e salve os atributos obrigatórios em "Dados do Produto": ${faltantes.join(", ")}.`);
+      toast.error(`Preencha os atributos obrigatórios em "Dados do Produto": ${faltantes.join(", ")}.`);
       return;
     }
     if (categoriaDivergente) {
@@ -392,7 +412,7 @@ const Configurar = () => {
           <div className="px-5 py-4 border-b border-border">
             <div className="text-sm font-bold text-foreground">Dados do Produto</div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              Editável aqui e gravado no cadastro do produto. <span className="text-emerald-700 font-semibold">ML</span> vai junto do anúncio;
+              Editável aqui e gravado no cadastro do produto automaticamente, campo a campo. <span className="text-emerald-700 font-semibold">ML</span> vai junto do anúncio;
               <span className="text-muted-foreground font-semibold"> Local</span> fica só na ferramenta.
             </div>
           </div>
@@ -421,13 +441,15 @@ const Configurar = () => {
                             Local
                           </span>
                         )}
+                        <RotuloSalvamento chave={chaveAtributo(prod.id_produto, attr.id_atributo)} />
                       </label>
                       {attr.opcoes.length > 0 ? (
                         <OpcaoCombobox
                           opcoes={attr.opcoes}
+                          restrito={!!attr.codigo_atributo_ml}
                           value={valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? ""}
-                          onChange={(valor) => definirValorAtributo(prod.id_produto, attr.id_atributo, valor)}
-                          placeholder="Escolha ou digite um valor"
+                          onChange={(valor) => definirValorAtributo(attr, prod.id_produto, valor)}
+                          placeholder={attr.codigo_atributo_ml ? "Escolha um valor da lista" : "Escolha ou digite um valor"}
                           inputClassName="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                         />
                       ) : (
@@ -436,7 +458,7 @@ const Configurar = () => {
                             type="text"
                             inputMode={attr.nome_unidade ? "decimal" : undefined}
                             value={semUnidade(valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? "", attr.nome_unidade)}
-                            onChange={(e) => definirValorAtributo(prod.id_produto, attr.id_atributo, e.target.value)}
+                            onChange={(e) => definirValorAtributo(attr, prod.id_produto, e.target.value)}
                             placeholder={
                               attr.nome_unidade
                                 ? `Somente o número, em ${attr.nome_unidade}`
@@ -462,30 +484,20 @@ const Configurar = () => {
                       <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                         Local
                       </span>
+                      <RotuloSalvamento chave={chaveCusto(prod.id_produto)} />
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">R$</span>
                       <input
                         type="text"
                         value={custos[prod.id_produto] ?? ""}
-                        onChange={(e) => setCustos((prev) => ({ ...prev, [prod.id_produto]: e.target.value }))}
+                        onChange={(e) => definirCusto(prod.id_produto, e.target.value)}
                         placeholder="0,00"
                         className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                       />
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
                   </div>
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => salvarDadosProduto(prod.id_produto)}
-                    disabled={salvandoProduto === prod.id_produto}
-                    className="text-xs font-semibold text-primary hover:underline disabled:opacity-50 disabled:no-underline"
-                  >
-                    {salvandoProduto === prod.id_produto ? "Salvando..." : "Salvar no produto"}
-                  </button>
                 </div>
               </div>
             ))}
