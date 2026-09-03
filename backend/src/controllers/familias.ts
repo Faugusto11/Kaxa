@@ -54,7 +54,11 @@ export const buscarFamilia = async (req: Request, res: Response) => {
         sku_produto,
         gtin_produto,
         ncm_produto,
-        cest_produto
+        cest_produto,
+        altura_embalagem_produto,
+        largura_embalagem_produto,
+        comprimento_embalagem_produto,
+        peso_embalagem_produto
       from produto
       where id_familia = ?
       order by nome_produto asc`,

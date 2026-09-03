@@ -4,10 +4,27 @@ import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, Packa
 
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { chaveAtributo, chaveCusto, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
+import { chaveAtributo, chaveCusto, chaveEmbalagem, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel } from "@/model/anuncioModel";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
+
+// Medidas da embalagem: colunas do produto, não atributos da categoria — a caixa é do produto
+// físico. O Mercado Livre as exige só em parte das categorias (o fluxo do Mercado Envios que pede
+// dimensão), então nada aqui bloqueia; quem cobra é a validação do anúncio no ML.
+const CAMPOS_EMBALAGEM = [
+  { campo: "altura_embalagem_produto", rotulo: "Altura", unidade: "cm" },
+  { campo: "largura_embalagem_produto", rotulo: "Largura", unidade: "cm" },
+  { campo: "comprimento_embalagem_produto", rotulo: "Comprimento", unidade: "cm" },
+  { campo: "peso_embalagem_produto", rotulo: "Peso", unidade: "g" },
+] as const;
+
+type CampoEmbalagem = (typeof CAMPOS_EMBALAGEM)[number]["campo"];
+
+const medidasDoProduto = (produto: Partial<Record<CampoEmbalagem, number | null>> | undefined) =>
+  Object.fromEntries(
+    CAMPOS_EMBALAGEM.map(({ campo }) => [campo, produto?.[campo] == null ? "" : String(produto[campo])]),
+  ) as Record<CampoEmbalagem, string>;
 
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
 const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
@@ -225,6 +242,16 @@ const Configurar = () => {
         )
       : {},
   );
+  // Medidas da embalagem por produto (texto, como digitado). O Mercado Envios as pede na publicação
+  // em parte das categorias; são do produto físico, então ficam no cadastro dele e não em atributo
+  // de categoria — e como todo o resto deste cartão, gravam sozinhas.
+  // Medidas da embalagem por produto (texto, como digitado). São do produto físico, então moram no
+  // cadastro dele e não em atributo de categoria — e, como o resto deste cartão, gravam sozinhas.
+  const [embalagens, setEmbalagens] = useState<Record<number, Record<CampoEmbalagem, string>>>(() =>
+    selecaoCriacao?.tipo === "familia"
+      ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, medidasDoProduto(p)]))
+      : {},
+  );
   const [custos, setCustos] = useState<Record<number, string>>(() =>
     selecaoCriacao?.tipo === "familia"
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, String(p.custo_produto ?? "")]))
@@ -279,6 +306,7 @@ const Configurar = () => {
             [idProduto]: Object.fromEntries(atributos.map((a) => [a.id_atributo, a.valor ?? ""])),
           });
           setCustos({ [idProduto]: String(custoProduto ?? "") });
+          setEmbalagens({ [idProduto]: medidasDoProduto(data.produto ?? data) });
         }
       } catch {
         // segue sem atributos — o bloqueio de obrigatórios abaixo cobre o caso
@@ -333,6 +361,7 @@ const Configurar = () => {
         // Só o campo editado: o PATCH faz upsert por atributo, e mandar a ficha inteira a cada tecla
         // reescreveria linhas que ninguém tocou.
         corpo: { atributos: [{ id_atributo: attr.id_atributo, valor: semUnidade(valor.trim(), attr.nome_unidade) }] },
+        valor: semUnidade(valor.trim(), attr.nome_unidade),
         reverter: (valorAnterior) =>
           setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [attr.id_atributo]: valorAnterior } })),
       },
@@ -354,9 +383,38 @@ const Configurar = () => {
       {
         idProduto,
         corpo: { custo_produto: texto ? Number(texto) : null },
+        valor,
         reverter: (valorAnterior) => setCustos((prev) => ({ ...prev, [idProduto]: valorAnterior })),
       },
       anterior.replace(",", ".").trim(),
+    );
+  }
+
+  function definirMedida(idProduto: number, campo: CampoEmbalagem, valor: string) {
+    const anterior = embalagens[idProduto]?.[campo] ?? "";
+    setEmbalagens((prev) => ({
+      ...prev,
+      [idProduto]: { ...(prev[idProduto] ?? medidasDoProduto(undefined)), [campo]: valor },
+    }));
+
+    const texto = valor.replace(",", ".").trim();
+    // Texto inválido não vira requisição: o usuário ainda está digitando. Campo vazio é "não
+    // medido" (null) — não zero, que o ML recusaria como caixa de 0 cm.
+    if (texto && !(Number(texto) > 0)) return;
+
+    agendar(
+      chaveEmbalagem(idProduto, campo),
+      {
+        idProduto,
+        corpo: { embalagem: { [campo]: texto ? Number(texto) : null } },
+        valor,
+        reverter: (valorAnterior) =>
+          setEmbalagens((prev) => ({
+            ...prev,
+            [idProduto]: { ...(prev[idProduto] ?? medidasDoProduto(undefined)), [campo]: valorAnterior },
+          })),
+      },
+      anterior,
     );
   }
 
@@ -593,6 +651,31 @@ const Configurar = () => {
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
                   </div>
+
+                  {CAMPOS_EMBALAGEM.map(({ campo, rotulo, unidade }) => (
+                    <div key={campo}>
+                      <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                        <span>{rotulo} da embalagem</span>
+                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                          ML: envio
+                        </span>
+                        <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} />
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={embalagens[prod.id_produto]?.[campo] ?? ""}
+                          onChange={(e) => definirMedida(prod.id_produto, campo, e.target.value)}
+                          placeholder="Medida da caixa fechada"
+                          className="w-full pl-4 pr-14 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">
+                          {unidade}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Fotos da variação: no modelo User Products cada variação é um anúncio próprio no

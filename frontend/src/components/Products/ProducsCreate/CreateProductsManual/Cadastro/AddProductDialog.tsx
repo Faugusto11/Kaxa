@@ -32,6 +32,15 @@ interface ProductDialogProps {
   onClose: () => void;
 }
 
+// Campo em branco é "não medido" (null), não zero — zero passaria por qualquer checagem de
+// preenchimento e o Mercado Livre recusaria uma caixa de 0 cm.
+function numeroOuNulo(texto: string): number | null {
+  const limpo = texto.replace(",", ".").trim();
+  if (!limpo) return null;
+  const numero = Number(limpo);
+  return Number.isFinite(numero) && numero > 0 ? numero : null;
+}
+
 const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
 const noSpinner =
@@ -49,6 +58,9 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [GTIN, setGTIN] = useState<string>("");
   const [NCM, setNCM] = useState<string>("");
   const [CEST, setCEST] = useState<string>("");
+  // Medidas da caixa fechada (cm e g). Do produto físico, não da categoria; opcionais porque o
+  // Mercado Livre só as exige em parte das categorias — quem cobra é a validação do anúncio.
+  const [embalagem, setEmbalagem] = useState({ altura: "", largura: "", comprimento: "", peso: "" });
   const [categoria, setCategoria] = useState<string>("");
   const [familia, setFamilia] = useState<string>("");
   const [atributos, setAtributos] = useState<AtributoModel[]>([]);
@@ -61,6 +73,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       setGTIN("");
       setNCM("");
       setCEST("");
+    setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
+      setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
       setQuantidade(undefined);
       setCustoUnit(undefined);
       setCategoria("");
@@ -112,6 +126,10 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       gtin_produto: GTIN,
       ncm_produto: NCM,
       cest_produto: CEST,
+      altura_embalagem_produto: numeroOuNulo(embalagem.altura),
+      largura_embalagem_produto: numeroOuNulo(embalagem.largura),
+      comprimento_embalagem_produto: numeroOuNulo(embalagem.comprimento),
+      peso_embalagem_produto: numeroOuNulo(embalagem.peso),
       atributos: atributos
         .filter((a) => valoresAtributos[a.id_atributo]?.trim())
         .map((a) => ({ id_atributo: a.id_atributo, valor: valoresAtributos[a.id_atributo].trim() })),
@@ -123,6 +141,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     setGTIN("");
     setNCM("");
     setCEST("");
+    setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
     setQuantidade(undefined);
     setCustoUnit(undefined);
     setCategoria("");
@@ -276,6 +295,35 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
           </div>
+          {/* Row 3.5: Embalagem — medidas da caixa fechada, pedidas pelo Mercado Envios ao publicar */}
+          <div className="grid grid-cols-4 gap-4">
+            {([
+              ["altura", "Altura", "cm"],
+              ["largura", "Largura", "cm"],
+              ["comprimento", "Compr.", "cm"],
+              ["peso", "Peso", "g"],
+            ] as const).map(([campo, rotulo, unidade]) => (
+              <div key={campo} className="space-y-1.5">
+                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+                  {rotulo}
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal"
+                  >
+                    {unidade}
+                  </Badge>
+                </Label>
+                <input
+                  className={inputBase}
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={embalagem[campo]}
+                  onChange={(e) => setEmbalagem((prev) => ({ ...prev, [campo]: e.target.value }))}
+                />
+              </div>
+            ))}
+          </div>
+
           {/* Row 4: Família + Categoria */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

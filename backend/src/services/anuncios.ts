@@ -830,6 +830,32 @@ const mapearAtributosML = (
         .filter((a) => a.codigo_atributo_ml)
         .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: formatarValorAtributoML(a.valor, a.nome_unidade) }));
 
+// Medidas da embalagem no formato que o ML espera: SELLER_PACKAGE_* são atributos number_unit, com
+// value_name "30 cm" / "500 g". Ficam em colunas de `produto` porque são do produto físico, não da
+// categoria — o ML as devolve entre os atributos da categoria, mas a medida da caixa não muda de
+// produto para produto por causa da categoria.
+//
+// Não são cobradas aqui: o ML só as exige em parte das categorias (o fluxo Mercado Envios que pede
+// dimensão), e inventar uma obrigação local bloquearia a publicação onde ele não pediria nada. Quem
+// diz se faltam é o POST /items/validate, que agora roda antes de toda publicação.
+const atributosEmbalagemML = (produto: {
+    altura_embalagem_produto: number | null;
+    largura_embalagem_produto: number | null;
+    comprimento_embalagem_produto: number | null;
+    peso_embalagem_produto: number | null;
+}): { id: string; value_name: string }[] => {
+    const medidas: [string, number | null, string][] = [
+        ["SELLER_PACKAGE_HEIGHT", produto.altura_embalagem_produto, "cm"],
+        ["SELLER_PACKAGE_WIDTH", produto.largura_embalagem_produto, "cm"],
+        ["SELLER_PACKAGE_LENGTH", produto.comprimento_embalagem_produto, "cm"],
+        ["SELLER_PACKAGE_WEIGHT", produto.peso_embalagem_produto, "g"],
+    ];
+
+    return medidas
+        .filter(([, valor]) => valor != null && Number(valor) > 0)
+        .map(([id, valor, unidade]) => ({ id, value_name: `${Number(valor)} ${unidade}` }));
+};
+
 // Avisos que o ML devolve na validação não reprovam o anúncio (ver validarAnuncioMercadoLivre),
 // mas dizem o que ele vai mudar por conta própria — frete grátis obrigatório, atributo ignorado.
 // Sem repetição, porque na família o mesmo aviso vem uma vez por membro.
@@ -876,7 +902,11 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
         buying_mode: "buy_it_now",
         condition: "new",
         listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
-        attributes: [...mapearAtributosML(atributosProduto), { id: "SELLER_SKU", value_name: produto.sku_produto }],
+        attributes: [
+            ...mapearAtributosML(atributosProduto),
+            ...atributosEmbalagemML(produto),
+            { id: "SELLER_SKU", value_name: produto.sku_produto },
+        ],
     };
 
     if (dados.imagens.length > 0) {
@@ -1026,7 +1056,11 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             buying_mode: "buy_it_now",
             condition: "new",
             listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
-            attributes: [...mapearAtributosML(m.atributos), { id: "SELLER_SKU", value_name: m.produto.sku_produto }],
+            attributes: [
+                ...mapearAtributosML(m.atributos),
+                ...atributosEmbalagemML(m.produto),
+                { id: "SELLER_SKU", value_name: m.produto.sku_produto },
+            ],
         };
         const imagens = imagensDoMembro(m);
         if (imagens.length > 0) {

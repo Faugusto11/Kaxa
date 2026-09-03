@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 import { ErroController } from "../models/utils.js";
 
@@ -331,9 +331,10 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
       return res.status(400).json({ error: "id inválido" });
     }
 
-    const { atributos, custo_produto } = req.body as {
+    const { atributos, custo_produto, embalagem } = req.body as {
       atributos?: { id_atributo: number; valor: string }[];
       custo_produto?: number | null;
+      embalagem?: Partial<Record<CampoEmbalagem, number | null>>;
     };
 
     if (atributos !== undefined && !Array.isArray(atributos)) {
@@ -344,9 +345,16 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
       return res.status(400).json({ error: "Custo unitário inválido" });
     }
 
+    // Só as medidas conhecidas passam adiante; um campo qualquer no corpo não vira coluna no UPDATE.
+    const medidas: Partial<Record<CampoEmbalagem, number | null>> = {};
+    for (const campo of CAMPOS_EMBALAGEM) {
+      if (embalagem && campo in embalagem) medidas[campo] = embalagem[campo] ?? null;
+    }
+
     const atualizados = await atualizarDadosParaAnuncio(id, {
       atributos,
       custo_produto: custo_produto === undefined ? undefined : custo_produto === null ? null : Number(custo_produto),
+      embalagem: medidas,
     });
 
     return res.status(200).json({ atributos: atualizados });

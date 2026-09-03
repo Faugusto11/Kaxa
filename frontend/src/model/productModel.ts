@@ -65,6 +65,13 @@ export interface ProductModel {
   gtin_produto: string | undefined,
   ncm_produto: string | undefined,
   cest_produto: string | undefined,
+  // Embalagem: altura/largura/comprimento em cm e peso em gramas. É do produto físico, não da
+  // categoria. O Mercado Livre só as exige em parte das categorias (fluxo Mercado Envios que pede
+  // dimensão), então ficam opcionais aqui e quem cobra é a validação do anúncio.
+  altura_embalagem_produto?: number | null,
+  largura_embalagem_produto?: number | null,
+  comprimento_embalagem_produto?: number | null,
+  peso_embalagem_produto?: number | null,
   atributos?: { id_atributo: number; valor: string }[],
 }
 

@@ -53,8 +53,10 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
 
   const query = `INSERT INTO produto (
             id_familia, id_categoria, nome_produto, quantidade_produto,
-            custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+            custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto,
+            altura_embalagem_produto, largura_embalagem_produto,
+            comprimento_embalagem_produto, peso_embalagem_produto
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
   let conn;
   try {
@@ -97,6 +99,10 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
           p.gtin_produto ?? null,
           p.ncm_produto ?? null,
           p.cest_produto ?? null,
+          medidaEmbalagem(p.altura_embalagem_produto),
+          medidaEmbalagem(p.largura_embalagem_produto),
+          medidaEmbalagem(p.comprimento_embalagem_produto),
+          medidaEmbalagem(p.peso_embalagem_produto),
         ];
 
         const resultado = (await conn.query(query, values)) as {
@@ -167,11 +173,25 @@ export type ProdutoParaAnuncio = {
     nome_produto: string;
     quantidade_produto: number;
     sku_produto: string;
+    altura_embalagem_produto: number | null;
+    largura_embalagem_produto: number | null;
+    comprimento_embalagem_produto: number | null;
+    peso_embalagem_produto: number | null;
 };
+
+// Medida da embalagem vinda do corpo da requisição: campo em branco significa "não medido" (null),
+// não zero — zero passaria pela checagem de preenchimento e o ML recusaria uma caixa de 0 cm.
+export function medidaEmbalagem(valor: number | null | undefined): number | null {
+    if (valor === null || valor === undefined) return null;
+    const numero = Number(valor);
+    return Number.isFinite(numero) && numero > 0 ? numero : null;
+}
 
 export async function buscarProdutoParaAnuncio(idProduto: number): Promise<ProdutoParaAnuncio | null> {
     const linhas = (await db.query(
-        `SELECT id_produto, id_categoria, nome_produto, quantidade_produto, sku_produto
+        `SELECT id_produto, id_categoria, nome_produto, quantidade_produto, sku_produto,
+                altura_embalagem_produto, largura_embalagem_produto,
+                comprimento_embalagem_produto, peso_embalagem_produto
          FROM produto WHERE id_produto = ?`,
         [idProduto],
     )) as ProdutoParaAnuncio[];
@@ -306,9 +326,22 @@ export async function registrarOpcaoDigitada(
 // (valores dos atributos) e o custo unitário, que é dado interno da ferramenta. Não passa pelo
 // serviceEditarProduto porque ele reescreve o produto inteiro — daqui só chegam esses campos, e o
 // resto do cadastro (SKU, NCM, família...) não pode ser zerado por omissão.
+export const CAMPOS_EMBALAGEM = [
+  "altura_embalagem_produto",
+  "largura_embalagem_produto",
+  "comprimento_embalagem_produto",
+  "peso_embalagem_produto",
+] as const;
+
+export type CampoEmbalagem = (typeof CAMPOS_EMBALAGEM)[number];
+
 export async function atualizarDadosParaAnuncio(
   idProduto: number,
-  dados: { atributos?: { id_atributo: number; valor: string }[]; custo_produto?: number | null },
+  dados: {
+    atributos?: { id_atributo: number; valor: string }[];
+    custo_produto?: number | null;
+    embalagem?: Partial<Record<CampoEmbalagem, number | null>>;
+  },
 ) {
   const existe = (await db.query(
     `SELECT id_produto FROM produto WHERE id_produto = ?`,
@@ -324,6 +357,14 @@ export async function atualizarDadosParaAnuncio(
       dados.custo_produto,
       idProduto,
     ]);
+  }
+
+  // Uma coluna por chamada, só as que vieram: a tela de anúncio grava campo a campo (autosave) e
+  // enviar as quatro sempre apagaria as outras três a cada tecla.
+  for (const campo of CAMPOS_EMBALAGEM) {
+    const valor = dados.embalagem?.[campo];
+    if (valor === undefined) continue;
+    await db.query(`UPDATE produto SET ${campo} = ? WHERE id_produto = ?`, [medidaEmbalagem(valor), idProduto]);
   }
 
   await validarValoresDeLista(db, dados.atributos ?? []);
@@ -374,7 +415,11 @@ export async function serviceEditarProduto(p: ProductModel) {
     sku_produto = ?,
     gtin_produto = ?,
     ncm_produto = ?,
-    cest_produto = ?
+    cest_produto = ?,
+    altura_embalagem_produto = ?,
+    largura_embalagem_produto = ?,
+    comprimento_embalagem_produto = ?,
+    peso_embalagem_produto = ?
     WHERE id_produto = ?`;
 
     const values = [
@@ -387,6 +432,10 @@ export async function serviceEditarProduto(p: ProductModel) {
       p.gtin_produto,
       p.ncm_produto,
       p.cest_produto,
+      medidaEmbalagem(p.altura_embalagem_produto),
+      medidaEmbalagem(p.largura_embalagem_produto),
+      medidaEmbalagem(p.comprimento_embalagem_produto),
+      medidaEmbalagem(p.peso_embalagem_produto),
       p.id_produto,
     ];
 

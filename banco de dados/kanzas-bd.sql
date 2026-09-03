@@ -64,6 +64,14 @@ create table produto (
     gtin_produto varchar(14),
     ncm_produto varchar(8),
     cest_produto varchar(7),
+    -- Medidas da embalagem, em cm, e peso em gramas. Sao do produto fisico, nao da categoria: o
+    -- Mercado Envios as exige na publicacao (SELLER_PACKAGE_HEIGHT/WIDTH/LENGTH/WEIGHT) e o ML nao
+    -- as marca como required na categoria, entao o erro so aparecia na hora de anunciar.
+    -- Null = ainda nao medido; a publicacao cobra as quatro.
+    altura_embalagem_produto decimal(10,2) null,
+    largura_embalagem_produto decimal(10,2) null,
+    comprimento_embalagem_produto decimal(10,2) null,
+    peso_embalagem_produto decimal(10,2) null,
 
     unique key uk_produto_sku (sku_produto),
     key idx_produto_familia (id_familia),
@@ -86,7 +94,15 @@ create table produto (
         check (quantidade_produto >= 0),
 
     constraint chk_produto_custo
-        check (custo_produto >= 0)
+        check (custo_produto >= 0),
+
+    constraint chk_produto_embalagem
+        check (
+            (altura_embalagem_produto is null or altura_embalagem_produto > 0) and
+            (largura_embalagem_produto is null or largura_embalagem_produto > 0) and
+            (comprimento_embalagem_produto is null or comprimento_embalagem_produto > 0) and
+            (peso_embalagem_produto is null or peso_embalagem_produto > 0)
+        )
 );
 
 -- ==========================================

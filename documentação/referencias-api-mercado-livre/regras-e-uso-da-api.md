@@ -615,12 +615,23 @@ nem pergunta por elas:
   fluxo ME2 — daí não terem tag `required` na categoria e mesmo assim reprovarem a publicação. Em
   ME1 o equivalente é `shipping.dimensions`.
 
-**Embalagem: resolvida em 03/09/2026.** `SELLER_PACKAGE_*` são atributos comuns do ML
-(`number_unit`, com `default_unit` cm/g), então não precisaram de coluna nova: entram por uma lista
-fixa em `filtrarAtributosRelevantesML()` (`ATRIBUTOS_EMBALAGEM_ML`) e são tratados como obrigatórios
-na importação, mesmo sem `tags.required`. Daí em diante o caminho que já existia — unidade, campo na
-tela de dados do produto, envio em `attributes` — funciona sem mais nada. **Categorias importadas
-antes disso precisam ser reimportadas** para os quatro campos aparecerem.
+**Embalagem: resolvida em 03/09/2026, no produto — não na categoria.** O ML devolve
+`SELLER_PACKAGE_*` entre os atributos da categoria, mas a medida da caixa é do **produto físico**: a
+mesma categoria tem produtos de tamanhos diferentes, e tratá-la como atributo de categoria faria o
+campo só existir onde a categoria tivesse sido importada. Viraram quatro colunas em `produto`
+(`altura/largura/comprimento/peso_embalagem_produto`, cm e g), editáveis no cadastro do produto e no
+cartão "Dados do Produto" da tela de anúncio (com gravação automática, via `embalagem` no
+`PATCH /api/produtos/:id/dados-anuncio`). `atributosEmbalagemML()` (`services/anuncios.ts`) as monta
+como `value_name` `"30 cm"`/`"500 g"` no payload. `filtrarAtributosRelevantesML()` passou a
+**barrá-las** explicitamente, e a reimportação apaga o vínculo criado enquanto elas eram tratadas
+como atributo de categoria.
+
+**Não são exigidas localmente**, de propósito. O ML só as cobra em parte das categorias — é o fluxo
+de envio que pede dimensão, e no site elas são pedidas na etapa de frete (ou reaproveitadas de uma
+embalagem já cadastrada na conta), o que é por que dá para publicar pelo site sem digitá-las. Como
+não há como saber de fora qual categoria cobra, uma obrigação local bloquearia a publicação onde o
+ML não pediria nada: quem decide é o `POST /items/validate`, que desde 03/09/2026 roda antes de toda
+publicação.
 
 **Guia de tamanhos: continua descoberta.** Não há vínculo com tabela de medidas nem `SIZE_GRID_ROW_ID`
 no payload, e categoria de moda que exija a grade ainda não publica pelo sistema. Com a validação

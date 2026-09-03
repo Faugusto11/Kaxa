@@ -12,6 +12,13 @@ export interface ProductModel {
     gtin_produto: string | undefined,
     ncm_produto: string | undefined,
     cest_produto: string | undefined,
+    // Embalagem: altura/largura/comprimento em cm, peso em gramas. Null = ainda não medido.
+    // O Mercado Envios exige as quatro na publicação (SELLER_PACKAGE_*, montado em
+    // services/anuncios.ts), e são do produto físico — não da categoria.
+    altura_embalagem_produto?: number | null,
+    largura_embalagem_produto?: number | null,
+    comprimento_embalagem_produto?: number | null,
+    peso_embalagem_produto?: number | null,
     atributos?: { id_atributo: number; valor: string }[],
 }
 

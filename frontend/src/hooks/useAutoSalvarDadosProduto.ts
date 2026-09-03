@@ -25,11 +25,18 @@ const DEBOUNCE_MS = 600;
 
 export type StatusSalvamento = "salvando" | "salvo" | "erro";
 
-type Corpo = { atributos?: { id_atributo: number; valor: string }[]; custo_produto?: number | null };
+type Corpo = {
+  atributos?: { id_atributo: number; valor: string }[];
+  custo_produto?: number | null;
+  embalagem?: Record<string, number | null>;
+};
 
 type Pendencia = {
   idProduto: number;
   corpo: Corpo;
+  // Texto que o campo mostra e que o servidor está confirmando — é para ele que o rollback volta
+  // depois de uma gravação bem-sucedida.
+  valor: string;
   reverter: (valorAnterior: string) => void;
 };
 
@@ -39,6 +46,10 @@ export function chaveAtributo(idProduto: number, idAtributo: number) {
 
 export function chaveCusto(idProduto: number) {
   return `${idProduto}:custo`;
+}
+
+export function chaveEmbalagem(idProduto: number, campo: string) {
+  return `${idProduto}:embalagem:${campo}`;
 }
 
 export function useAutoSalvarDadosProduto(aoSalvar?: (idProduto: number) => void) {
@@ -60,7 +71,7 @@ export function useAutoSalvarDadosProduto(aoSalvar?: (idProduto: number) => void
   }, [aoSalvar]);
 
   const enviar = useCallback(async (chave: string, pendencia: Pendencia) => {
-    const { idProduto, corpo, reverter } = pendencia;
+    const { idProduto, corpo, valor, reverter } = pendencia;
     if (montado.current) setStatus((prev) => ({ ...prev, [chave]: "salvando" }));
 
     try {
@@ -73,8 +84,7 @@ export function useAutoSalvarDadosProduto(aoSalvar?: (idProduto: number) => void
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Erro ao salvar no produto.");
 
-      const enviado = corpo.atributos?.[0]?.valor ?? String(corpo.custo_produto ?? "");
-      confirmados.current.set(chave, enviado);
+      confirmados.current.set(chave, valor);
       if (montado.current) setStatus((prev) => ({ ...prev, [chave]: "salvo" }));
       aoSalvarRef.current?.(idProduto);
     } catch (err) {

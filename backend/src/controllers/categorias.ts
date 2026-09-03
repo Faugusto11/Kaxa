@@ -5,14 +5,11 @@ import { buscarCategoriasPorNomeML } from "../utils/arvoreCategoriasML.js";
 import { AtributoCategoriaMercadoLivre } from "../models/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
 
-// Dimensões e peso da embalagem. O ML NÃO marca estes atributos com tags.required na categoria —
-// quem os exige é o fluxo de envio (Mercado Envios 2), na hora do POST /items, com
-// "The attributes [seller_package_height, seller_package_width, seller_package_length,
-// seller_package_weight] are all required". Como o filtro abaixo só olhava required/allow_variations,
-// eles nunca chegavam ao cadastro local e o erro só aparecia na publicação. Entram pela lista fixa e
-// são tratados como obrigatórios aqui, porque para esta conta (que vende com Mercado Envios) eles
-// são de fato obrigatórios. Chegam como number_unit com default_unit (cm e g), então o resto do
-// caminho — unidade, campo na tela, envio em "attributes" — já funciona sem mais nada.
+// Dimensões e peso da embalagem (SELLER_PACKAGE_*) são medidas do produto físico, não da categoria:
+// ficam em colunas de `produto` e o payload do anúncio as monta em services/anuncios.ts. Aqui elas
+// só são explicitamente barradas — o ML as devolve entre os atributos da categoria, e deixá-las
+// entrar criaria um campo de atributo por categoria para um dado que é do produto, além de duplicar
+// o valor no payload.
 const ATRIBUTOS_EMBALAGEM_ML = [
   "SELLER_PACKAGE_HEIGHT",
   "SELLER_PACKAGE_WIDTH",
@@ -22,15 +19,15 @@ const ATRIBUTOS_EMBALAGEM_ML = [
 
 const ehAtributoDeEmbalagem = (id: string) => ATRIBUTOS_EMBALAGEM_ML.includes(id);
 
-// Só os relevantes pra publicar/validar: obrigatórios, usáveis como variação ou de embalagem. O ML
-// retorna dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário
-// cadastrar.
+// Só os relevantes pra publicar/validar: obrigatórios ou usáveis como variação. O ML retorna
+// dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário cadastrar.
 const filtrarAtributosRelevantesML = (atributosML: AtributoCategoriaMercadoLivre[]) =>
   atributosML.filter(
     (a) =>
       !a.tags?.hidden &&
       !a.tags?.read_only &&
-      (a.tags?.required || a.tags?.allow_variations || ehAtributoDeEmbalagem(a.id)),
+      !ehAtributoDeEmbalagem(a.id) &&
+      (a.tags?.required || a.tags?.allow_variations),
   );
 
 export const buscaTodasCategorias = async (req: Request, res: Response) => {
@@ -102,7 +99,7 @@ export const buscarAtributosCategoriaML = async (req: Request, res: Response) =>
     const atributos = relevantes.map((a) => ({
       nome_atributo: a.name,
       codigo_atributo_ml: a.id,
-      obrigatorio: !!a.tags?.required || ehAtributoDeEmbalagem(a.id),
+      obrigatorio: !!a.tags?.required,
       // allow_variations é a resposta do ML para "este atributo pode variar nesta categoria?".
       // Guardar isso separado do "variante" escolhido à mão é o que impede marcar como variação um
       // atributo que o ML não agrupa — caso em que a publicação responde 200 e mesmo assim os itens
@@ -242,7 +239,7 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
         importados++;
       }
 
-      const obrigatorio = !!attrML.tags?.required || ehAtributoDeEmbalagem(attrML.id);
+      const obrigatorio = !!attrML.tags?.required;
       const permiteVariacao = !!attrML.tags?.allow_variations;
 
       // "variante" nunca vem pré-marcado do ML (allow_variations só diz que o atributo É CAPAZ de
@@ -296,6 +293,24 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
         await conn.query(`UPDATE atributo SET id_unidade = ? WHERE id_atributo = ?`, [idUnidade, idAtributo]);
       }
     }
+
+    // Reimportação também desfaz o vínculo de embalagem criado enquanto ela era tratada como
+    // atributo de categoria: o dado passou a morar em colunas de `produto`. Sem isso o atributo
+    // continuaria aparecendo no cadastro e — pior — o valor gravado nele seguiria sendo lido por
+    // buscarAtributosProdutoML, que não filtra por categoria, indo duplicado no payload do anúncio.
+    const marcadores = ATRIBUTOS_EMBALAGEM_ML.map(() => "?").join(",");
+    await conn.query(
+      `DELETE pao FROM produto_atributo_opcao pao
+       JOIN atributo a ON a.id_atributo = pao.id_atributo
+       WHERE a.codigo_atributo_ml IN (${marcadores})`,
+      ATRIBUTOS_EMBALAGEM_ML,
+    );
+    await conn.query(
+      `DELETE ca FROM categoria_atributo ca
+       JOIN atributo a ON a.id_atributo = ca.id_atributo
+       WHERE ca.id_categoria = ? AND a.codigo_atributo_ml IN (${marcadores})`,
+      [id, ...ATRIBUTOS_EMBALAGEM_ML],
+    );
 
     await conn.commit();
 
