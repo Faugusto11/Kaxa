@@ -18,6 +18,10 @@ export interface ResumoFinanceiroModel {
 export interface LinhaRankingLucroModel {
   chave: string;
   rotulo: string;
+  // Anúncio do grupo, quando ele corresponde a um só. Habilita o atalho de vinculação na linha.
+  id_anuncio: number | null;
+  // Produto que existe no sistema mas não pertence a nenhuma família — individual, não incompleto.
+  individual: boolean;
   faturamento: number;
   custo: number;
   lucro: number;

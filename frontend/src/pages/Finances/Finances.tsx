@@ -27,6 +27,11 @@ const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
   mes: "Mês",
 };
 
+// Só os três agrupamentos que descrevem "o que foi vendido". Dia/semana/mês continuam existindo na
+// API (/financeiro/lucro?agrupar_por=), mas não cabem nesta tabela: colunas como preço por unidade
+// e quantidade vendida respondem por anúncio ou produto, não por fatia de calendário.
+const AGRUPAMENTOS_DA_TABELA: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia"];
+
 const STATUS_VENDA_LABEL: Record<StatusVenda, string> = {
   pago: "Pago",
   cancelado: "Cancelado",
@@ -355,9 +360,9 @@ export default function FaturamentoLucro() {
                     onChange={(e) => setAgrupamento(e.target.value as AgrupamentoLucroModel)}
                     className="appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                   >
-                    {Object.entries(AGRUPAMENTO_LABEL).map(([valor, label]) => (
+                    {AGRUPAMENTOS_DA_TABELA.map((valor) => (
                       <option key={valor} value={valor}>
-                        Por {label}
+                        Por {AGRUPAMENTO_LABEL[valor]}
                       </option>
                     ))}
                   </select>
@@ -395,6 +400,24 @@ export default function FaturamentoLucro() {
                                 <p className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
                                   {linha.skus.length <= 2 ? linha.skus.join(" · ") : `${linha.skus.length} SKUs vinculados`}
                                 </p>
+                              )}
+                              {/* Não ter família caracteriza um produto individual — dizer isso é
+                                  mais útil do que deixar a linha parecer um cadastro pela metade. */}
+                              {linha.individual && (
+                                <p className="text-[11px] text-muted-foreground mt-0.5">Produto individual</p>
+                              )}
+                              {/* Sem SKU não há o que calcular de custo, e a saída é vincular. O
+                                  atalho fica na própria linha para não obrigar a caçar o anúncio na
+                                  outra tela. */}
+                              {linha.skus.length === 0 && linha.id_anuncio !== null && (
+                                <Link
+                                  to={`/anuncios?vincular=${linha.id_anuncio}`}
+                                  title="Vincular este anúncio a um produto do sistema"
+                                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-0.5"
+                                >
+                                  Vincular a um produto
+                                  <ArrowSquareOut size={10} className="shrink-0" />
+                                </Link>
                               )}
                               {linha.itens_com_custo_ausente > 0 && (
                                 <Badge className="bg-warning text-warning-foreground mt-1">

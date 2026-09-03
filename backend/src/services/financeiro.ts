@@ -140,38 +140,69 @@ export const resumoFinanceiro = async (filtros: FiltroFinanceiro): Promise<Resum
 };
 
 // Chave/rótulo de agrupamento por linha, conforme #25 ("por produto, família, anúncio e período").
-const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): { chave: string; rotulo: string } => {
+type GrupoDaLinha = {
+    chave: string;
+    rotulo: string;
+    // Preenchido quando o grupo corresponde a um anúncio só — sempre no agrupamento por anúncio, e
+    // também nos buckets sem vínculo dos outros dois. É o que permite à tela oferecer o atalho de
+    // vinculação direto na linha.
+    idAnuncio: number | null;
+    // Produto que existe no sistema mas não pertence a nenhuma família. Não é uma lacuna de
+    // cadastro: é um produto individual, e precisa aparecer como tal em vez de somar a um balde
+    // "Sem família" junto com todos os outros.
+    individual: boolean;
+};
+
+const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLinha => {
     const data = new Date(linha.data_venda);
+    // Item vendido por um anúncio que não tem produto do sistema vinculado. Agrupar todos num único
+    // "Sem produto vinculado" escondia dezenas de anúncios atrás de uma linha só; cada anúncio vira
+    // o próprio grupo, com o atalho para vincular.
+    const semVinculo = { chave: `anuncio-${linha.id_anuncio}`, rotulo: linha.titulo_anuncio, idAnuncio: linha.id_anuncio, individual: false };
 
     switch (agruparPor) {
         case "produto":
+            if (!linha.id_produto) return semVinculo;
             return {
-                chave: linha.id_produto ? String(linha.id_produto) : "sem-produto",
-                rotulo: linha.nome_produto ?? "Sem produto vinculado",
+                chave: `produto-${linha.id_produto}`,
+                rotulo: linha.nome_produto ?? "Produto sem nome",
+                idAnuncio: null,
+                individual: false,
             };
         case "familia":
+            if (linha.id_familia) {
+                return {
+                    chave: `familia-${linha.id_familia}`,
+                    rotulo: linha.nome_familia ?? "Família sem nome",
+                    idAnuncio: null,
+                    individual: false,
+                };
+            }
+            if (!linha.id_produto) return semVinculo;
             return {
-                chave: linha.id_familia ? String(linha.id_familia) : "sem-familia",
-                rotulo: linha.nome_familia ?? "Sem família",
+                chave: `produto-${linha.id_produto}`,
+                rotulo: linha.nome_produto ?? "Produto sem nome",
+                idAnuncio: null,
+                individual: true,
             };
         case "anuncio":
-            return { chave: String(linha.id_anuncio), rotulo: linha.titulo_anuncio };
+            return { chave: `anuncio-${linha.id_anuncio}`, rotulo: linha.titulo_anuncio, idAnuncio: linha.id_anuncio, individual: false };
         case "semana": {
             // Segunda-feira da semana da venda, como chave estável para agrupar.
             const inicioSemana = new Date(data);
             const diaSemana = (inicioSemana.getDay() + 6) % 7; // 0 = segunda
             inicioSemana.setDate(inicioSemana.getDate() - diaSemana);
             const chave = inicioSemana.toISOString().slice(0, 10);
-            return { chave, rotulo: `Semana de ${chave}` };
+            return { chave, rotulo: `Semana de ${chave}`, idAnuncio: null, individual: false };
         }
         case "mes": {
             const chave = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}`;
-            return { chave, rotulo: chave };
+            return { chave, rotulo: chave, idAnuncio: null, individual: false };
         }
         case "dia":
         default: {
             const chave = data.toISOString().slice(0, 10);
-            return { chave, rotulo: chave };
+            return { chave, rotulo: chave, idAnuncio: null, individual: false };
         }
     }
 };
@@ -188,10 +219,12 @@ export const lucroPorAgrupamento = async (
     const skusDoGrupo = new Map<string, Set<string>>();
 
     for (const linha of linhas) {
-        const { chave, rotulo } = chaveRotulo(linha, agruparPor);
+        const { chave, rotulo, idAnuncio, individual } = chaveRotulo(linha, agruparPor);
         const grupo = grupos.get(chave) ?? {
             chave,
             rotulo,
+            id_anuncio: idAnuncio,
+            individual,
             faturamento: 0,
             custo: 0,
             lucro: 0,

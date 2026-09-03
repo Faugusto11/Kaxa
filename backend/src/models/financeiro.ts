@@ -32,6 +32,12 @@ export type AgrupamentoLucro = "produto" | "familia" | "anuncio" | "dia" | "sema
 export type LinhaRankingLucro = {
     chave: string;
     rotulo: string;
+    // Anúncio do grupo, quando ele corresponde a um só — sempre no agrupamento por anúncio, e
+    // também nos grupos sem vínculo dos outros. A tela usa para oferecer o atalho de vinculação.
+    id_anuncio: number | null;
+    // Produto sem família, mostrado como grupo próprio em vez de somar a um balde "Sem família":
+    // não ter família caracteriza um produto individual, não um cadastro incompleto.
+    individual: boolean;
     faturamento: number;
     custo: number;
     lucro: number;
