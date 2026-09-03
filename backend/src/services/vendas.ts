@@ -5,6 +5,7 @@ import {
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
+import { importarAnuncioVendidoML } from "./anuncios.js";
 import { FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
 
@@ -162,6 +163,33 @@ export const marcarVendaCancelada = async (idVenda: number): Promise<void> => {
 // Extraído do loop de sincronizarVendasML para ser reaproveitado pelo webhook de notificações
 // (#43): o processamento de "um pedido" é o mesmo, só muda de onde o pedido veio (busca em lote no
 // sync manual vs. GET individual disparado por uma notificação orders_v2).
+type AnuncioItemDaVenda = { id_anuncio_item: number; id_produto: number | null; custo_produto: number | null };
+
+// O mesmo MLB é gravado em codigo_anuncio_item sob três formatos, conforme o agrupamento que a
+// sincronização de anúncios escolheu (ver persistirAnuncio* em services/anuncios.ts): membro de
+// família guarda o MLB puro, anúncio avulso guarda "-UNICO" e variação nativa do ML guarda
+// "-VAR-{id}". O pedido só traz o MLB (e o variation_id, quando há variação nativa), então a busca
+// precisa tentar os três — procurar só pelo MLB puro errava todo anúncio avulso.
+const codigosPossiveisDoItem = (itemPedido: { item: { id: string; variation_id?: number | string | null } }) => {
+    const codigos = [itemPedido.item.id, `${itemPedido.item.id}-UNICO`];
+    if (itemPedido.item.variation_id) codigos.unshift(`${itemPedido.item.id}-VAR-${itemPedido.item.variation_id}`);
+    return codigos;
+};
+
+const buscarAnuncioItemDaVenda = async (codigos: string[]): Promise<AnuncioItemDaVenda | null> => {
+    const placeholders = codigos.map(() => "?").join(", ");
+    const linhas = (await db.query(
+        `select ai.id_anuncio_item, ai.id_produto, p.custo_produto
+         from anuncio_item ai
+         left join produto p on p.id_produto = ai.id_produto
+         where ai.codigo_anuncio_item in (${placeholders})
+         limit 1`,
+        codigos,
+    )) as AnuncioItemDaVenda[];
+
+    return linhas[0] ?? null;
+};
+
 export const processarPedidoVenda = async (
     pedido: PedidoMercadoLivre,
 ): Promise<{ idVenda: number; inserida: boolean; baixaEstoqueAplicada: boolean; avisos: string[] }> => {
@@ -169,16 +197,23 @@ export const processarPedidoVenda = async (
     const { idVenda, inserida } = await upsertVenda(pedido);
 
     for (const itemPedido of pedido.order_items ?? []) {
-        const anuncioItem = (await db.query(
-            `select ai.id_anuncio_item, ai.id_produto, p.custo_produto
-             from anuncio_item ai
-             left join produto p on p.id_produto = ai.id_produto
-             where ai.codigo_anuncio_item = ?
-             limit 1`,
-            [itemPedido.item.id],
-        )) as { id_anuncio_item: number; id_produto: number | null; custo_produto: number | null }[];
+        const codigos = codigosPossiveisDoItem(itemPedido);
+        let anuncioItem = await buscarAnuncioItemDaVenda(codigos);
 
-        if (!anuncioItem[0]) {
+        // Anúncio ainda não conhecido: quase sempre um encerrado, que o /items/search não lista.
+        // Importa o anúncio a partir do próprio MLB para a venda ter onde se apoiar, em vez de
+        // descartar o item e deixar a venda invisível no financeiro.
+        if (!anuncioItem) {
+            try {
+                if (await importarAnuncioVendidoML(itemPedido.item.id)) {
+                    anuncioItem = await buscarAnuncioItemDaVenda(codigos);
+                }
+            } catch (erro) {
+                console.error(`Falha ao importar o anúncio ${itemPedido.item.id} do pedido ${pedido.id}`, erro);
+            }
+        }
+
+        if (!anuncioItem) {
             avisos.push(
                 `Pedido ${pedido.id}: item ${itemPedido.item.id} não está vinculado a nenhum anúncio cadastrado localmente.`,
             );
@@ -186,8 +221,8 @@ export const processarPedidoVenda = async (
         }
 
         const custo =
-            anuncioItem[0].custo_produto !== null
-                ? Number((anuncioItem[0].custo_produto * itemPedido.quantity).toFixed(2))
+            anuncioItem.custo_produto !== null
+                ? Number((anuncioItem.custo_produto * itemPedido.quantity).toFixed(2))
                 : null;
 
         await db.query(
@@ -197,7 +232,7 @@ export const processarPedidoVenda = async (
                 quantidade_venda_item = values(quantidade_venda_item),
                 valor_venda_item = values(valor_venda_item),
                 custo_venda_item = values(custo_venda_item)`,
-            [idVenda, anuncioItem[0].id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
+            [idVenda, anuncioItem.id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
         );
     }
 

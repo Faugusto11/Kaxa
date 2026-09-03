@@ -506,13 +506,46 @@ export const sincronizarAnunciosML = async (
     ];
     if (codigosValidos.length > 0) {
         const placeholders = codigosValidos.map(() => "?").join(", ");
+        // Anúncios com venda registrada ficam de fora da limpeza: eles são justamente os
+        // encerrados que o /items/search não devolve mais e que só existem aqui porque uma venda os
+        // trouxe (ver importarAnuncioVendidoML). Apagá-los tiraria a venda do financeiro — e nem
+        // chegaria a acontecer, porque o cascade em anuncio_item esbarra no FK de venda_item.
         await db.query(
-            `delete from anuncio where tipo_origem_anuncio = 'importado' and codigo_anuncio not in (${placeholders})`,
+            `delete from anuncio
+             where tipo_origem_anuncio = 'importado'
+               and codigo_anuncio not in (${placeholders})
+               and not exists (
+                   select 1 from venda_item vi
+                   join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+                   where ai.id_anuncio = anuncio.id_anuncio
+               )`,
             codigosValidos,
         );
     }
 
     return { inseridos, atualizados, total: inseridos + atualizados };
+};
+
+// Importa um único anúncio do ML sob demanda, disparado por uma venda dele. Existe porque o
+// GET /users/{id}/items/search não devolve anúncios encerrados (nesta conta, status=closed volta
+// zero resultados), então a maior parte dos pedidos históricos aponta para MLBs que a sincronização
+// de anúncios nunca traz. Sem isso a venda chegaria sem nada a que se ligar e seria descartada —
+// era o motivo de o financeiro enxergar 8 de 350 vendas.
+export const importarAnuncioVendidoML = async (codigoMLB: string): Promise<boolean> => {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const [anuncio] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);
+    if (!anuncio) return false;
+
+    // Sem agrupamento por família aqui: o pai só faria sentido com todos os membros em mãos, e o
+    // que interessa é existir o item que a venda referencia. Se a sincronização completa rodar
+    // depois e reagrupar esse MLB, o upsert por código cuida da migração.
+    if (anuncio.variations && anuncio.variations.length > 0) {
+        await persistirAnuncioComVariacoes(accessToken, anuncio);
+    } else {
+        await persistirAnuncioAvulso(accessToken, anuncio);
+    }
+
+    return true;
 };
 
 // ======================= DETALHE / EDIÇÃO =======================

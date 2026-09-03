@@ -70,7 +70,9 @@ export type PedidoMercadoLivre = {
   date_created: string;
   total_amount: number;
   order_items: {
-    item: { id: string; title?: string };
+    // variation_id só vem quando o anúncio usa variações NATIVAS do ML. É o que distingue qual
+    // variação foi vendida — sem ele, "MLB123" sozinho não diz se saiu o P ou o G.
+    item: { id: string; title?: string; variation_id?: number | string | null };
     quantity: number;
     unit_price: number;
   }[];

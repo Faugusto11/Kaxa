@@ -459,10 +459,37 @@ sincronização inteira por um campo que a API não garante.
 API) — quando houver o primeiro pedido de teste, confirmar o formato de `shipping.receiver_address`
 e ajustar `extrairUF()`/o parse de cidade em `services/vendas.ts` se necessário.
 
-**Vínculo com o anúncio local.** Cada `order_items[].item.id` é buscado em `anuncio_item` por
-`codigo_anuncio_item` (o MLB). Pedido de um item nunca sincronizado localmente (anúncio excluído,
-ou nunca vinculado) ainda grava a venda, mas sem aquele `venda_item` — e entra na lista de avisos
-devolvida por `POST /vendas/sincronizar-ml`, para não desaparecer em silêncio.
+**Alcance histórico: o que a API tem, e só isso.** Medido na conta real em 03/09/2026 —
+`/orders/search` devolveu 347 pedidos, o mais antigo de 05/09/2025. Pedir
+`order.date_created.from=2023-01-01` não muda o total, e as janelas de 2024 e do primeiro semestre
+de 2025 voltam `total: 0`. Ou seja, **não há paginação nem filtro que revele pedidos mais antigos**:
+o histórico disponível é de aproximadamente um ano. O `offset` também não é o limitante aqui (o
+total cabe folgado abaixo de 1000), mas vale lembrar que os endpoints de busca do ML param em
+`offset` 1000 — acima disso é preciso fatiar por data.
+
+**Três formatos de `codigo_anuncio_item` para o mesmo MLB.** O pedido só traz `item.id` (o MLB) e,
+quando o anúncio usa variação nativa, `item.variation_id`. Já a sincronização de anúncios grava o
+código conforme o agrupamento que escolheu (ver seção 7): membro de família → MLB puro; anúncio
+avulso → `MLB…-UNICO`; variação nativa → `MLB…-VAR-{variation_id}`. Procurar só pelo MLB puro,
+como se fazia antes, **errava todo anúncio avulso**. `codigosPossiveisDoItem()`
+(`services/vendas.ts`) tenta os três.
+
+**`/users/{id}/items/search` não devolve anúncios encerrados.** Mesmo passando `status=closed`
+explicitamente, a resposta vem com `total: 0` (medido na conta real em 03/09/2026, com 88 IDs no
+total entre `active` e `paused`). Só que os pedidos históricos apontam justamente para esses
+encerrados: dos 81 MLBs distintos vendidos, 78 estavam `closed` e não voltavam em busca nenhuma —
+o `GET /items/{id}` direto continua funcionando para eles. Como `venda_item.id_anuncio_item` é
+obrigatório, o item era descartado e a venda ficava invisível no financeiro (8 vendas visíveis de
+350 gravadas). Por isso `processarPedidoVenda()` chama `importarAnuncioVendidoML()`
+(`services/anuncios.ts`) quando o MLB não existe localmente: busca o item avulso e o persiste como
+anúncio importado encerrado, sem produto vinculado. A limpeza de anúncios importados obsoletos no
+fim de `sincronizarAnunciosML()` passou a **preservar anúncios com venda registrada** — sem isso
+ela apagaria exatamente esses (e o `DELETE` nem chegaria a passar, porque o cascade em
+`anuncio_item` esbarra no FK de `venda_item`).
+
+**Vínculo com o anúncio local.** Pedido de um item que nem o `GET /items/{id}` devolve ainda grava a
+venda, mas sem aquele `venda_item` — e entra na lista de avisos devolvida por
+`POST /vendas/sincronizar-ml`, para não desaparecer em silêncio.
 
 **Baixa de estoque é idempotente por venda, não por item.** `venda.baixa_estoque_aplicada_venda`
 vira `true` num único `UPDATE ... WHERE baixa_estoque_aplicada_venda = false`; só quando esse
@@ -481,7 +508,11 @@ completo não vem. **Também não verificado contra um pedido real ainda.**
 no momento do sync — não é recalculado depois se o custo do produto mudar. Item cujo `id_produto`
 não tinha custo cadastrado grava `custo_venda_item = null`; `/financeiro` trata isso como custo zero
 mas sinaliza a quantidade de itens nessa situação (`itens_com_custo_ausente`), em vez de esconder a
-lacuna atrás de um lucro que parece exato.
+lacuna atrás de um lucro que parece exato. Como boa parte dos anúncios importados por venda nunca
+vai ter produto do sistema vinculado, o aviso pode ser dispensado por anúncio
+(`anuncio_item.ignorar_custo_anuncio_item`, `PATCH /api/financeiro/custos/anuncio-item/:id/ignorar`)
+— por anúncio e não por linha de venda, porque o mesmo MLB reaparece em dezenas de pedidos. Dispensar
+não altera número nenhum: o item continua no faturamento e no lucro com custo zero.
 
 ---
 
