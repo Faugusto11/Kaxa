@@ -5,6 +5,8 @@ import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, Rece
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
+import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
+import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 
@@ -63,6 +65,26 @@ const quantidadeTotalCompra = (compra: CompraDetalheModel) =>
 const resumoItens = (totalProdutos: number, totalUnidades: number) =>
   `${totalProdutos} ${totalProdutos === 1 ? "produto" : "produtos"} · ${totalUnidades} un.`;
 
+// Cartão de indicador do resumo. O `detalhe` carrega a explicação curta do número — sem ela,
+// "Custo" e "Custo total" ficam indistinguíveis para quem abre a tela.
+const CardMetrica = ({
+  label,
+  valor,
+  detalhe,
+  cor = "text-foreground",
+}: {
+  label: string;
+  valor: string | number;
+  detalhe?: string;
+  cor?: string;
+}) => (
+  <div className="rounded-xl shadow-sm border border-border bg-card p-4">
+    <p className="text-xs text-muted-foreground font-medium">{label}</p>
+    <p className={`text-xl md:text-2xl font-bold mt-2 ${cor}`}>{valor}</p>
+    {detalhe && <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">{detalhe}</p>}
+  </div>
+);
+
 const CampoBusca = ({
   valor,
   onChange,
@@ -105,8 +127,7 @@ export default function FaturamentoLucro() {
 
   const [carregando, setCarregando] = useState(true);
   const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("produto");
-  const [dataDe, setDataDe] = useState("");
-  const [dataAte, setDataAte] = useState("");
+  const [periodo, setPeriodo] = useState<PeriodoModel>(PERIODO_PADRAO);
   const [filtroStatusVenda, setFiltroStatusVenda] = useState<StatusVenda | "">("");
   const [buscaVendas, setBuscaVendas] = useState("");
   const [buscaCompras, setBuscaCompras] = useState("");
@@ -119,8 +140,8 @@ export default function FaturamentoLucro() {
     setCarregando(true);
     try {
       const paramsBase = new URLSearchParams();
-      if (dataDe) paramsBase.set("data_de", dataDe);
-      if (dataAte) paramsBase.set("data_ate", dataAte);
+      if (periodo.de) paramsBase.set("data_de", periodo.de);
+      if (periodo.ate) paramsBase.set("data_ate", periodo.ate);
 
       const paramsVendas = new URLSearchParams(paramsBase);
       if (filtroStatusVenda) paramsVendas.set("status", filtroStatusVenda);
@@ -157,7 +178,7 @@ export default function FaturamentoLucro() {
     } finally {
       setCarregando(false);
     }
-  }, [dataDe, dataAte, agrupamento, filtroStatusVenda, buscaVendas, buscaCompras]);
+  }, [periodo.de, periodo.ate, agrupamento, filtroStatusVenda, buscaVendas, buscaCompras]);
 
   useEffect(() => {
     const timeout = setTimeout(carregar, 300);
@@ -168,43 +189,28 @@ export default function FaturamentoLucro() {
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-        <h1 className="text-lg font-bold text-foreground">Financeiro</h1>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="date"
-            value={dataDe}
-            onChange={(e) => setDataDe(e.target.value)}
-            className="px-3 py-2.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-          />
-          <input
-            type="date"
-            value={dataAte}
-            onChange={(e) => setDataAte(e.target.value)}
-            className="px-3 py-2.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-          />
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1">
+          {ABAS.map((tab) => (
+            <button
+              key={tab.chave}
+              onClick={() => setAba(tab.chave)}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                aba === tab.chave
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-      </div>
-
-      <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 mb-6">
-        {ABAS.map((tab) => (
-          <button
-            key={tab.chave}
-            onClick={() => setAba(tab.chave)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-              aba === tab.chave
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        <FiltroPeriodo periodo={periodo} onChange={setPeriodo} />
       </div>
 
       {aba === "geral" && (
         <>
-          {!carregando && resumo?.total_vendas === 0 ? (
+          {!carregando && resumo?.total_vendas === 0 && resumo?.total_compras === 0 ? (
             <div className="min-h-[50vh] flex flex-col items-center justify-center text-center gap-4">
               <div className="bg-muted text-muted-foreground p-5 rounded-full">
                 <ChartLineUp size={32} />
@@ -220,19 +226,65 @@ export default function FaturamentoLucro() {
           ) : (
             <>
               {resumo && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-                  {[
-                    { label: "Faturamento", valor: formatarPreco(resumo.faturamento), cor: "text-foreground" },
-                    { label: "Custo (vendas)", valor: formatarPreco(resumo.custo), cor: "text-foreground" },
-                    { label: "Lucro", valor: formatarPreco(resumo.lucro), cor: resumo.lucro >= 0 ? "text-primary" : "text-destructive" },
-                    { label: "Vendas no período", valor: resumo.total_vendas, cor: "text-foreground" },
-                  ].map(({ label, valor, cor }) => (
-                    <div key={label} className="rounded-xl shadow-sm border border-border bg-card p-4">
-                      <p className="text-xs text-muted-foreground font-medium">{label}</p>
-                      <p className={`text-xl md:text-2xl font-bold mt-2 ${cor}`}>{valor}</p>
+                <>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                    <CardMetrica
+                      label="Faturamento"
+                      valor={formatarPreco(resumo.faturamento)}
+                      detalhe={`${resumo.total_vendas} ${resumo.total_vendas === 1 ? "venda paga" : "vendas pagas"} no período`}
+                    />
+                    <CardMetrica
+                      label="Custo das vendas"
+                      valor={formatarPreco(resumo.custo)}
+                      detalhe="Custo só do que foi vendido"
+                    />
+                    <CardMetrica
+                      label="Custo total (compras)"
+                      valor={formatarPreco(resumo.custo_compras)}
+                      detalhe={`Tudo que entrou em estoque · ${resumo.total_compras} ${resumo.total_compras === 1 ? "compra" : "compras"}`}
+                    />
+                    <CardMetrica
+                      label="Lucro das vendas"
+                      valor={formatarPreco(resumo.lucro)}
+                      detalhe="Faturamento − custo das vendas"
+                      cor={resumo.lucro >= 0 ? "text-primary" : "text-destructive"}
+                    />
+                  </div>
+
+                  {/* O resultado de caixa fica separado dos indicadores de venda porque mede outra
+                      coisa: um mês de reposição grande fecha negativo aqui mesmo com lucro positivo
+                      em cada venda, e juntar os dois números na mesma fileira confundiria os dois. */}
+                  <div className="rounded-xl shadow-sm border border-border bg-card p-4 mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground font-medium">Resultado de caixa</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          Faturamento − custo total das compras do período
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-6 md:gap-8 flex-wrap">
+                        <div>
+                          <p className="text-[11px] text-muted-foreground">Entradas</p>
+                          <p className="text-base font-semibold text-foreground">{formatarPreco(resumo.faturamento)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-muted-foreground">Saídas</p>
+                          <p className="text-base font-semibold text-foreground">− {formatarPreco(resumo.custo_compras)}</p>
+                        </div>
+                        <div className="pl-6 md:pl-8 border-l border-border">
+                          <p className="text-[11px] text-muted-foreground">Resultado</p>
+                          <p
+                            className={`text-xl font-bold ${
+                              resumo.resultado_caixa >= 0 ? "text-primary" : "text-destructive"
+                            }`}
+                          >
+                            {formatarPreco(resumo.resultado_caixa)}
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                </>
               )}
 
               {resumo && resumo.itens_com_custo_ausente > 0 && (
@@ -318,15 +370,9 @@ export default function FaturamentoLucro() {
       {aba === "compras" && (
         <>
           {!carregando && compras.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-              <div className="rounded-xl shadow-sm border border-border bg-card p-4">
-                <p className="text-xs text-muted-foreground font-medium">Total gasto no período</p>
-                <p className="text-xl md:text-2xl font-bold mt-2 text-foreground">{formatarPreco(totalGastoCompras)}</p>
-              </div>
-              <div className="rounded-xl shadow-sm border border-border bg-card p-4">
-                <p className="text-xs text-muted-foreground font-medium">Entradas registradas</p>
-                <p className="text-xl md:text-2xl font-bold mt-2 text-foreground">{compras.length}</p>
-              </div>
+            <div className="grid grid-cols-2 gap-4 mb-6 sm:max-w-lg">
+              <CardMetrica label="Total gasto no período" valor={formatarPreco(totalGastoCompras)} />
+              <CardMetrica label="Entradas registradas" valor={compras.length} />
             </div>
           )}
 
@@ -569,25 +615,40 @@ export default function FaturamentoLucro() {
             <ul className="divide-y divide-border">
               {itensCustoAusente.map((item, indice) => (
                 <li key={`${item.id_venda}-${item.codigo_anuncio_item}-${indice}`} className="py-3">
+                  {/* Sem produto vinculado o nome do produto não existe, mas o título do anúncio
+                      sim — é ele que identifica o que foi vendido. A pendência de vínculo desce
+                      para o atalho abaixo, que leva direto ao modal de vincular na listagem. */}
                   <p className="text-sm font-medium text-foreground break-words">
-                    {item.nome_produto ?? "Sem vínculo com produto do sistema"}
+                    {item.nome_produto ?? item.titulo_anuncio}
                   </p>
                   <div className="flex items-center justify-between gap-4 mt-0.5">
                     <p className="text-xs text-muted-foreground">
-                      Pedido {item.cod_venda} · {formatarData(item.data_venda)} · {item.quantidade_venda_item} un.
+                      {formatarData(item.data_venda)} · {item.quantidade_venda_item} un.
                     </p>
                     <p className="text-xs font-medium text-foreground shrink-0">
                       {formatarPreco(item.valor_venda_item)} / un.
                     </p>
                   </div>
-                  <Link
-                    to={`/financeiro/vendas/${item.id_venda}`}
-                    onClick={() => setModalCustoAusenteAberto(false)}
-                    className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
-                  >
-                    <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
-                    <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
-                  </Link>
+                  {item.nome_produto ? (
+                    <Link
+                      to={`/financeiro/vendas/${item.id_venda}`}
+                      onClick={() => setModalCustoAusenteAberto(false)}
+                      className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
+                    >
+                      <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
+                      <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
+                    </Link>
+                  ) : (
+                    <Link
+                      to={`/anuncios?vincular=${item.id_anuncio}`}
+                      onClick={() => setModalCustoAusenteAberto(false)}
+                      title="Vincular este anúncio a um produto do sistema"
+                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
+                    >
+                      Sem vínculo com o sistema
+                      <ArrowSquareOut size={10} className="shrink-0" />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

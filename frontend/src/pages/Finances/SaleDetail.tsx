@@ -207,15 +207,6 @@ export default function SaleDetail() {
             </div>
           </div>
 
-          {venda.status_venda === "pago" && (
-            <div className="bg-card rounded-xl border border-border px-4 py-3 flex items-center justify-between gap-4">
-              <span className="text-sm text-muted-foreground">Baixa de estoque</span>
-              <Badge className={venda.baixa_estoque_aplicada_venda ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}>
-                {venda.baixa_estoque_aplicada_venda ? "Aplicada" : "Pendente"}
-              </Badge>
-            </div>
-          )}
-
           <div className="bg-card rounded-xl border border-border px-4 py-3">
             <p className="text-[11px] text-muted-foreground mb-1">ID interno</p>
             <p className="font-mono text-sm text-foreground">#{venda.id_venda}</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
@@ -200,6 +200,7 @@ const SortIcon = ({ coluna, sortColuna, sortDirecao }: { coluna: string; sortCol
 
 const Ads = () => {
   const navigate = useNavigate();
+  const [parametrosBusca, setParametrosBusca] = useSearchParams();
   const { alterarStatusAnuncio, excluirAnuncio } = useAnuncioContext();
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
@@ -227,6 +228,7 @@ const Ads = () => {
     aplicarFiltros(anuncios, busca, filtroStatus, filtroTipo);
   }, [busca, filtroStatus, filtroTipo, anuncios]);
 
+
   async function carregarAnuncios() {
     try {
       setCarregando(true);
@@ -238,12 +240,36 @@ const Ads = () => {
         return;
       }
 
-      setAnuncios(data.anuncios ?? []);
+      const lista: AnuncioListagem[] = data.anuncios ?? [];
+      setAnuncios(lista);
+      abrirVinculoDaUrl(lista);
     } catch {
       toast.error("Erro ao carregar anúncios.");
     } finally {
       setCarregando(false);
     }
+  }
+
+  // `?vincular=<id>` abre esta tela já com o modal de vínculo do anúncio indicado — é como o
+  // financeiro manda o usuário resolver um item vendido sem produto do sistema atrás dele. Roda
+  // junto do carregamento porque o modal precisa do anúncio inteiro, e limpa o parâmetro em
+  // seguida para o modal não reabrir a cada volta para a listagem.
+  function abrirVinculoDaUrl(lista: AnuncioListagem[]) {
+    const idParaVincular = Number(parametrosBusca.get("vincular"));
+    if (!idParaVincular) return;
+
+    const anuncio = lista.find((a) => a.id_anuncio === idParaVincular);
+    if (anuncio) setModalAnuncio(anuncio);
+    else toast.error("Anúncio não encontrado na listagem.");
+
+    setParametrosBusca(
+      (atuais) => {
+        const proximos = new URLSearchParams(atuais);
+        proximos.delete("vincular");
+        return proximos;
+      },
+      { replace: true },
+    );
   }
 
   async function carregarVinculos() {

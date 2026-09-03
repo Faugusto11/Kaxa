@@ -31,7 +31,10 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
         parametros.push(filtros.data_de);
     }
     if (filtros.data_ate) {
-        condicoes.push("v.data_venda <= ?");
+        // `data_venda` é datetime: comparar `<= '2026-09-03'` viraria `<= 2026-09-03 00:00:00` e
+        // deixaria de fora o dia inteiro escolhido como fim do período. O `< dia seguinte` inclui o
+        // dia todo sem envolver a coluna numa função, que anularia o índice idx_venda_data.
+        condicoes.push("v.data_venda < date_add(?, interval 1 day)");
         parametros.push(filtros.data_ate);
     }
     if (filtros.id_anuncio) {
@@ -70,8 +73,45 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
 const faturamentoDaLinha = (linha: LinhaBase) => linha.valor_venda_item * linha.quantidade_venda_item;
 const custoDaLinha = (linha: LinhaBase) => linha.custo_venda_item ?? 0;
 
+// Gasto com reposição de estoque no período — todas as compras, tenham ou não sido vendidas. É o
+// lado das saídas do fluxo de caixa, e não se confunde com o CMV calculado a partir das vendas.
+const totalComprasNoPeriodo = async (filtros: FiltroFinanceiro): Promise<{ valor: number; total: number }> => {
+    const condicoes: string[] = [];
+    const parametros: (string | number)[] = [];
+
+    if (filtros.data_de) {
+        condicoes.push("e.data_entrada_estoque >= ?");
+        parametros.push(filtros.data_de);
+    }
+    if (filtros.data_ate) {
+        condicoes.push("e.data_entrada_estoque < date_add(?, interval 1 day)");
+        parametros.push(filtros.data_ate);
+    }
+    if (filtros.id_produto) {
+        condicoes.push("ei.id_produto = ?");
+        parametros.push(filtros.id_produto);
+    }
+
+    const where = condicoes.length ? `where ${condicoes.join(" and ")}` : "";
+
+    const [linha] = (await db.query(
+        `select
+            coalesce(sum(ei.quantidade_entrada_estoque_item * ei.custo_unitario_entrada_item), 0) as valor,
+            count(distinct e.id_entrada_estoque) as total
+         from entrada_estoque e
+         join entrada_estoque_item ei on ei.id_entrada_estoque = e.id_entrada_estoque
+         ${where}`,
+        parametros,
+    )) as { valor: number; total: number }[];
+
+    return { valor: Number(linha?.valor ?? 0), total: Number(linha?.total ?? 0) };
+};
+
 export const resumoFinanceiro = async (filtros: FiltroFinanceiro): Promise<ResumoFinanceiro> => {
-    const linhas = await buscarLinhasFinanceiro(filtros);
+    const [linhas, compras] = await Promise.all([
+        buscarLinhasFinanceiro(filtros),
+        totalComprasNoPeriodo(filtros),
+    ]);
 
     const faturamento = linhas.reduce((soma, linha) => soma + faturamentoDaLinha(linha), 0);
     const custo = linhas.reduce((soma, linha) => soma + custoDaLinha(linha), 0);
@@ -82,7 +122,10 @@ export const resumoFinanceiro = async (filtros: FiltroFinanceiro): Promise<Resum
         faturamento: Number(faturamento.toFixed(2)),
         custo: Number(custo.toFixed(2)),
         lucro: Number((faturamento - custo).toFixed(2)),
+        custo_compras: Number(compras.valor.toFixed(2)),
+        resultado_caixa: Number((faturamento - compras.valor).toFixed(2)),
         total_vendas: totalVendas,
+        total_compras: compras.total,
         itens_com_custo_ausente: itensComCustoAusente,
     };
 };
@@ -237,7 +280,8 @@ export const listarCompras = async (filtros: FiltroCompras): Promise<CompraDetal
         parametros.push(filtros.data_de);
     }
     if (filtros.data_ate) {
-        condicoes.push("e.data_entrada_estoque <= ?");
+        // Mesmo motivo do filtro de vendas: `data_entrada_estoque` é datetime.
+        condicoes.push("e.data_entrada_estoque < date_add(?, interval 1 day)");
         parametros.push(filtros.data_ate);
     }
     if (filtros.id_produto) {
@@ -285,7 +329,9 @@ export const custosAusentesFinanceiro = async (filtros: FiltroFinanceiro): Promi
             id_venda: linha.id_venda,
             cod_venda: linha.cod_venda,
             data_venda: linha.data_venda,
+            id_anuncio: linha.id_anuncio,
             codigo_anuncio_item: linha.codigo_anuncio_item,
+            titulo_anuncio: linha.titulo_anuncio,
             nome_produto: linha.nome_produto,
             quantidade_venda_item: linha.quantidade_venda_item,
             valor_venda_item: linha.valor_venda_item,

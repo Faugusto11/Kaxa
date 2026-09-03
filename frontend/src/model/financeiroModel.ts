@@ -2,9 +2,16 @@ export type AgrupamentoLucroModel = "produto" | "familia" | "anuncio" | "dia" | 
 
 export interface ResumoFinanceiroModel {
   faturamento: number;
+  // Custo da mercadoria vendida: só o custo do que saiu em venda paga.
   custo: number;
+  // faturamento - custo: a margem do que foi vendido.
   lucro: number;
+  // Tudo que foi gasto em entrada de estoque no período, vendido ou não.
+  custo_compras: number;
+  // faturamento - custo_compras: o resultado de caixa do período.
+  resultado_caixa: number;
   total_vendas: number;
+  total_compras: number;
   itens_com_custo_ausente: number;
 }
 
@@ -21,7 +28,9 @@ export interface ItemCustoAusenteModel {
   id_venda: number;
   cod_venda: string;
   data_venda: string;
+  id_anuncio: number;
   codigo_anuncio_item: string;
+  titulo_anuncio: string;
   nome_produto: string | null;
   quantidade_venda_item: number;
   valor_venda_item: number;

@@ -6,11 +6,21 @@ export type FiltroFinanceiro = {
     id_produto?: number;
 };
 
+// Dois custos convivem aqui de propósito, porque respondem a perguntas diferentes:
+// - `custo` é o CMV (custo da mercadoria vendida): só o custo dos itens que efetivamente saíram em
+//   venda paga. Confrontado com o faturamento, dá a margem real do que foi vendido (`lucro`).
+// - `custo_compras` é tudo que foi gasto em entrada de estoque no período, vendido ou não.
+//   Confrontado com o faturamento, dá o resultado de caixa (`resultado_caixa`), que fica negativo
+//   num mês de reposição grande sem que isso signifique prejuízo por venda.
+// Mostrar só um dos dois esconde metade da realidade do negócio, então o resumo devolve os dois.
 export type ResumoFinanceiro = {
     faturamento: number;
     custo: number;
     lucro: number;
+    custo_compras: number;
+    resultado_caixa: number;
     total_vendas: number;
+    total_compras: number;
     // Itens vendidos cujo produto não tinha custo_produto cadastrado — o lucro calculado ignora
     // esses itens (custo tratado como 0), então precisa ficar visível que o número está subestimado
     // em vez de passar uma falsa sensação de precisão (ver #25: "divergência deve ser sinalizada").
@@ -34,7 +44,11 @@ export type ItemCustoAusente = {
     id_venda: number;
     cod_venda: string;
     data_venda: Date | string;
+    id_anuncio: number;
     codigo_anuncio_item: string;
+    // Título do anúncio no ML. É o que a tela mostra quando o item não tem produto do sistema
+    // vinculado: "Sem vínculo" descreve a pendência, mas não diz ao usuário o que foi vendido.
+    titulo_anuncio: string;
     nome_produto: string | null;
     quantidade_venda_item: number;
     valor_venda_item: number;
