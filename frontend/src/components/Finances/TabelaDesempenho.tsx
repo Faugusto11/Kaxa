@@ -240,7 +240,7 @@ const TabelaDesempenho = ({
     // deixam de caber lado a lado, e cada um passa a ocupar a largura inteira, como nas outras
     // listagens do sistema.
     <div className="@container bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-      <div className="flex flex-col items-stretch gap-y-3 gap-x-2 px-4 md:px-6 py-4 border-b border-border @2xl:flex-row @2xl:items-center @2xl:justify-end">
+      <div className="flex flex-col items-stretch gap-y-3 gap-x-2 px-4 md:px-6 py-4 border-b border-border @2xl:flex-row @2xl:items-center @2xl:justify-between">
         <div className="relative w-full @2xl:w-72">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
