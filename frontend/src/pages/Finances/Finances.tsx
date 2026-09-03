@@ -5,6 +5,7 @@ import { ArrowCounterClockwise, ArrowRight, ArrowSquareOut, BellSlash, ChartLine
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
+import PaginacaoTabela from "@/components/ui/table-pagination";
 import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
 import TabelaDesempenho from "@/components/Finances/TabelaDesempenho";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
@@ -127,6 +128,10 @@ export default function FaturamentoLucro() {
   const [vendaNoModal, setVendaNoModal] = useState<VendaDetalheModel | null>(null);
   const [compraNoModal, setCompraNoModal] = useState<CompraDetalheModel | null>(null);
   const [modalCustoAusenteAberto, setModalCustoAusenteAberto] = useState(false);
+  const [paginaCompras, setPaginaCompras] = useState(0);
+  const [comprasPorPagina, setComprasPorPagina] = useState("20");
+  const [paginaVendas, setPaginaVendas] = useState(0);
+  const [vendasPorPagina, setVendasPorPagina] = useState("20");
   const [mostrarIgnorados, setMostrarIgnorados] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -180,6 +185,25 @@ export default function FaturamentoLucro() {
 
   const totalGastoCompras = compras.reduce((soma, c) => soma + c.valor_total_entrada, 0);
 
+  // A página é limitada no render, não corrigida por efeito: quando um filtro encolhe a lista, a
+  // página guardada pode não existir mais, e mostrar vazio até um efeito rodar seria um piscar de
+  // tela sem motivo. Voltar ao início quando o filtro muda é feito nos próprios controles.
+  const fatiar = <T,>(itens: T[], pagina: number, porPagina: string) => {
+    const tamanho = parseInt(porPagina);
+    const inicio = Math.min(pagina, Math.max(0, Math.ceil(itens.length / tamanho) - 1)) * tamanho;
+    return itens.slice(inicio, inicio + tamanho);
+  };
+
+  const comprasDaPagina = fatiar(compras, paginaCompras, comprasPorPagina);
+  const vendasDaPagina = fatiar(vendas, paginaVendas, vendasPorPagina);
+
+  // Trocar o período refaz as duas listas de uma vez, então as duas voltam ao começo.
+  const alterarPeriodo = (novo: PeriodoModel) => {
+    setPeriodo(novo);
+    setPaginaCompras(0);
+    setPaginaVendas(0);
+  };
+
   const itensCustoAusenteAtivos = itensCustoAusente.filter((item) => !item.ignorado);
   const itensCustoAusenteIgnorados = itensCustoAusente.filter((item) => item.ignorado);
   const itensNoModal = mostrarIgnorados ? itensCustoAusente : itensCustoAusenteAtivos;
@@ -222,7 +246,7 @@ export default function FaturamentoLucro() {
             </button>
           ))}
         </div>
-        <FiltroPeriodo periodo={periodo} onChange={setPeriodo} />
+        <FiltroPeriodo periodo={periodo} onChange={alterarPeriodo} />
       </div>
 
       {aba === "geral" && (
@@ -361,7 +385,10 @@ export default function FaturamentoLucro() {
             <div className="px-4 md:px-6 py-4 border-b border-border">
               <CampoBusca
                 valor={buscaCompras}
-                onChange={setBuscaCompras}
+                onChange={(v) => {
+                  setBuscaCompras(v);
+                  setPaginaCompras(0);
+                }}
                 placeholder="Buscar por fornecedor, produto ou código do item..."
               />
             </div>
@@ -388,7 +415,7 @@ export default function FaturamentoLucro() {
                       dica="Entradas de estoque cadastradas em Produtos (manual ou por NF-e) aparecem aqui."
                     />
                   ) : (
-                    compras.map((compra) => (
+                    comprasDaPagina.map((compra) => (
                       <tr key={compra.id_entrada_estoque} className="hover:bg-muted/30 transition-colors">
                         <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground max-w-[200px] truncate">
                           {compra.fornecedor_entrada_estoque}
@@ -428,6 +455,16 @@ export default function FaturamentoLucro() {
                 </tbody>
               </table>
             </div>
+
+            <PaginacaoTabela
+              id="compras-por-pagina"
+              rotulo="Compras por página"
+              total={compras.length}
+              pagina={paginaCompras}
+              onPaginaChange={setPaginaCompras}
+              porPagina={comprasPorPagina}
+              onPorPaginaChange={setComprasPorPagina}
+            />
           </div>
         </>
       )}
@@ -437,13 +474,19 @@ export default function FaturamentoLucro() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 md:px-6 py-4 border-b border-border">
             <CampoBusca
               valor={buscaVendas}
-              onChange={setBuscaVendas}
+              onChange={(v) => {
+                setBuscaVendas(v);
+                setPaginaVendas(0);
+              }}
               placeholder="Buscar por pedido, produto ou código do item..."
             />
             <div className="relative">
               <select
                 value={filtroStatusVenda}
-                onChange={(e) => setFiltroStatusVenda(e.target.value as StatusVenda | "")}
+                onChange={(e) => {
+                  setFiltroStatusVenda(e.target.value as StatusVenda | "");
+                  setPaginaVendas(0);
+                }}
                 className="appearance-none w-40 pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value="">Todos os status</option>
@@ -452,7 +495,10 @@ export default function FaturamentoLucro() {
               </select>
               {filtroStatusVenda && (
                 <button
-                  onClick={() => setFiltroStatusVenda("")}
+                  onClick={() => {
+                    setFiltroStatusVenda("");
+                    setPaginaVendas(0);
+                  }}
                   className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground"
                 >
                   <X size={15} />
@@ -480,7 +526,7 @@ export default function FaturamentoLucro() {
                 ) : vendas.length === 0 ? (
                   <TableEmptyRow colSpan={6} icone={Receipt} titulo="Nenhuma venda encontrada" />
                 ) : (
-                  vendas.map((venda) => (
+                  vendasDaPagina.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">{venda.cod_venda}</td>
                       <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">{formatarData(venda.data_venda)}</td>
@@ -521,6 +567,16 @@ export default function FaturamentoLucro() {
               </tbody>
             </table>
           </div>
+
+          <PaginacaoTabela
+            id="vendas-por-pagina"
+            rotulo="Vendas por página"
+            total={vendas.length}
+            pagina={paginaVendas}
+            onPaginaChange={setPaginaVendas}
+            porPagina={vendasPorPagina}
+            onPorPaginaChange={setVendasPorPagina}
+          />
         </div>
       )}
 

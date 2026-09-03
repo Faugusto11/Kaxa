@@ -4,6 +4,7 @@ import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, Magnif
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
+import PaginacaoTabela from "@/components/ui/table-pagination";
 import type { AgrupamentoLucroModel, LinhaRankingLucroModel } from "@/model/financeiroModel";
 
 type ChaveColuna = "quantidade_vendida" | "preco_medio_unitario" | "faturamento" | "custo" | "lucro" | "margem";
@@ -140,6 +141,8 @@ const TabelaDesempenho = ({
   // A busca não entra nas preferências salvas de propósito: filtro é o recorte do momento, e voltar
   // à tela dias depois com uma busca antiga ainda aplicada esconderia dados sem explicação.
   const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const [porPagina, setPorPagina] = useState("20");
 
   useEffect(() => {
     try {
@@ -163,7 +166,9 @@ const TabelaDesempenho = ({
       return { colunas, ordenacao };
     });
 
-  const ordenarPor = (coluna: ChaveOrdenacao) =>
+  const ordenarPor = (coluna: ChaveOrdenacao) => {
+    // Reordenar troca quem está no topo; ficar na página 5 mostraria o meio de um ranking novo.
+    setPagina(0);
     setPreferencias((atual) => ({
       ...atual,
       ordenacao: {
@@ -180,6 +185,7 @@ const TabelaDesempenho = ({
               : "desc",
       },
     }));
+  };
 
   // Filtra por nome do grupo e pelo SKU vinculado — são os dois jeitos de procurar um item aqui:
   // pelo título que o Mercado Livre mostra ou pelo código interno.
@@ -212,6 +218,13 @@ const TabelaDesempenho = ({
     });
   }, [linhasFiltradas, ordenacao]);
 
+  // A página é limitada aqui, no render, em vez de corrigida por efeito: um filtro que encolhe a
+  // lista pode deixar a página guardada sem existir, e mostrar vazio até o efeito rodar seria um
+  // piscar de tela. Voltar ao começo quando o recorte muda é feito nos próprios controles.
+  const tamanho = parseInt(porPagina);
+  const inicio = Math.min(pagina, Math.max(0, Math.ceil(linhasOrdenadas.length / tamanho) - 1)) * tamanho;
+  const linhasDaPagina = linhasOrdenadas.slice(inicio, inicio + tamanho);
+
   // Função e não componente: um componente declarado aqui dentro seria recriado a cada render, e o
   // React trataria a seta como um elemento novo em vez de uma atualização.
   const setaOrdenacao = (chave: ChaveOrdenacao) => {
@@ -221,28 +234,38 @@ const TabelaDesempenho = ({
   };
 
   return (
-    <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-6 py-4 border-b border-border">
+    // O que decide o layout do cabeçalho é a largura do próprio card, não a da janela: com a barra
+    // lateral aberta ele fica estreito mesmo numa tela larga. Por isso container query (@container)
+    // em vez de breakpoint de viewport — assim o título e os controles empilham e se centralizam
+    // exatamente quando deixam de caber lado a lado, em vez de quebrarem alinhados à esquerda.
+    <div className="@container bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+      <div className="flex flex-col items-center gap-3 text-center px-4 md:px-6 py-4 border-b border-border @3xl:flex-row @3xl:justify-between @3xl:text-left">
         <h2 className="text-sm font-bold text-foreground">
           Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
         </h2>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-72">
+        <div className="flex flex-wrap items-center justify-center gap-2 w-full @3xl:w-auto @3xl:justify-end">
+          <div className="relative w-full max-w-xs @3xl:w-72">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
             </div>
             <input
               type="text"
               value={busca}
-              onChange={(e) => setBusca(e.target.value)}
+              onChange={(e) => {
+                setBusca(e.target.value);
+                setPagina(0);
+              }}
               placeholder="Buscar por nome ou SKU"
               className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             />
             {busca && (
               <button
                 type="button"
-                onClick={() => setBusca("")}
+                onClick={() => {
+                  setBusca("");
+                  setPagina(0);
+                }}
                 className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X size={14} />
@@ -277,7 +300,10 @@ const TabelaDesempenho = ({
 
           <select
             value={agrupamento}
-            onChange={(e) => onAgrupamentoChange(e.target.value as AgrupamentoLucroModel)}
+            onChange={(e) => {
+              onAgrupamentoChange(e.target.value as AgrupamentoLucroModel);
+              setPagina(0);
+            }}
             className="appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
           >
             {AGRUPAMENTOS.map((valor) => (
@@ -328,7 +354,7 @@ const TabelaDesempenho = ({
                 dica={busca && linhas.length > 0 ? `${linhas.length} grupo(s) no período sem esse termo` : undefined}
               />
             ) : (
-              linhasOrdenadas.map((linha) => (
+              linhasDaPagina.map((linha) => (
                 <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
                   <td className="px-4 md:px-6 py-4">
                     <p className="text-sm font-medium text-foreground">{linha.rotulo}</p>
@@ -392,6 +418,16 @@ const TabelaDesempenho = ({
           </tbody>
         </table>
       </div>
+
+      <PaginacaoTabela
+        id="desempenho-por-pagina"
+        rotulo="Linhas por página"
+        total={linhasOrdenadas.length}
+        pagina={pagina}
+        onPaginaChange={setPagina}
+        porPagina={porPagina}
+        onPorPaginaChange={setPorPagina}
+      />
     </div>
   );
 };
