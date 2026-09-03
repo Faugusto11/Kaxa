@@ -36,6 +36,18 @@ export type LinhaRankingLucro = {
     custo: number;
     lucro: number;
     itens_com_custo_ausente: number;
+    // Vendas finalizadas distintas no grupo. Cancelada nunca entra: a base do financeiro já filtra
+    // status_venda = 'pago'. É contagem de pedidos, não de unidades — um pedido de 3 unidades é
+    // uma venda só.
+    total_vendas: number;
+    quantidade_vendida: number;
+    // Faturamento ÷ quantidade: a média ponderada do que realmente saiu, não o preço de tabela do
+    // anúncio (que muda ao longo do período e não fica registrado por venda).
+    preco_medio_unitario: number;
+    // SKUs internos dos produtos vinculados ao grupo. Vazio significa nenhum vínculo — e aí custo e
+    // lucro não são calculáveis, porque o custo só existe no cadastro do produto. A tela mostra "—"
+    // nessas colunas em vez de um lucro igual ao faturamento, que seria falso.
+    skus: string[];
 };
 
 // Um item de venda sem custo_produto cadastrado no momento da venda — usado para sinalizar dados

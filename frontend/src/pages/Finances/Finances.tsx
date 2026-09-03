@@ -126,7 +126,7 @@ export default function FaturamentoLucro() {
   const [itensCustoAusente, setItensCustoAusente] = useState<ItemCustoAusenteModel[]>([]);
 
   const [carregando, setCarregando] = useState(true);
-  const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("produto");
+  const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("anuncio");
   const [periodo, setPeriodo] = useState<PeriodoModel>(PERIODO_PADRAO);
   const [filtroStatusVenda, setFiltroStatusVenda] = useState<StatusVenda | "">("");
   const [buscaVendas, setBuscaVendas] = useState("");
@@ -347,7 +347,9 @@ export default function FaturamentoLucro() {
 
               <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
                 <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-border">
-                  <h2 className="text-sm font-bold text-foreground">Ranking de lucro</h2>
+                  <h2 className="text-sm font-bold text-foreground">
+                    Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
+                  </h2>
                   <select
                     value={agrupamento}
                     onChange={(e) => setAgrupamento(e.target.value as AgrupamentoLucroModel)}
@@ -362,41 +364,66 @@ export default function FaturamentoLucro() {
                 </div>
 
                 <div className="overflow-x-auto w-full">
-                  <table className="w-full text-left border-collapse min-w-[640px] md:min-w-0">
+                  <table className="w-full text-left border-collapse min-w-[840px] md:min-w-0">
                     <thead className="bg-muted/50 border-b border-border">
                       <tr>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                           {AGRUPAMENTO_LABEL[agrupamento]}
                         </th>
+                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Vendas</th>
+                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Qtd.</th>
+                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Preço/un.</th>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Faturamento</th>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Custo</th>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Lucro</th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dados</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {carregando ? (
-                        <TableLoadingRow colSpan={5} texto="Carregando ranking..." />
+                        <TableLoadingRow colSpan={7} texto="Carregando desempenho..." />
                       ) : ranking.length === 0 ? (
-                        <TableEmptyRow colSpan={5} icone={ChartLineUp} titulo="Nenhum dado no período selecionado" />
+                        <TableEmptyRow colSpan={7} icone={ChartLineUp} titulo="Nenhum dado no período selecionado" />
                       ) : (
                         ranking.map((linha) => (
                           <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
-                            <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">{linha.rotulo}</td>
-                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.faturamento)}</td>
-                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.custo)}</td>
-                            <td className={`px-4 md:px-6 py-4 text-sm font-medium ${linha.lucro >= 0 ? "text-primary" : "text-destructive"}`}>
-                              {formatarPreco(linha.lucro)}
-                            </td>
                             <td className="px-4 md:px-6 py-4">
-                              {linha.itens_com_custo_ausente > 0 ? (
-                                <Badge className="bg-warning text-warning-foreground">
+                              <p className="text-sm font-medium text-foreground">{linha.rotulo}</p>
+                              {/* SKU discreto sob o nome: identifica o produto do sistema por trás do
+                                  anúncio sem competir com o título. Vários SKUs acontecem quando o
+                                  anúncio tem variações ligadas a produtos diferentes. */}
+                              {linha.skus.length > 0 && (
+                                <p className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
+                                  {linha.skus.length <= 2 ? linha.skus.join(" · ") : `${linha.skus.length} SKUs vinculados`}
+                                </p>
+                              )}
+                              {linha.itens_com_custo_ausente > 0 && (
+                                <Badge className="bg-warning text-warning-foreground mt-1">
                                   {linha.itens_com_custo_ausente} sem custo
                                 </Badge>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">Completo</span>
                               )}
                             </td>
+                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{linha.total_vendas}</td>
+                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{linha.quantidade_vendida}</td>
+                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.preco_medio_unitario)}</td>
+                            <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">
+                              {formatarPreco(linha.faturamento)}
+                            </td>
+                            {/* Sem produto do sistema vinculado não existe custo cadastrado, e o
+                                lucro seria só uma cópia do faturamento — mostrar "—" é mais honesto
+                                do que exibir um número que não foi calculado. */}
+                            {linha.skus.length === 0 ? (
+                              <>
+                                <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground" title="Anúncio sem produto do sistema vinculado">—</td>
+                                <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground" title="Sem vínculo não há custo para calcular o lucro">—</td>
+                              </>
+                            ) : (
+                              <>
+                                <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.custo)}</td>
+                                <td className={`px-4 md:px-6 py-4 text-sm font-medium ${linha.lucro >= 0 ? "text-primary" : "text-destructive"}`}>
+                                  {formatarPreco(linha.lucro)}
+                                </td>
+                              </>
+                            )}
                           </tr>
                         ))
                       )}

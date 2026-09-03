@@ -17,6 +17,7 @@ type LinhaBase = {
     titulo_anuncio: string;
     id_produto: number | null;
     nome_produto: string | null;
+    sku_produto: string | null;
     id_familia: number | null;
     nome_familia: string | null;
 };
@@ -58,7 +59,7 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
             vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
             ai.codigo_anuncio_item, ai.id_produto, ai.id_anuncio_item, ai.ignorar_custo_anuncio_item,
             a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
-            p.nome_produto, p.id_familia,
+            p.nome_produto, p.sku_produto, p.id_familia,
             f.nome_familia
          from venda v
          join venda_item vi on vi.id_venda = v.id_venda
@@ -181,6 +182,10 @@ export const lucroPorAgrupamento = async (
 ): Promise<LinhaRankingLucro[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
     const grupos = new Map<string, LinhaRankingLucro>();
+    // Fora da linha do grupo porque são conjuntos de deduplicação, não números somáveis: o mesmo
+    // pedido aparece uma vez por item vendido, e o mesmo SKU se repete a cada venda.
+    const vendasDoGrupo = new Map<string, Set<number>>();
+    const skusDoGrupo = new Map<string, Set<string>>();
 
     for (const linha of linhas) {
         const { chave, rotulo } = chaveRotulo(linha, agruparPor);
@@ -191,12 +196,27 @@ export const lucroPorAgrupamento = async (
             custo: 0,
             lucro: 0,
             itens_com_custo_ausente: 0,
+            total_vendas: 0,
+            quantidade_vendida: 0,
+            preco_medio_unitario: 0,
+            skus: [],
         };
 
         grupo.faturamento += faturamentoDaLinha(linha);
         grupo.custo += custoDaLinha(linha);
         grupo.lucro = grupo.faturamento - grupo.custo;
+        grupo.quantidade_vendida += linha.quantidade_venda_item;
         if (custoAusenteVisivel(linha)) grupo.itens_com_custo_ausente++;
+
+        const vendas = vendasDoGrupo.get(chave) ?? new Set<number>();
+        vendas.add(linha.id_venda);
+        vendasDoGrupo.set(chave, vendas);
+
+        if (linha.sku_produto) {
+            const skus = skusDoGrupo.get(chave) ?? new Set<string>();
+            skus.add(linha.sku_produto);
+            skusDoGrupo.set(chave, skus);
+        }
 
         grupos.set(chave, grupo);
     }
@@ -207,8 +227,16 @@ export const lucroPorAgrupamento = async (
             faturamento: Number(grupo.faturamento.toFixed(2)),
             custo: Number(grupo.custo.toFixed(2)),
             lucro: Number(grupo.lucro.toFixed(2)),
+            total_vendas: vendasDoGrupo.get(grupo.chave)?.size ?? 0,
+            preco_medio_unitario: grupo.quantidade_vendida
+                ? Number((grupo.faturamento / grupo.quantidade_vendida).toFixed(2))
+                : 0,
+            skus: [...(skusDoGrupo.get(grupo.chave) ?? [])].sort(),
         }))
-        .sort((a, b) => b.lucro - a.lucro);
+        // Ordena por faturamento, não por lucro: sem vínculo com o sistema não há custo, e o lucro
+        // desses grupos seria igual ao faturamento — o que os jogaria para o topo por falta de dado
+        // em vez de por desempenho.
+        .sort((a, b) => b.faturamento - a.faturamento);
 };
 
 type LinhaCompra = {
