@@ -45,6 +45,7 @@ export type ItemCustoAusente = {
     cod_venda: string;
     data_venda: Date | string;
     id_anuncio: number;
+    id_anuncio_item: number;
     codigo_anuncio_item: string;
     // Título do anúncio no ML. É o que a tela mostra quando o item não tem produto do sistema
     // vinculado: "Sem vínculo" descreve a pendência, mas não diz ao usuário o que foi vendido.
@@ -52,6 +53,9 @@ export type ItemCustoAusente = {
     nome_produto: string | null;
     quantidade_venda_item: number;
     valor_venda_item: number;
+    // Aviso dispensado para este anúncio (ignorar_custo_anuncio_item). Continua na lista, marcado,
+    // para poder ser reativado — some do contador e do alerta, não do sistema.
+    ignorado: boolean;
 };
 
 // Aba "Compras" do financeiro: gasto da empresa registrado em entrada_estoque (NF-e ou cadastro

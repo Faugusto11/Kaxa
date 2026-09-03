@@ -1,5 +1,12 @@
 import { Request, Response } from "express";
-import { buscarCompraDetalhe, custosAusentesFinanceiro, listarCompras, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
+import {
+    buscarCompraDetalhe,
+    custosAusentesFinanceiro,
+    definirIgnorarCustoAnuncioItem,
+    listarCompras,
+    lucroPorAgrupamento,
+    resumoFinanceiro,
+} from "../services/financeiro.js";
 import { listarVendas } from "../services/vendas.js";
 import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
@@ -60,6 +67,25 @@ export const custos = async (req: Request, res: Response) => {
     try {
         const dados = await custosAusentesFinanceiro(filtrosDaQuery(req));
         return res.json({ itens_com_custo_ausente: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Dispensa (ou reativa) o aviso de custo ausente de um anúncio. É PATCH em anuncio_item, mas mora
+// no financeiro porque é a tela do financeiro que levanta e que dispensa o aviso.
+export const ignorarCustoAusente = async (req: Request, res: Response) => {
+    try {
+        const idAnuncioItem = Number(req.params.id);
+        if (!Number.isInteger(idAnuncioItem) || idAnuncioItem <= 0) {
+            return res.status(400).json({ error: "Item de anúncio inválido" });
+        }
+        if (typeof req.body?.ignorar !== "boolean") {
+            return res.status(400).json({ error: "Informe 'ignorar' como true ou false" });
+        }
+
+        await definirIgnorarCustoAnuncioItem(idAnuncioItem, req.body.ignorar);
+        return res.json({ id_anuncio_item: idAnuncioItem, ignorado: req.body.ignorar });
     } catch (error) {
         return responderErro(res, error);
     }

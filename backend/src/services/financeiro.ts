@@ -10,6 +10,8 @@ type LinhaBase = {
     quantidade_venda_item: number;
     custo_venda_item: number | null;
     codigo_anuncio_item: string;
+    id_anuncio_item: number;
+    ignorar_custo_anuncio_item: number | boolean;
     id_anuncio: number;
     codigo_anuncio: string;
     titulo_anuncio: string;
@@ -54,7 +56,7 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
         `select
             v.id_venda, v.cod_venda, v.data_venda,
             vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
-            ai.codigo_anuncio_item, ai.id_produto,
+            ai.codigo_anuncio_item, ai.id_produto, ai.id_anuncio_item, ai.ignorar_custo_anuncio_item,
             a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
             p.nome_produto, p.id_familia,
             f.nome_familia
@@ -71,6 +73,12 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
 };
 
 const faturamentoDaLinha = (linha: LinhaBase) => linha.valor_venda_item * linha.quantidade_venda_item;
+
+// Um item só conta como "custo ausente" se o aviso dele não tiver sido dispensado no anúncio. O
+// item continua entrando no faturamento e no lucro (com custo zero) — dispensar o aviso não muda
+// número nenhum, só para de cobrar um vínculo que o usuário já decidiu que não vai existir.
+const custoAusenteVisivel = (linha: LinhaBase) =>
+    linha.custo_venda_item === null && !linha.ignorar_custo_anuncio_item;
 const custoDaLinha = (linha: LinhaBase) => linha.custo_venda_item ?? 0;
 
 // Gasto com reposição de estoque no período — todas as compras, tenham ou não sido vendidas. É o
@@ -116,7 +124,7 @@ export const resumoFinanceiro = async (filtros: FiltroFinanceiro): Promise<Resum
     const faturamento = linhas.reduce((soma, linha) => soma + faturamentoDaLinha(linha), 0);
     const custo = linhas.reduce((soma, linha) => soma + custoDaLinha(linha), 0);
     const totalVendas = new Set(linhas.map((linha) => linha.id_venda)).size;
-    const itensComCustoAusente = linhas.filter((linha) => linha.custo_venda_item === null).length;
+    const itensComCustoAusente = linhas.filter(custoAusenteVisivel).length;
 
     return {
         faturamento: Number(faturamento.toFixed(2)),
@@ -188,7 +196,7 @@ export const lucroPorAgrupamento = async (
         grupo.faturamento += faturamentoDaLinha(linha);
         grupo.custo += custoDaLinha(linha);
         grupo.lucro = grupo.faturamento - grupo.custo;
-        if (linha.custo_venda_item === null) grupo.itens_com_custo_ausente++;
+        if (custoAusenteVisivel(linha)) grupo.itens_com_custo_ausente++;
 
         grupos.set(chave, grupo);
     }
@@ -320,6 +328,8 @@ export const buscarCompraDetalhe = async (id: number | string): Promise<CompraDe
 };
 
 // Itens com custo ausente, para a tela sinalizar (não ocultar) dados incompletos — #25/#26.
+// Devolve também os itens já ignorados, marcados com `ignorado: true`. A tela precisa deles para
+// oferecer o caminho de volta — um aviso que só some não dá como ser desfeito depois.
 export const custosAusentesFinanceiro = async (filtros: FiltroFinanceiro): Promise<ItemCustoAusente[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
 
@@ -330,10 +340,33 @@ export const custosAusentesFinanceiro = async (filtros: FiltroFinanceiro): Promi
             cod_venda: linha.cod_venda,
             data_venda: linha.data_venda,
             id_anuncio: linha.id_anuncio,
+            id_anuncio_item: linha.id_anuncio_item,
             codigo_anuncio_item: linha.codigo_anuncio_item,
             titulo_anuncio: linha.titulo_anuncio,
             nome_produto: linha.nome_produto,
             quantidade_venda_item: linha.quantidade_venda_item,
             valor_venda_item: linha.valor_venda_item,
+            ignorado: !!linha.ignorar_custo_anuncio_item,
         }));
+};
+
+// Liga/desliga o aviso de custo ausente de um anúncio inteiro, não de uma linha de venda: o mesmo
+// MLB reaparece em dezenas de pedidos, e dispensar pedido a pedido devolveria o aviso na venda
+// seguinte do mesmo item.
+export const definirIgnorarCustoAnuncioItem = async (idAnuncioItem: number, ignorar: boolean): Promise<void> => {
+    // A existência é conferida antes do update porque o driver conta linhas *alteradas*: reenviar o
+    // mesmo valor devolveria zero e viraria um 404 falso.
+    const existe = (await db.query(
+        "select id_anuncio_item from anuncio_item where id_anuncio_item = ?",
+        [idAnuncioItem],
+    )) as { id_anuncio_item: number }[];
+
+    if (!existe[0]) {
+        throw { status: 404, message: "Item de anúncio não encontrado" } as ErroController;
+    }
+
+    await db.query(
+        "update anuncio_item set ignorar_custo_anuncio_item = ? where id_anuncio_item = ?",
+        [ignorar, idAnuncioItem],
+    );
 };

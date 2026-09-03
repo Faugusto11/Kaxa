@@ -29,11 +29,14 @@ export interface ItemCustoAusenteModel {
   cod_venda: string;
   data_venda: string;
   id_anuncio: number;
+  id_anuncio_item: number;
   codigo_anuncio_item: string;
   titulo_anuncio: string;
   nome_produto: string | null;
   quantidade_venda_item: number;
   valor_venda_item: number;
+  // Aviso dispensado para o anúncio: o item continua na lista, mas fora do contador e do alerta.
+  ignorado: boolean;
 }
 
 export interface FiltroFinanceiroModel {

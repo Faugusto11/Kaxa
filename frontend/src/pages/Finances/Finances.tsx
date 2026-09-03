@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowRight, ArrowSquareOut, BellSlash, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -135,6 +135,7 @@ export default function FaturamentoLucro() {
   const [vendaNoModal, setVendaNoModal] = useState<VendaDetalheModel | null>(null);
   const [compraNoModal, setCompraNoModal] = useState<CompraDetalheModel | null>(null);
   const [modalCustoAusenteAberto, setModalCustoAusenteAberto] = useState(false);
+  const [mostrarIgnorados, setMostrarIgnorados] = useState(false);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -186,6 +187,30 @@ export default function FaturamentoLucro() {
   }, [carregar]);
 
   const totalGastoCompras = compras.reduce((soma, c) => soma + c.valor_total_entrada, 0);
+
+  const itensCustoAusenteAtivos = itensCustoAusente.filter((item) => !item.ignorado);
+  const itensCustoAusenteIgnorados = itensCustoAusente.filter((item) => item.ignorado);
+  const itensNoModal = mostrarIgnorados ? itensCustoAusente : itensCustoAusenteAtivos;
+
+  // Dispensa/reativa o aviso de um anúncio inteiro. Recarrega tudo em vez de mexer no estado local
+  // porque o contador do alerta e a coluna "sem custo" do ranking vêm calculados do backend.
+  const alternarIgnorarCusto = async (item: ItemCustoAusenteModel) => {
+    try {
+      const resposta = await fetch(`/api/financeiro/custos/anuncio-item/${item.id_anuncio_item}/ignorar`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ignorar: !item.ignorado }),
+      });
+      const dados = await resposta.json();
+      if (!resposta.ok) throw new Error(dados.error || "Erro ao atualizar o aviso do anúncio.");
+
+      toast.success(item.ignorado ? "Aviso reativado para este anúncio." : "Aviso dispensado para este anúncio.");
+      await carregar();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao atualizar o aviso do anúncio.");
+    }
+  };
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -300,6 +325,23 @@ export default function FaturamentoLucro() {
                     custo do produto para corrigir o cálculo.{" "}
                     <span className="underline whitespace-nowrap">Ver itens</span>
                   </p>
+                </button>
+              )}
+
+              {/* Quando todos os avisos do período foram dispensados o alerta some — mas o caminho
+                  de volta precisa continuar existindo, senão não há como reativar nenhum deles. */}
+              {resumo && resumo.itens_com_custo_ausente === 0 && itensCustoAusenteIgnorados.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMostrarIgnorados(true);
+                    setModalCustoAusenteAberto(true);
+                  }}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-6 cursor-pointer transition-colors"
+                >
+                  <BellSlash size={13} className="shrink-0" />
+                  {itensCustoAusenteIgnorados.length} item(ns) vendido(s) sem custo com o aviso dispensado
+                  <span className="underline">ver</span>
                 </button>
               )}
 
@@ -608,51 +650,92 @@ export default function FaturamentoLucro() {
             <DialogTitle className="text-base font-semibold text-foreground">Itens sem custo cadastrado</DialogTitle>
             <p className="text-xs text-muted-foreground">
               O lucro do período está subestimado para estes itens — o custo foi tratado como zero.
+              Dispensar o aviso não muda o cálculo: só para de cobrar um vínculo que não vai existir.
             </p>
           </DialogHeader>
 
           <div className="px-6 py-4 max-h-96 overflow-y-auto">
-            <ul className="divide-y divide-border">
-              {itensCustoAusente.map((item, indice) => (
-                <li key={`${item.id_venda}-${item.codigo_anuncio_item}-${indice}`} className="py-3">
-                  {/* Sem produto vinculado o nome do produto não existe, mas o título do anúncio
-                      sim — é ele que identifica o que foi vendido. A pendência de vínculo desce
-                      para o atalho abaixo, que leva direto ao modal de vincular na listagem. */}
-                  <p className="text-sm font-medium text-foreground break-words">
-                    {item.nome_produto ?? item.titulo_anuncio}
-                  </p>
-                  <div className="flex items-center justify-between gap-4 mt-0.5">
-                    <p className="text-xs text-muted-foreground">
-                      {formatarData(item.data_venda)} · {item.quantidade_venda_item} un.
+            {itensNoModal.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">Nenhum item para mostrar.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {itensNoModal.map((item, indice) => (
+                  <li
+                    key={`${item.id_venda}-${item.codigo_anuncio_item}-${indice}`}
+                    className={`py-3 ${item.ignorado ? "opacity-60" : ""}`}
+                  >
+                    {/* Sem produto vinculado o nome do produto não existe, mas o título do anúncio
+                        sim — é ele que identifica o que foi vendido. A pendência de vínculo desce
+                        para o atalho abaixo, que leva direto ao modal de vincular na listagem. */}
+                    <p className="text-sm font-medium text-foreground break-words">
+                      {item.nome_produto ?? item.titulo_anuncio}
                     </p>
-                    <p className="text-xs font-medium text-foreground shrink-0">
-                      {formatarPreco(item.valor_venda_item)} / un.
-                    </p>
-                  </div>
-                  {item.nome_produto ? (
-                    <Link
-                      to={`/financeiro/vendas/${item.id_venda}`}
-                      onClick={() => setModalCustoAusenteAberto(false)}
-                      className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
-                    >
-                      <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
-                      <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
-                    </Link>
-                  ) : (
-                    <Link
-                      to={`/anuncios?vincular=${item.id_anuncio}`}
-                      onClick={() => setModalCustoAusenteAberto(false)}
-                      title="Vincular este anúncio a um produto do sistema"
-                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
-                    >
-                      Sem vínculo com o sistema
-                      <ArrowSquareOut size={10} className="shrink-0" />
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    <div className="flex items-center justify-between gap-4 mt-0.5">
+                      <p className="text-xs text-muted-foreground">
+                        {formatarData(item.data_venda)} · {item.quantidade_venda_item} un.
+                      </p>
+                      <p className="text-xs font-medium text-foreground shrink-0">
+                        {formatarPreco(item.valor_venda_item)} / un.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 mt-1">
+                      {item.nome_produto ? (
+                        <Link
+                          to={`/financeiro/vendas/${item.id_venda}`}
+                          onClick={() => setModalCustoAusenteAberto(false)}
+                          className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline min-w-0"
+                        >
+                          <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
+                          <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
+                        </Link>
+                      ) : (
+                        <Link
+                          to={`/anuncios?vincular=${item.id_anuncio}`}
+                          onClick={() => setModalCustoAusenteAberto(false)}
+                          title="Vincular este anúncio a um produto do sistema"
+                          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline min-w-0"
+                        >
+                          Sem vínculo com o sistema
+                          <ArrowSquareOut size={10} className="shrink-0" />
+                        </Link>
+                      )}
+
+                      {/* Dispensa o anúncio inteiro, não esta linha de venda: o mesmo MLB volta em
+                          dezenas de pedidos e o aviso reapareceria na venda seguinte. */}
+                      <button
+                        type="button"
+                        onClick={() => alternarIgnorarCusto(item)}
+                        title={
+                          item.ignorado
+                            ? "Voltar a avisar sobre este anúncio"
+                            : "Não avisar mais sobre este anúncio"
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground shrink-0 cursor-pointer transition-colors"
+                      >
+                        {item.ignorado ? <ArrowCounterClockwise size={11} /> : <BellSlash size={11} />}
+                        {item.ignorado ? "Reativar aviso" : "Ignorar"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
+
+          {itensCustoAusenteIgnorados.length > 0 && (
+            <div className="px-6 py-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setMostrarIgnorados((valor) => !valor)}
+                className="text-xs text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+              >
+                {mostrarIgnorados
+                  ? "Ocultar itens ignorados"
+                  : `Mostrar ${itensCustoAusenteIgnorados.length} item(ns) ignorado(s)`}
+              </button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

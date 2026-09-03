@@ -287,6 +287,11 @@ create table anuncio_item (
     -- "permalink". Cada MLB tem o seu — inclusive dentro da mesma família — por isso é por item,
     -- não no anúncio-pai.
     permalink_anuncio_item varchar(500) null,
+    -- Silencia o aviso de "vendido sem custo" para este anúncio. Existe porque boa parte dos
+    -- pedidos vem de anúncios que nunca terão produto do sistema vinculado (encerrados, de fora do
+    -- catálogo interno): sem poder dispensar um a um, o aviso do financeiro fica permanente e o
+    -- usuário para de ler justamente o que deveria chamar atenção.
+    ignorar_custo_anuncio_item boolean not null default false,
 
     unique key uk_anuncio_item_codigo (id_anuncio, codigo_anuncio_item),
     key idx_anuncio_item_produto (id_produto),
