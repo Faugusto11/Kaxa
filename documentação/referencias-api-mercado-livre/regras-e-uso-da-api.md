@@ -330,7 +330,7 @@ valor deve ser enviado em `attributes[].value_name`. Três casos importam ao pro
 
 | `value_type` | O que o ML espera | Como o projeto trata |
 | --- | --- | --- |
-| `list` | um dos `values[].name` da categoria (o ML casa o texto com o `value_id` quando reconhece) | a importação grava cada `values[].name` em `atributo_opcao`; a tela oferece a lista, mas **não bloqueia** valor fora dela |
+| `list` | um dos `values[].name` da categoria (o ML casa o texto com o `value_id` quando reconhece) | a importação grava cada `values[].name` em `atributo_opcao`; em atributo com `codigo_atributo_ml` a lista é **fechada** (ver abaixo) |
 | `number_unit` | número **acompanhado da unidade** (`"100 mL"`); só o número é rejeitado ou mal interpretado | a importação grava o `default_unit` em `atributo.id_unidade`; o campo guarda só o número e `formatarValorAtributoML()` cola a unidade no envio |
 | `string` / `number` | texto ou número livre | campo de texto simples |
 
@@ -338,12 +338,36 @@ O `value_type` **não** é gravado no banco — é inferido de volta pelo que a 
 opções em `atributo_opcao` significa `list`, ter `id_unidade` significa `number_unit`. Isso basta
 para escolher o campo na tela, e evita uma coluna a mais para um dado que só a importação conhece.
 
-Duas consequências que valem lembrar:
+### Lista fechada em atributo do ML (03/09/2026)
+
+O ML **não** aceita texto livre num atributo `list`: ele tenta casar o `value_name` com um
+`value_id` da categoria e, quando não reconhece, recusa a publicação inteira com
+
+```
+Attribute [GENDER] is not valid, item values [(null:Feminina)]
+```
+
+O `null` antes dos dois-pontos é o `value_id` que ele não conseguiu resolver. Foi o que aconteceu
+ao digitar "Feminina" num `GENDER` cuja categoria só oferecia outros valores.
+
+Por isso a lista passou a ser fechada em quem tem `codigo_atributo_ml`:
+
+- `validarValoresDeLista()` (`services/produtos.ts`) recusa, com 400 e a lista de valores aceitos,
+  qualquer valor fora das opções de um atributo do ML que já tenha ao menos uma opção. Roda nos
+  quatro caminhos de escrita: cadastro manual, edição de produto, import de NF-e e
+  `atualizarDadosParaAnuncio()` (tela de criar anúncio).
+- `OpcaoCombobox` com `restrito` só grava valor escolhido da lista; o que for digitado filtra e é
+  descartado no blur.
+- `registrarOpcaoDigitada()` **não** promove mais valor digitado em atributo do ML — a única fonte
+  de opções ali é a importação da categoria. Em atributo local (sem código do ML) ela segue valendo.
+- Reimportar os atributos da categoria agora também **remove** opções que o ML não lista mais
+  (preservando as já referenciadas por algum produto, que a FK protege). É o caminho para limpar
+  valores promovidos por engano antes desta mudança, e para trazer valores novos da categoria.
+
+Consequências que valem lembrar:
 
 - **A lista de opções é um espelho local e envelhece.** Uma categoria ganha valores novos no ML sem
-  avisar. Por isso o campo aceita valor fora da lista, e `registrarOpcaoDigitada()`
-  (`services/produtos.ts`) promove esse valor a opção — mas só em atributos que **já têm** ao menos
-  uma opção, senão todo campo de texto livre viraria uma lista de lixo.
+  avisar; num atributo do ML o caminho passou a ser reimportar a categoria, não digitar por fora.
 - **Quem escreve a unidade é o backend.** Se a tela também escrevesse, o valor sairia como
   `"100 mL mL"`. `formatarValorAtributoML()` só acrescenta a unidade quando ela ainda não está lá, e
   a tela grava o número puro.
@@ -532,6 +556,28 @@ Este tópico é complementar a `orders_v2`, não redundante: o pedido também ac
 
 ---
 
+---
+
+## 12. Exigências de publicação que o projeto ainda não cobre (03/09/2026)
+
+Apareceram juntas ao tentar publicar em categoria de vestuário, e nenhuma delas vem de
+`GET /categories/{id}/attributes` com `tags.required` — por isso `filtrarAtributosRelevantesML()`
+(`controllers/categorias.ts`, filtra por `required || allow_variations`) não as traz e o cadastro
+nem pergunta por elas:
+
+- **`SIZE_GRID_ID` (`Attribute [SIZE_GRID_ID] is missing`)** — guia de tamanhos, obrigatório em
+  categorias de moda. Não é um valor digitável: é o id de uma tabela de medidas criada na conta do
+  vendedor (API de tabela de medidas; em TOPS/BOTTOMS só grades `SPECIFIC`). Publicar com ele exige
+  ainda `SIZE_GRID_ROW_ID` na linha do item, senão o erro vira `missing.fashion_grid.grid_row_id.values`.
+- **`SELLER_PACKAGE_HEIGHT/WIDTH/LENGTH/WEIGHT`** — dimensões (cm) e peso (g) da embalagem. A doc do
+  ML os descreve como opcionais "que podem virar obrigatórios sem aviso" e exigidos por categoria no
+  fluxo ME2 — daí não terem tag `required` na categoria e mesmo assim reprovarem a publicação. Em
+  ME1 o equivalente é `shipping.dimensions`.
+
+Hoje nada disso existe no projeto: não há coluna de peso/dimensão em `produto`, nem vínculo com
+tabela de medidas, e o payload de `criarAnuncio*` (`services/anuncios.ts`) não manda `shipping` nem
+esses atributos. Enquanto isso não for implementado, categoria de moda não publica pelo sistema.
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
@@ -549,3 +595,6 @@ Este tópico é complementar a `orders_v2`, não redundante: o pedido também ac
 - <https://developers.mercadolivre.com.br/pt_br/concorrencia-em-catalogo>
 - <https://developers.mercadolivre.com.br/pt_br/atualiza-tuas-publicacoes>
 - <https://developers.mercadolivre.com.br/pt_br/publique-seus-anuncios-novamente>
+- <https://developers.mercadolivre.com.br/pt_br/gerenciar-tabela-de-medida>
+- <https://developers.mercadolivre.com.br/pt_br/validacao-tabela-de-medidas>
+- <https://developers.mercadolivre.com.br/pt_br/atributos>

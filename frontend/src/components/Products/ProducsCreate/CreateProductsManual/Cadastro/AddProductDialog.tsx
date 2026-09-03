@@ -356,9 +356,10 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                       {a.opcoes && a.opcoes.length > 0 ? (
                         <OpcaoCombobox
                           opcoes={a.opcoes}
+                          restrito={!!a.codigo_atributo_ml}
                           value={valoresAtributos[a.id_atributo] ?? ""}
                           onChange={(v) => setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v }))}
-                          placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                          placeholder={a.codigo_atributo_ml ? "Escolha um valor da lista" : `Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
                           inputClassName={inputBase}
                         />
                       ) : (

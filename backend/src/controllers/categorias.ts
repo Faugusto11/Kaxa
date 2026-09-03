@@ -234,6 +234,22 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
             [idAtributo, valor.name],
           );
         }
+
+        // A lista de um atributo do ML é fechada no cadastro (validarValoresDeLista em
+        // services/produtos.ts), então ela precisa ser um espelho fiel da categoria: reimportar
+        // também tira o que o ML não aceita mais — inclusive valores promovidos por engano antes
+        // de a lista ser fechada. Opção já apontada por algum produto fica (a FK é restrict, e
+        // apagá-la reescreveria dado de produto sem o usuário pedir).
+        const nomes = attrML.values.map((v) => v.name);
+        await conn.query(
+          `DELETE FROM atributo_opcao
+           WHERE id_atributo = ?
+             AND valor_atributo_opcao NOT IN (${nomes.map(() => "?").join(",")})
+             AND id_atributo_opcao NOT IN (
+               SELECT id_atributo_opcao FROM produto_atributo_opcao WHERE id_atributo_opcao IS NOT NULL
+             )`,
+          [idAtributo, ...nomes],
+        );
       }
 
       // number_unit (ex.: UNIT_VOLUME) exige o valor acompanhado de uma unidade específica do ML

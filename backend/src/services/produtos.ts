@@ -37,6 +37,20 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
     }
   }
 
+  // Lista fechada dos atributos do ML: recusa aqui, com mensagem clara, em vez de gravar um valor
+  // que o Mercado Livre só rejeitaria lá na frente, na publicação do anúncio.
+  for (const p of produtos) {
+    try {
+      await validarValoresDeLista(db, p.atributos ?? []);
+    } catch (erro) {
+      const e = erro as { status?: number; message?: string };
+      return {
+        status: e.status ?? StatusCode.badRequest,
+        message: e.message ?? "Valor de atributo inválido",
+      };
+    }
+  }
+
   const query = `INSERT INTO produto (
             id_familia, id_categoria, nome_produto, quantidade_produto,
             custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto
@@ -189,6 +203,61 @@ export async function buscarAtributosProdutoML(idProduto: number): Promise<Atrib
     )) as AtributoProdutoML[];
 }
 
+// Atributos do ML do tipo "list" só aceitam um dos valores da própria categoria: o ML casa o
+// value_name com um value_id e, quando não reconhece o texto, recusa a publicação inteira com
+// "Attribute [GENDER] is not valid, item values [(null:Feminina)]" — um erro que só aparecia lá na
+// frente, na hora de anunciar. Por isso a lista é fechada já no cadastro: atributo que tem código
+// do ML e ao menos uma opção importada da categoria não aceita valor fora dela. Atributo local
+// (sem codigo_atributo_ml) continua livre, e atributo do ML sem opção nenhuma é texto/número livre.
+export async function validarValoresDeLista(
+  exec: Pick<typeof db, "query">,
+  atributos: { id_atributo: number; valor: string }[],
+) {
+  const preenchidos = atributos.filter((a) => a.valor?.trim());
+  if (preenchidos.length === 0) return;
+
+  const ids = [...new Set(preenchidos.map((a) => a.id_atributo))];
+  const linhas = (await exec.query(
+    `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, ao.valor_atributo_opcao
+     FROM atributo a
+     LEFT JOIN atributo_opcao ao ON ao.id_atributo = a.id_atributo
+     WHERE a.id_atributo IN (${ids.map(() => "?").join(",")})`,
+    ids,
+  )) as {
+    id_atributo: number;
+    nome_atributo: string;
+    codigo_atributo_ml: string | null;
+    valor_atributo_opcao: string | null;
+  }[];
+
+  const porAtributo = new Map<number, { nome: string; ml: boolean; opcoes: string[] }>();
+  for (const l of linhas) {
+    const id = Number(l.id_atributo);
+    if (!porAtributo.has(id)) {
+      porAtributo.set(id, { nome: l.nome_atributo, ml: !!l.codigo_atributo_ml, opcoes: [] });
+    }
+    if (l.valor_atributo_opcao) porAtributo.get(id)!.opcoes.push(l.valor_atributo_opcao);
+  }
+
+  for (const attr of preenchidos) {
+    const info = porAtributo.get(Number(attr.id_atributo));
+    if (!info || !info.ml || info.opcoes.length === 0) continue;
+
+    const valor = attr.valor.trim();
+    const aceito = info.opcoes.some((o) => o.trim().toLowerCase() === valor.toLowerCase());
+    if (aceito) continue;
+
+    // A lista pode ser longa (Cor tem dezenas de valores); mostrar dez já orienta sem virar um
+    // parágrafo de erro.
+    const amostra = info.opcoes.slice(0, 10).join(", ");
+    const resto = info.opcoes.length > 10 ? `, ... (${info.opcoes.length} no total)` : "";
+    throw {
+      status: 400,
+      message: `"${valor}" não é um valor aceito pelo Mercado Livre no atributo "${info.nome}". Escolha um da lista: ${amostra}${resto}. Se o valor certo não estiver lá, reimporte os atributos do Mercado Livre na categoria.`,
+    };
+  }
+}
+
 // Um atributo com lista de opções descreve um conjunto de valores conhecidos — mas essa lista é um
 // espelho local (importada do ML ou digitada na categoria) e envelhece. Quando alguém preenche um
 // valor que não está nela, quem está incompleta é a lista: registra o valor como opção para que o
@@ -202,6 +271,15 @@ export async function registrarOpcaoDigitada(
 ) {
   const valorLimpo = valor.trim();
   if (!valorLimpo) return;
+
+  // Atributo do ML tem lista fechada (ver validarValoresDeLista): a única fonte legítima de opções
+  // é a importação da categoria. Promover o que foi digitado aqui era justamente o que deixava
+  // valores inválidos ("Feminina" em GENDER) parecendo opção válida no cadastro seguinte.
+  const doMl = (await exec.query(
+    `SELECT codigo_atributo_ml FROM atributo WHERE id_atributo = ?`,
+    [idAtributo],
+  )) as { codigo_atributo_ml: string | null }[];
+  if (doMl[0]?.codigo_atributo_ml) return;
 
   const existentes = (await exec.query(
     `SELECT valor_atributo_opcao FROM atributo_opcao WHERE id_atributo = ?`,
@@ -248,6 +326,8 @@ export async function atualizarDadosParaAnuncio(
     ]);
   }
 
+  await validarValoresDeLista(db, dados.atributos ?? []);
+
   // Upsert por atributo em vez de apagar tudo e reinserir: preserva id_unidade e id_atributo_opcao
   // das linhas que não vieram no payload. Valor vazio significa "limpar este atributo".
   for (const attr of dados.atributos ?? []) {
@@ -276,6 +356,14 @@ export async function atualizarDadosParaAnuncio(
 export async function serviceEditarProduto(p: ProductModel) {
   let message = "Erro";
   let status = 400;
+
+  try {
+    await validarValoresDeLista(db, p.atributos ?? []);
+  } catch (erro) {
+    const e = erro as { status?: number; message?: string };
+    return { status: e.status ?? 400, message: e.message ?? "Valor de atributo inválido" };
+  }
+
   try {
     const query = `UPDATE produto SET
     id_familia = ?,

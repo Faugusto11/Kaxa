@@ -2,8 +2,9 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
+import { ErroController } from "../models/utils.js";
 
 export const buscarProduto = async (req: Request, res: Response) => {
   let conn;
@@ -127,6 +128,17 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
     }
 
     const chaveClean = String(chave_nfe).replace(/\D/g, "");
+
+    // Lista fechada dos atributos do ML (validarValoresDeLista): checa antes de abrir a transação,
+    // para a nota inteira ser recusada com a mensagem do atributo em vez de um 500 genérico.
+    try {
+      for (const item of itens) {
+        await validarValoresDeLista(db, (item.atributos ?? []) as { id_atributo: number; valor: string }[]);
+      }
+    } catch (erro) {
+      const e = erro as ErroController;
+      return res.status(e.status || 400).json({ error: e.message || "Valor de atributo inválido" });
+    }
 
     conn = await db.getConnection();
 

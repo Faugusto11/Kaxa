@@ -18,6 +18,7 @@ import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoModel } from "@/model/categoriaModel";
+import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 
 const inputBase =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
@@ -348,17 +349,30 @@ const EditProducts = () => {
                       )}
                       <span className="text-destructive ml-1">*</span>
                     </Label>
-                    <input
-                      className={inputBase}
-                      placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
-                      value={valoresAtributos[a.id_atributo] ?? ""}
-                      onChange={(e) =>
-                        setValoresAtributos((prev) => ({
-                          ...prev,
-                          [a.id_atributo]: e.target.value,
-                        }))
-                      }
-                    />
+                    {a.opcoes && a.opcoes.length > 0 ? (
+                      <OpcaoCombobox
+                        opcoes={a.opcoes}
+                        restrito={!!a.codigo_atributo_ml}
+                        value={valoresAtributos[a.id_atributo] ?? ""}
+                        onChange={(v) =>
+                          setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v }))
+                        }
+                        placeholder={a.codigo_atributo_ml ? "Escolha um valor da lista" : `Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                        inputClassName={inputBase}
+                      />
+                    ) : (
+                      <input
+                        className={inputBase}
+                        placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
+                        value={valoresAtributos[a.id_atributo] ?? ""}
+                        onChange={(e) =>
+                          setValoresAtributos((prev) => ({
+                            ...prev,
+                            [a.id_atributo]: e.target.value,
+                          }))
+                        }
+                      />
+                    )}
                   </div>
                 ))}
               </div>
