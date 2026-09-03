@@ -1,0 +1,344 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns } from "@phosphor-icons/react";
+import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
+import type { AgrupamentoLucroModel, LinhaRankingLucroModel } from "@/model/financeiroModel";
+
+type ChaveColuna = "quantidade_vendida" | "preco_medio_unitario" | "faturamento" | "custo" | "lucro" | "margem";
+type ChaveOrdenacao = ChaveColuna | "rotulo";
+type Ordenacao = { coluna: ChaveOrdenacao; direcao: "asc" | "desc" };
+
+type Coluna = {
+  chave: ChaveColuna;
+  label: string;
+  // Colunas de custo, lucro e margem saem do custo cadastrado no produto. Sem vínculo esse número
+  // não existe — a célula mostra "—" em vez de repetir o faturamento como se fosse lucro.
+  dependeDeVinculo?: boolean;
+  valor: (linha: LinhaRankingLucroModel) => number;
+  formatar: (linha: LinhaRankingLucroModel) => string;
+  classe?: (linha: LinhaRankingLucroModel) => string;
+};
+
+const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
+  produto: "Produto",
+  familia: "Família",
+  anuncio: "Anúncio",
+  dia: "Dia",
+  semana: "Semana",
+  mes: "Mês",
+};
+
+// Só os três agrupamentos que descrevem "o que foi vendido". Dia/semana/mês continuam existindo na
+// API (/financeiro/lucro?agrupar_por=), mas não cabem nesta tabela: preço por unidade e quantidade
+// vendida respondem por anúncio ou produto, não por fatia de calendário.
+const AGRUPAMENTOS: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia"];
+
+const formatarPreco = (valor: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+
+const margemDaLinha = (linha: LinhaRankingLucroModel) =>
+  linha.faturamento ? (linha.lucro / linha.faturamento) * 100 : 0;
+
+const COLUNAS: Coluna[] = [
+  {
+    chave: "quantidade_vendida",
+    label: "Qtd. vendida",
+    valor: (l) => l.quantidade_vendida,
+    formatar: (l) => String(l.quantidade_vendida),
+  },
+  {
+    chave: "preco_medio_unitario",
+    label: "Preço/un.",
+    valor: (l) => l.preco_medio_unitario,
+    formatar: (l) => formatarPreco(l.preco_medio_unitario),
+  },
+  {
+    chave: "faturamento",
+    label: "Faturamento",
+    valor: (l) => l.faturamento,
+    formatar: (l) => formatarPreco(l.faturamento),
+    classe: () => "text-foreground font-medium",
+  },
+  {
+    chave: "custo",
+    label: "Custo",
+    dependeDeVinculo: true,
+    valor: (l) => l.custo,
+    formatar: (l) => formatarPreco(l.custo),
+  },
+  {
+    chave: "lucro",
+    label: "Lucro",
+    dependeDeVinculo: true,
+    valor: (l) => l.lucro,
+    formatar: (l) => formatarPreco(l.lucro),
+    classe: (l) => `font-medium ${l.lucro >= 0 ? "text-primary" : "text-destructive"}`,
+  },
+  {
+    chave: "margem",
+    label: "Margem",
+    dependeDeVinculo: true,
+    valor: margemDaLinha,
+    formatar: (l) => `${margemDaLinha(l).toFixed(1)}%`,
+    classe: (l) => `font-medium ${l.lucro >= 0 ? "text-primary" : "text-destructive"}`,
+  },
+];
+
+const COLUNAS_PADRAO: ChaveColuna[] = ["quantidade_vendida", "preco_medio_unitario", "faturamento", "custo", "lucro"];
+const ORDENACAO_PADRAO: Ordenacao = { coluna: "faturamento", direcao: "desc" };
+const CHAVE_PREFERENCIAS = "financeiro:desempenho";
+
+type Preferencias = { colunas: ChaveColuna[]; ordenacao: Ordenacao };
+
+// As preferências são conveniência de leitura de quem está na tela, não dado do sistema: ficam no
+// localStorage e qualquer falha (aba anônima, storage bloqueado) cai no padrão em silêncio.
+const lerPreferencias = (): Preferencias => {
+  try {
+    const bruto = localStorage.getItem(CHAVE_PREFERENCIAS);
+    if (!bruto) return { colunas: COLUNAS_PADRAO, ordenacao: ORDENACAO_PADRAO };
+
+    const salvo = JSON.parse(bruto) as Partial<Preferencias>;
+    const validas = (salvo.colunas ?? []).filter((c) => COLUNAS.some((coluna) => coluna.chave === c));
+    return {
+      colunas: validas.length ? validas : COLUNAS_PADRAO,
+      ordenacao: salvo.ordenacao ?? ORDENACAO_PADRAO,
+    };
+  } catch {
+    return { colunas: COLUNAS_PADRAO, ordenacao: ORDENACAO_PADRAO };
+  }
+};
+
+const th = "px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider";
+const td = "px-4 md:px-6 py-4 text-sm text-muted-foreground";
+
+/**
+ * Tabela de desempenho do financeiro. O usuário escolhe o agrupamento, quais colunas quer ver e por
+ * qual delas ordenar — comparações diferentes pedem recortes diferentes, e fixar um só obrigaria a
+ * pedir uma tela nova a cada pergunta. Ordenação e visibilidade são locais (os dados de todos os
+ * grupos do período já vêm inteiros da API), então mudar de recorte não custa uma nova requisição.
+ */
+const TabelaDesempenho = ({
+  linhas,
+  carregando,
+  agrupamento,
+  onAgrupamentoChange,
+}: {
+  linhas: LinhaRankingLucroModel[];
+  carregando: boolean;
+  agrupamento: AgrupamentoLucroModel;
+  onAgrupamentoChange: (valor: AgrupamentoLucroModel) => void;
+}) => {
+  const [preferencias, setPreferencias] = useState<Preferencias>(lerPreferencias);
+  const { colunas: colunasVisiveis, ordenacao } = preferencias;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAVE_PREFERENCIAS, JSON.stringify(preferencias));
+    } catch {
+      // Sem persistência a tabela continua funcionando; só não lembra a escolha na próxima visita.
+    }
+  }, [preferencias]);
+
+  const colunas = COLUNAS.filter((coluna) => colunasVisiveis.includes(coluna.chave));
+
+  const alternarColuna = (chave: ChaveColuna) =>
+    setPreferencias((atual) => {
+      const marcada = atual.colunas.includes(chave);
+      // Esconder a última coluna deixaria só os nomes dos grupos, sem nada para comparar.
+      if (marcada && atual.colunas.length === 1) return atual;
+
+      const colunas = marcada ? atual.colunas.filter((c) => c !== chave) : [...atual.colunas, chave];
+      // Ordenar por uma coluna que não está mais à vista deixa a ordem sem explicação na tela.
+      const ordenacao = !marcada || atual.ordenacao.coluna !== chave ? atual.ordenacao : ORDENACAO_PADRAO;
+      return { colunas, ordenacao };
+    });
+
+  const ordenarPor = (coluna: ChaveOrdenacao) =>
+    setPreferencias((atual) => ({
+      ...atual,
+      ordenacao: {
+        coluna,
+        // Primeiro clique numa coluna nova: decrescente em número (maior primeiro é o que se quer
+        // ver num ranking) e crescente em texto (A-Z).
+        direcao:
+          atual.ordenacao.coluna === coluna
+            ? atual.ordenacao.direcao === "asc"
+              ? "desc"
+              : "asc"
+            : coluna === "rotulo"
+              ? "asc"
+              : "desc",
+      },
+    }));
+
+  const linhasOrdenadas = useMemo(() => {
+    const coluna = COLUNAS.find((c) => c.chave === ordenacao.coluna);
+    const sinal = ordenacao.direcao === "asc" ? 1 : -1;
+
+    return [...linhas].sort((a, b) => {
+      if (!coluna) return sinal * a.rotulo.localeCompare(b.rotulo, "pt-BR");
+
+      // Grupo sem vínculo não tem custo, lucro nem margem — vai para o fim nas duas direções, em vez
+      // de encabeçar a tabela por causa de um zero que ninguém calculou.
+      const aSemValor = !!coluna.dependeDeVinculo && a.skus.length === 0;
+      const bSemValor = !!coluna.dependeDeVinculo && b.skus.length === 0;
+      if (aSemValor !== bSemValor) return aSemValor ? 1 : -1;
+      if (aSemValor && bSemValor) return a.rotulo.localeCompare(b.rotulo, "pt-BR");
+
+      return sinal * (coluna.valor(a) - coluna.valor(b));
+    });
+  }, [linhas, ordenacao]);
+
+  // Função e não componente: um componente declarado aqui dentro seria recriado a cada render, e o
+  // React trataria a seta como um elemento novo em vez de uma atualização.
+  const setaOrdenacao = (chave: ChaveOrdenacao) => {
+    if (ordenacao.coluna !== chave) return null;
+    const Icone = ordenacao.direcao === "asc" ? CaretUp : CaretDown;
+    return <Icone size={10} weight="bold" className="shrink-0" />;
+  };
+
+  return (
+    <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 md:px-6 py-4 border-b border-border">
+        <h2 className="text-sm font-bold text-foreground">
+          Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
+        </h2>
+
+        <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-background text-sm text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
+              <Columns size={16} className="text-muted-foreground shrink-0" />
+              Colunas
+            </PopoverTrigger>
+            <PopoverContent className="w-56">
+              <div className="p-1">
+                {COLUNAS.map((coluna) => (
+                  <button
+                    key={coluna.chave}
+                    type="button"
+                    onClick={() => alternarColuna(coluna.chave)}
+                    className="flex w-full items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  >
+                    {coluna.label}
+                    {colunasVisiveis.includes(coluna.chave) && <Check size={14} className="text-primary" />}
+                  </button>
+                ))}
+              </div>
+              <p className="border-t border-border mt-1 pt-2 px-2.5 pb-1 text-[11px] text-muted-foreground">
+                Custo, lucro e margem só aparecem em grupos com produto vinculado.
+              </p>
+            </PopoverContent>
+          </Popover>
+
+          <select
+            value={agrupamento}
+            onChange={(e) => onAgrupamentoChange(e.target.value as AgrupamentoLucroModel)}
+            className="appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            {AGRUPAMENTOS.map((valor) => (
+              <option key={valor} value={valor}>
+                Por {AGRUPAMENTO_LABEL[valor]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto w-full">
+        <table className="w-full text-left border-collapse min-w-[640px] md:min-w-0">
+          <thead className="bg-muted/50 border-b border-border">
+            <tr>
+              <th className={th}>
+                <button
+                  type="button"
+                  onClick={() => ordenarPor("rotulo")}
+                  className="inline-flex items-center gap-1 uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
+                >
+                  {AGRUPAMENTO_LABEL[agrupamento]}
+                  {setaOrdenacao("rotulo")}
+                </button>
+              </th>
+              {colunas.map((coluna) => (
+                <th key={coluna.chave} className={th}>
+                  <button
+                    type="button"
+                    onClick={() => ordenarPor(coluna.chave)}
+                    className="inline-flex items-center gap-1 uppercase tracking-wider cursor-pointer hover:text-foreground transition-colors"
+                  >
+                    {coluna.label}
+                    {setaOrdenacao(coluna.chave)}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {carregando ? (
+              <TableLoadingRow colSpan={colunas.length + 1} texto="Carregando desempenho..." />
+            ) : linhasOrdenadas.length === 0 ? (
+              <TableEmptyRow
+                colSpan={colunas.length + 1}
+                icone={ChartLineUp}
+                titulo="Nenhum dado no período selecionado"
+              />
+            ) : (
+              linhasOrdenadas.map((linha) => (
+                <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 md:px-6 py-4">
+                    <p className="text-sm font-medium text-foreground">{linha.rotulo}</p>
+                    {/* SKU discreto sob o nome: identifica o produto do sistema por trás do anúncio
+                        sem competir com o título. Vários SKUs acontecem quando o anúncio tem
+                        variações ligadas a produtos diferentes. */}
+                    {linha.skus.length > 0 && (
+                      <p className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
+                        {linha.skus.length <= 2 ? linha.skus.join(" · ") : `${linha.skus.length} SKUs vinculados`}
+                      </p>
+                    )}
+                    {/* Não ter família caracteriza um produto individual — dizer isso é mais útil do
+                        que deixar a linha parecer um cadastro pela metade. */}
+                    {linha.individual && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Produto individual</p>
+                    )}
+                    {/* Sem SKU não há o que calcular de custo, e a saída é vincular. O atalho fica na
+                        própria linha para não obrigar a caçar o anúncio na outra tela. */}
+                    {linha.skus.length === 0 && linha.id_anuncio !== null && (
+                      <Link
+                        to={`/anuncios?vincular=${linha.id_anuncio}`}
+                        title="Vincular este anúncio a um produto do sistema"
+                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-0.5"
+                      >
+                        Vincular a um produto
+                        <ArrowSquareOut size={10} className="shrink-0" />
+                      </Link>
+                    )}
+                    {linha.itens_com_custo_ausente > 0 && (
+                      <Badge className="bg-warning text-warning-foreground mt-1">
+                        {linha.itens_com_custo_ausente} sem custo
+                      </Badge>
+                    )}
+                  </td>
+
+                  {colunas.map((coluna) =>
+                    coluna.dependeDeVinculo && linha.skus.length === 0 ? (
+                      <td key={coluna.chave} className={td} title="Grupo sem produto do sistema vinculado">
+                        —
+                      </td>
+                    ) : (
+                      <td key={coluna.chave} className={`${td} ${coluna.classe?.(linha) ?? ""}`}>
+                        {coluna.formatar(linha)}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export default TabelaDesempenho;

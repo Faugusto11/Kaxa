@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
+import TabelaDesempenho from "@/components/Finances/TabelaDesempenho";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
@@ -17,20 +18,6 @@ const ABAS: { chave: Aba; label: string }[] = [
   { chave: "compras", label: "Compras" },
   { chave: "vendas", label: "Vendas" },
 ];
-
-const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
-  produto: "Produto",
-  familia: "Família",
-  anuncio: "Anúncio",
-  dia: "Dia",
-  semana: "Semana",
-  mes: "Mês",
-};
-
-// Só os três agrupamentos que descrevem "o que foi vendido". Dia/semana/mês continuam existindo na
-// API (/financeiro/lucro?agrupar_por=), mas não cabem nesta tabela: colunas como preço por unidade
-// e quantidade vendida respondem por anúncio ou produto, não por fatia de calendário.
-const AGRUPAMENTOS_DA_TABELA: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia"];
 
 const STATUS_VENDA_LABEL: Record<StatusVenda, string> = {
   pago: "Pago",
@@ -350,108 +337,12 @@ export default function FaturamentoLucro() {
                 </button>
               )}
 
-              <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-                <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-border">
-                  <h2 className="text-sm font-bold text-foreground">
-                    Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
-                  </h2>
-                  <select
-                    value={agrupamento}
-                    onChange={(e) => setAgrupamento(e.target.value as AgrupamentoLucroModel)}
-                    className="appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                  >
-                    {AGRUPAMENTOS_DA_TABELA.map((valor) => (
-                      <option key={valor} value={valor}>
-                        Por {AGRUPAMENTO_LABEL[valor]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="overflow-x-auto w-full">
-                  <table className="w-full text-left border-collapse min-w-[760px] md:min-w-0">
-                    <thead className="bg-muted/50 border-b border-border">
-                      <tr>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                          {AGRUPAMENTO_LABEL[agrupamento]}
-                        </th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Qtd. vendida</th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Preço/un.</th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Faturamento</th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Custo</th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Lucro</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {carregando ? (
-                        <TableLoadingRow colSpan={6} texto="Carregando desempenho..." />
-                      ) : ranking.length === 0 ? (
-                        <TableEmptyRow colSpan={6} icone={ChartLineUp} titulo="Nenhum dado no período selecionado" />
-                      ) : (
-                        ranking.map((linha) => (
-                          <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
-                            <td className="px-4 md:px-6 py-4">
-                              <p className="text-sm font-medium text-foreground">{linha.rotulo}</p>
-                              {/* SKU discreto sob o nome: identifica o produto do sistema por trás do
-                                  anúncio sem competir com o título. Vários SKUs acontecem quando o
-                                  anúncio tem variações ligadas a produtos diferentes. */}
-                              {linha.skus.length > 0 && (
-                                <p className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
-                                  {linha.skus.length <= 2 ? linha.skus.join(" · ") : `${linha.skus.length} SKUs vinculados`}
-                                </p>
-                              )}
-                              {/* Não ter família caracteriza um produto individual — dizer isso é
-                                  mais útil do que deixar a linha parecer um cadastro pela metade. */}
-                              {linha.individual && (
-                                <p className="text-[11px] text-muted-foreground mt-0.5">Produto individual</p>
-                              )}
-                              {/* Sem SKU não há o que calcular de custo, e a saída é vincular. O
-                                  atalho fica na própria linha para não obrigar a caçar o anúncio na
-                                  outra tela. */}
-                              {linha.skus.length === 0 && linha.id_anuncio !== null && (
-                                <Link
-                                  to={`/anuncios?vincular=${linha.id_anuncio}`}
-                                  title="Vincular este anúncio a um produto do sistema"
-                                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-0.5"
-                                >
-                                  Vincular a um produto
-                                  <ArrowSquareOut size={10} className="shrink-0" />
-                                </Link>
-                              )}
-                              {linha.itens_com_custo_ausente > 0 && (
-                                <Badge className="bg-warning text-warning-foreground mt-1">
-                                  {linha.itens_com_custo_ausente} sem custo
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{linha.quantidade_vendida}</td>
-                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.preco_medio_unitario)}</td>
-                            <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">
-                              {formatarPreco(linha.faturamento)}
-                            </td>
-                            {/* Sem produto do sistema vinculado não existe custo cadastrado, e o
-                                lucro seria só uma cópia do faturamento — mostrar "—" é mais honesto
-                                do que exibir um número que não foi calculado. */}
-                            {linha.skus.length === 0 ? (
-                              <>
-                                <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground" title="Anúncio sem produto do sistema vinculado">—</td>
-                                <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground" title="Sem vínculo não há custo para calcular o lucro">—</td>
-                              </>
-                            ) : (
-                              <>
-                                <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.custo)}</td>
-                                <td className={`px-4 md:px-6 py-4 text-sm font-medium ${linha.lucro >= 0 ? "text-primary" : "text-destructive"}`}>
-                                  {formatarPreco(linha.lucro)}
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <TabelaDesempenho
+                linhas={ranking}
+                carregando={carregando}
+                agrupamento={agrupamento}
+                onAgrupamentoChange={setAgrupamento}
+              />
             </>
           )}
         </>
