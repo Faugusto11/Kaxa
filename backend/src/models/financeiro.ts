@@ -42,10 +42,8 @@ export type LinhaRankingLucro = {
     custo: number;
     lucro: number;
     itens_com_custo_ausente: number;
-    // Vendas finalizadas distintas no grupo. Cancelada nunca entra: a base do financeiro já filtra
-    // status_venda = 'pago'. É contagem de pedidos, não de unidades — um pedido de 3 unidades é
-    // uma venda só.
-    total_vendas: number;
+    // Unidades vendidas, não pedidos: o que interessa por anúncio é quanto saiu, e um pedido de 3
+    // unidades vale 3. Só de venda paga — cancelada nunca entra, a base filtra status_venda='pago'.
     quantidade_vendida: number;
     // Faturamento ÷ quantidade: a média ponderada do que realmente saiu, não o preço de tabela do
     // anúncio (que muda ao longo do período e não fica registrado por venda).

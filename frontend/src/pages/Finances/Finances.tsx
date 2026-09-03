@@ -369,14 +369,13 @@ export default function FaturamentoLucro() {
                 </div>
 
                 <div className="overflow-x-auto w-full">
-                  <table className="w-full text-left border-collapse min-w-[840px] md:min-w-0">
+                  <table className="w-full text-left border-collapse min-w-[760px] md:min-w-0">
                     <thead className="bg-muted/50 border-b border-border">
                       <tr>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                           {AGRUPAMENTO_LABEL[agrupamento]}
                         </th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Vendas</th>
-                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Qtd.</th>
+                        <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Qtd. vendida</th>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Preço/un.</th>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Faturamento</th>
                         <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Custo</th>
@@ -385,9 +384,9 @@ export default function FaturamentoLucro() {
                     </thead>
                     <tbody className="divide-y divide-border">
                       {carregando ? (
-                        <TableLoadingRow colSpan={7} texto="Carregando desempenho..." />
+                        <TableLoadingRow colSpan={6} texto="Carregando desempenho..." />
                       ) : ranking.length === 0 ? (
-                        <TableEmptyRow colSpan={7} icone={ChartLineUp} titulo="Nenhum dado no período selecionado" />
+                        <TableEmptyRow colSpan={6} icone={ChartLineUp} titulo="Nenhum dado no período selecionado" />
                       ) : (
                         ranking.map((linha) => (
                           <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
@@ -425,7 +424,6 @@ export default function FaturamentoLucro() {
                                 </Badge>
                               )}
                             </td>
-                            <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{linha.total_vendas}</td>
                             <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{linha.quantidade_vendida}</td>
                             <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground">{formatarPreco(linha.preco_medio_unitario)}</td>
                             <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground">
@@ -587,9 +585,9 @@ export default function FaturamentoLucro() {
               </thead>
               <tbody className="divide-y divide-border">
                 {carregando ? (
-                  <TableLoadingRow colSpan={7} texto="Carregando vendas..." />
+                  <TableLoadingRow colSpan={6} texto="Carregando vendas..." />
                 ) : vendas.length === 0 ? (
-                  <TableEmptyRow colSpan={7} icone={Receipt} titulo="Nenhuma venda encontrada" />
+                  <TableEmptyRow colSpan={6} icone={Receipt} titulo="Nenhuma venda encontrada" />
                 ) : (
                   vendas.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">

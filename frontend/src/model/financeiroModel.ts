@@ -26,8 +26,7 @@ export interface LinhaRankingLucroModel {
   custo: number;
   lucro: number;
   itens_com_custo_ausente: number;
-  // Pedidos pagos distintos (cancelados não entram), não unidades.
-  total_vendas: number;
+  // Unidades vendidas em vendas pagas (canceladas não entram), não número de pedidos.
   quantidade_vendida: number;
   // Faturamento ÷ quantidade — média do que saiu, não o preço de tabela do anúncio.
   preco_medio_unitario: number;

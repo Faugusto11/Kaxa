@@ -213,9 +213,8 @@ export const lucroPorAgrupamento = async (
 ): Promise<LinhaRankingLucro[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
     const grupos = new Map<string, LinhaRankingLucro>();
-    // Fora da linha do grupo porque são conjuntos de deduplicação, não números somáveis: o mesmo
-    // pedido aparece uma vez por item vendido, e o mesmo SKU se repete a cada venda.
-    const vendasDoGrupo = new Map<string, Set<number>>();
+    // Fora da linha do grupo porque é conjunto de deduplicação, não número somável: o mesmo SKU se
+    // repete a cada venda do grupo.
     const skusDoGrupo = new Map<string, Set<string>>();
 
     for (const linha of linhas) {
@@ -229,7 +228,6 @@ export const lucroPorAgrupamento = async (
             custo: 0,
             lucro: 0,
             itens_com_custo_ausente: 0,
-            total_vendas: 0,
             quantidade_vendida: 0,
             preco_medio_unitario: 0,
             skus: [],
@@ -240,10 +238,6 @@ export const lucroPorAgrupamento = async (
         grupo.lucro = grupo.faturamento - grupo.custo;
         grupo.quantidade_vendida += linha.quantidade_venda_item;
         if (custoAusenteVisivel(linha)) grupo.itens_com_custo_ausente++;
-
-        const vendas = vendasDoGrupo.get(chave) ?? new Set<number>();
-        vendas.add(linha.id_venda);
-        vendasDoGrupo.set(chave, vendas);
 
         if (linha.sku_produto) {
             const skus = skusDoGrupo.get(chave) ?? new Set<string>();
@@ -260,7 +254,6 @@ export const lucroPorAgrupamento = async (
             faturamento: Number(grupo.faturamento.toFixed(2)),
             custo: Number(grupo.custo.toFixed(2)),
             lucro: Number(grupo.lucro.toFixed(2)),
-            total_vendas: vendasDoGrupo.get(grupo.chave)?.size ?? 0,
             preco_medio_unitario: grupo.quantidade_vendida
                 ? Number((grupo.faturamento / grupo.quantidade_vendida).toFixed(2))
                 : 0,
