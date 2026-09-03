@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -34,6 +34,11 @@ const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
 // API (/financeiro/lucro?agrupar_por=), mas não cabem nesta tabela: preço por unidade e quantidade
 // vendida respondem por anúncio ou produto, não por fatia de calendário.
 const AGRUPAMENTOS: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia"];
+
+// Sem acentos e em minúsculas dos dois lados: quem procura "colonia" espera achar "Colônia", e
+// digitar o acento certo não pode ser condição para encontrar o próprio anúncio.
+const normalizar = (texto: string) =>
+  texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 const formatarPreco = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -132,6 +137,9 @@ const TabelaDesempenho = ({
 }) => {
   const [preferencias, setPreferencias] = useState<Preferencias>(lerPreferencias);
   const { colunas: colunasVisiveis, ordenacao } = preferencias;
+  // A busca não entra nas preferências salvas de propósito: filtro é o recorte do momento, e voltar
+  // à tela dias depois com uma busca antiga ainda aplicada esconderia dados sem explicação.
+  const [busca, setBusca] = useState("");
 
   useEffect(() => {
     try {
@@ -173,11 +181,24 @@ const TabelaDesempenho = ({
       },
     }));
 
+  // Filtra por nome do grupo e pelo SKU vinculado — são os dois jeitos de procurar um item aqui:
+  // pelo título que o Mercado Livre mostra ou pelo código interno.
+  const linhasFiltradas = useMemo(() => {
+    const termo = normalizar(busca.trim());
+    if (!termo) return linhas;
+
+    return linhas.filter(
+      (linha) =>
+        normalizar(linha.rotulo).includes(termo) ||
+        linha.skus.some((sku) => normalizar(sku).includes(termo)),
+    );
+  }, [linhas, busca]);
+
   const linhasOrdenadas = useMemo(() => {
     const coluna = COLUNAS.find((c) => c.chave === ordenacao.coluna);
     const sinal = ordenacao.direcao === "asc" ? 1 : -1;
 
-    return [...linhas].sort((a, b) => {
+    return [...linhasFiltradas].sort((a, b) => {
       if (!coluna) return sinal * a.rotulo.localeCompare(b.rotulo, "pt-BR");
 
       // Grupo sem vínculo não tem custo, lucro nem margem — vai para o fim nas duas direções, em vez
@@ -189,7 +210,7 @@ const TabelaDesempenho = ({
 
       return sinal * (coluna.valor(a) - coluna.valor(b));
     });
-  }, [linhas, ordenacao]);
+  }, [linhasFiltradas, ordenacao]);
 
   // Função e não componente: um componente declarado aqui dentro seria recriado a cada render, e o
   // React trataria a seta como um elemento novo em vez de uma atualização.
@@ -206,7 +227,29 @@ const TabelaDesempenho = ({
           Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
         </h2>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-56">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por nome ou SKU"
+              className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+            {busca && (
+              <button
+                type="button"
+                onClick={() => setBusca("")}
+                className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
           <Popover>
             <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-background text-sm text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
               <Columns size={16} className="text-muted-foreground shrink-0" />
@@ -281,7 +324,8 @@ const TabelaDesempenho = ({
               <TableEmptyRow
                 colSpan={colunas.length + 1}
                 icone={ChartLineUp}
-                titulo="Nenhum dado no período selecionado"
+                titulo={busca ? `Nada encontrado para "${busca}"` : "Nenhum dado no período selecionado"}
+                dica={busca && linhas.length > 0 ? `${linhas.length} grupo(s) no período sem esse termo` : undefined}
               />
             ) : (
               linhasOrdenadas.map((linha) => (
