@@ -240,83 +240,77 @@ const TabelaDesempenho = ({
     // deixam de caber lado a lado, e cada um passa a ocupar a largura inteira, como nas outras
     // listagens do sistema.
     <div className="@container bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-      <div className="flex flex-col gap-y-3 gap-x-4 px-4 md:px-6 py-4 border-b border-border @3xl:flex-row @3xl:items-center @3xl:justify-between">
-        <h2 className="text-sm font-bold text-foreground">
-          Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
-        </h2>
-
-        <div className="flex flex-col items-stretch gap-y-3 gap-x-2 w-full @2xl:flex-row @2xl:items-center @3xl:w-auto">
-          <div className="relative w-full @3xl:w-72">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <input
-              type="text"
-              value={busca}
-              onChange={(e) => {
-                setBusca(e.target.value);
-                setPagina(0);
-              }}
-              placeholder="Buscar por nome ou SKU"
-              className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-            {busca && (
-              <button
-                type="button"
-                onClick={() => {
-                  setBusca("");
-                  setPagina(0);
-                }}
-                className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            )}
+      <div className="flex flex-col items-stretch gap-y-3 gap-x-2 px-4 md:px-6 py-4 border-b border-border @2xl:flex-row @2xl:items-center @2xl:justify-end">
+        <div className="relative w-full @2xl:w-72">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
           </div>
-
-          {/* Os dois são estreitos e se completam (o que mostrar e como agrupar), então dividem a
-              mesma linha mesmo quando o cabeçalho quebra — só a busca ganha uma linha própria. */}
-          <div className="flex items-center gap-2 shrink-0">
-            <Popover>
-              <PopoverTrigger className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none @2xl:justify-start">
-                <Columns size={16} className="text-muted-foreground shrink-0" />
-                Colunas
-              </PopoverTrigger>
-              <PopoverContent className="w-56">
-                <div className="p-1">
-                  {COLUNAS.map((coluna) => (
-                    <button
-                      key={coluna.chave}
-                      type="button"
-                      onClick={() => alternarColuna(coluna.chave)}
-                      className="flex w-full items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm text-foreground hover:bg-muted transition-colors cursor-pointer"
-                    >
-                      {coluna.label}
-                      {colunasVisiveis.includes(coluna.chave) && <Check size={14} className="text-primary" />}
-                    </button>
-                  ))}
-                </div>
-                <p className="border-t border-border mt-1 pt-2 px-2.5 pb-1 text-[11px] text-muted-foreground">
-                  Custo, lucro e margem só aparecem em grupos com produto vinculado.
-                </p>
-              </PopoverContent>
-            </Popover>
-
-            <select
-              value={agrupamento}
-              onChange={(e) => {
-                onAgrupamentoChange(e.target.value as AgrupamentoLucroModel);
+          <input
+            type="text"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              setPagina(0);
+            }}
+            placeholder="Buscar por nome ou SKU"
+            className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          {busca && (
+            <button
+              type="button"
+              onClick={() => {
+                setBusca("");
                 setPagina(0);
               }}
-              className="flex-1 appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none"
+              className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              {AGRUPAMENTOS.map((valor) => (
-                <option key={valor} value={valor}>
-                  Por {AGRUPAMENTO_LABEL[valor]}
-                </option>
-              ))}
-            </select>
-          </div>
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        {/* Os dois são estreitos e se completam (o que mostrar e como agrupar), então dividem a
+            mesma linha mesmo quando o cabeçalho quebra — só a busca ganha uma linha própria. */}
+        <div className="flex items-center gap-2 shrink-0">
+          <Popover>
+            <PopoverTrigger className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none @2xl:justify-start">
+              <Columns size={16} className="text-muted-foreground shrink-0" />
+              Colunas
+            </PopoverTrigger>
+            <PopoverContent className="w-56">
+              <div className="p-1">
+                {COLUNAS.map((coluna) => (
+                  <button
+                    key={coluna.chave}
+                    type="button"
+                    onClick={() => alternarColuna(coluna.chave)}
+                    className="flex w-full items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm text-foreground hover:bg-muted transition-colors cursor-pointer"
+                  >
+                    {coluna.label}
+                    {colunasVisiveis.includes(coluna.chave) && <Check size={14} className="text-primary" />}
+                  </button>
+                ))}
+              </div>
+              <p className="border-t border-border mt-1 pt-2 px-2.5 pb-1 text-[11px] text-muted-foreground">
+                Custo, lucro e margem só aparecem em grupos com produto vinculado.
+              </p>
+            </PopoverContent>
+          </Popover>
+
+          <select
+            value={agrupamento}
+            onChange={(e) => {
+              onAgrupamentoChange(e.target.value as AgrupamentoLucroModel);
+              setPagina(0);
+            }}
+            className="flex-1 appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none"
+          >
+            {AGRUPAMENTOS.map((valor) => (
+              <option key={valor} value={valor}>
+                Por {AGRUPAMENTO_LABEL[valor]}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
