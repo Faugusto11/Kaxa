@@ -155,10 +155,11 @@ type GrupoDaLinha = {
 
 const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLinha => {
     const data = new Date(linha.data_venda);
-    // Item vendido por um anúncio que não tem produto do sistema vinculado. Agrupar todos num único
-    // "Sem produto vinculado" escondia dezenas de anúncios atrás de uma linha só; cada anúncio vira
-    // o próprio grupo, com o atalho para vincular.
-    const semVinculo = { chave: `anuncio-${linha.id_anuncio}`, rotulo: linha.titulo_anuncio, idAnuncio: linha.id_anuncio, individual: false };
+    // Item vendido por um anúncio sem produto do sistema vinculado. Numa visão por produto ou por
+    // família ele não tem nome próprio a mostrar — vira uma linha só, "Sem produto vinculado", que
+    // diz quantos anúncios estão ali dentro. Quebrar por anúncio aqui seria repetir a visão por
+    // anúncio dentro da visão por produto.
+    const semVinculo = { chave: "sem-vinculo", rotulo: "Sem produto vinculado", idAnuncio: null, individual: false };
 
     switch (agruparPor) {
         case "produto":
@@ -213,9 +214,10 @@ export const lucroPorAgrupamento = async (
 ): Promise<LinhaRankingLucro[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
     const grupos = new Map<string, LinhaRankingLucro>();
-    // Fora da linha do grupo porque é conjunto de deduplicação, não número somável: o mesmo SKU se
-    // repete a cada venda do grupo.
+    // Fora da linha do grupo porque são conjuntos de deduplicação, não números somáveis: o mesmo
+    // SKU e o mesmo anúncio se repetem a cada venda do grupo.
     const skusDoGrupo = new Map<string, Set<string>>();
+    const anunciosDoGrupo = new Map<string, Set<number>>();
 
     for (const linha of linhas) {
         const { chave, rotulo, idAnuncio, individual } = chaveRotulo(linha, agruparPor);
@@ -230,6 +232,7 @@ export const lucroPorAgrupamento = async (
             itens_com_custo_ausente: 0,
             quantidade_vendida: 0,
             preco_medio_unitario: 0,
+            total_anuncios: 0,
             skus: [],
         };
 
@@ -238,6 +241,10 @@ export const lucroPorAgrupamento = async (
         grupo.lucro = grupo.faturamento - grupo.custo;
         grupo.quantidade_vendida += linha.quantidade_venda_item;
         if (custoAusenteVisivel(linha)) grupo.itens_com_custo_ausente++;
+
+        const anuncios = anunciosDoGrupo.get(chave) ?? new Set<number>();
+        anuncios.add(linha.id_anuncio);
+        anunciosDoGrupo.set(chave, anuncios);
 
         if (linha.sku_produto) {
             const skus = skusDoGrupo.get(chave) ?? new Set<string>();
@@ -257,6 +264,7 @@ export const lucroPorAgrupamento = async (
             preco_medio_unitario: grupo.quantidade_vendida
                 ? Number((grupo.faturamento / grupo.quantidade_vendida).toFixed(2))
                 : 0,
+            total_anuncios: anunciosDoGrupo.get(grupo.chave)?.size ?? 0,
             skus: [...(skusDoGrupo.get(grupo.chave) ?? [])].sort(),
         }))
         // Ordena por faturamento, não por lucro: sem vínculo com o sistema não há custo, e o lucro

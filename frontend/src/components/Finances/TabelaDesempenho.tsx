@@ -301,8 +301,9 @@ const TabelaDesempenho = ({
                     {linha.individual && (
                       <p className="text-[11px] text-muted-foreground mt-0.5">Produto individual</p>
                     )}
-                    {/* Sem SKU não há o que calcular de custo, e a saída é vincular. O atalho fica na
-                        própria linha para não obrigar a caçar o anúncio na outra tela. */}
+                    {/* Sem SKU não há o que calcular de custo, e a saída é vincular. Na visão por
+                        anúncio o atalho leva direto ao modal de vínculo daquele anúncio; nas outras,
+                        a linha junta vários anúncios e o caminho é trocar de agrupamento. */}
                     {linha.skus.length === 0 && linha.id_anuncio !== null && (
                       <Link
                         to={`/anuncios?vincular=${linha.id_anuncio}`}
@@ -312,6 +313,16 @@ const TabelaDesempenho = ({
                         Vincular a um produto
                         <ArrowSquareOut size={10} className="shrink-0" />
                       </Link>
+                    )}
+                    {linha.skus.length === 0 && linha.id_anuncio === null && (
+                      <button
+                        type="button"
+                        onClick={() => onAgrupamentoChange("anuncio")}
+                        title="Ver esses anúncios um a um para vincular"
+                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-0.5 cursor-pointer"
+                      >
+                        {linha.total_anuncios} anúncio(s) sem vínculo — ver um a um
+                      </button>
                     )}
                     {linha.itens_com_custo_ausente > 0 && (
                       <Badge className="bg-warning text-warning-foreground mt-1">

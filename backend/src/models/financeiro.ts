@@ -48,6 +48,9 @@ export type LinhaRankingLucro = {
     // Faturamento ÷ quantidade: a média ponderada do que realmente saiu, não o preço de tabela do
     // anúncio (que muda ao longo do período e não fica registrado por venda).
     preco_medio_unitario: number;
+    // Anúncios distintos somados no grupo. Serve à linha "Sem produto vinculado", que junta muitos
+    // anúncios e precisa dizer quantos são em vez de parecer um único item.
+    total_anuncios: number;
     // SKUs internos dos produtos vinculados ao grupo. Vazio significa nenhum vínculo — e aí custo e
     // lucro não são calculáveis, porque o custo só existe no cadastro do produto. A tela mostra "—"
     // nessas colunas em vez de um lucro igual ao faturamento, que seria falso.

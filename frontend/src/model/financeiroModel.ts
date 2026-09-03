@@ -30,6 +30,8 @@ export interface LinhaRankingLucroModel {
   quantidade_vendida: number;
   // Faturamento ÷ quantidade — média do que saiu, não o preço de tabela do anúncio.
   preco_medio_unitario: number;
+  // Anúncios distintos somados no grupo — a linha "Sem produto vinculado" junta vários.
+  total_anuncios: number;
   // Vazio = nenhum produto do sistema vinculado; sem isso não há custo, e custo/lucro aparecem "—".
   skus: string[];
 }
