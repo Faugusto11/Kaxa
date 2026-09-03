@@ -228,7 +228,7 @@ const TabelaDesempenho = ({
         </h2>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-56">
+          <div className="relative w-full sm:w-72">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -251,7 +251,7 @@ const TabelaDesempenho = ({
           </div>
 
           <Popover>
-            <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-background text-sm text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
+            <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
               <Columns size={16} className="text-muted-foreground shrink-0" />
               Colunas
             </PopoverTrigger>
