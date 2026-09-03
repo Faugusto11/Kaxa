@@ -236,16 +236,17 @@ const TabelaDesempenho = ({
   return (
     // O que decide o layout do cabeçalho é a largura do próprio card, não a da janela: com a barra
     // lateral aberta ele fica estreito mesmo numa tela larga. Por isso container query (@container)
-    // em vez de breakpoint de viewport — assim o título e os controles empilham e se centralizam
-    // exatamente quando deixam de caber lado a lado, em vez de quebrarem alinhados à esquerda.
+    // em vez de breakpoint de viewport — o empilhamento acontece exatamente quando os controles
+    // deixam de caber lado a lado, e cada um passa a ocupar a largura inteira, como nas outras
+    // listagens do sistema.
     <div className="@container bg-card rounded-xl shadow-sm border border-border overflow-hidden">
-      <div className="flex flex-col items-center gap-3 text-center px-4 md:px-6 py-4 border-b border-border @3xl:flex-row @3xl:justify-between @3xl:text-left">
+      <div className="flex flex-col gap-y-3 gap-x-4 px-4 md:px-6 py-4 border-b border-border @3xl:flex-row @3xl:items-center @3xl:justify-between">
         <h2 className="text-sm font-bold text-foreground">
           Desempenho por {AGRUPAMENTO_LABEL[agrupamento].toLowerCase()}
         </h2>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 w-full @3xl:w-auto @3xl:justify-end">
-          <div className="relative w-full max-w-xs @3xl:w-72">
+        <div className="flex flex-col items-stretch gap-y-3 gap-x-2 w-full @2xl:flex-row @2xl:items-center @3xl:w-auto">
+          <div className="relative w-full @3xl:w-72">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -273,45 +274,49 @@ const TabelaDesempenho = ({
             )}
           </div>
 
-          <Popover>
-            <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
-              <Columns size={16} className="text-muted-foreground shrink-0" />
-              Colunas
-            </PopoverTrigger>
-            <PopoverContent className="w-56">
-              <div className="p-1">
-                {COLUNAS.map((coluna) => (
-                  <button
-                    key={coluna.chave}
-                    type="button"
-                    onClick={() => alternarColuna(coluna.chave)}
-                    className="flex w-full items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  >
-                    {coluna.label}
-                    {colunasVisiveis.includes(coluna.chave) && <Check size={14} className="text-primary" />}
-                  </button>
-                ))}
-              </div>
-              <p className="border-t border-border mt-1 pt-2 px-2.5 pb-1 text-[11px] text-muted-foreground">
-                Custo, lucro e margem só aparecem em grupos com produto vinculado.
-              </p>
-            </PopoverContent>
-          </Popover>
+          {/* Os dois são estreitos e se completam (o que mostrar e como agrupar), então dividem a
+              mesma linha mesmo quando o cabeçalho quebra — só a busca ganha uma linha própria. */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Popover>
+              <PopoverTrigger className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none @2xl:justify-start">
+                <Columns size={16} className="text-muted-foreground shrink-0" />
+                Colunas
+              </PopoverTrigger>
+              <PopoverContent className="w-56">
+                <div className="p-1">
+                  {COLUNAS.map((coluna) => (
+                    <button
+                      key={coluna.chave}
+                      type="button"
+                      onClick={() => alternarColuna(coluna.chave)}
+                      className="flex w-full items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    >
+                      {coluna.label}
+                      {colunasVisiveis.includes(coluna.chave) && <Check size={14} className="text-primary" />}
+                    </button>
+                  ))}
+                </div>
+                <p className="border-t border-border mt-1 pt-2 px-2.5 pb-1 text-[11px] text-muted-foreground">
+                  Custo, lucro e margem só aparecem em grupos com produto vinculado.
+                </p>
+              </PopoverContent>
+            </Popover>
 
-          <select
-            value={agrupamento}
-            onChange={(e) => {
-              onAgrupamentoChange(e.target.value as AgrupamentoLucroModel);
-              setPagina(0);
-            }}
-            className="appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            {AGRUPAMENTOS.map((valor) => (
-              <option key={valor} value={valor}>
-                Por {AGRUPAMENTO_LABEL[valor]}
-              </option>
-            ))}
-          </select>
+            <select
+              value={agrupamento}
+              onChange={(e) => {
+                onAgrupamentoChange(e.target.value as AgrupamentoLucroModel);
+                setPagina(0);
+              }}
+              className="flex-1 appearance-none pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none"
+            >
+              {AGRUPAMENTOS.map((valor) => (
+                <option key={valor} value={valor}>
+                  Por {AGRUPAMENTO_LABEL[valor]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
