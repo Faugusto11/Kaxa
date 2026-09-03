@@ -42,6 +42,139 @@ function fmt(n: number) {
   return "R$ " + n.toFixed(2).replace(".", ",");
 }
 
+// Galeria de imagens já hospedadas no ML. Extraída em componente porque a família precisa de uma
+// galeria por variação além da comum do anúncio — no modelo User Products cada variação é um
+// anúncio próprio, com fotos próprias, e repetir a mesma foto em todas fazia quem escolhia "Azul"
+// ver a peça vermelha.
+type GaleriaProps = {
+  imagens: string[];
+  setImagens: React.Dispatch<React.SetStateAction<string[]>>;
+  enviar: (arquivo: File) => Promise<{ id: string; url: string }>;
+  aoAlterar: () => void;
+  vazio: string;
+  compacta?: boolean;
+};
+
+function GaleriaImagens({ imagens, setImagens, enviar, aoAlterar, vazio, compacta }: GaleriaProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function adicionar(arquivos: FileList | null) {
+    if (!arquivos || arquivos.length === 0) return;
+    setEnviando(true);
+    try {
+      for (const arquivo of Array.from(arquivos)) {
+        if (!TIPOS_IMAGEM.includes(arquivo.type)) {
+          toast.error(`"${arquivo.name}": use JPG, JPEG ou PNG.`);
+          continue;
+        }
+        if (arquivo.size > MAX_IMAGEM_BYTES) {
+          toast.error(`"${arquivo.name}": máximo 10MB.`);
+          continue;
+        }
+        const { url } = await enviar(arquivo);
+        setImagens((prev) => [...prev, url]);
+        aoAlterar();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem.");
+    } finally {
+      setEnviando(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  function mover(indice: number, direcao: -1 | 1) {
+    setImagens((prev) => {
+      const destino = indice + direcao;
+      if (destino < 0 || destino >= prev.length) return prev;
+      const copia = [...prev];
+      [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
+      return copia;
+    });
+    aoAlterar();
+  }
+
+  function definirCapa(indice: number) {
+    setImagens((prev) => {
+      const copia = [...prev];
+      const [img] = copia.splice(indice, 1);
+      copia.unshift(img);
+      return copia;
+    });
+    aoAlterar();
+  }
+
+  function remover(indice: number) {
+    setImagens((prev) => prev.filter((_, i) => i !== indice));
+    aoAlterar();
+  }
+
+  return (
+    <>
+      <div className="flex items-center justify-end mb-2">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png"
+          multiple
+          className="hidden"
+          onChange={(e) => adicionar(e.target.files)}
+        />
+        <button
+          type="button"
+          disabled={enviando}
+          onClick={() => inputRef.current?.click()}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+        >
+          {enviando ? <ArrowClockwise size={14} className="animate-spin" /> : <UploadSimple size={14} />}
+          {enviando ? "Enviando..." : "Adicionar"}
+        </button>
+      </div>
+
+      {imagens.length === 0 ? (
+        <div className={`flex flex-col items-center gap-2 text-muted-foreground border border-dashed border-border rounded-lg ${compacta ? "py-4" : "py-8"}`}>
+          <Package className="h-5 w-5" />
+          <span className="text-sm text-center px-3">{vazio}</span>
+        </div>
+      ) : (
+        <div className={`grid gap-3 ${compacta ? "grid-cols-4 sm:grid-cols-6" : "grid-cols-3 sm:grid-cols-4 md:grid-cols-5"}`}>
+          {imagens.map((url, i) => (
+            <div key={url} className={`group relative aspect-square rounded-lg overflow-hidden border ${i === 0 ? "border-primary ring-1 ring-primary" : "border-border"}`}>
+              <img src={url} alt={`Imagem ${i + 1}`} className="h-full w-full object-cover" loading="lazy" />
+              {i === 0 && (
+                <span className="absolute top-1 left-1 flex items-center gap-1 rounded bg-primary/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  <Star size={10} weight="fill" /> Capa
+                </span>
+              )}
+              <div className="absolute inset-0 flex flex-col justify-between p-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/30">
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => remover(i)} title="Remover" className="p-1 rounded bg-card/90 text-destructive hover:bg-card">
+                    <Trash size={13} />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} title="Mover para trás" className="p-1 rounded bg-card/90 text-foreground hover:bg-card disabled:opacity-30">
+                    <CaretLeft size={13} />
+                  </button>
+                  {i !== 0 && (
+                    <button type="button" onClick={() => definirCapa(i)} title="Definir como capa" className="p-1 rounded bg-card/90 text-primary hover:bg-card">
+                      <Star size={13} />
+                    </button>
+                  )}
+                  <button type="button" onClick={() => mover(i, 1)} disabled={i === imagens.length - 1} title="Mover para frente" className="p-1 rounded bg-card/90 text-foreground hover:bg-card disabled:opacity-30">
+                    <CaretRight size={13} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 const Configurar = () => {
   const { selecaoCriacao, setCurrentStep, setDadosCriacao, enviarImagemAnuncio } = useAnuncioContext();
   const { setDirty } = useUnsavedChanges();
@@ -55,8 +188,9 @@ const Configurar = () => {
   const [descricao, setDescricao] = useState("");
   const [tipoAnuncio, setTipoAnuncio] = useState<"classico" | "premium">("classico");
   const [imagens, setImagens] = useState<string[]>([]);
-  const [enviandoImagem, setEnviandoImagem] = useState(false);
-  const inputImagemRef = useRef<HTMLInputElement>(null);
+  // Fotos exclusivas de cada variação (id_produto -> urls). Vazio = a variação herda as comuns
+  // acima, que é o certo quando a variação é só de tamanho e a peça fotografada é a mesma.
+  const [imagensProduto, setImagensProduto] = useState<Record<number, string[]>>({});
 
   // Produto único
   const [preco, setPreco] = useState("");
@@ -234,56 +368,15 @@ const Configurar = () => {
     return <span className={`normal-case text-[10px] font-medium ${cor}`}>{texto}</span>;
   }
 
-  async function adicionarImagens(arquivos: FileList | null) {
-    if (!arquivos || arquivos.length === 0) return;
-    setEnviandoImagem(true);
-    try {
-      for (const arquivo of Array.from(arquivos)) {
-        if (!TIPOS_IMAGEM.includes(arquivo.type)) {
-          toast.error(`"${arquivo.name}": use JPG, JPEG ou PNG.`);
-          continue;
-        }
-        if (arquivo.size > MAX_IMAGEM_BYTES) {
-          toast.error(`"${arquivo.name}": máximo 10MB.`);
-          continue;
-        }
-        const { url } = await enviarImagemAnuncio(arquivo);
-        setImagens((prev) => [...prev, url]);
-        setDirty(true);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem.");
-    } finally {
-      setEnviandoImagem(false);
-      if (inputImagemRef.current) inputImagemRef.current.value = "";
-    }
-  }
-
-  function definirCapa(indice: number) {
-    setImagens((prev) => {
-      const copia = [...prev];
-      const [img] = copia.splice(indice, 1);
-      copia.unshift(img);
-      return copia;
-    });
-    setDirty(true);
-  }
-
-  function moverImagem(indice: number, direcao: -1 | 1) {
-    setImagens((prev) => {
-      const destino = indice + direcao;
-      if (destino < 0 || destino >= prev.length) return prev;
-      const copia = [...prev];
-      [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
-      return copia;
-    });
-    setDirty(true);
-  }
-
-  function removerImagem(indice: number) {
-    setImagens((prev) => prev.filter((_, i) => i !== indice));
-    setDirty(true);
-  }
+  // Cada galeria mexe numa fatia do mapa por produto; o setter compatível com useState deixa o
+  // componente de galeria não saber se está editando as fotos comuns ou as de uma variação.
+  const setImagensDaVariacao = (idProduto: number): React.Dispatch<React.SetStateAction<string[]>> =>
+    (acao) =>
+      setImagensProduto((prev) => {
+        const atual = prev[idProduto] ?? [];
+        const proximo = typeof acao === "function" ? (acao as (p: string[]) => string[])(atual) : acao;
+        return { ...prev, [idProduto]: proximo };
+      });
 
   async function avancar() {
     if (!selecaoCriacao) return;
@@ -341,10 +434,12 @@ const Configurar = () => {
     } else {
       const itens = selecaoCriacao.familia.produtos.map((p) => {
         const item = itensFamilia[p.id_produto];
+        const proprias = imagensProduto[p.id_produto] ?? [];
         return {
           id_produto: p.id_produto,
           valor_venda_anuncio_item: parseFloat((item?.preco ?? "").replace(",", ".")),
           quantidade_anuncio_item: item?.quantidade ?? 0,
+          imagens: proprias.map((url_imagem, i) => ({ url_imagem, ordem_exibicao_imagem: i })),
         };
       });
       if (itens.some((i) => !i.valor_venda_anuncio_item || i.valor_venda_anuncio_item <= 0)) {
@@ -499,6 +594,25 @@ const Configurar = () => {
                     <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
                   </div>
                 </div>
+
+                {/* Fotos da variação: no modelo User Products cada variação é um anúncio próprio no
+                    ML, com galeria própria. Sem isso, quem escolhia "Azul" via a foto da vermelha. */}
+                {selecaoCriacao.tipo === "familia" && (
+                  <div>
+                    <label className="block text-xs font-bold text-foreground/80">Fotos desta variação</label>
+                    <p className="text-xs text-muted-foreground mb-1">
+                      Opcional. Sem foto própria, esta variação usa as imagens do anúncio.
+                    </p>
+                    <GaleriaImagens
+                      compacta
+                      imagens={imagensProduto[prod.id_produto] ?? []}
+                      setImagens={setImagensDaVariacao(prod.id_produto)}
+                      enviar={enviarImagemAnuncio}
+                      aoAlterar={() => setDirty(true)}
+                      vazio="Usando as imagens do anúncio."
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -659,69 +773,20 @@ const Configurar = () => {
 
           {/* Imagens */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold text-foreground/80">
-                Imagens <span className="text-destructive">*</span>
-              </label>
-              <input
-                ref={inputImagemRef}
-                type="file"
-                accept="image/jpeg,image/png"
-                multiple
-                className="hidden"
-                onChange={(e) => adicionarImagens(e.target.files)}
-              />
-              <button
-                type="button"
-                disabled={enviandoImagem}
-                onClick={() => inputImagemRef.current?.click()}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
-              >
-                {enviandoImagem ? <ArrowClockwise size={14} className="animate-spin" /> : <UploadSimple size={14} />}
-                {enviandoImagem ? "Enviando..." : "Adicionar"}
-              </button>
-            </div>
-            <p className="text-xs text-muted-foreground mb-3">JPG/PNG, até 10MB, mín. 500×500px. A primeira imagem é a capa.</p>
-
-            {imagens.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 text-muted-foreground py-8 border border-dashed border-border rounded-lg">
-                <Package className="h-5 w-5" />
-                <span className="text-sm">Nenhuma imagem. Adicione ao menos uma.</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                {imagens.map((url, i) => (
-                  <div key={url} className={`group relative aspect-square rounded-lg overflow-hidden border ${i === 0 ? "border-primary ring-1 ring-primary" : "border-border"}`}>
-                    <img src={url} alt={`Imagem ${i + 1}`} className="h-full w-full object-cover" loading="lazy" />
-                    {i === 0 && (
-                      <span className="absolute top-1 left-1 flex items-center gap-1 rounded bg-primary/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                        <Star size={10} weight="fill" /> Capa
-                      </span>
-                    )}
-                    <div className="absolute inset-0 flex flex-col justify-between p-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/30">
-                      <div className="flex justify-end">
-                        <button type="button" onClick={() => removerImagem(i)} title="Remover" className="p-1 rounded bg-card/90 text-destructive hover:bg-card">
-                          <Trash size={13} />
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <button type="button" onClick={() => moverImagem(i, -1)} disabled={i === 0} title="Mover para trás" className="p-1 rounded bg-card/90 text-foreground hover:bg-card disabled:opacity-30">
-                          <CaretLeft size={13} />
-                        </button>
-                        {i !== 0 && (
-                          <button type="button" onClick={() => definirCapa(i)} title="Definir como capa" className="p-1 rounded bg-card/90 text-primary hover:bg-card">
-                            <Star size={13} />
-                          </button>
-                        )}
-                        <button type="button" onClick={() => moverImagem(i, 1)} disabled={i === imagens.length - 1} title="Mover para frente" className="p-1 rounded bg-card/90 text-foreground hover:bg-card disabled:opacity-30">
-                          <CaretRight size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <label className="block text-xs font-bold text-foreground/80">
+              Imagens <span className="text-destructive">*</span>
+            </label>
+            <p className="text-xs text-muted-foreground mb-1">
+              JPG/PNG, até 10MB, mín. 500×500px. A primeira imagem é a capa.
+              {selecaoCriacao.tipo === "familia" && " Valem para as variações que não tiverem foto própria."}
+            </p>
+            <GaleriaImagens
+              imagens={imagens}
+              setImagens={setImagens}
+              enviar={enviarImagemAnuncio}
+              aoAlterar={() => setDirty(true)}
+              vazio="Nenhuma imagem. Adicione ao menos uma."
+            />
           </div>
 
         </div>

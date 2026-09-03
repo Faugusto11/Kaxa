@@ -289,7 +289,9 @@ const responderCriacao = (res: Response, resultado: ResultadoCriacaoAnuncio) => 
         return res.status(200).json({ homologacao: true, message: resultado.mensagem });
     }
 
-    return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio: resultado });
+    // Avisos do POST /items/validate: o anúncio foi publicado, mas o ML mudou algo por conta
+    // própria e a tela precisa dizer o quê.
+    return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio: resultado, avisos: resultado.avisos ?? [] });
 };
 
 // Edita o anúncio: envia ao Mercado Livre (se importado) e persiste localmente.

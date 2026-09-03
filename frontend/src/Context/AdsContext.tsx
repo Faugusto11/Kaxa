@@ -106,7 +106,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
 
         await buscaTodosAnuncios();
         setAnuncioCriado(data.anuncio as AnuncioDetalheModel);
-        return data.anuncio as AnuncioDetalheModel;
+        return { ...(data.anuncio as AnuncioDetalheModel), avisos: (data.avisos ?? []) as string[] };
     }
 
     async function alterarStatusAnuncio(id: number, status: "ativo" | "pausado" | "encerrado"): Promise<string[]> {

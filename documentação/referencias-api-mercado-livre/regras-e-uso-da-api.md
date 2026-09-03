@@ -196,6 +196,16 @@ Limites: valida **só a criação**. Não existe dry-run para `PUT /items/{id}` 
 status — esses exigem um MLB real. Para homologar edição/pausa sem sujar a conta de produção, o
 caminho é o usuário de teste (`POST /users/test_user`).
 
+**A validação roda sempre, não só em homologação (03/09/2026).** `criarAnuncioProduto` e
+`criarAnuncioFamilia` chamam `validarAnuncioMercadoLivre()` antes do `POST /items` em qualquer modo.
+São as mesmas exigências do POST — atributo fora da lista da categoria, `SIZE_GRID_ID` ausente,
+medidas da embalagem faltando — só que sem criar nada, o que transforma anúncio recusado pelo ML em
+erro de tela. Na família importa mais: como cada membro é um POST próprio, sem validar antes o quinto
+membro recusado deixava quatro anúncios no ar para serem encerrados na volta. Agora todos os membros
+são validados primeiro e, se um reprova, nada é publicado. As causas de `"type": "warning"` não
+impedem a publicação: voltam no corpo do 201 (`avisos`) e viram toast na tela de revisão, porque um
+201 não garante que tudo subiu como enviado (mesma lição da automação de preços, seção 3).
+
 **Implementado como modo homologação**, ligado pelo toggle na tela de Configurações e guardado em
 `configuracao_sistema.modo_homologacao_ml_configuracao_sistema` — no banco, e não em variável de
 ambiente, para quem vai testar poder ligar sem reiniciar container nem ter acesso ao servidor. Com ele, `criarAnuncioProduto`/`criarAnuncioFamilia` montam o payload normalmente e
@@ -284,6 +294,37 @@ anúncio importado passaram a percorrer exatamente o mesmo caminho.
 Publicação parcial é tratada: se o POST de um membro falhar depois de outros já terem subido, os já
 publicados são encerrados (`status: "closed"`) antes do erro subir — senão ficariam à venda sem
 nenhum registro local que os controlasse. Se algum não puder ser encerrado, a mensagem diz qual.
+Desde 03/09/2026 esse caminho é o último recurso: a validação de todos os membros (seção 6) roda
+antes de qualquer publicação.
+
+### As três regras que o ML não cobra na resposta (03/09/2026)
+
+Como cada variação é um `POST /items` independente, o ML responde `200` para cada um e só depois
+tenta agrupá-los pelo `family_name`. **Quando o agrupamento não é possível, nada falha**: os itens
+ficam no ar soltos, como anúncios sem relação, disputando a mesma busca. Não há erro para tratar —
+a checagem tem de ser feita antes de publicar. É o que `validarVariacoesFamilia()`
+(`services/anuncios.ts`) faz:
+
+1. **Quem pode variar quem decide é o ML.** A tag `allow_variations` do atributo em
+   `GET /categories/{id}/attributes` diz se aquele atributo pode variar naquela categoria. O projeto
+   usava só um checkbox local (`variante_categoria_atributo`), então dava para marcar "Cor" numa
+   categoria que só varia por "Tamanho" — e publicar itens soltos sem nenhum aviso. A tag agora é
+   gravada em `categoria_atributo.permite_variacao_categoria_atributo` na importação; "variante" só
+   pode ser marcado onde ela é verdadeira (o checkbox fica desabilitado na tela de categoria), a
+   reimportação desmarca o que o ML deixou de aceitar, e a publicação recusa o resto.
+2. **Todas as variações usam os mesmos atributos.** Variação sem valor no atributo de variação não
+   entra no grupo.
+3. **Cada combinação é única.** Duas variações "Azul / 40" viram dois anúncios idênticos.
+
+Família com mais de um membro e nenhum atributo de variação também é recusada: sem ele não há o que
+diferencie um irmão do outro.
+
+### Cada variação tem a própria galeria
+
+`pictures` é do item, e no User Products o item é a variação. Mandar o mesmo array para todos os
+irmãos (o que `criarAnuncioFamilia` fazia até 03/09/2026) faz quem escolhe "Azul" ver a foto da
+vermelha. O payload de criação passou a aceitar `imagens` por item; quem não envia foto própria
+herda as comuns do anúncio, que é o certo quando a variação é só de tamanho.
 
 ### Renomear depois de publicado
 
@@ -574,9 +615,17 @@ nem pergunta por elas:
   fluxo ME2 — daí não terem tag `required` na categoria e mesmo assim reprovarem a publicação. Em
   ME1 o equivalente é `shipping.dimensions`.
 
-Hoje nada disso existe no projeto: não há coluna de peso/dimensão em `produto`, nem vínculo com
-tabela de medidas, e o payload de `criarAnuncio*` (`services/anuncios.ts`) não manda `shipping` nem
-esses atributos. Enquanto isso não for implementado, categoria de moda não publica pelo sistema.
+**Embalagem: resolvida em 03/09/2026.** `SELLER_PACKAGE_*` são atributos comuns do ML
+(`number_unit`, com `default_unit` cm/g), então não precisaram de coluna nova: entram por uma lista
+fixa em `filtrarAtributosRelevantesML()` (`ATRIBUTOS_EMBALAGEM_ML`) e são tratados como obrigatórios
+na importação, mesmo sem `tags.required`. Daí em diante o caminho que já existia — unidade, campo na
+tela de dados do produto, envio em `attributes` — funciona sem mais nada. **Categorias importadas
+antes disso precisam ser reimportadas** para os quatro campos aparecerem.
+
+**Guia de tamanhos: continua descoberta.** Não há vínculo com tabela de medidas nem `SIZE_GRID_ROW_ID`
+no payload, e categoria de moda que exija a grade ainda não publica pelo sistema. Com a validação
+agora rodando sempre (seção 6), pelo menos o erro aparece antes de qualquer coisa subir ao ar.
+`shipping` (ME1/ME2) e `sale_terms` (garantia) também seguem fora do payload.
 
 ## Fontes
 

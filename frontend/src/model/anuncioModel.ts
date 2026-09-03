@@ -136,14 +136,23 @@ export interface CriacaoAnuncioProdutoModel extends CriacaoAnuncioBaseModel {
 export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
   tipo_origem_anuncio: "familia";
   id_familia: number;
-  itens: { id_produto: number; valor_venda_anuncio_item: number; quantidade_anuncio_item: number }[];
+  // `imagens` por item são as fotos só daquela variação — cada uma é um anúncio próprio no ML, com
+  // galeria própria. Vazio significa herdar as imagens comuns do anúncio.
+  itens: {
+    id_produto: number;
+    valor_venda_anuncio_item: number;
+    quantidade_anuncio_item: number;
+    imagens?: CriacaoImagemModel[];
+  }[];
 }
 
 export type CriacaoAnuncioModel = CriacaoAnuncioProdutoModel | CriacaoAnuncioFamiliaModel;
 
 // Criação em modo homologação não produz anúncio: o ML só confirma que o payload passaria.
+// `avisos` são as causas de tipo "warning" do POST /items/validate: não impediram a publicação,
+// mas dizem o que o Mercado Livre mudou por conta própria.
 export type ResultadoCriacaoAnuncioModel =
-  | AnuncioDetalheModel
+  | (AnuncioDetalheModel & { avisos?: string[] })
   | { homologacao: true; mensagem: string };
 
 export interface AnunciosContextModel {

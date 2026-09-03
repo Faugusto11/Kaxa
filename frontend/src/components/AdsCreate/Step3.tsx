@@ -97,6 +97,13 @@ const Step3 = () => {
       }
 
       toast.success("Anúncio publicado com sucesso!", { id: toastId });
+
+      // O anúncio subiu, mas a validação do ML apontou coisas que ele mudou sozinho (frete grátis
+      // obrigatório, atributo ignorado). Um 201 não significa que tudo foi publicado como enviado.
+      for (const aviso of resultado.avisos ?? []) {
+        toast(aviso, { duration: 10000, icon: "⚠️" });
+      }
+
       setDirty(false);
       setCurrentStep(4);
     } catch (err) {

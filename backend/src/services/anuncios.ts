@@ -24,7 +24,12 @@ import { obterModoHomologacaoML } from "./configuracao.js";
 // Em modo homologação a criação não produz anúncio nenhum — nem no ML nem no banco —, então não
 // há AnuncioComItens para devolver. A união obriga quem chama a decidir o que fazer nos dois casos,
 // em vez de devolver um anúncio falso que o resto do sistema trataria como real.
-export type ResultadoCriacaoAnuncio = AnuncioComItens | { homologacao: true; mensagem: string };
+// Fora da homologação a criação devolve o anúncio criado mais os avisos que o POST /items/validate
+// levantou: causas de "type": "warning" não impedem a publicação, mas dizem o que o ML mudou por
+// conta própria (frete grátis obrigatório, atributo ignorado) — coisas que o usuário precisa ver.
+export type ResultadoCriacaoAnuncio =
+    | (AnuncioComItens & { avisos?: string[] })
+    | { homologacao: true; mensagem: string };
 
 const LOTE_ML = 20;
 
@@ -619,7 +624,8 @@ const buscarCategoriaParaAnuncio = async (idCategoria: number) => {
 
     const atributos = (await db.query(
         `select a.id_atributo, a.nome_atributo, a.codigo_atributo_ml,
-                ca.obrigatorio_categoria_atributo, ca.variante_categoria_atributo
+                ca.obrigatorio_categoria_atributo, ca.permite_variacao_categoria_atributo,
+                ca.variante_categoria_atributo
          from categoria_atributo ca
          join atributo a on a.id_atributo = ca.id_atributo
          where ca.id_categoria = ?
@@ -630,6 +636,7 @@ const buscarCategoriaParaAnuncio = async (idCategoria: number) => {
         nome_atributo: string;
         codigo_atributo_ml: string | null;
         obrigatorio_categoria_atributo: number | boolean;
+        permite_variacao_categoria_atributo: number | boolean;
         variante_categoria_atributo: number | boolean;
     }[];
 
@@ -690,6 +697,81 @@ const validarAtributosObrigatorios = (
         throw {
             status: 400,
             message: `${rotuloProduto}: preencha os atributos obrigatórios da categoria antes de anunciar: ${faltando.join(", ")}`,
+        };
+    }
+};
+
+// Regras do ML para um grupo de variações que ele NÃO recusa na publicação. No modelo User
+// Products cada variação é um POST /items independente: o ML responde 200 para cada um e só depois
+// tenta agrupá-los pelo family_name. Quando o agrupamento não é possível, nada falha — os itens
+// simplesmente ficam no ar soltos, como anúncios sem relação, concorrendo entre si. Como o erro não
+// volta pela API, a checagem tem de ser feita aqui, antes de publicar:
+//
+// - Família com mais de um membro precisa de ao menos um atributo de variação, senão não há o que
+//   diferencie um irmão do outro.
+// - O atributo de variação tem de ser um que o ML aceite variando nessa categoria
+//   (permite_variacao_categoria_atributo, vindo da tag allow_variations na importação) e ter código
+//   do ML. Marcar "Cor" numa categoria que só varia por "Tamanho" é exatamente o caso que sobe solto.
+// - Todos os membros precisam preencher os MESMOS atributos de variação: variação sem o valor não
+//   entra no grupo.
+// - Cada combinação de valores precisa ser única. Duas variações "Azul / 40" viram dois anúncios
+//   idênticos disputando a mesma busca.
+const validarVariacoesFamilia = (
+    atributosCategoria: Awaited<ReturnType<typeof buscarCategoriaParaAnuncio>>["atributos"],
+    membros: { produto: { nome_produto: string }; atributos: { id_atributo: number; valor: string }[] }[],
+) => {
+    const variantes = atributosCategoria.filter((a) => a.variante_categoria_atributo);
+
+    if (membros.length > 1 && variantes.length === 0) {
+        throw {
+            status: 400,
+            message:
+                "Nenhum atributo da categoria está marcado como variação. Sem ele o Mercado Livre publica cada produto " +
+                "como um anúncio solto, em vez de agrupá-los. Marque o atributo que diferencia os produtos (Cor, Tamanho...) " +
+                "na categoria.",
+        };
+    }
+
+    const naoVariaveis = variantes.filter(
+        (a) => !a.codigo_atributo_ml || !a.permite_variacao_categoria_atributo,
+    );
+    if (naoVariaveis.length > 0) {
+        throw {
+            status: 400,
+            message:
+                `O Mercado Livre não aceita variação por ${naoVariaveis.map((a) => a.nome_atributo).join(", ")} nesta categoria. ` +
+                "Publicar assim não dá erro: os produtos sobem como anúncios separados, sem virar uma família. " +
+                "Reimporte os atributos da categoria e marque como variação um atributo que o Mercado Livre aceite.",
+        };
+    }
+
+    const combinacoes = new Map<string, string[]>();
+
+    for (const m of membros) {
+        const valores = new Map(m.atributos.map((a) => [a.id_atributo, a.valor]));
+
+        const faltando = variantes
+            .filter((v) => !(valores.get(v.id_atributo) ?? "").trim())
+            .map((v) => v.nome_atributo);
+        if (faltando.length > 0) {
+            throw {
+                status: 400,
+                message: `${m.produto.nome_produto}: preencha os atributos de variação antes de anunciar a família: ${faltando.join(", ")}. Todas as variações precisam usar os mesmos atributos.`,
+            };
+        }
+
+        const chave = variantes
+            .map((v) => `${v.nome_atributo}: ${(valores.get(v.id_atributo) as string).trim().toLowerCase()}`)
+            .join(" / ");
+        combinacoes.set(chave, [...(combinacoes.get(chave) ?? []), m.produto.nome_produto]);
+    }
+
+    const repetidas = [...combinacoes.entries()].filter(([, produtos]) => produtos.length > 1);
+    if (repetidas.length > 0) {
+        const detalhe = repetidas.map(([chave, produtos]) => `${produtos.join(" e ")} (${chave})`).join("; ");
+        throw {
+            status: 400,
+            message: `Duas variações não podem ter a mesma combinação de atributos: ${detalhe}. Ajuste os atributos dos produtos ou anuncie-os separadamente.`,
         };
     }
 };
@@ -756,6 +838,10 @@ const sufixoAvisosValidacao = (avisos: AvisoMercadoLivre[]): string => {
     return mensagens.length > 0 ? ` Avisos do Mercado Livre: ${mensagens.join(" | ")}` : "";
 };
 
+// Os mesmos avisos, agora para quem publicou de verdade: o anúncio subiu, mas o ML mexeu em algo.
+const avisosParaTela = (avisos: AvisoMercadoLivre[]): string[] =>
+    [...new Set(avisos.map((a) => `Mercado Livre: ${a.mensagem}`))];
+
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
 export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise<ResultadoCriacaoAnuncio> => {
@@ -799,8 +885,13 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
             .map((img) => ({ source: img.url_imagem }));
     }
 
+    // Validação antes de publicar, sempre — não só em homologação. O POST /items/validate cobra as
+    // mesmas exigências do POST /items (atributo fora da lista, grade de tamanhos ausente, medidas da
+    // embalagem faltando) sem criar nada, então é ele que transforma um anúncio recusado pela metade
+    // num erro de tela antes de qualquer coisa subir ao ar.
+    const avisos = await validarAnuncioMercadoLivre(accessToken, payload);
+
     if (await obterModoHomologacaoML()) {
-        const avisos = await validarAnuncioMercadoLivre(accessToken, payload);
         return {
             homologacao: true,
             mensagem: `"${dados.titulo_anuncio}" passaria na validação do Mercado Livre. Nada foi publicado.${sufixoAvisosValidacao(avisos)}`,
@@ -842,7 +933,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
         );
     }
 
-    return buscarAnuncioDetalhe(idAnuncio);
+    return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
 };
 
 // Encerra no ML anúncios recém-criados. Usado quando a publicação de uma família falha no meio:
@@ -885,6 +976,8 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
 
     const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
 
+    validarVariacoesFamilia(atributosCategoria, membros);
+
     for (const m of membros) {
         validarAtributosObrigatorios(atributosCategoria, m.atributos, m.produto.nome_produto);
         const disponivel = await estoqueDisponivelProduto(m.produto.id_produto, m.produto.quantidade_produto);
@@ -911,7 +1004,17 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
 
     const accessToken = await obterTokenAcessoMercadoLivre();
 
-    const imagensOrdenadas = [...dados.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
+    const ordenar = (imagens: { url_imagem: string; ordem_exibicao_imagem: number }[]) =>
+        [...imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
+
+    const imagensComuns = ordenar(dados.imagens);
+
+    // Cada variação é um anúncio próprio no ML e tem a própria galeria: mandar as mesmas fotos para
+    // todos os irmãos fazia o comprador escolher "Azul" e ver a foto da vermelha. Quem não enviou
+    // foto específica continua herdando as comuns — é o caso de variação por tamanho, em que a peça
+    // é a mesma.
+    const imagensDoMembro = (m: typeof membros[number]) =>
+        m.item.imagens && m.item.imagens.length > 0 ? ordenar(m.item.imagens) : imagensComuns;
 
     const montarPayloadMembro = (m: typeof membros[number]): Record<string, unknown> => {
         const payload: Record<string, unknown> = {
@@ -925,17 +1028,23 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
             attributes: [...mapearAtributosML(m.atributos), { id: "SELLER_SKU", value_name: m.produto.sku_produto }],
         };
-        if (imagensOrdenadas.length > 0) {
-            payload.pictures = imagensOrdenadas.map((img) => ({ source: img.url_imagem }));
+        const imagens = imagensDoMembro(m);
+        if (imagens.length > 0) {
+            payload.pictures = imagens.map((img) => ({ source: img.url_imagem }));
         }
         return payload;
     };
 
+    // Valida TODOS os membros antes de publicar qualquer um. A família é publicada membro a membro:
+    // sem isso, o quinto recusado pelo ML deixa quatro anúncios no ar para serem encerrados na volta
+    // (encerrarAnunciosPublicados), com a janela em que ficaram à venda e o risco de algum não
+    // encerrar. Validando antes, o erro aparece com nada publicado.
+    const avisos: AvisoMercadoLivre[] = [];
+    for (const m of membros) {
+        avisos.push(...await validarAnuncioMercadoLivre(accessToken, montarPayloadMembro(m)));
+    }
+
     if (await obterModoHomologacaoML()) {
-        const avisos: AvisoMercadoLivre[] = [];
-        for (const m of membros) {
-            avisos.push(...await validarAnuncioMercadoLivre(accessToken, montarPayloadMembro(m)));
-        }
         return {
             homologacao: true,
             mensagem: `"${nomeFamilia}" passaria na validação do Mercado Livre, com ${dados.itens.length} anúncios (um por variação). Nada foi publicado.${sufixoAvisosValidacao(avisos)}`,
@@ -1019,15 +1128,16 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             ],
         )) as { insertId: number };
 
-        for (let j = 0; j < imagensOrdenadas.length; j++) {
+        const imagensMembro = imagensDoMembro(p.membro);
+        for (let j = 0; j < imagensMembro.length; j++) {
             await db.query(
                 `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`,
-                [resultadoItem.insertId, imagensOrdenadas[j].url_imagem, j],
+                [resultadoItem.insertId, imagensMembro[j].url_imagem, j],
             );
         }
     }
 
-    return buscarAnuncioDetalhe(idAnuncio);
+    return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
 };
 
 // Edita um anúncio: monta o payload do ML, faz o PUT, atualiza descrição (endpoint separado)

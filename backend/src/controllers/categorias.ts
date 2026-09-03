@@ -5,10 +5,33 @@ import { buscarCategoriasPorNomeML } from "../utils/arvoreCategoriasML.js";
 import { AtributoCategoriaMercadoLivre } from "../models/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
 
-// Só os relevantes pra publicar/validar: obrigatórios ou usáveis como variação. O ML retorna
-// dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário cadastrar.
+// Dimensões e peso da embalagem. O ML NÃO marca estes atributos com tags.required na categoria —
+// quem os exige é o fluxo de envio (Mercado Envios 2), na hora do POST /items, com
+// "The attributes [seller_package_height, seller_package_width, seller_package_length,
+// seller_package_weight] are all required". Como o filtro abaixo só olhava required/allow_variations,
+// eles nunca chegavam ao cadastro local e o erro só aparecia na publicação. Entram pela lista fixa e
+// são tratados como obrigatórios aqui, porque para esta conta (que vende com Mercado Envios) eles
+// são de fato obrigatórios. Chegam como number_unit com default_unit (cm e g), então o resto do
+// caminho — unidade, campo na tela, envio em "attributes" — já funciona sem mais nada.
+const ATRIBUTOS_EMBALAGEM_ML = [
+  "SELLER_PACKAGE_HEIGHT",
+  "SELLER_PACKAGE_WIDTH",
+  "SELLER_PACKAGE_LENGTH",
+  "SELLER_PACKAGE_WEIGHT",
+];
+
+const ehAtributoDeEmbalagem = (id: string) => ATRIBUTOS_EMBALAGEM_ML.includes(id);
+
+// Só os relevantes pra publicar/validar: obrigatórios, usáveis como variação ou de embalagem. O ML
+// retorna dezenas de atributos técnicos (read-only, ocultos) que não fazem sentido pro usuário
+// cadastrar.
 const filtrarAtributosRelevantesML = (atributosML: AtributoCategoriaMercadoLivre[]) =>
-  atributosML.filter((a) => !a.tags?.hidden && !a.tags?.read_only && (a.tags?.required || a.tags?.allow_variations));
+  atributosML.filter(
+    (a) =>
+      !a.tags?.hidden &&
+      !a.tags?.read_only &&
+      (a.tags?.required || a.tags?.allow_variations || ehAtributoDeEmbalagem(a.id)),
+  );
 
 export const buscaTodasCategorias = async (req: Request, res: Response) => {
   let conn;
@@ -79,7 +102,12 @@ export const buscarAtributosCategoriaML = async (req: Request, res: Response) =>
     const atributos = relevantes.map((a) => ({
       nome_atributo: a.name,
       codigo_atributo_ml: a.id,
-      obrigatorio: !!a.tags?.required,
+      obrigatorio: !!a.tags?.required || ehAtributoDeEmbalagem(a.id),
+      // allow_variations é a resposta do ML para "este atributo pode variar nesta categoria?".
+      // Guardar isso separado do "variante" escolhido à mão é o que impede marcar como variação um
+      // atributo que o ML não agrupa — caso em que a publicação responde 200 e mesmo assim os itens
+      // sobem soltos, sem virar família.
+      permite_variacao: !!a.tags?.allow_variations,
       variante: false,
       opcoes: a.value_type === "list" ? (a.values ?? []).map((v) => v.name) : [],
       // number_unit (ex.: UNIT_VOLUME) exige unidade — usa a unidade padrão do ML (ex.: "mL") em
@@ -112,7 +140,8 @@ export const buscarCategoria = async (req: Request, res: Response) => {
 
     const atributos = await conn.query(
       `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, a.id_unidade, u.nome_unidade,
-              ca.obrigatorio_categoria_atributo, ca.variante_categoria_atributo, ca.ordem_categoria_atributo
+              ca.obrigatorio_categoria_atributo, ca.permite_variacao_categoria_atributo,
+              ca.variante_categoria_atributo, ca.ordem_categoria_atributo
        FROM categoria_atributo ca
        JOIN atributo a ON a.id_atributo = ca.id_atributo
        LEFT JOIN unidade u ON u.id_unidade = a.id_unidade
@@ -213,18 +242,25 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
         importados++;
       }
 
-      const obrigatorio = !!attrML.tags?.required;
+      const obrigatorio = !!attrML.tags?.required || ehAtributoDeEmbalagem(attrML.id);
+      const permiteVariacao = !!attrML.tags?.allow_variations;
 
       // "variante" nunca vem pré-marcado do ML (allow_variations só diz que o atributo É CAPAZ de
       // variar na categoria, não que de fato diferencia as famílias deste vendedor) — em re-importações
       // preserva o que já foi escolhido manualmente em vez de sobrescrever com false de novo.
+      // A exceção é o atributo que o ML deixou de aceitar variando: aí a escolha manual vira uma
+      // publicação que sobe os itens soltos, então a reimportação a desmarca.
       await conn.query(
-        `INSERT INTO categoria_atributo (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
-         VALUES (?, ?, ?, false, ?)
+        `INSERT INTO categoria_atributo (id_categoria, id_atributo, obrigatorio_categoria_atributo,
+                                         permite_variacao_categoria_atributo, variante_categoria_atributo,
+                                         ordem_categoria_atributo)
+         VALUES (?, ?, ?, ?, false, ?)
          ON DUPLICATE KEY UPDATE
            obrigatorio_categoria_atributo = VALUES(obrigatorio_categoria_atributo),
+           permite_variacao_categoria_atributo = VALUES(permite_variacao_categoria_atributo),
+           variante_categoria_atributo = variante_categoria_atributo AND VALUES(permite_variacao_categoria_atributo),
            ordem_categoria_atributo = VALUES(ordem_categoria_atributo)`,
-        [id, idAtributo, obrigatorio, i + 1],
+        [id, idAtributo, obrigatorio, permiteVariacao, i + 1],
       );
 
       if (attrML.value_type === "list" && attrML.values?.length) {
@@ -290,6 +326,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
         id_unidade?: number | null;
         nome_unidade?: string | null;
         codigo_atributo_ml?: string | null;
+        permite_variacao?: boolean;
         variante?: boolean;
         obrigatorio?: boolean;
         opcoes?: { valor: string }[];
@@ -319,9 +356,13 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
 
         await conn.query(
           `INSERT INTO categoria_atributo
-             (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
-           VALUES (?, ?, ?, ?, ?)`,
-          [idCategoria, idAtributo, attr.obrigatorio ?? false, attr.variante ?? false, i + 1],
+             (id_categoria, id_atributo, obrigatorio_categoria_atributo, permite_variacao_categoria_atributo,
+              variante_categoria_atributo, ordem_categoria_atributo)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          // "variante" só vale onde o ML permite variar: guardado à parte, um valor marcado antes de
+          // a regra existir não sobrevive ao próximo salvamento da categoria.
+          [idCategoria, idAtributo, attr.obrigatorio ?? false, attr.permite_variacao ?? false,
+           (attr.variante ?? false) && (attr.permite_variacao ?? false), i + 1],
         );
 
         if (attr.opcoes !== undefined) {
@@ -399,6 +440,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
         id_unidade?: number | null;
         nome_unidade?: string | null;
         codigo_atributo_ml?: string | null;
+        permite_variacao?: boolean;
         variante?: boolean;
         obrigatorio?: boolean;
         opcoes?: { valor: string }[];
@@ -433,9 +475,11 @@ export const editarCategoria = async (req: Request, res: Response) => {
 
         await conn.query(
           `INSERT INTO categoria_atributo
-             (id_categoria, id_atributo, obrigatorio_categoria_atributo, variante_categoria_atributo, ordem_categoria_atributo)
-           VALUES (?, ?, ?, ?, ?)`,
-          [id, idAtributo, attr.obrigatorio ?? false, attr.variante ?? false, i + 1],
+             (id_categoria, id_atributo, obrigatorio_categoria_atributo, permite_variacao_categoria_atributo,
+              variante_categoria_atributo, ordem_categoria_atributo)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [id, idAtributo, attr.obrigatorio ?? false, attr.permite_variacao ?? false,
+           (attr.variante ?? false) && (attr.permite_variacao ?? false), i + 1],
         );
 
         if (attr.opcoes !== undefined) {

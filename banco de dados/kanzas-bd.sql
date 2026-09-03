@@ -125,6 +125,11 @@ create table categoria_atributo (
     id_categoria int not null,
     id_atributo int not null,
     obrigatorio_categoria_atributo boolean not null default false,
+    -- Quem pode variar quem decide e o Mercado Livre: e a tag allow_variations do atributo na
+    -- categoria, gravada na importacao. Marcar como variacao um atributo que o ML nao aceita
+    -- variando nao da erro na publicacao: os itens sobem soltos, sem virar uma familia.
+    permite_variacao_categoria_atributo boolean not null default false,
+    -- Dos que podem variar, quais de fato diferenciam as familias deste vendedor (escolha manual).
     variante_categoria_atributo boolean not null default false,
     ordem_categoria_atributo int not null default 0,
 

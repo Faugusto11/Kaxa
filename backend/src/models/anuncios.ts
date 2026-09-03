@@ -95,6 +95,9 @@ export type CriacaoAnuncioItemFamilia = {
     id_produto: number;
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
+    // Fotos só desta variação. No modelo User Products cada variação é um anúncio próprio no ML,
+    // com galeria própria; quando vem vazio a variação herda as imagens comuns do anúncio.
+    imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
 };
 
 export type CriacaoAnuncioFamilia = CriacaoAnuncioBase & {

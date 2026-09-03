@@ -31,6 +31,9 @@ export interface AtributoInput {
   id_unidade?: number | null;
   nome_unidade?: string | null;
   codigo_atributo_ml?: string | null;
+  // Se o Mercado Livre aceita este atributo variando na categoria (tag allow_variations). Vem do
+  // ML, não é escolha do usuário — "variante" só pode ser marcado onde isto é verdadeiro.
+  permite_variacao: boolean;
   variante: boolean;
   obrigatorio: boolean;
   opcoes?: { valor: string }[];
@@ -40,6 +43,7 @@ export interface AtributoMLImportado {
   nome_atributo: string;
   codigo_atributo_ml: string;
   obrigatorio: boolean;
+  permite_variacao: boolean;
   variante: boolean;
   opcoes: string[];
   unidade_ml: string | null;

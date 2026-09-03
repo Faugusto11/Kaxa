@@ -17,6 +17,7 @@ type AtributoRow = {
   id_unidade: number | null;
   nome_unidade: string;
   codigo_atributo_ml: string | null;
+  permite_variacao: boolean;
   variante: boolean;
   obrigatorio: boolean;
   opcoes: { rowId: number; valor: string }[];
@@ -401,7 +402,7 @@ const CreateCategorie = () => {
     setDirty(true);
     setAtributos((prev) => [
       ...prev,
-      { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, variante: false, obrigatorio: false, opcoes: [] },
+      { rowId: Date.now(), id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] },
     ]);
   }
 
@@ -478,7 +479,7 @@ const CreateCategorie = () => {
         return;
       }
 
-      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
+      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; permite_variacao: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
       if (atributosML.length === 0) return;
 
       setAtributos((prev) => {
@@ -496,7 +497,10 @@ const CreateCategorie = () => {
             codigo_atributo_ml: a.codigo_atributo_ml,
             // "variante" nunca vem marcado do ML — preserva o que já foi escolhido manualmente
             // se o usuário reimportar (ex: trocar a categoria vinculada e importar de novo).
-            variante: idxExistente >= 0 ? atualizados[idxExistente].variante : a.variante,
+            permite_variacao: a.permite_variacao,
+            // "variante" nunca vem marcado do ML, mas só continua marcado onde o ML aceita variar:
+            // um atributo que deixou de aceitar publicaria os itens soltos, sem virar família.
+            variante: a.permite_variacao && (idxExistente >= 0 ? atualizados[idxExistente].variante : a.variante),
             obrigatorio: a.obrigatorio,
             opcoes: a.opcoes.map((valor, j) => ({ rowId: j, valor })),
           };
@@ -534,6 +538,7 @@ const CreateCategorie = () => {
         id_unidade: a.id_unidade,
         nome_unidade: a.nome_unidade || null,
         codigo_atributo_ml: a.codigo_atributo_ml,
+        permite_variacao: a.permite_variacao,
         variante: a.variante,
         obrigatorio: a.obrigatorio,
         opcoes: a.opcoes.map((o) => ({ valor: o.valor })),
@@ -683,11 +688,21 @@ const CreateCategorie = () => {
                       <label className="flex items-center gap-2 cursor-pointer select-none">
                         <input
                           type="checkbox"
-                          className="accent-primary w-4 h-4"
+                          className="accent-primary w-4 h-4 disabled:opacity-40"
                           checked={row.variante}
+                          disabled={!!row.codigo_atributo_ml && !row.permite_variacao}
                           onChange={(e) => updateAtributoField(row.rowId, "variante", e.target.checked)}
                         />
-                        <span className="text-sm font-medium text-foreground">Variante</span>
+                        <span
+                          className="text-sm font-medium text-foreground"
+                          title={
+                            !!row.codigo_atributo_ml && !row.permite_variacao
+                              ? "O Mercado Livre não aceita variação por este atributo nesta categoria. Marcar assim publicaria os produtos como anúncios soltos, sem virar uma família."
+                              : "Atributo que diferencia os produtos de uma mesma família (Cor, Tamanho...)."
+                          }
+                        >
+                          Variante
+                        </span>
                       </label>
                       <label className="flex items-center gap-2 cursor-pointer select-none">
                         <input
