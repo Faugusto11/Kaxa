@@ -180,7 +180,7 @@ export type ProdutoParaAnuncio = {
 };
 
 // Medida da embalagem vinda do corpo da requisição: campo em branco significa "não medido" (null),
-// não zero — zero passaria pela checagem de preenchimento e o ML recusaria uma caixa de 0 cm.
+// não zero — zero passaria pela checagem de preenchimento e o ML recusaria um pacote de 0 cm.
 export function medidaEmbalagem(valor: number | null | undefined): number | null {
     if (valor === null || valor === undefined) return null;
     const numero = Number(valor);

@@ -9,7 +9,7 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel } from "@/model/anuncioModel";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
-// Medidas da embalagem: colunas do produto, não atributos da categoria — a caixa é do produto
+// Medidas da embalagem: colunas do produto, não atributos da categoria — o pacote é do produto
 // físico. O Mercado Livre as exige só em parte das categorias (o fluxo do Mercado Envios que pede
 // dimensão), então nada aqui bloqueia; quem cobra é a validação do anúncio no ML.
 const CAMPOS_EMBALAGEM = [
@@ -399,7 +399,7 @@ const Configurar = () => {
 
     const texto = valor.replace(",", ".").trim();
     // Texto inválido não vira requisição: o usuário ainda está digitando. Campo vazio é "não
-    // medido" (null) — não zero, que o ML recusaria como caixa de 0 cm.
+    // medido" (null) — não zero, que o ML recusaria como embalagem de 0 cm.
     if (texto && !(Number(texto) > 0)) return;
 
     agendar(
@@ -667,7 +667,7 @@ const Configurar = () => {
                           inputMode="decimal"
                           value={embalagens[prod.id_produto]?.[campo] ?? ""}
                           onChange={(e) => definirMedida(prod.id_produto, campo, e.target.value)}
-                          placeholder="Medida da caixa fechada"
+                          placeholder="Do pacote pronto para envio"
                           className="w-full pl-4 pr-14 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                         />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">

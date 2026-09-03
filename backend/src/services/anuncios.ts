@@ -832,7 +832,7 @@ const mapearAtributosML = (
 
 // Medidas da embalagem no formato que o ML espera: SELLER_PACKAGE_* são atributos number_unit, com
 // value_name "30 cm" / "500 g". Ficam em colunas de `produto` porque são do produto físico, não da
-// categoria — o ML as devolve entre os atributos da categoria, mas a medida da caixa não muda de
+// categoria — o ML as devolve entre os atributos da categoria, mas a medida do pacote não muda de
 // produto para produto por causa da categoria.
 //
 // Não são cobradas aqui: o ML só as exige em parte das categorias (o fluxo Mercado Envios que pede

@@ -33,7 +33,7 @@ interface ProductDialogProps {
 }
 
 // Campo em branco é "não medido" (null), não zero — zero passaria por qualquer checagem de
-// preenchimento e o Mercado Livre recusaria uma caixa de 0 cm.
+// preenchimento e o Mercado Livre recusaria uma embalagem de 0 cm.
 function numeroOuNulo(texto: string): number | null {
   const limpo = texto.replace(",", ".").trim();
   if (!limpo) return null;
@@ -58,7 +58,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [GTIN, setGTIN] = useState<string>("");
   const [NCM, setNCM] = useState<string>("");
   const [CEST, setCEST] = useState<string>("");
-  // Medidas da caixa fechada (cm e g). Do produto físico, não da categoria; opcionais porque o
+  // Medidas do pacote pronto para envio (cm e g) — caixa, saco ou envelope, o que for usado. Do
+  // produto físico, não da categoria; opcionais porque o
   // Mercado Livre só as exige em parte das categorias — quem cobra é a validação do anúncio.
   const [embalagem, setEmbalagem] = useState({ altura: "", largura: "", comprimento: "", peso: "" });
   const [categoria, setCategoria] = useState<string>("");
@@ -295,7 +296,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
           </div>
-          {/* Row 3.5: Embalagem — medidas da caixa fechada, pedidas pelo Mercado Envios ao publicar */}
+          {/* Row 3.5: Embalagem — o pacote pronto para envio (caixa, saco ou envelope), pedido pelo
+              Mercado Envios ao publicar. Em pacote achatado, a altura é a espessura. */}
           <div className="grid grid-cols-4 gap-4">
             {([
               ["altura", "Altura", "cm"],

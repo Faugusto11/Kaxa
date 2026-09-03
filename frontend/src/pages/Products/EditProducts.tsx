@@ -21,7 +21,7 @@ import type { AtributoModel } from "@/model/categoriaModel";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 
 // Campo de medida em branco é "não medido" (null), não zero: zero passaria por qualquer checagem de
-// preenchimento e o Mercado Livre recusaria uma caixa de 0 cm.
+// preenchimento e o Mercado Livre recusaria uma embalagem de 0 cm.
 function numeroOuNulo(texto: string): number | null {
   const limpo = texto.replace(",", ".").trim();
   if (!limpo) return null;
@@ -312,7 +312,7 @@ const EditProducts = () => {
               validação do anúncio, não uma regra nossa. */}
           <div>
             <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
-              Embalagem <span className="normal-case font-normal tracking-normal text-muted-foreground">— medidas da caixa fechada, usadas pelo Mercado Envios</span>
+              Embalagem <span className="normal-case font-normal tracking-normal text-muted-foreground">— o pacote pronto para envio: caixa, saco ou envelope. A espessura do pacote é a altura.</span>
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {([

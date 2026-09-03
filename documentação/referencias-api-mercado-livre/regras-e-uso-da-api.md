@@ -626,6 +626,12 @@ como `value_name` `"30 cm"`/`"500 g"` no payload. `filtrarAtributosRelevantesML(
 **barrá-las** explicitamente, e a reimportação apaga o vínculo criado enquanto elas eram tratadas
 como atributo de categoria.
 
+Não existe "produto sem embalagem": o que o ML mede é o **pacote como ele vai ser postado** — caixa,
+saco plástico ou envelope. Roupa dobrada num saco tem as três dimensões como qualquer outra coisa, e
+a altura é a espessura do pacote (uns 3 cm, não 0). O ML usa essas medidas para escolher a faixa de
+frete, então um envelope achatado sai mais barato que uma caixa do mesmo peso; declarar medida de
+caixa num pacote que é envelope encarece o frete à toa.
+
 **Não são exigidas localmente**, de propósito. O ML só as cobra em parte das categorias — é o fluxo
 de envio que pede dimensão, e no site elas são pedidas na etapa de frete (ou reaproveitadas de uma
 embalagem já cadastrada na conta), o que é por que dá para publicar pelo site sem digitá-las. Como

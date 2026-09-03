@@ -64,7 +64,8 @@ create table produto (
     gtin_produto varchar(14),
     ncm_produto varchar(8),
     cest_produto varchar(7),
-    -- Medidas da embalagem, em cm, e peso em gramas. Sao do produto fisico, nao da categoria: o
+    -- Medidas do pacote pronto para envio (caixa, saco ou envelope), em cm, e peso em gramas. Sao
+    -- do produto fisico, nao da categoria: o
     -- Mercado Envios as exige na publicacao (SELLER_PACKAGE_HEIGHT/WIDTH/LENGTH/WEIGHT) e o ML nao
     -- as marca como required na categoria, entao o erro so aparecia na hora de anunciar.
     -- Null = ainda nao medido; a publicacao cobra as quatro.
