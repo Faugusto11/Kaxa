@@ -497,6 +497,50 @@ export const atualizarAnuncioMercadoLivre = async (
   }
 };
 
+// Exclui de vez um item no Mercado Livre. A API não tem DELETE /items: a exclusão é um PUT com
+// { deleted: "true" }, e só é aceita depois que o item já está com status "closed" — encerrar e
+// excluir são duas chamadas separadas, nessa ordem. É irreversível.
+//
+// O 409 "item optimistic locking error" é esperado quando o encerramento ainda não terminou de
+// propagar do lado do ML; a própria documentação manda esperar alguns segundos e repetir, então a
+// retentativa acontece aqui e não vira erro para o usuário.
+export const excluirAnuncioMercadoLivre = async (
+  accessToken: string,
+  codigoAnuncio: string,
+): Promise<void> => {
+  const TENTATIVAS = 3;
+  const ESPERA_MS = 3000;
+
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      await axios.put(
+        `${mercadoLivreApiUrl}/items/${codigoAnuncio}`,
+        { deleted: "true" },
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+      return;
+    } catch (error) {
+      const status = (error as AxiosError).response?.status;
+
+      // Já não existe no ML (o próprio ML descarta itens encerrados depois de um tempo): o efeito
+      // desejado está alcançado, não há o que excluir.
+      if (status === 404) return;
+
+      if (status === 409 && tentativa < TENTATIVAS) {
+        await new Promise((resolver) => setTimeout(resolver, ESPERA_MS));
+        continue;
+      }
+
+      return tratarErroMercadoLivre(error);
+    }
+  }
+};
+
 // Cria um anúncio novo no Mercado Livre (POST /items). Aceita os mesmos campos usados em
 // atualizarAnuncioMercadoLivre mais os obrigatórios de criação (category_id, currency_id,
 // buying_mode, condition, listing_type_id). Sucesso retorna o item completo, incluindo "id" (MLB),
@@ -878,7 +922,7 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         ids: codigos.join(","),
-        attributes: "id,title,price,available_quantity,sold_quantity,status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes,pictures",
+        attributes: "id,title,price,available_quantity,sold_quantity,status,sub_status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes,pictures",
         include_attributes: "all",
       },
     });
@@ -899,6 +943,10 @@ export type AnuncioML = {
   // (title), condition e buying_mode via PUT /items/{id} — ver anuncioPossuiVenda em services/anuncios.ts.
   sold_quantity?: number;
   status: string;
+  // Detalhamento do status. Um item excluído pelo vendedor continua sendo devolvido pelo GET como
+  // status "closed" com "deleted" aqui dentro — é a única forma de distinguir um anúncio apenas
+  // encerrado de um que já foi apagado no ML (ver removerAnuncioExcluidoNoML em services/anuncios.ts).
+  sub_status?: string[];
   listing_type_id: string;
   permalink: string;
   thumbnail: string;

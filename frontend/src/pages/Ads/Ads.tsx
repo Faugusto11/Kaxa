@@ -788,23 +788,25 @@ const Ads = () => {
                               Editar
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            {/* Anúncio publicado (ativo/pausado) só pode ser encerrado; a exclusão do
-                                registro local exige encerrá-lo antes — ver excluirAnuncio no backend. */}
-                            {anuncio.status_anuncio === "ativo" || anuncio.status_anuncio === "pausado" ? (
-                              <DropdownMenuItem
-                                className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                                onClick={() => setEncerrarAlvo(anuncio)}
-                              >
-                                <XCircle size={14} />
-                                Encerrar
-                              </DropdownMenuItem>
-                            ) : (
+                            {/* A API do ML exige encerrar antes de excluir, e o backend cobra a mesma
+                                ordem: "Excluir" só aparece para quem já está encerrado. Rascunho
+                                nunca foi ao ML, mas passa pelo mesmo caminho para não ficar sem
+                                nenhuma saída — encerrá-lo só mexe no banco local. */}
+                            {anuncio.status_anuncio === "encerrado" ? (
                               <DropdownMenuItem
                                 className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                                 onClick={() => setExcluirAlvo(anuncio)}
                               >
                                 <Trash size={14} />
                                 Excluir
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                onClick={() => setEncerrarAlvo(anuncio)}
+                              >
+                                <XCircle size={14} />
+                                Encerrar
                               </DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
@@ -880,8 +882,17 @@ const Ads = () => {
           </DialogHeader>
 
           <div className="px-6 py-5 text-sm text-muted-foreground">
-            O anúncio será encerrado no Mercado Livre e deixará de ser exibido aos compradores.
-            O histórico de vendas é preservado. Para voltar a vender, será necessário republicá-lo.
+            {encerrarAlvo?.status_anuncio === "rascunho" ? (
+              <>
+                O rascunho será marcado como encerrado. Ele nunca foi publicado, então nada muda no
+                Mercado Livre — e a partir daí ele pode ser excluído deste sistema.
+              </>
+            ) : (
+              <>
+                O anúncio será encerrado no Mercado Livre e deixará de ser exibido aos compradores.
+                O histórico de vendas é preservado. Para voltar a vender, será necessário republicá-lo.
+              </>
+            )}
           </div>
 
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
@@ -895,7 +906,7 @@ const Ads = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Confirmar exclusão do registro local */}
+      {/* Confirmar exclusão definitiva (apaga no ML e aqui) */}
       <Dialog open={!!excluirAlvo} onOpenChange={(v) => { if (!v && !excluindo) setExcluirAlvo(null); }}>
         <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
@@ -909,9 +920,9 @@ const Ads = () => {
           </DialogHeader>
 
           <div className="px-6 py-5 text-sm text-muted-foreground">
-            O anúncio será removido deste sistema, junto com suas variações e imagens. O anúncio
-            encerrado permanece no histórico do Mercado Livre e pode voltar a aparecer aqui em uma
-            próxima sincronização.
+            O anúncio será apagado de vez no Mercado Livre e removido deste sistema, junto com suas
+            variações e imagens. Essa ação não tem volta: o anúncio não poderá ser republicado nem
+            voltará em uma próxima sincronização.
           </div>
 
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">

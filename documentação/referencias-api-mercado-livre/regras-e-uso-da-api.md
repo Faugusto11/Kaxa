@@ -67,6 +67,48 @@ alteração de `listing_type` e troca de categoria em item de catálogo.
 
 ---
 
+## 2.1. Encerrar e excluir — duas chamadas, nessa ordem
+
+Não existe `DELETE /items/{id}`. Encerrar e excluir são dois `PUT` no mesmo endpoint, e a ordem é
+obrigatória: um item **ativo ou pausado não aceita `deleted`**.
+
+```bash
+# 1) encerrar
+PUT /items/{ITEM_ID}   { "status": "closed" }
+
+# 2) excluir (só depois do passo 1)
+PUT /items/{ITEM_ID}   { "deleted": "true" }
+```
+
+**Regras que valem lembrar:**
+
+- **`closed` não volta atrás.** Item encerrado não pode ser reativado, só republicado (*relist*),
+  o que gera outro MLB. `paused` é o status reversível.
+- **A exclusão é definitiva** e, segundo a própria documentação, raramente necessária: o ML
+  descarta itens encerrados sozinho depois de um tempo.
+- **Item excluído continua respondendo ao `GET`**, com `status: "closed"` e `"deleted"` dentro de
+  `sub_status`. É a única forma de distinguir "encerrado" de "apagado". Depois do descarte definitivo
+  ele deixa de voltar no multiget.
+- **`409 item optimistic locking error`** no passo 2 significa que o encerramento ainda não
+  propagou. A documentação manda esperar alguns segundos e repetir.
+
+**Implementado no projeto:**
+
+- `STATUS_LOCAL_PARA_ML` (`services/anuncios.ts`) mapeia `encerrado → "closed"`;
+  `alterarStatusAnuncio()` envia o `PUT` por MLB — em família, membro a membro, com falha isolada e
+  status do pai refletindo o resultado real, nunca o solicitado.
+- `excluirAnuncioMercadoLivre()` (`utils/mercadoLivre.ts`) faz o passo 2, com retentativa no 409 e
+  tratando 404 como sucesso (item já descartado pelo ML).
+- `excluirAnuncio()` (`services/anuncios.ts`) recusa anúncio `ativo`/`pausado` com a mesma exigência
+  da API, apaga no ML **antes** do banco (um erro lá deixa o registro local de pé para repetir) e só
+  então remove localmente. Rascunho nunca publicado não tem MLB e sai só do banco.
+- A UI (`Ads.tsx`) espelha a ordem: "Excluir" só aparece em anúncio `encerrado`; qualquer outro
+  status vê "Encerrar". Encerrado nunca recebe "Ativar", porque o ML recusaria.
+- `sub_status` foi acrescentado aos `attributes` do multiget para que
+  `removerAnuncioExcluidoNoML()` reconheça o item apagado — ver seção 11.
+
+---
+
 ## 3. Automação de preços — resposta 200 que não aplica o preço
 
 Regra em vigor desde **18/03/2026**. Quando o anúncio tem **automação de preços ativa**:
@@ -406,12 +448,21 @@ mesmo formato, qualquer que seja o tópico, e **não traz os dados do recurso**,
 | Tópico | Cobre | Tratado como |
 | --- | --- | --- |
 | `orders_v2` | Pedido criado ou mudou de status (inclui `paid`, `cancelled`) | processa: reaproveita `processarPedidoVenda()`, o mesmo pipeline do sync manual (`services/vendas.ts`) |
-| `items` | Qualquer mudança de estado do item — inclusive **unilaterais do próprio ML**: pausa automática por `available_quantity = 0` (e reativação ao repor estoque), pausa preventiva por "alteração incomum de preço", moderações | processa: `sincronizarAnuncioIndividual()`, o mesmo usado pelo botão "Sincronizar" de um anúncio |
+| `items` | Qualquer mudança de estado do item — inclusive **unilaterais do próprio ML**: pausa automática por `available_quantity = 0` (e reativação ao repor estoque), pausa preventiva por "alteração incomum de preço", moderações, e a **exclusão** do item | processa: `removerAnuncioExcluidoNoML()` e, se o item continua existindo, `sincronizarAnuncioIndividual()` |
 | `items_prices` | Criação/alteração/exclusão do preço do item | processa: igual a `items` |
 | `shipments` | Mudança de status de envio | **só audita** — o sistema não tem nenhum campo de status de envio para atualizar; ver `venda`/`venda_item` no schema |
 
 Não existe um tópico dedicado a "automação de preço pausada" (ex.: um `item_price_automation`) — o
 sinal chega pelos dois tópicos acima (`items` para o status, `items_prices` para o valor).
+
+**Item excluído no ML (`items`).** Um anúncio pode sair do ML sem passar pelo botão de excluir daqui:
+o vendedor apaga pelo site, ou o ML descarta sozinho um item encerrado antigo. Ressincronizar não
+resolve — o registro local ficaria para sempre como encerrado apontando para um item inexistente.
+Por isso `processarItem()` chama `removerAnuncioExcluidoNoML()` **antes** de ressincronizar; ela
+reconhece os dois casos pelo mesmo multiget do sync: item apagado volta com `"deleted"` em
+`sub_status` (ver seção 2.1), item já descartado de vez não volta (o multiget só entrega `code 200`).
+Em anúncio de família só o membro notificado é removido (`anuncio_item`); o pai cai apenas quando era
+o último MLB do grupo.
 
 **Requisitos técnicos da URL de callback:** HTTPS obrigatório (mesma exigência do redirect URI do
 OAuth). A documentação **não é consistente** quanto ao timeout aceito antes de reenvio/desativação
@@ -496,3 +547,5 @@ Este tópico é complementar a `orders_v2`, não redundante: o pedido também ac
 - <https://developers.mercadolivre.com.br/pt_br/gerenciar-moderacoes>
 - <https://developers.mercadolivre.com.br/pt_br/com-pausa>
 - <https://developers.mercadolivre.com.br/pt_br/concorrencia-em-catalogo>
+- <https://developers.mercadolivre.com.br/pt_br/atualiza-tuas-publicacoes>
+- <https://developers.mercadolivre.com.br/pt_br/publique-seus-anuncios-novamente>

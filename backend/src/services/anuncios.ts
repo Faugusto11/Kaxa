@@ -3,6 +3,7 @@ import {
     atualizarAnuncioMercadoLivre,
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
+    excluirAnuncioMercadoLivre,
     buscarDescricaoMercadoLivre,
     buscarTarifaMercadoLivre,
     criarAnuncioMercadoLivre,
@@ -1454,27 +1455,89 @@ export const sincronizarAnuncioIndividual = async (idAnuncio: number): Promise<A
 
 // ======================= EXCLUSÃO =======================
 
-// Remove o anúncio do banco local; anuncio_item e imagem caem em cascata (ver kanzas-bd.sql).
-// Não apaga nada no Mercado Livre — a API do ML não permite deletar item publicado, só encerrar.
-// Um anúncio ainda ativo/pausado lá continuaria vendendo sem nenhum vínculo de estoque aqui, então
-// a exclusão exige encerrá-lo antes. Rascunho (nunca publicado) e encerrado saem direto.
+// Remove o anúncio do banco local E o apaga de vez no Mercado Livre; anuncio_item e imagem caem em
+// cascata (ver kanzas-bd.sql). Excluir no ML é um PUT { deleted: "true" } que só é aceito sobre um
+// item já encerrado, então a ordem exigida pela API é a mesma cobrada aqui: um anúncio ativo ou
+// pausado precisa ser encerrado antes. Rascunho (nunca publicado, sem MLB) sai só do banco.
+//
+// O ML vai primeiro: se ele recusar, o registro local fica de pé e a operação pode ser repetida.
+// Apagar o local antes deixaria um item órfão no ML sem nenhuma tela para alcançá-lo de novo.
 export const excluirAnuncio = async (idAnuncio: number): Promise<void> => {
-    const anuncios = (await db.query(
-        `select status_anuncio from anuncio where id_anuncio = ?`,
-        [idAnuncio],
-    )) as { status_anuncio: Anuncio["status_anuncio"] }[];
+    const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
-    const anuncio = anuncios[0];
-    if (!anuncio) {
-        throw { status: 404, message: "Anúncio não encontrado" };
-    }
-
-    if (anuncio.status_anuncio === "ativo" || anuncio.status_anuncio === "pausado") {
+    if (detalhe.status_anuncio === "ativo" || detalhe.status_anuncio === "pausado") {
         throw {
             status: 400,
             message: "Encerre o anúncio antes de excluí-lo: ele ainda está publicado no Mercado Livre.",
         };
     }
 
+    // Anúncio-pai de família: o MLB de cada membro está nos itens, o codigo_anuncio é "FAM-{id}".
+    const codigos = isAnuncioFamilia(detalhe.codigo_anuncio)
+        ? detalhe.itens.map((item) => item.codigo_anuncio_item).filter(isCodigoMLB)
+        : [detalhe.codigo_anuncio].filter(isCodigoMLB);
+
+    if (codigos.length > 0) {
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        const falhas: string[] = [];
+
+        // Cada MLB é isolado, como em alterarStatusAnuncio: um membro recusado não pode impedir a
+        // exclusão dos outros nem, muito menos, apagar o registro local dos que continuam no ML.
+        for (const codigo of codigos) {
+            try {
+                await excluirAnuncioMercadoLivre(accessToken, codigo);
+            } catch (erro) {
+                falhas.push(`${codigo}: ${(erro as ErroController)?.message ?? "erro desconhecido"}`);
+            }
+        }
+
+        if (falhas.length > 0) {
+            throw {
+                status: 502,
+                message: `Não foi possível excluir ${falhas.length} anúncio(s) no Mercado Livre: ${falhas.join("; ")}`,
+            };
+        }
+    }
+
     await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);
+};
+
+// Um anúncio pode sumir do ML sem passar pelo botão de excluir daqui: o vendedor apaga pelo site, ou
+// o próprio ML descarta itens encerrados depois de um tempo. Quando isso acontece chega uma
+// notificação "items" (#43), e ressincronizar não resolve — o registro local ficaria para sempre
+// como encerrado apontando para um item que não existe mais.
+//
+// A checagem usa o mesmo multiget do sync: item apagado volta com "deleted" em sub_status, e item já
+// descartado de vez não volta (o multiget só entrega os code 200). Nos dois casos ele saiu do ML.
+// Devolve true quando removeu algo, para quem chamou não ressincronizar em seguida.
+export const removerAnuncioExcluidoNoML = async (
+    idAnuncio: number,
+    codigoItemML: string,
+): Promise<boolean> => {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoItemML]);
+
+    const saiuDoML = !item || (item.sub_status ?? []).includes("deleted");
+    if (!saiuDoML) return false;
+
+    const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+
+    // Família: só o membro notificado saiu. Os irmãos seguem publicados, então o pai fica — a menos
+    // que este fosse o último MLB do grupo, caso em que não sobra anúncio nenhum para representar.
+    if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
+        const restantes = detalhe.itens.filter(
+            (i) => isCodigoMLB(i.codigo_anuncio_item) && i.codigo_anuncio_item !== codigoItemML,
+        );
+
+        if (restantes.length > 0) {
+            await db.query(`delete from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`, [
+                idAnuncio,
+                codigoItemML,
+            ]);
+            return true;
+        }
+    }
+
+    await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);
+    return true;
 };

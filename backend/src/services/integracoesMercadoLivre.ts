@@ -5,7 +5,7 @@ import {
     buscarPedidoMercadoLivrePorId,
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { buscarIdAnuncioPorCodigoItemML, sincronizarAnuncioIndividual } from "./anuncios.js";
+import { buscarIdAnuncioPorCodigoItemML, removerAnuncioExcluidoNoML, sincronizarAnuncioIndividual } from "./anuncios.js";
 import {
     buscarVendaPorCodigo,
     marcarVendaCancelada,
@@ -64,6 +64,12 @@ const processarItem = async (notificacao: NotificacaoMercadoLivre): Promise<stri
 
     if (!idAnuncio) {
         throw { ignorada: true, motivo: `Item ${codigoItemML} ainda não foi sincronizado localmente.` };
+    }
+
+    // Exclusão vem antes da ressincronização: um item apagado no ML não tem estado para copiar, e
+    // insistir em ressincronizá-lo deixaria o registro local encalhado como encerrado para sempre.
+    if (await removerAnuncioExcluidoNoML(idAnuncio, codigoItemML)) {
+        return `Item ${codigoItemML} foi excluído no Mercado Livre; registro local #${idAnuncio} removido.`;
     }
 
     await sincronizarAnuncioIndividual(idAnuncio);
