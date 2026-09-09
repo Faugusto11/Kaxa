@@ -6,8 +6,10 @@ import {
     buscarAnunciosEmLoteMercadoLivre,
     buscarAtributosCategoriaMercadoLivre,
     buscarDominioCategoriaMercadoLivre,
+    buscarFichaGradeMercadoLivre,
     buscarGradeMercadoLivrePorId,
     buscarGradesMercadoLivre,
+    criarGradeMercadoLivre,
     excluirAnuncioMercadoLivre,
     buscarDescricaoMercadoLivre,
     buscarTarifaMercadoLivre,
@@ -992,7 +994,10 @@ const normalizarGrade = (grade: GradeMercadoLivre): GradeAnuncio => ({
 // compartilhar a mesma grade): se a categoria exige, quais filtros o ML vai pedir, o que falta
 // preencher no produto e quais grades a conta já tem. É o que a tela de criação consulta antes de
 // publicar — e o mesmo caminho que a publicação repete para validar.
-export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise<SituacaoGradeAnuncio> => {
+// Contexto que todas as operações de tabela de medidas precisam: a categoria dos produtos, o
+// domínio de catálogo (a tabela é do domínio, não da categoria — "MLB-PANTS" serve todas as
+// categorias de calça) e os filtros que o ML vai exigir, já com o valor lido do produto.
+const contextoGradeProduto = async (idsProdutos: number[]) => {
     if (idsProdutos.length === 0) throw { status: 400, message: "Informe ao menos um produto" };
 
     const produtos = await Promise.all(
@@ -1012,11 +1017,11 @@ export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise
     const accessToken = await obterTokenAcessoMercadoLivre();
     const { exigeGrade, filtros } = await analisarGradeCategoriaML(accessToken, categoria.codigo_categoria_ml as string);
 
-    const vazio: SituacaoGradeAnuncio = { exige_grade: false, dominio_ml: null, filtros: [], filtros_faltando: [], grades: [] };
-    if (!exigeGrade) return vazio;
+    const dominio = exigeGrade
+        ? await buscarDominioCategoriaMercadoLivre(accessToken, categoria.codigo_categoria_ml as string)
+        : null;
 
-    const dominio = await buscarDominioCategoriaMercadoLivre(accessToken, categoria.codigo_categoria_ml as string);
-    if (!dominio) {
+    if (exigeGrade && !dominio) {
         throw {
             status: 502,
             message: `O Mercado Livre não informou o domínio de catálogo da categoria "${categoria.nome_categoria}", necessário para buscar as tabelas de medidas.`,
@@ -1036,25 +1041,247 @@ export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise
         return { ...f, valor: [...valores][0] ?? "" };
     });
 
-    const faltando = filtrosComValor.filter((f) => !f.valor).map((f) => f.nome_atributo);
+    return {
+        accessToken,
+        categoria,
+        exigeGrade,
+        dominio: (dominio ?? "") as string,
+        siteId: (dominio ?? "MLB-").split("-")[0] || "MLB",
+        filtros: filtrosComValor,
+    };
+};
+
+export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise<SituacaoGradeAnuncio> => {
+    const { accessToken, exigeGrade, dominio, filtros } = await contextoGradeProduto(idsProdutos);
+
+    if (!exigeGrade) return { exige_grade: false, dominio_ml: null, filtros: [], filtros_faltando: [], grades: [] };
+
+    const faltando = filtros.filter((f) => !f.valor).map((f) => f.nome_atributo);
     if (faltando.length > 0) {
-        return { exige_grade: true, dominio_ml: dominio, filtros: filtrosComValor, filtros_faltando: faltando, grades: [] };
+        return { exige_grade: true, dominio_ml: dominio, filtros, filtros_faltando: faltando, grades: [] };
     }
 
     const usuario = (await buscarUsuarioMercadoLivre(accessToken)) as { id: number };
     const grades = await buscarGradesMercadoLivre(accessToken, {
         dominio,
         sellerId: usuario.id,
-        filtros: filtrosComValor.map((f) => ({ id: f.codigo_atributo_ml, valor: f.valor })),
+        filtros: filtros.map((f) => ({ id: f.codigo_atributo_ml, valor: f.valor })),
+    });
+
+    return { exige_grade: true, dominio_ml: dominio, filtros, filtros_faltando: [], grades: grades.map(normalizarGrade) };
+};
+
+// ---- Criação de tabela de medidas na conta (o ML não tem edição de linha nem exclusão) ----
+
+export type ColunaGrade = {
+    codigo_atributo_ml: string;
+    nome_atributo: string;
+    // "Contorno do quadril" para o par FROM/TO, que a ficha traz como dois atributos irmãos.
+    rotulo: string;
+    obrigatorio: boolean;
+    // BODY_MEASURE (medida do corpo) ou CLOTHING_MEASURE (medida da peça); ausente no tamanho.
+    tipo_medida: string | null;
+    unidade: string | null;
+};
+
+export type ModeloGrade = {
+    dominio_ml: string;
+    // Atributo que define a variante da tabela (em roupa, GENDER) com os valores aceitos: é o que
+    // separa uma tabela feminina de uma masculina, e o motivo de não dar para "reaproveitar" uma
+    // tabela em outro gênero — cada gênero é uma tabela.
+    atributo_template: { codigo_atributo_ml: string; nome_atributo: string; valores: string[] } | null;
+    // Coluna do tamanho da etiqueta (main_attribute da grade).
+    coluna_tamanho: ColunaGrade | null;
+    colunas_medida: ColunaGrade[];
+};
+
+type AtributoFicha = {
+    id: string;
+    name: string;
+    value_type?: string;
+    tags?: string[];
+    values?: { id?: string; name?: string }[];
+    default_unit?: string;
+};
+
+// A ficha vem como árvore de grupos/componentes; o que interessa são os atributos das folhas, com
+// o rótulo do componente que os agrupa (é ele que junta "…_FROM" e "…_TO" num campo só na tela).
+const percorrerFicha = (no: unknown, rotulo = "", saida: { rotulo: string; attr: AtributoFicha }[] = []) => {
+    if (Array.isArray(no)) {
+        for (const item of no) percorrerFicha(item, rotulo, saida);
+        return saida;
+    }
+    if (!no || typeof no !== "object") return saida;
+
+    const obj = no as Record<string, unknown>;
+    const rotuloAtual = typeof obj.label === "string" && obj.component ? obj.label : rotulo;
+
+    if (Array.isArray(obj.attributes)) {
+        for (const attr of obj.attributes as AtributoFicha[]) saida.push({ rotulo: rotuloAtual, attr });
+    }
+    for (const valor of Object.values(obj)) percorrerFicha(valor, rotuloAtual, saida);
+
+    return saida;
+};
+
+const MEDIDAS = ["BODY_MEASURE", "CLOTHING_MEASURE"];
+
+// Modelo do formulário de nova tabela: quais colunas existem no domínio da categoria do produto,
+// quais são obrigatórias e que valores o atributo de template (gênero) aceita. Tudo lido da ficha
+// do ML, nada chumbado — outro domínio (camisas, calçados) devolve outras colunas.
+export const buscarModeloGrade = async (idsProdutos: number[], valorTemplate?: string): Promise<ModeloGrade> => {
+    const { dominio, accessToken } = await contextoGradeProduto(idsProdutos);
+
+    const fichaBase = await buscarFichaGradeMercadoLivre(accessToken, dominio, []);
+    const template = percorrerFicha(fichaBase).find(({ attr }) => attr.tags?.includes("grid_template_required"))?.attr;
+
+    const atributoTemplate = template
+        ? {
+              codigo_atributo_ml: template.id,
+              nome_atributo: template.name,
+              valores: (template.values ?? []).map((v) => v.name ?? "").filter(Boolean),
+          }
+        : null;
+
+    // As colunas dependem do valor do template (a ficha de "Meninas" pode diferir da de "Homem"),
+    // então a segunda consulta já vai com o valor escolhido — ou com o primeiro da lista.
+    const valorEscolhido = valorTemplate || atributoTemplate?.valores[0];
+    const ficha = atributoTemplate && valorEscolhido
+        ? await buscarFichaGradeMercadoLivre(accessToken, dominio, [{ id: atributoTemplate.codigo_atributo_ml, value_name: valorEscolhido }])
+        : fichaBase;
+
+    const atributos = percorrerFicha(ficha);
+
+    const tamanho = atributos.find(({ attr }) => attr.tags?.includes("main_attribute_candidate"));
+    const colunaDe = ({ rotulo, attr }: { rotulo: string; attr: AtributoFicha }): ColunaGrade => ({
+        codigo_atributo_ml: attr.id,
+        nome_atributo: attr.name,
+        rotulo: rotulo || attr.name,
+        obrigatorio: !!attr.tags?.includes("required"),
+        tipo_medida: attr.tags?.find((t) => MEDIDAS.includes(t)) ?? null,
+        unidade: attr.default_unit ?? null,
     });
 
     return {
-        exige_grade: true,
         dominio_ml: dominio,
-        filtros: filtrosComValor,
-        filtros_faltando: [],
-        grades: grades.map(normalizarGrade),
+        atributo_template: atributoTemplate,
+        coluna_tamanho: tamanho ? colunaDe(tamanho) : null,
+        // Só as medidas: o resto da ficha é filtro (marca, gênero) ou coluna que o ML preenche
+        // sozinho (FILTRABLE_SIZE é read_only e derivado do tamanho).
+        colunas_medida: atributos
+            .filter(({ attr }) => attr.tags?.some((t) => MEDIDAS.includes(t)) && !attr.tags?.includes("read_only"))
+            .map(colunaDe),
     };
+};
+
+// Todas as tabelas que a conta tem no domínio, varridas por valor do template (gênero). O ML não
+// tem "listar as tabelas do vendedor": POST /catalog/charts/search exige os filtros preenchidos, e
+// filtro que falta é 400. Então a lista completa é uma busca por gênero.
+export const listarGradesDaConta = async (idsProdutos: number[]): Promise<{
+    dominio_ml: string;
+    grades: (GradeAnuncio & { valor_template: string })[];
+}> => {
+    const { dominio, accessToken, filtros } = await contextoGradeProduto(idsProdutos);
+
+    const modelo = await buscarModeloGrade(idsProdutos);
+    const template = modelo.atributo_template;
+    if (!template) return { dominio_ml: dominio, grades: [] };
+
+    const usuario = (await buscarUsuarioMercadoLivre(accessToken)) as { id: number };
+    const encontradas: (GradeAnuncio & { valor_template: string })[] = [];
+    const vistas = new Set<string>();
+
+    for (const valor of template.valores) {
+        // Os outros filtros (marca) vão com o valor do produto; sem eles a busca é 400. Marca não
+        // restringe o resultado na prática — a tabela não guarda marca —, mas é obrigatória.
+        const filtrosDaBusca = filtros
+            .filter((f) => f.codigo_atributo_ml !== template.codigo_atributo_ml)
+            .map((f) => ({ id: f.codigo_atributo_ml, valor: f.valor || "Genérica" }));
+
+        const grades = await buscarGradesMercadoLivre(accessToken, {
+            dominio,
+            sellerId: usuario.id,
+            filtros: [...filtrosDaBusca, { id: template.codigo_atributo_ml, valor }],
+        });
+
+        for (const grade of grades) {
+            const codigo = String(grade.id);
+            if (vistas.has(codigo)) continue;
+            vistas.add(codigo);
+            encontradas.push({ ...normalizarGrade(grade), valor_template: valor });
+        }
+    }
+
+    return { dominio_ml: dominio, grades: encontradas };
+};
+
+export type CriacaoGrade = {
+    ids_produtos: number[];
+    nome_grade: string;
+    // Valor do atributo de template — o gênero da tabela.
+    valor_template: string;
+    linhas: { tamanho: string; medidas: Record<string, string> }[];
+};
+
+// Cria a tabela na conta do Mercado Livre. Uma tabela por gênero: a mesma grade não atende dois
+// gêneros, e é por isso que a tela oferece copiar as linhas de uma existente em vez de "reusar".
+export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnuncio> => {
+    if (!dados.nome_grade?.trim()) throw { status: 400, message: "Dê um nome à tabela de medidas" };
+    if (dados.linhas.length === 0) throw { status: 400, message: "A tabela precisa de ao menos um tamanho" };
+
+    const { dominio, accessToken, siteId } = await contextoGradeProduto(dados.ids_produtos);
+    const modelo = await buscarModeloGrade(dados.ids_produtos, dados.valor_template);
+
+    if (!modelo.coluna_tamanho) {
+        throw { status: 502, message: "O Mercado Livre não informou qual é a coluna de tamanho desta tabela de medidas." };
+    }
+
+    const obrigatorias = modelo.colunas_medida.filter((c) => c.obrigatorio);
+    const tamanhosRepetidos = dados.linhas
+        .map((l) => l.tamanho.trim().toLowerCase())
+        .filter((t, i, todos) => todos.indexOf(t) !== i);
+    if (tamanhosRepetidos.length > 0) {
+        throw { status: 400, message: `Cada tamanho só pode aparecer uma vez na tabela: ${[...new Set(tamanhosRepetidos)].join(", ")}` };
+    }
+
+    const rows = dados.linhas.map((linha) => {
+        const tamanho = linha.tamanho.trim();
+        if (!tamanho) throw { status: 400, message: "Toda linha precisa do tamanho da etiqueta" };
+
+        const faltando = obrigatorias.filter((c) => !(linha.medidas[c.codigo_atributo_ml] ?? "").trim());
+        if (faltando.length > 0) {
+            throw {
+                status: 400,
+                message: `Tamanho ${tamanho}: preencha ${faltando.map((c) => c.nome_atributo).join(", ")} — o Mercado Livre exige essa(s) medida(s) em toda linha.`,
+            };
+        }
+
+        return {
+            attributes: [
+                { id: modelo.coluna_tamanho!.codigo_atributo_ml, values: [{ name: tamanho }] },
+                ...modelo.colunas_medida
+                    .filter((c) => (linha.medidas[c.codigo_atributo_ml] ?? "").trim())
+                    .map((c) => ({ id: c.codigo_atributo_ml, values: [{ name: (linha.medidas[c.codigo_atributo_ml] as string).trim() }] })),
+            ],
+        };
+    });
+
+    // MIXED_MEASURE porque a tela deixa preencher medidas do corpo e da peça na mesma tabela — é o
+    // que as tabelas já existentes na conta usam.
+    const payload: Record<string, unknown> = {
+        names: { [siteId]: dados.nome_grade.trim() },
+        domain_id: dominio.replace(new RegExp(`^${siteId}-`), ""),
+        site_id: siteId,
+        type: "SPECIFIC",
+        measure_type: "MIXED_MEASURE",
+        main_attribute: [{ site_id: siteId, id: modelo.coluna_tamanho.codigo_atributo_ml }],
+        attributes: modelo.atributo_template
+            ? [{ id: modelo.atributo_template.codigo_atributo_ml, values: [{ name: dados.valor_template }] }]
+            : [],
+        rows,
+    };
+
+    return normalizarGrade(await criarGradeMercadoLivre(accessToken, payload));
 };
 
 // Resolve, para cada item que vai ao ar, a linha da grade que o payload precisa carregar. Devolve

@@ -10,7 +10,7 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
@@ -272,6 +272,58 @@ export const listarGradesAnuncio = async (req: Request, res: Response) => {
         }
 
         return res.status(200).json(await buscarSituacaoGradeAnuncio(ids));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+const idsProdutosDaQuery = (req: Request): number[] =>
+    (req.query.ids || "")
+        .toString()
+        .split(",")
+        .map((v) => Number(v.trim()))
+        .filter((v) => Number.isInteger(v) && v > 0);
+
+// Todas as tabelas de medidas que a conta tem no domínio destes produtos, e o modelo do formulário
+// de criação (colunas do domínio, quais são obrigatórias, gêneros aceitos). Alimenta a tela
+// /anuncios/tabelas-medidas, para onde o aviso de "a conta não tem tabela" manda o usuário.
+export const listarTabelasMedidas = async (req: Request, res: Response) => {
+    try {
+        const ids = idsProdutosDaQuery(req);
+        if (ids.length === 0) {
+            return res.status(400).json({ error: "Informe ?ids= com o(s) id(s) do(s) produto(s)." });
+        }
+
+        const valorTemplate = (req.query.template || "").toString().trim() || undefined;
+        const [existentes, modelo] = await Promise.all([
+            listarGradesDaConta(ids),
+            buscarModeloGrade(ids, valorTemplate),
+        ]);
+
+        return res.status(200).json({ ...existentes, modelo });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Cria a tabela na conta do Mercado Livre. Não tem volta: a API do ML não permite excluir tabela
+// nem editar linha depois de criada (só acrescentar linha).
+export const criarTabelaMedidas = async (req: Request, res: Response) => {
+    try {
+        const dados = req.body as { ids_produtos?: number[]; nome_grade?: string; valor_template?: string; linhas?: { tamanho: string; medidas: Record<string, string> }[] };
+
+        if (!Array.isArray(dados.ids_produtos) || dados.ids_produtos.length === 0) {
+            return res.status(400).json({ error: "Informe ids_produtos." });
+        }
+
+        const grade = await criarGradeDaConta({
+            ids_produtos: dados.ids_produtos,
+            nome_grade: dados.nome_grade ?? "",
+            valor_template: dados.valor_template ?? "",
+            linhas: dados.linhas ?? [],
+        });
+
+        return res.status(201).json({ message: "Tabela de medidas criada no Mercado Livre", grade });
     } catch (error) {
         return responderErro(res, error);
     }

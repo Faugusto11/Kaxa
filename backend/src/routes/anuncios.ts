@@ -14,6 +14,8 @@ import {
     listarAnuncios,
     listarAnunciosML,
     listarGradesAnuncio,
+    listarTabelasMedidas,
+    criarTabelaMedidas,
     listarVinculosDisponiveis,
     renovarAutenticacaoMercadoLivre,
     sincronizarML,
@@ -51,6 +53,9 @@ route.post(
 // Antes de "/:id" para o Express não tratar "tarifa"/"grades" como id de anúncio.
 route.get("/tarifa", exigirAutenticacao, consultarTarifa);
 route.get("/grades", exigirAutenticacao, listarGradesAnuncio);
+// Tela de tabelas de medidas: lista o que a conta tem no domínio e cria uma nova.
+route.get("/tabelas-medidas", exigirAutenticacao, listarTabelasMedidas);
+route.post("/tabelas-medidas", exigirAutenticacao, criarTabelaMedidas);
 route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
 route.put("/:id", exigirAutenticacao, editar);
 route.patch("/:id/status", exigirAutenticacao, alterarStatus);

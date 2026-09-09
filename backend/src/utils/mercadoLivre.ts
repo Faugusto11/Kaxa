@@ -927,6 +927,49 @@ export const buscarGradesMercadoLivre = async (
   }
 };
 
+// Ficha técnica da tabela de medidas do domínio: diz quais colunas a grade tem (tamanho da
+// etiqueta, contorno do quadril, comprimento...), quais são obrigatórias e quais valores o filtro
+// aceita. É um POST porque a ficha depende do atributo com tag grid_template_required (em roupa, o
+// gênero) — a mesma consulta com "Feminino" e "Masculino" pode devolver colunas diferentes.
+//
+// O corpo tem de usar "value_name"; com "values": [{ "name": ... }] o ML responde 200 com {} —
+// silenciosamente vazio, sem erro. Verificado na conta em 09/09/2026.
+export const buscarFichaGradeMercadoLivre = async (
+  accessToken: string,
+  dominio: string,
+  atributosTemplate: { id: string; value_name: string }[],
+): Promise<unknown> => {
+  try {
+    const resposta = await axios.post(
+      `${mercadoLivreApiUrl}/domains/${dominio}/technical_specs?section=grids`,
+      { attributes: atributosTemplate },
+      { headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" } },
+    );
+
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Cria uma tabela de medidas na conta do vendedor. Não há edição de linha nem exclusão de tabela na
+// API do ML: dá para acrescentar linha (POST /catalog/charts/{id}/rows) e nada mais. Por isso a
+// tela avisa antes de gravar.
+export const criarGradeMercadoLivre = async (
+  accessToken: string,
+  payload: Record<string, unknown>,
+): Promise<GradeMercadoLivre> => {
+  try {
+    const resposta = await axios.post(`${mercadoLivreApiUrl}/catalog/charts`, payload, {
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    });
+
+    return resposta.data as GradeMercadoLivre;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Uma grade específica, com todas as linhas. Usada na publicação para validar a linha escolhida e
 // para descobrir sozinho qual linha corresponde ao tamanho do produto.
 export const buscarGradeMercadoLivrePorId = async (
