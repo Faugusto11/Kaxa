@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Search, ArrowRight, Image } from "lucide-react";
+import { Search, ArrowRight } from "lucide-react";
 import { ArrowClockwise } from "@phosphor-icons/react";
+
+import { Button } from "@/components/ui/button";
 import toast from "react-hot-toast";
 
 import { Badge } from "@/components/ui/badge";
@@ -139,10 +141,6 @@ const Selecionar = () => {
                       : "border-border bg-card hover:border-border/80"
                       }`}
                   >
-                    <div className="w-11 h-11 rounded-lg bg-muted border border-border flex-shrink-0 flex items-center justify-center text-muted-foreground/40">
-                      {carregando ? <ArrowClockwise className="w-5 h-5 animate-spin" /> : <Image className="w-5 h-5" strokeWidth={1.5} />}
-                    </div>
-
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -168,13 +166,17 @@ const Selecionar = () => {
                       </div>
                     </div>
 
-                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${isSel ? "border-primary bg-primary" : "border-border"}`}>
-                      {isSel && (
-                        <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                        </svg>
-                      )}
-                    </div>
+                    {carregando ? (
+                      <ArrowClockwise className="w-5 h-5 mt-0.5 flex-shrink-0 animate-spin text-muted-foreground" />
+                    ) : (
+                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${isSel ? "border-primary bg-primary" : "border-border"}`}>
+                        {isSel && (
+                          <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -191,11 +193,6 @@ const Selecionar = () => {
                       : "border-border bg-card hover:border-border/80"
                       }`}
                   >
-                    {/* Thumb */}
-                    <div className="w-11 h-11 rounded-lg bg-muted border border-border flex-shrink-0 flex items-center justify-center text-muted-foreground/40">
-                      <Image className="w-5 h-5" strokeWidth={1.5} />
-                    </div>
-
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -245,14 +242,10 @@ const Selecionar = () => {
 
       {/* Navigation */}
       <div className="flex justify-end">
-        <button
-          onClick={() => setCurrentStep(2)}
-          disabled={!selecaoCriacao}
-          className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all shadow-[0_4px_14px_rgba(0,166,62,.25)] disabled:opacity-50 disabled:pointer-events-none"
-        >
+        <Button onClick={() => setCurrentStep(2)} disabled={!selecaoCriacao} className="px-6">
           Configurar Anúncio
-          <ArrowRight className="w-4 h-4" />
-        </button>
+          <ArrowRight data-icon="inline-end" />
+        </Button>
       </div>
     </div>
   );

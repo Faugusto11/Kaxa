@@ -37,7 +37,14 @@ import { obterModoHomologacaoML } from "./configuracao.js";
 // conta própria (frete grátis obrigatório, atributo ignorado) — coisas que o usuário precisa ver.
 export type ResultadoCriacaoAnuncio =
     | (AnuncioComItens & { avisos?: string[] })
-    | { homologacao: true; mensagem: string };
+    | { homologacao: true; mensagem: string }
+    | { validacao: true; avisos: string[] };
+
+// Passada de validação sob demanda: a tela de configuração do anúncio pede a mesma checagem que a
+// publicação faz (obrigatórios da categoria, SKU, estoque e o POST /items/validate do ML) antes de
+// deixar avançar para a revisão. É a MESMA função da criação, com uma saída antecipada — duplicar o
+// caminho faria a tela aprovar um payload que a publicação depois recusaria.
+export type OpcoesCriacaoAnuncio = { somenteValidar?: boolean };
 
 const LOTE_ML = 20;
 
@@ -1444,7 +1451,7 @@ const atributosGradeML = (
 
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
-export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise<ResultadoCriacaoAnuncio> => {
+export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?: OpcoesCriacaoAnuncio): Promise<ResultadoCriacaoAnuncio> => {
     const produto = await buscarProdutoParaAnuncio(dados.id_produto);
     if (!produto) throw { status: 404, message: "Produto não encontrado" };
 
@@ -1510,6 +1517,8 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
     // embalagem faltando) sem criar nada, então é ele que transforma um anúncio recusado pela metade
     // num erro de tela antes de qualquer coisa subir ao ar.
     const avisos = await validarAnuncioMercadoLivre(accessToken, payload);
+
+    if (opcoes?.somenteValidar) return { validacao: true, avisos: avisosParaTela(avisos) };
 
     if (await obterModoHomologacaoML()) {
         return {
@@ -1578,7 +1587,7 @@ const encerrarAnunciosPublicados = async (accessToken: string, codigos: string[]
 // mesmo formato que a sincronização já usa: anúncio-pai "FAM-{family_id}" com um anuncio_item por
 // MLB. Assim criação e importação convergem, e editar/pausar/sincronizar família (que já iteram os
 // MLBs dos itens) funcionam igual para anúncio criado aqui e para anúncio importado.
-export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise<ResultadoCriacaoAnuncio> => {
+export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?: OpcoesCriacaoAnuncio): Promise<ResultadoCriacaoAnuncio> => {
     if (dados.itens.length === 0) throw { status: 400, message: "Informe ao menos um produto da família" };
 
     const membros = await Promise.all(
@@ -1683,6 +1692,8 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
     for (const m of membros) {
         avisos.push(...await validarAnuncioMercadoLivre(accessToken, montarPayloadMembro(m)));
     }
+
+    if (opcoes?.somenteValidar) return { validacao: true, avisos: avisosParaTela(avisos) };
 
     if (await obterModoHomologacaoML()) {
         return {

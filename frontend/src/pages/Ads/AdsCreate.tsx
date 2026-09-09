@@ -37,7 +37,14 @@ const AdsCreate = () => {
       <Stepper steps={STEPS} step={currentStep} />
 
       {currentStep === 1 && <Selecionar />}
-      {currentStep === 2 && <Configurar />}
+      {/* Escondido, não desmontado, enquanto a revisão está na tela: o formulário guarda o anúncio
+          inteiro (fotos enviadas, preços, tabela de medidas) em estado local, e desmontá-lo fazia
+          "Voltar e Editar" devolver a tela em branco. */}
+      {(currentStep === 2 || currentStep === 3) && (
+        <div className={currentStep === 2 ? undefined : "hidden"}>
+          <Configurar />
+        </div>
+      )}
       {currentStep === 3 && <Step3 />}
       {currentStep === 4 && <Step4 />}
     </div>

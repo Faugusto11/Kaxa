@@ -1,4 +1,7 @@
 import { useNavigate } from "react-router-dom";
+import { ArrowRight, CheckCircle, Plus } from "@phosphor-icons/react";
+
+import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
 
 const Step4 = () => {
@@ -19,9 +22,7 @@ const Step4 = () => {
 
         {/* Success icon */}
         <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5">
-          <svg className="w-10 h-10 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+          <CheckCircle className="w-10 h-10 text-primary" />
         </div>
 
         <div className="text-2xl font-bold text-foreground mb-2">Anúncio publicado com sucesso!</div>
@@ -37,34 +38,21 @@ const Step4 = () => {
 
         {/* Actions */}
         <div className="flex gap-3 justify-center flex-wrap">
-          <button
-            onClick={criarNovo}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
+          <Button onClick={criarNovo} className="px-5">
+            <Plus data-icon="inline-start" />
             Criar Novo Anúncio
-          </button>
+          </Button>
           {anuncioCriado.permalink_anuncio && (
-            <a
-              href={anuncioCriado.permalink_anuncio}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-card border border-border text-foreground/80 rounded-xl text-sm font-semibold hover:border-foreground/40 transition-all"
-            >
-              Ver no Mercado Livre
-            </a>
+            <Button variant="outline" asChild className="px-5">
+              <a href={anuncioCriado.permalink_anuncio} target="_blank" rel="noopener noreferrer">
+                Ver no Mercado Livre
+              </a>
+            </Button>
           )}
-          <button
-            onClick={() => { resetCriacao(); navigate("/anuncios"); }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-card border border-border text-foreground/80 rounded-xl text-sm font-semibold hover:border-foreground/40 transition-all"
-          >
+          <Button variant="outline" onClick={() => { resetCriacao(); navigate("/anuncios"); }} className="px-5">
             Ver Todos os Anúncios
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 12h14m-7-7l7 7-7 7" />
-            </svg>
-          </button>
+            <ArrowRight data-icon="inline-end" />
+          </Button>
         </div>
 
       </div>

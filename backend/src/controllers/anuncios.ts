@@ -343,6 +343,39 @@ export const excluirTabelaMedidas = async (req: Request, res: Response) => {
     }
 };
 
+// Validação sob demanda, sem publicar nada: a tela de configuração chama isto antes de liberar a
+// etapa de revisão, para o "Attribute [X] is missing" do Mercado Livre aparecer com o formulário
+// ainda aberto, e não depois — quando o único caminho é voltar e refazer.
+export const validar = async (req: Request, res: Response) => {
+    try {
+        const dados = req.body as CriacaoAnuncio;
+
+        if (!dados.titulo_anuncio?.trim() || dados.titulo_anuncio.length > 60) {
+            return res.status(400).json({ error: "Informe um título com até 60 caracteres." });
+        }
+        if (!dados.imagens || dados.imagens.length === 0) {
+            return res.status(400).json({ error: "O anúncio precisa de ao menos uma imagem." });
+        }
+
+        const resultado = dados.tipo_origem_anuncio === "produto"
+            ? await criarAnuncioProduto(dados, { somenteValidar: true })
+            : dados.tipo_origem_anuncio === "familia"
+                ? await criarAnuncioFamilia(dados, { somenteValidar: true })
+                : null;
+
+        if (!resultado) return res.status(400).json({ error: "tipo_origem_anuncio inválido" });
+        if (!("validacao" in resultado)) {
+            // Não deve acontecer: com somenteValidar a criação sai antes de publicar. Se saiu por
+            // outro caminho, algo foi publicado sem que a tela tenha pedido — melhor gritar.
+            return res.status(500).json({ error: "A validação seguiu para a publicação. Nada foi confirmado." });
+        }
+
+        return res.json({ validado: true, avisos: resultado.avisos });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
 export const criar = async (req: Request, res: Response) => {
     try {
         const dados = req.body as CriacaoAnuncio;

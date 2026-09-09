@@ -332,7 +332,7 @@ const Ads = () => {
     try {
       const avisos = await alterarStatusAnuncio(anuncio.id_anuncio, novoStatus);
       toast.success(novoStatus === "pausado" ? "Anúncio pausado." : "Anúncio ativado.", { id: toastId });
-      for (const aviso of avisos) toast(aviso, { icon: "⚠️", duration: 12000 });
+      for (const aviso of avisos) toast(aviso, { duration: 12000 });
       setAnuncios((prev) =>
         prev.map((a) => (a.id_anuncio === anuncio.id_anuncio ? { ...a, status_anuncio: novoStatus } : a)),
       );

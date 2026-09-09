@@ -21,6 +21,7 @@ import {
     renovarAutenticacaoMercadoLivre,
     sincronizarML,
     sincronizarUm,
+    validar,
     vincular,
 } from "../controllers/anuncios.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
@@ -36,6 +37,8 @@ route.post("/token/renovar", exigirAutenticacao, renovarAutenticacaoMercadoLivre
 // Anúncios locais (banco)
 route.get("/", exigirAutenticacao, listarAnuncios);
 route.post("/", exigirAutenticacao, criar);
+// Mesma checagem da criação, sem publicar: usada pela tela antes de avançar para a revisão.
+route.post("/validar", exigirAutenticacao, validar);
 route.get("/vinculos-disponiveis", exigirAutenticacao, listarVinculosDisponiveis);
 
 // Integração ML

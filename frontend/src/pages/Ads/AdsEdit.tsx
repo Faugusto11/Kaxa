@@ -89,7 +89,7 @@ const labelTamanho = (item: AnuncioItemDetalhe, indice: number): string =>
 // extrairAvisosMercadoLivre no backend). Duração longa porque o usuário sai da tela em seguida.
 const mostrarAvisos = (avisos: string[]) => {
   for (const aviso of avisos) {
-    toast(aviso, { icon: "⚠️", duration: 12000 });
+    toast(aviso, { duration: 12000 });
   }
 };
 

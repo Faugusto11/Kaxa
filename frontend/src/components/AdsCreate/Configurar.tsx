@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, Package } from "@phosphor-icons/react";
+import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, ArrowLeft, ArrowRight, Package } from "@phosphor-icons/react";
 
+import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
+import AnaliseFinanceira, { type ItemAnalise } from "./AnaliseFinanceira";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { chaveAtributo, chaveCusto, chaveEmbalagem, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
@@ -197,7 +199,7 @@ function GaleriaImagens({ imagens, setImagens, enviar, aoAlterar, vazio, compact
 }
 
 const Configurar = () => {
-  const { selecaoCriacao, setCurrentStep, setDadosCriacao, enviarImagemAnuncio } = useAnuncioContext();
+  const { selecaoCriacao, setCurrentStep, setDadosCriacao, enviarImagemAnuncio, validarAnuncio } = useAnuncioContext();
   const { setDirty } = useUnsavedChanges();
 
   const nome = selecaoCriacao?.tipo === "produto" ? selecaoCriacao.produto.nome_produto : selecaoCriacao?.familia.familia.nome_familia ?? "";
@@ -239,6 +241,8 @@ const Configurar = () => {
   // disto na renderização (uma tabela só = seleção automática; linha = tamanho do produto), sem
   // estado espelhado que precisaria ser sincronizado a cada recarga da lista.
   const [gradeEscolhida, setGradeEscolhida] = useState("");
+  // Validação no ML antes de avançar: enquanto roda, o botão não pode disparar de novo.
+  const [validando, setValidando] = useState(false);
   const [linhasEscolhidas, setLinhasEscolhidas] = useState<Record<number, string>>({});
 
 
@@ -526,6 +530,29 @@ const Configurar = () => {
         return { ...prev, [idProduto]: proximo };
       });
 
+  // Entradas do cálculo de lucro. Lê o estado editável (custo digitado neste cartão, preço em
+  // digitação) e não o que veio da API: a margem tem de reagir ao campo, não à última recarga.
+  const numeroOuNulo = (valor: string | null | undefined): number | null => {
+    const texto = (valor ?? "").replace(",", ".").trim();
+    if (!texto) return null;
+    const n = Number(texto);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const itensAnalise: ItemAnalise[] = selecaoCriacao.tipo === "produto"
+    ? [{
+        id: selecaoCriacao.produto.id_produto,
+        rotulo: selecaoCriacao.produto.nome_produto,
+        preco: numeroOuNulo(preco) ?? 0,
+        custo: numeroOuNulo(custos[selecaoCriacao.produto.id_produto]) ?? selecaoCriacao.produto.custo_produto ?? null,
+      }]
+    : selecaoCriacao.familia.produtos.map((p) => ({
+        id: p.id_produto,
+        rotulo: p.nome_produto,
+        preco: numeroOuNulo(itensFamilia[p.id_produto]?.preco) ?? 0,
+        custo: numeroOuNulo(custos[p.id_produto]) ?? p.custo_produto ?? null,
+      }));
+
   async function avancar() {
     if (!selecaoCriacao) return;
 
@@ -631,17 +658,32 @@ const Configurar = () => {
       };
     }
 
-    setDadosCriacao(dados);
-    setCurrentStep(3);
+    // Só agora o Mercado Livre entra: as checagens acima são as que dá para fazer aqui, e esta é a
+    // única que sabe o que a categoria realmente exige. Rodá-la antes da revisão (e não na
+    // publicação) faz o erro aparecer com o formulário ainda aberto — antes era preciso avançar,
+    // tentar publicar, falhar e voltar.
+    setValidando(true);
+    const toastId = toast.loading("Validando no Mercado Livre...");
+    try {
+      const avisos = await validarAnuncio(dados);
+      toast.success("Tudo certo com o Mercado Livre.", { id: toastId });
+      // Avisos não barram: são coisas que o ML muda por conta própria (frete grátis obrigatório,
+      // atributo ignorado). Barrar por eles impediria de publicar um anúncio que passaria.
+      for (const aviso of avisos) toast(aviso, { duration: 10000 });
+
+      setDadosCriacao(dados);
+      setCurrentStep(3);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "O Mercado Livre recusou o anúncio.", { id: toastId, duration: 12000 });
+    } finally {
+      setValidando(false);
+    }
   }
 
   return (
     <div onChangeCapture={() => setDirty(true)}>
       {/* Selected item bar */}
       <div className="flex items-center gap-3 bg-card border border-border shadow-sm rounded-xl px-4 py-3 mb-5">
-        <div className="w-10 h-10 rounded-lg bg-muted border border-border flex-shrink-0 flex items-center justify-center">
-          <Package className="w-5 h-5 text-border" strokeWidth={1.5} />
-        </div>
         <div className="flex-1 min-w-0">
           <div className="text-sm font-bold text-foreground truncate">{nome}</div>
           <div className="text-xs text-muted-foreground mt-0.5">
@@ -1096,20 +1138,20 @@ const Configurar = () => {
         </div>
       </div>
 
+      <AnaliseFinanceira itens={itensAnalise} tipoAnuncio={tipoAnuncio} idCategoria={idCategoria} />
+
       {/* Navigation */}
       <div className="flex items-center justify-between">
-        <button onClick={() => setCurrentStep(1)} className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-card text-muted-foreground border border-border rounded-xl text-sm font-semibold hover:border-foreground/40 transition-all">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 12H5m7 7l-7-7 7-7" />
-          </svg>
+        <Button variant="outline" onClick={() => setCurrentStep(1)} disabled={validando} className="px-5">
+          <ArrowLeft data-icon="inline-start" />
           Voltar
-        </button>
-        <button onClick={avancar} className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all shadow-[0_4px_14px_rgba(0,166,62,.25)]">
-          Revisar Anúncio
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 12h14m-7-7l7 7-7 7" />
-          </svg>
-        </button>
+        </Button>
+        <Button onClick={avancar} disabled={validando} className="px-6">
+          {validando ? "Validando..." : "Próximo"}
+          {validando
+            ? <ArrowClockwise data-icon="inline-end" className="animate-spin" />
+            : <ArrowRight data-icon="inline-end" />}
+        </Button>
       </div>
     </div>
   );

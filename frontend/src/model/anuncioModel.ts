@@ -236,6 +236,9 @@ export interface AnunciosContextModel {
   buscarDetalheAnuncio: (id: number | string) => Promise<AnuncioDetalheModel>;
   editarAnuncio: (id: number | string, dados: EdicaoAnuncioModel) => Promise<ResultadoEdicaoAnuncioModel>;
   criarAnuncio: (dados: CriacaoAnuncioModel) => Promise<ResultadoCriacaoAnuncioModel>;
+  // Roda no Mercado Livre a mesma validação da publicação, sem criar nada. Devolve os avisos
+  // (coisas que o ML mudaria por conta própria) e lança quando o anúncio seria recusado.
+  validarAnuncio: (dados: CriacaoAnuncioModel) => Promise<string[]>;
   // true quando o backend está em modo homologação: criar anúncio só valida no ML, sem publicar.
   modoHomologacao: boolean;
   alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<string[]>;

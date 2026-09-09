@@ -109,6 +109,24 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return { ...(data.anuncio as AnuncioDetalheModel), avisos: (data.avisos ?? []) as string[] };
     }
 
+    // Mesma checagem que a publicação faz (obrigatórios da categoria, SKU, estoque e o
+    // POST /items/validate do ML), sem publicar nada: a tela de configuração a usa para barrar o
+    // avanço enquanto houver erro, em vez de descobrir na hora de publicar.
+    async function validarAnuncio(dados: CriacaoAnuncioModel): Promise<string[]> {
+        const res = await fetch("/api/anuncios/validar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(dados),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            const detalhe = typeof data.details === "string" ? data.details : data.details?.message;
+            throw new Error(detalhe || data.error || "O Mercado Livre recusou o anúncio.");
+        }
+        return (data.avisos ?? []) as string[];
+    }
+
     async function alterarStatusAnuncio(id: number, status: "ativo" | "pausado" | "encerrado"): Promise<string[]> {
         const res = await fetch(`/api/anuncios/${id}/status`, {
             method: "PATCH",
@@ -173,6 +191,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         buscarDetalheAnuncio,
         editarAnuncio,
         criarAnuncio,
+        validarAnuncio,
         modoHomologacao,
         alterarStatusAnuncio,
         excluirAnuncio,

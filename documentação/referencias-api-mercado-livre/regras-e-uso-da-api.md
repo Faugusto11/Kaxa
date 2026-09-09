@@ -206,6 +206,15 @@ são validados primeiro e, se um reprova, nada é publicado. As causas de `"type
 impedem a publicação: voltam no corpo do 201 (`avisos`) e viram toast na tela de revisão, porque um
 201 não garante que tudo subiu como enviado (mesma lição da automação de preços, seção 3).
 
+**Também exposta como validação de formulário (09/09/2026).** `POST /api/anuncios/validar` recebe o
+mesmo corpo de `POST /api/anuncios` e roda exatamente o mesmo caminho da criação — as duas funções
+aceitam `{ somenteValidar: true }` e saem logo depois do `validarAnuncioMercadoLivre()`, antes de
+publicar qualquer coisa. Duplicar o caminho num "validador" próprio faria a tela aprovar um payload
+que a publicação depois recusaria. A tela de configuração do anúncio (`Configurar.tsx`) chama isso no
+botão "Próximo": erro do ML barra o avanço e aparece com o formulário ainda aberto; avisos
+(`"type": "warning"`) só viram toast e deixam passar. Resposta: `{ validado: true, avisos: [] }`, ou
+o erro normal do ML com o status dele.
+
 **Implementado como modo homologação**, ligado pelo toggle na tela de Configurações e guardado em
 `configuracao_sistema.modo_homologacao_ml_configuracao_sistema` — no banco, e não em variável de
 ambiente, para quem vai testar poder ligar sem reiniciar container nem ter acesso ao servidor. Com ele, `criarAnuncioProduto`/`criarAnuncioFamilia` montam o payload normalmente e
