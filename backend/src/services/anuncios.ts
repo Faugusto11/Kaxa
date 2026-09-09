@@ -954,11 +954,23 @@ export type SituacaoGradeAnuncio = {
 const analisarGradeCategoriaML = async (accessToken: string, codigoCategoriaML: string) => {
     const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, codigoCategoriaML);
 
+    // O atributo com grid_template_required (em roupa, o Gênero) é o que define a variante da
+    // tabela: cada valor dele é uma tabela diferente na conta. Os valores vêm daqui porque a ficha
+    // do domínio só responde quando já se manda um valor escolhido.
+    const template = atributosML.find((a) => a.tags?.grid_template_required);
+
     return {
         exigeGrade: atributosML.some((a) => a.id === ATRIBUTO_GRADE_ML),
         filtros: atributosML
             .filter((a) => a.tags?.grid_filter && !a.tags?.hidden && !a.tags?.read_only)
             .map((a) => ({ codigo_atributo_ml: a.id, nome_atributo: a.name })),
+        template: template
+            ? {
+                  codigo_atributo_ml: template.id,
+                  nome_atributo: template.name,
+                  valores: (template.values ?? []).map((v) => v.name).filter(Boolean),
+              }
+            : null,
     };
 };
 
@@ -1015,7 +1027,7 @@ const contextoGradeProduto = async (idsProdutos: number[]) => {
 
     const { categoria } = await buscarCategoriaParaAnuncio(idCategoria);
     const accessToken = await obterTokenAcessoMercadoLivre();
-    const { exigeGrade, filtros } = await analisarGradeCategoriaML(accessToken, categoria.codigo_categoria_ml as string);
+    const { exigeGrade, filtros, template } = await analisarGradeCategoriaML(accessToken, categoria.codigo_categoria_ml as string);
 
     const dominio = exigeGrade
         ? await buscarDominioCategoriaMercadoLivre(accessToken, categoria.codigo_categoria_ml as string)
@@ -1045,6 +1057,7 @@ const contextoGradeProduto = async (idsProdutos: number[]) => {
         accessToken,
         categoria,
         exigeGrade,
+        template,
         dominio: (dominio ?? "") as string,
         siteId: (dominio ?? "MLB-").split("-")[0] || "MLB",
         filtros: filtrosComValor,
@@ -1130,25 +1143,15 @@ const MEDIDAS = ["BODY_MEASURE", "CLOTHING_MEASURE"];
 // quais são obrigatórias e que valores o atributo de template (gênero) aceita. Tudo lido da ficha
 // do ML, nada chumbado — outro domínio (camisas, calçados) devolve outras colunas.
 export const buscarModeloGrade = async (idsProdutos: number[], valorTemplate?: string): Promise<ModeloGrade> => {
-    const { dominio, accessToken } = await contextoGradeProduto(idsProdutos);
+    const { dominio, accessToken, template: atributoTemplate } = await contextoGradeProduto(idsProdutos);
 
-    const fichaBase = await buscarFichaGradeMercadoLivre(accessToken, dominio, []);
-    const template = percorrerFicha(fichaBase).find(({ attr }) => attr.tags?.includes("grid_template_required"))?.attr;
-
-    const atributoTemplate = template
-        ? {
-              codigo_atributo_ml: template.id,
-              nome_atributo: template.name,
-              valores: (template.values ?? []).map((v) => v.name ?? "").filter(Boolean),
-          }
-        : null;
-
-    // As colunas dependem do valor do template (a ficha de "Meninas" pode diferir da de "Homem"),
-    // então a segunda consulta já vai com o valor escolhido — ou com o primeiro da lista.
+    // A ficha do domínio só responde com o valor do template junto: mandar o corpo vazio devolve
+    // 200 com {} — por isso os valores possíveis vêm dos atributos da categoria, e a ficha (com as
+    // colunas de medida) é buscada já para um gênero. A de "Meninas" pode diferir da de "Homem".
     const valorEscolhido = valorTemplate || atributoTemplate?.valores[0];
     const ficha = atributoTemplate && valorEscolhido
         ? await buscarFichaGradeMercadoLivre(accessToken, dominio, [{ id: atributoTemplate.codigo_atributo_ml, value_name: valorEscolhido }])
-        : fichaBase;
+        : {};
 
     const atributos = percorrerFicha(ficha);
 
@@ -1181,10 +1184,7 @@ export const listarGradesDaConta = async (idsProdutos: number[]): Promise<{
     dominio_ml: string;
     grades: (GradeAnuncio & { valor_template: string })[];
 }> => {
-    const { dominio, accessToken, filtros } = await contextoGradeProduto(idsProdutos);
-
-    const modelo = await buscarModeloGrade(idsProdutos);
-    const template = modelo.atributo_template;
+    const { dominio, accessToken, filtros, template } = await contextoGradeProduto(idsProdutos);
     if (!template) return { dominio_ml: dominio, grades: [] };
 
     const usuario = (await buscarUsuarioMercadoLivre(accessToken)) as { id: number };
