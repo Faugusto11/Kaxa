@@ -970,6 +970,26 @@ export const criarGradeMercadoLivre = async (
   }
 };
 
+// Exclui uma tabela de medidas. A API responde 200 na hora, mas a remoção é assíncrona: o ML
+// primeiro confere se a tabela não está vinculada a algum anúncio — a resposta traz esse aviso, e
+// a tabela some da busca ficando com chart_status "INACTIVE" (o GET direto continua devolvendo).
+// Se depois de 24h ela ainda aparecer, é porque algum anúncio a usa. Verificado em 09/09/2026 —
+// DELETE e PUT existem, embora a página "Gerenciar tabela de medidas" da doc só descreva criar.
+export const excluirGradeMercadoLivre = async (
+  accessToken: string,
+  codigoGrade: string,
+): Promise<{ message?: string }> => {
+  try {
+    const resposta = await axios.delete(`${mercadoLivreApiUrl}/catalog/charts/${codigoGrade}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    return (resposta.data ?? {}) as { message?: string };
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Uma grade específica, com todas as linhas. Usada na publicação para validar a linha escolhida e
 // para descobrir sozinho qual linha corresponde ao tamanho do produto.
 export const buscarGradeMercadoLivrePorId = async (

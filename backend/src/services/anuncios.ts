@@ -10,6 +10,7 @@ import {
     buscarGradeMercadoLivrePorId,
     buscarGradesMercadoLivre,
     criarGradeMercadoLivre,
+    excluirGradeMercadoLivre,
     excluirAnuncioMercadoLivre,
     buscarDescricaoMercadoLivre,
     buscarTarifaMercadoLivre,
@@ -1331,6 +1332,17 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
     };
 
     return normalizarGrade(await criarGradeMercadoLivre(accessToken, payload));
+};
+
+// Exclui a tabela na conta do ML. A tabela usada por algum anúncio não some: o ML confere o
+// vínculo por conta própria e devolve esse aviso, que é repassado inteiro para a tela.
+export const excluirGradeDaConta = async (codigoGrade: string): Promise<string | null> => {
+    if (!codigoGrade.trim()) throw { status: 400, message: "Informe a tabela a excluir" };
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const resposta = await excluirGradeMercadoLivre(accessToken, codigoGrade.trim());
+
+    return resposta?.message ?? null;
 };
 
 // Resolve, para cada item que vai ao ar, a linha da grade que o payload precisa carregar. Devolve

@@ -16,6 +16,7 @@ import {
     listarGradesAnuncio,
     listarTabelasMedidas,
     criarTabelaMedidas,
+    excluirTabelaMedidas,
     listarVinculosDisponiveis,
     renovarAutenticacaoMercadoLivre,
     sincronizarML,
@@ -56,6 +57,7 @@ route.get("/grades", exigirAutenticacao, listarGradesAnuncio);
 // Tela de tabelas de medidas: lista o que a conta tem no domínio e cria uma nova.
 route.get("/tabelas-medidas", exigirAutenticacao, listarTabelasMedidas);
 route.post("/tabelas-medidas", exigirAutenticacao, criarTabelaMedidas);
+route.delete("/tabelas-medidas/:id", exigirAutenticacao, excluirTabelaMedidas);
 route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
 route.put("/:id", exigirAutenticacao, editar);
 route.patch("/:id/status", exigirAutenticacao, alterarStatus);

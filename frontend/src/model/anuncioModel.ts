@@ -131,6 +131,8 @@ export interface ColunaGradeModel {
   obrigatorio: boolean;
   tipo_medida: string | null;
   unidade: string | null;
+  // Lista fechada de valores, quando o Mercado Livre só aceita os dele (as "Equivalências").
+  valores: string[];
 }
 
 export interface ModeloGradeModel {
@@ -138,6 +140,9 @@ export interface ModeloGradeModel {
   atributo_template: { codigo_atributo_ml: string; nome_atributo: string; valores: string[] } | null;
   coluna_tamanho: ColunaGradeModel | null;
   colunas_medida: ColunaGradeModel[];
+  // Colunas de lista obrigatórias em cada linha (FILTRABLE_SIZE, "Equivalências"): o Mercado Livre
+  // recusa a tabela sem elas, mesmo marcando-as como read_only na ficha.
+  colunas_lista: ColunaGradeModel[];
 }
 
 export interface TabelasMedidasModel {

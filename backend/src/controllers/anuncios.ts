@@ -10,7 +10,7 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
@@ -324,6 +324,20 @@ export const criarTabelaMedidas = async (req: Request, res: Response) => {
         });
 
         return res.status(201).json({ message: "Tabela de medidas criada no Mercado Livre", grade });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Exclui a tabela na conta. O ML remove de forma assíncrona e só se ela não estiver em uso por um
+// anúncio — o aviso dele vai inteiro para a tela, porque é ele que explica o "sumiu?" de depois.
+export const excluirTabelaMedidas = async (req: Request, res: Response) => {
+    try {
+        const aviso = await excluirGradeDaConta(String(req.params.id ?? ""));
+        return res.status(200).json({
+            message: "Tabela enviada para exclusão no Mercado Livre",
+            aviso_mercado_livre: aviso,
+        });
     } catch (error) {
         return responderErro(res, error);
     }

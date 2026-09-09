@@ -34,6 +34,7 @@ const SizeCharts = () => {
   const modelo: ModeloGradeModel | null = dados?.modelo ?? null;
   const generos = modelo?.atributo_template?.valores ?? [];
   const nomeTemplate = modelo?.atributo_template?.nome_atributo ?? "Gênero";
+  const colunasLista = modelo?.colunas_lista ?? [];
   const colunasObrigatorias = (modelo?.colunas_medida ?? []).filter((c) => c.obrigatorio);
   const colunasOpcionais = (modelo?.colunas_medida ?? []).filter((c) => !c.obrigatorio);
   const colunasVisiveis = mostrarOpcionais ? [...colunasObrigatorias, ...colunasOpcionais] : colunasObrigatorias;
@@ -99,6 +100,23 @@ const SizeCharts = () => {
       })),
     );
     toast.success(`Tamanhos de "${grade.nome_grade}" copiados. Confira as medidas antes de salvar.`);
+  }
+
+  async function excluir(codigoGrade: string, nomeGrade: string) {
+    if (!window.confirm(`Excluir a tabela "${nomeGrade}"? O Mercado Livre só remove se nenhum anúncio estiver usando ela.`)) return;
+
+    const toastId = toast.loading("Excluindo no Mercado Livre...");
+    try {
+      const res = await fetch(`/api/anuncios/tabelas-medidas/${codigoGrade}`, { method: "DELETE", credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao excluir a tabela.");
+      toast.success("Tabela enviada para exclusão.", { id: toastId });
+      // O ML confere o vínculo com anúncios por conta própria e avisa o que vai acontecer.
+      if (data.aviso_mercado_livre) toast(data.aviso_mercado_livre, { duration: 10000, icon: "ℹ️" });
+      carregar(genero);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir a tabela.", { id: toastId });
+    }
   }
 
   async function salvar() {
@@ -183,7 +201,7 @@ const SizeCharts = () => {
             <div className="px-5 py-4 border-b border-border">
               <div className="text-sm font-bold text-foreground">Tabelas que a conta já tem</div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                Criadas aqui ou no site do Mercado Livre. Não dá para editar nem excluir pela API — só criar novas.
+                Criadas aqui ou no site do Mercado Livre. Excluir só funciona em tabela que nenhum anúncio esteja usando.
               </div>
             </div>
             <div className="p-6">
@@ -202,13 +220,22 @@ const SizeCharts = () => {
                           Tamanhos: {g.linhas.map((l) => l.tamanho).filter(Boolean).join(", ") || "—"}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => copiarDe(g.codigo_grade_ml)}
-                        className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                      >
-                        <Copy size={14} /> Copiar tamanhos
-                      </button>
+                      <div className="flex-shrink-0 flex items-center gap-4">
+                        <button
+                          type="button"
+                          onClick={() => copiarDe(g.codigo_grade_ml)}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                        >
+                          <Copy size={14} /> Copiar tamanhos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => excluir(g.codigo_grade_ml, g.nome_grade)}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-destructive hover:underline"
+                        >
+                          <Trash size={14} /> Excluir
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -221,7 +248,8 @@ const SizeCharts = () => {
             <div className="px-5 py-4 border-b border-border">
               <div className="text-sm font-bold text-foreground">Nova tabela</div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                O Mercado Livre não permite apagar nem corrigir uma tabela depois de criada — confira antes de salvar.
+                O Mercado Livre não permite corrigir uma tabela depois de criada: dá para excluí-la (se nenhum anúncio a
+                usar) e criar outra, mas não editar linha. Confira antes de salvar.
               </div>
             </div>
 
@@ -280,6 +308,11 @@ const SizeCharts = () => {
                     <thead>
                       <tr className="text-[11px] uppercase text-muted-foreground">
                         <th className="text-left font-semibold px-2 py-1">Tamanho da etiqueta</th>
+                        {colunasLista.map((c) => (
+                          <th key={c.codigo_atributo_ml} className="text-left font-semibold px-2 py-1 whitespace-nowrap">
+                            {c.nome_atributo}<span className="text-destructive"> *</span>
+                          </th>
+                        ))}
                         {colunasVisiveis.map((c) => (
                           <th key={c.codigo_atributo_ml} className="text-left font-semibold px-2 py-1 whitespace-nowrap">
                             {c.nome_atributo}{c.obrigatorio ? <span className="text-destructive"> *</span> : null}
@@ -300,6 +333,29 @@ const SizeCharts = () => {
                               className="w-24 px-3 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
                             />
                           </td>
+                          {colunasLista.map((c) => {
+                            // Casa sozinho com o tamanho digitado quando ele está na lista do ML;
+                            // fora disso é preciso escolher, e é por isso que a coluna existe aqui.
+                            const automatico = c.valores.find((v) => v.toLowerCase() === linha.tamanho.trim().toLowerCase()) ?? "";
+                            return (
+                              <td key={c.codigo_atributo_ml} className="px-2 py-1">
+                                <select
+                                  value={linha.medidas[c.codigo_atributo_ml] ?? automatico}
+                                  onChange={(e) =>
+                                    setLinhas((prev) =>
+                                      prev.map((l, j) => (j === i ? { ...l, medidas: { ...l.medidas, [c.codigo_atributo_ml]: e.target.value } } : l)),
+                                    )
+                                  }
+                                  className="w-28 px-2 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                                >
+                                  <option value="">—</option>
+                                  {c.valores.map((v) => (
+                                    <option key={v} value={v}>{v}</option>
+                                  ))}
+                                </select>
+                              </td>
+                            );
+                          })}
                           {colunasVisiveis.map((c) => (
                             <td key={c.codigo_atributo_ml} className="px-2 py-1">
                               <div className="relative">

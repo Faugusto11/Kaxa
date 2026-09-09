@@ -748,9 +748,23 @@ os dois antes de chamar o ML e diz qual atributo não bate.
 - **Uma tabela por gênero**: o gênero é atributo da tabela, e o ML recusa item cujo gênero não bata
   (ver acima). Não existe "reaproveitar" a mesma tabela em outro gênero — o que se faz é criar
   outra com as mesmas linhas, que é o botão "copiar tamanhos" da tela.
-- **Não há listar/editar/excluir**: `POST /catalog/charts/search` sempre exige os filtros (nada de
-  "todas as tabelas do vendedor" — a tela varre gênero a gênero), a API não apaga tabela nem corrige
-  linha, e só aceita acrescentar linha (`POST /catalog/charts/{id}/rows`).
+- `FILTRABLE_SIZE` ("Equivalências") é **obrigatório em toda linha**, apesar de a ficha marcá-lo
+  `read_only`/`hidden`: sem ele a criação responde `400 required_row_attribute_not_found` —
+  *Required attribute FILTRABLE_SIZE was not found in row SIZE 38*. É lista fechada (32, 34, 36…),
+  então o tamanho da etiqueta que não estiver nela precisa de uma equivalência escolhida à mão.
+- `main_attribute` é **objeto**, não array. Com `[{...}]` (como aparece num exemplo da doc) o ML
+  responde `400 Cannot deserialize value of type ChartMainAttribute from Array value`.
+
+**Listar, excluir, editar.** `POST /catalog/charts/search` sempre exige os filtros — não existe
+"todas as tabelas do vendedor", e por isso a tela varre gênero a gênero. `DELETE
+/catalog/charts/{id}` e `PUT /catalog/charts/{id}` **existem** (respondem `chart_not_found` para id
+inexistente, enquanto rota inexistente responde outra coisa), embora a página "Gerenciar tabela de
+medidas" da doc só descreva criar e acrescentar linha (`POST /catalog/charts/{id}/rows`). O DELETE
+responde 200 na hora e remove de forma assíncrona: o ML confere antes se a tabela está vinculada a
+algum anúncio, ela sai da busca com `chart_status: "INACTIVE"` (o GET direto continua devolvendo) e,
+*"se ainda estiver lá depois de 24 horas, é porque está vinculada a um ou mais anúncios"*. Criar,
+listar e excluir foram verificados de ponta a ponta em 09/09/2026 (duas tabelas de teste criadas e
+excluídas). Editar linha continua não existindo: só acrescentar.
 
 **Como o sistema faz.** `GET /api/anuncios/grades?ids=<produtos>` responde se a categoria exige
 grade, quais filtros ela usa (com o valor lido do produto), o que falta preencher e as grades da
