@@ -729,6 +729,29 @@ para uma grade criada com `GENDER: Feminino` responde `400 invalid.fashion_grid.
 *Attribute [GENDER] is not valid*, sem dizer o que diverge. `resolverLinhasGradeAnuncio()` compara
 os dois antes de chamar o ML e diz qual atributo não bate.
 
+**Criar tabela (`POST /catalog/charts`).** A conta cria pelo site do ML ou pela tela
+`/anuncios/tabelas-medidas` do sistema. O que a API cobra:
+
+- A ficha que diz quais colunas a tabela tem é um **POST**: `POST
+  /domains/{dominio}/technical_specs?section=grids`, com `{"attributes":[{"id":"GENDER","value_name":"Masculino"}]}`.
+  O corpo **tem de usar `value_name`** — com `values: [{name: ...}]`, ou vazio, o ML responde
+  `200` com `{}`, sem erro nenhum. Os valores possíveis do gênero não saem daí: saem de
+  `GET /categories/{id}/attributes`, no atributo com tag `grid_template_required`.
+- Em `MLB-PANTS` a ficha traz `SIZE` (tag `main_attribute_candidate`, o tamanho da etiqueta),
+  `FILTRABLE_SIZE` (`read_only` — não enviar, o ML deriva) e ~24 medidas em pares `_FROM`/`_TO`;
+  só duas são `required`: `HIP_CIRCUMFERENCE_FROM` (corpo) e `GARMENT_HIP_WIDTH_FROM` (peça).
+  As medidas são `number_unit` e vão como `"88 cm"`.
+- Payload: `names` (por site), `domain_id` sem prefixo, `site_id`, `type: "SPECIFIC"`,
+  `measure_type` (`BODY_MEASURE`/`CLOTHING_MEASURE`/`MIXED_MEASURE`), `main_attribute`
+  (`[{site_id, id}]`), `attributes` (os `grid_filter`/template, no nível da tabela) e `rows`
+  (as colunas `required` de cada linha).
+- **Uma tabela por gênero**: o gênero é atributo da tabela, e o ML recusa item cujo gênero não bata
+  (ver acima). Não existe "reaproveitar" a mesma tabela em outro gênero — o que se faz é criar
+  outra com as mesmas linhas, que é o botão "copiar tamanhos" da tela.
+- **Não há listar/editar/excluir**: `POST /catalog/charts/search` sempre exige os filtros (nada de
+  "todas as tabelas do vendedor" — a tela varre gênero a gênero), a API não apaga tabela nem corrige
+  linha, e só aceita acrescentar linha (`POST /catalog/charts/{id}/rows`).
+
 **Como o sistema faz.** `GET /api/anuncios/grades?ids=<produtos>` responde se a categoria exige
 grade, quais filtros ela usa (com o valor lido do produto), o que falta preencher e as grades da
 conta com suas linhas — `buscarSituacaoGradeAnuncio()` em `services/anuncios.ts`. A tela de criação

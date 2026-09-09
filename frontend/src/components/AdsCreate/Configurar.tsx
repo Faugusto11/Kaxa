@@ -380,6 +380,9 @@ const Configurar = () => {
 
   const exigeGrade = situacaoGrade?.exige_grade === true;
   const gradesDisponiveis = situacaoGrade?.grades ?? [];
+  // Gênero do produto: leva a tela de criação já aberta no valor certo, que é o que separa uma
+  // tabela de medidas da outra no Mercado Livre.
+  const generoDoProduto = (situacaoGrade?.filtros ?? []).find((f) => f.codigo_atributo_ml === "GENDER")?.valor ?? "";
 
   // Uma tabela só na conta é o caso normal: vale sozinha, sem obrigar o usuário a escolher o
   // óbvio. Uma escolha que sumiu da lista (recarga com outra Marca/Gênero) cai fora sozinha.
@@ -840,10 +843,25 @@ const Configurar = () => {
                 por esses atributos que o Mercado Livre encontra as tabelas de medidas da conta.
               </p>
             ) : gradesDisponiveis.length === 0 ? (
-              <p className="text-xs leading-relaxed text-destructive bg-destructive/10 rounded-lg p-3">
-                A conta não tem nenhuma tabela de medidas para {situacaoGrade?.filtros.map((f) => `${f.nome_atributo} "${f.valor}"`).join(" + ")}.
-                Crie a tabela no Mercado Livre (é lá que ela mora) e clique em "Atualizar".
-              </p>
+              <div className="text-xs leading-relaxed text-destructive bg-destructive/10 rounded-lg p-3">
+                <p>
+                  A conta não tem nenhuma tabela de medidas para {situacaoGrade?.filtros.map((f) => `${f.nome_atributo} "${f.valor}"`).join(" + ")}.
+                </p>
+                <p className="mt-2">
+                  {/* Abre em outra aba de propósito: sair daqui descarta o anúncio em edição
+                      (o wizard zera a seleção ao desmontar). Cria-se a tabela ao lado e volta-se
+                      para "Atualizar". */}
+                  <a
+                    href={`/anuncios/tabelas-medidas?ids=${chaveProdutos}${generoDoProduto ? `&template=${encodeURIComponent(generoDoProduto)}` : ""}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold underline"
+                  >
+                    Criar tabela de medidas
+                  </a>{" "}
+                  (abre em outra aba) e depois clique em "Atualizar" aqui.
+                </p>
+              </div>
             ) : (
               <>
                 <div>

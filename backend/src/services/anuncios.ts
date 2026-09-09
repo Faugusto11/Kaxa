@@ -1162,7 +1162,9 @@ export const buscarModeloGrade = async (idsProdutos: number[], valorTemplate?: s
         rotulo: rotulo || attr.name,
         obrigatorio: !!attr.tags?.includes("required"),
         tipo_medida: attr.tags?.find((t) => MEDIDAS.includes(t)) ?? null,
-        unidade: attr.default_unit ?? null,
+        // Medida de roupa não declara default_unit na ficha, mas o ML grava e devolve tudo em cm
+        // (verificado nas tabelas já existentes da conta).
+        unidade: attr.default_unit ?? (attr.tags?.some((t) => MEDIDAS.includes(t)) ? "cm" : null),
     });
 
     return {
@@ -1259,9 +1261,15 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
         return {
             attributes: [
                 { id: modelo.coluna_tamanho!.codigo_atributo_ml, values: [{ name: tamanho }] },
+                // As medidas são number_unit: o ML espera "88 cm", não "88". A tela manda só o
+                // número; a unidade vem da ficha (cm quando o ML não a declara, que é o caso das
+                // medidas de roupa).
                 ...modelo.colunas_medida
                     .filter((c) => (linha.medidas[c.codigo_atributo_ml] ?? "").trim())
-                    .map((c) => ({ id: c.codigo_atributo_ml, values: [{ name: (linha.medidas[c.codigo_atributo_ml] as string).trim() }] })),
+                    .map((c) => ({
+                        id: c.codigo_atributo_ml,
+                        values: [{ name: formatarValorAtributoML(linha.medidas[c.codigo_atributo_ml] as string, c.unidade ?? "cm") }],
+                    })),
             ],
         };
     });

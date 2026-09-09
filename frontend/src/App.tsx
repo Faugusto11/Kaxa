@@ -22,6 +22,7 @@ import EditCategorie from "./pages/Categories/EditCategorie";
 import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
 import AdsEdit from "./pages/Ads/AdsEdit";
+import SizeCharts from "./pages/Ads/SizeCharts";
 
 import Finances from "./pages/Finances/Finances";
 import PurchaseDetail from "./pages/Finances/PurchaseDetail";
@@ -88,6 +89,7 @@ function AuthenticatedLayout() {
               <Route path="/anuncios" element={<Ads />} />
               <Route path="/anuncios/criar" element={<AdsCreate />} />
               <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
+              <Route path="/anuncios/tabelas-medidas" element={<SizeCharts />} />
 
               <Route path="/financeiro" element={<Finances />} />
               <Route path="/financeiro/compras/:id" element={<PurchaseDetail />} />

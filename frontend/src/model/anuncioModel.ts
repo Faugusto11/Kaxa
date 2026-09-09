@@ -121,6 +121,31 @@ export interface SituacaoGradeModel {
   grades: GradeAnuncioModel[];
 }
 
+// Modelo do formulário de criação de tabela, lido da ficha do domínio no Mercado Livre: quais
+// colunas de medida existem, quais são obrigatórias e que valores o atributo que separa as tabelas
+// (o gênero) aceita. Muda de domínio para domínio — calça e camisa não medem as mesmas coisas.
+export interface ColunaGradeModel {
+  codigo_atributo_ml: string;
+  nome_atributo: string;
+  rotulo: string;
+  obrigatorio: boolean;
+  tipo_medida: string | null;
+  unidade: string | null;
+}
+
+export interface ModeloGradeModel {
+  dominio_ml: string;
+  atributo_template: { codigo_atributo_ml: string; nome_atributo: string; valores: string[] } | null;
+  coluna_tamanho: ColunaGradeModel | null;
+  colunas_medida: ColunaGradeModel[];
+}
+
+export interface TabelasMedidasModel {
+  dominio_ml: string;
+  grades: (GradeAnuncioModel & { valor_template: string })[];
+  modelo: ModeloGradeModel;
+}
+
 // ── Criação de anúncio (wizard /anuncios/criar) ──
 
 export interface AtributoProdutoMLModel {
