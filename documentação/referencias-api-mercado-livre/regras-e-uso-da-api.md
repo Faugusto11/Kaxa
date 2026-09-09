@@ -762,7 +762,10 @@ inexistente, enquanto rota inexistente responde outra coisa), embora a página "
 medidas" da doc só descreva criar e acrescentar linha (`POST /catalog/charts/{id}/rows`). O DELETE
 responde 200 na hora e remove de forma assíncrona: o ML confere antes se a tabela está vinculada a
 algum anúncio, ela sai da busca com `chart_status: "INACTIVE"` (o GET direto continua devolvendo) e,
-*"se ainda estiver lá depois de 24 horas, é porque está vinculada a um ou mais anúncios"*. Criar,
+*"se ainda estiver lá depois de 24 horas, é porque está vinculada a um ou mais anúncios"*. A tabela
+recém-criada **não aparece na busca imediatamente**: medido, entra entre 0 e 5 segundos depois do
+POST (o `GET /catalog/charts/{id}` já a devolve em t+0). A tela mostra na hora a que o POST
+devolveu e recarrega a lista depois de alguns segundos. Criar,
 listar e excluir foram verificados de ponta a ponta em 09/09/2026 (duas tabelas de teste criadas e
 excluídas). Editar linha continua não existindo: só acrescentar.
 

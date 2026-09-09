@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import { ArrowLeft, Copy, Plus, Trash, Ruler } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
-import type { ModeloGradeModel, TabelasMedidasModel } from "@/model/anuncioModel";
+import type { GradeAnuncioModel, ModeloGradeModel, TabelasMedidasModel } from "@/model/anuncioModel";
 
 // Tabelas de medidas (guia de tamanhos) da conta do Mercado Livre. A tabela é do **domínio** do
 // catálogo ("MLB-PANTS"), não da categoria: uma tabela de calça vale para toda categoria de calça,
@@ -154,7 +154,15 @@ const SizeCharts = () => {
       toast.success("Tabela criada. Volte ao anúncio e clique em \"Atualizar\" no cartão Tabela de Medidas.", { id: toastId, duration: 9000 });
       setNome("");
       setLinhas([linhaVazia()]);
-      carregar(genero);
+
+      // A busca do ML leva alguns segundos para indexar a tabela nova (medido: aparece entre 0 e 5s
+      // depois de criada). Mostra na hora o que o POST devolveu, para a lista não parecer vazia, e
+      // recarrega em seguida para pegar a versão do servidor.
+      const nova = data.grade as GradeAnuncioModel | undefined;
+      if (nova) {
+        setDados((prev) => (prev ? { ...prev, grades: [...prev.grades, { ...nova, valor_template: genero }] } : prev));
+      }
+      setTimeout(() => carregar(genero), 6000);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao criar a tabela.", { id: toastId });
     } finally {
