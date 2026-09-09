@@ -1095,6 +1095,8 @@ export type ColunaGrade = {
     // BODY_MEASURE (medida do corpo) ou CLOTHING_MEASURE (medida da peça); ausente no tamanho.
     tipo_medida: string | null;
     unidade: string | null;
+    // Lista fechada, quando o ML só aceita valores dele (é o caso das "Equivalências" de tamanho).
+    valores: string[];
 };
 
 export type ModeloGrade = {
@@ -1106,6 +1108,10 @@ export type ModeloGrade = {
     // Coluna do tamanho da etiqueta (main_attribute da grade).
     coluna_tamanho: ColunaGrade | null;
     colunas_medida: ColunaGrade[];
+    // Colunas de lista obrigatórias na linha, como FILTRABLE_SIZE ("Equivalências"): a ficha as
+    // marca read_only, mas a criação da tabela é recusada sem elas —
+    // "Required attribute FILTRABLE_SIZE was not found in row SIZE 38". Verificado em 09/09/2026.
+    colunas_lista: ColunaGrade[];
 };
 
 type AtributoFicha = {
@@ -1165,6 +1171,7 @@ export const buscarModeloGrade = async (idsProdutos: number[], valorTemplate?: s
         // Medida de roupa não declara default_unit na ficha, mas o ML grava e devolve tudo em cm
         // (verificado nas tabelas já existentes da conta).
         unidade: attr.default_unit ?? (attr.tags?.some((t) => MEDIDAS.includes(t)) ? "cm" : null),
+        valores: (attr.values ?? []).map((v) => v.name ?? "").filter(Boolean),
     });
 
     return {
@@ -1175,6 +1182,15 @@ export const buscarModeloGrade = async (idsProdutos: number[], valorTemplate?: s
         // sozinho (FILTRABLE_SIZE é read_only e derivado do tamanho).
         colunas_medida: atributos
             .filter(({ attr }) => attr.tags?.some((t) => MEDIDAS.includes(t)) && !attr.tags?.includes("read_only"))
+            .map(colunaDe),
+        colunas_lista: atributos
+            .filter(
+                ({ attr }) =>
+                    attr.value_type === "list" &&
+                    attr.tags?.includes("required") &&
+                    !attr.tags?.includes("grid_filter") &&
+                    attr.id !== tamanho?.attr.id,
+            )
             .map(colunaDe),
     };
 };
@@ -1258,9 +1274,32 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
             };
         }
 
+        // Equivalência de tamanho: quando o valor digitado está na lista do ML, casa sozinho; se
+        // não estiver, é preciso escolher — daí a mensagem com os valores aceitos.
+        const listas = modelo.colunas_lista.map((coluna) => {
+            const escolhido = (linha.medidas[coluna.codigo_atributo_ml] ?? "").trim();
+            const valor = escolhido || coluna.valores.find((v) => v.toLowerCase() === tamanho.toLowerCase()) || "";
+            if (!valor) {
+                throw {
+                    status: 400,
+                    message:
+                        `Tamanho ${tamanho}: escolha ${coluna.nome_atributo} — o Mercado Livre exige esse campo em toda linha e ` +
+                        `"${tamanho}" não está na lista dele. Valores aceitos: ${coluna.valores.join(", ")}.`,
+                };
+            }
+            if (!coluna.valores.some((v) => v.toLowerCase() === valor.toLowerCase())) {
+                throw {
+                    status: 400,
+                    message: `Tamanho ${tamanho}: "${valor}" não é um valor aceito em ${coluna.nome_atributo}. Aceitos: ${coluna.valores.join(", ")}.`,
+                };
+            }
+            return { id: coluna.codigo_atributo_ml, values: [{ name: valor }] };
+        });
+
         return {
             attributes: [
                 { id: modelo.coluna_tamanho!.codigo_atributo_ml, values: [{ name: tamanho }] },
+                ...listas,
                 // As medidas são number_unit: o ML espera "88 cm", não "88". A tela manda só o
                 // número; a unidade vem da ficha (cm quando o ML não a declara, que é o caso das
                 // medidas de roupa).
