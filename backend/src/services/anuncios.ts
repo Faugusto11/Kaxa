@@ -1282,7 +1282,9 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
         site_id: siteId,
         type: "SPECIFIC",
         measure_type: "MIXED_MEASURE",
-        main_attribute: [{ site_id: siteId, id: modelo.coluna_tamanho.codigo_atributo_ml }],
+        // Objeto, não array: mandar `[{...}]` (como aparece em exemplo da doc) responde 400
+        // "Cannot deserialize value of type ChartMainAttribute from Array value".
+        main_attribute: { site_id: siteId, id: modelo.coluna_tamanho.codigo_atributo_ml },
         attributes: modelo.atributo_template
             ? [{ id: modelo.atributo_template.codigo_atributo_ml, values: [{ name: dados.valor_template }] }]
             : [],
