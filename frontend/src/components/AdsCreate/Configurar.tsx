@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, ArrowLeft, ArrowRight, Package } from "@phosphor-icons/react";
+import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, ArrowLeft, ArrowRight, Package, Ruler } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
@@ -864,18 +864,32 @@ const Configurar = () => {
             <div>
               <div className="text-sm font-bold text-foreground">Tabela de Medidas</div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                Obrigatória nesta categoria: o Mercado Livre só publica roupa com um guia de tamanhos.
-                As tabelas são criadas na conta do Mercado Livre.
+                Obrigatória nesta categoria: o Mercado Livre só publica roupa com um guia de tamanhos. A tabela fica na
+                conta do Mercado Livre e vale para todo o tipo de peça
+                {situacaoGrade?.dominio_ml ? ` (${situacaoGrade.dominio_ml})` : ""} — uma por gênero, não uma por anúncio.
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => carregarGrades()}
-              disabled={carregandoGrades}
-              className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
-            >
-              <ArrowClockwise size={14} /> {carregandoGrades ? "Buscando..." : "Atualizar"}
-            </button>
+            <div className="flex-shrink-0 flex items-center gap-4">
+              {/* Link permanente, não só quando a lista está vazia: com tabela cadastrada não havia
+                  como chegar na tela para conferir, copiar ou excluir. Outra aba de propósito —
+                  sair daqui descarta o anúncio em edição. */}
+              <a
+                href={`/anuncios/tabelas-medidas?ids=${chaveProdutos}${generoDoProduto ? `&template=${encodeURIComponent(generoDoProduto)}` : ""}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+              >
+                <Ruler size={14} /> Gerenciar tabelas
+              </a>
+              <button
+                type="button"
+                onClick={() => carregarGrades()}
+                disabled={carregandoGrades}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+              >
+                <ArrowClockwise size={14} /> {carregandoGrades ? "Buscando..." : "Atualizar"}
+              </button>
+            </div>
           </div>
 
           <div className="p-6 flex flex-col gap-5">

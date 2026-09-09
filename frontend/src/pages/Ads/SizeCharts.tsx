@@ -9,10 +9,12 @@ import type { GradeAnuncioModel, ModeloGradeModel, TabelasMedidasModel } from "@
 // Tabelas de medidas (guia de tamanhos) da conta do Mercado Livre. A tabela é do **domínio** do
 // catálogo ("MLB-PANTS"), não da categoria: uma tabela de calça vale para toda categoria de calça,
 // e o que separa uma tabela da outra é o gênero. Por isso não há "escolher categorias" aqui — o
-// domínio vem do produto que originou a visita.
+// domínio vem do produto que originou a visita. A marca entra na busca porque o ML a exige como
+// filtro, mas não restringe nada: a tabela não guarda marca.
 //
-// A API do Mercado Livre não permite editar linha nem excluir tabela: só criar e acrescentar
-// linha. Daí o aviso antes de gravar e a ausência de botões de editar/excluir.
+// Criar e excluir existem; **editar não**. A API do Mercado Livre só oferece criar a tabela e
+// acrescentar linha, então corrigir uma medida errada significa criar outra tabela. Daí o aviso
+// antes de gravar.
 
 type LinhaForm = { tamanho: string; medidas: Record<string, string> };
 
@@ -173,10 +175,28 @@ const SizeCharts = () => {
   if (!ids) {
     return (
       <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-3xl">
-        <p className="text-sm text-muted-foreground">
-          Abra esta tela pelo anúncio: é o produto escolhido lá que diz de que tipo de peça (domínio do Mercado Livre) a
-          tabela é.
-        </p>
+        <div className="mb-4 flex items-center gap-3">
+          <Link to="/anuncios">
+            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
+              <ArrowLeft size={18} />
+            </Button>
+          </Link>
+          <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <Ruler size={20} /> Tabelas de Medidas
+          </h1>
+        </div>
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-6 text-sm leading-relaxed text-muted-foreground">
+          <p className="font-semibold text-foreground mb-2">Abra esta tela a partir de um anúncio de roupa.</p>
+          <p>
+            A tabela de medidas não é de um produto nem de uma categoria: ela é de um <strong>tipo de peça</strong> no
+            catálogo do Mercado Livre (calça, camiseta, calçado). Esta tela precisa saber de qual tipo você está
+            falando, e quem responde isso é o produto — pela categoria dele o Mercado Livre diz o tipo.
+          </p>
+          <p className="mt-3">
+            Vá em <Link to="/anuncios/criar" className="font-semibold text-primary underline">criar um anúncio</Link>,
+            escolha o produto e use o link "Gerenciar tabelas de medidas" no cartão Tabela de Medidas.
+          </p>
+        </div>
       </div>
     );
   }
@@ -198,6 +218,44 @@ const SizeCharts = () => {
             categorias desse tipo — o que muda de uma tabela para outra é o {nomeTemplate.toLowerCase()}.
           </p>
         </div>
+      </div>
+
+      {/* Sem esta explicação a tela não se sustenta sozinha: ela mostra tabelas de um "domínio" que
+          o usuário nunca escolheu e que não aparece em lugar nenhum do sistema. */}
+      <div className="bg-muted/50 rounded-2xl border border-border p-5 mb-5 text-xs leading-relaxed text-muted-foreground">
+        <p className="text-sm font-bold text-foreground mb-2">Como funciona</p>
+        <dl className="flex flex-col gap-2">
+          <div>
+            <dt className="font-semibold text-foreground inline">Por que existe: </dt>
+            <dd className="inline">
+              o Mercado Livre não publica roupa sem um guia de tamanhos. Sem tabela, a publicação volta com
+              "Attribute [SIZE_GRID_ID] is missing" — não é exigência deste sistema, é do Mercado Livre.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground inline">Onde ela fica: </dt>
+            <dd className="inline">
+              na sua conta do Mercado Livre, não aqui. Esta tela cria, lista e exclui lá; aqui o anúncio guarda só o
+              código da tabela escolhida. Tabelas criadas direto no site do Mercado Livre também aparecem nesta lista.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground inline">Não é por produto nem por categoria: </dt>
+            <dd className="inline">
+              é por <strong>tipo de peça</strong> ({dados?.dominio_ml ?? "domínio do catálogo"}) e por{" "}
+              <strong>{nomeTemplate.toLowerCase()}</strong>. Uma tabela de calça feminina serve para qualquer categoria
+              de calça e para qualquer produto feminino seu; a mesma tabela não atende outro {nomeTemplate.toLowerCase()}.
+              A marca <em>não</em> separa tabelas — o Mercado Livre pede a marca na busca, mas a tabela não guarda marca.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground inline">Quantas você precisa: </dt>
+            <dd className="inline">
+              uma por {nomeTemplate.toLowerCase()} que você vende neste tipo de peça. Normalmente duas ou três no total,
+              não uma por anúncio.
+            </dd>
+          </div>
+        </dl>
       </div>
 
       {carregando ? (
