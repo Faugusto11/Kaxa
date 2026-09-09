@@ -30,6 +30,10 @@ export type AnuncioItem = {
     // Link público do MLB (como o comprador vê), devolvido pela API em "permalink". Null em item
     // ainda não publicado (rascunho) ou sincronizado antes dessa coluna existir.
     permalink_anuncio_item: string | null;
+    // Tabela de medidas com que este item foi publicado (SIZE_GRID_ID) e a linha do seu tamanho
+    // (SIZE_GRID_ROW_ID). Null fora de categoria de moda e em anúncio importado publicado fora daqui.
+    codigo_grade_ml: string | null;
+    codigo_linha_grade_ml: string | null;
     // Galeria própria do item: no ML cada MLB (variação/membro de família) tem seu próprio array de
     // pictures — o anúncio-pai em si não tem imagens. Exceção: itens de variação NATIVA do ML
     // ("-VAR-{id}", ver persistirAnuncioComVariacoes) compartilham fisicamente um único MLB, então
@@ -82,6 +86,11 @@ export type CriacaoAnuncioBase = {
     titulo_anuncio: string;
     descricao_anuncio?: string;
     imagens: { url_imagem: string; ordem_exibicao_imagem: number }[];
+    // Tabela de medidas (guia de tamanhos) do Mercado Livre, obrigatória em categoria de moda:
+    // é o SIZE_GRID_ID do anúncio inteiro. Vem do que a tela escolheu em GET /api/anuncios/grades;
+    // fora de moda fica ausente e o backend ignora. A linha de cada item (SIZE_GRID_ROW_ID) vai
+    // junto do item — e, quando não vier, é deduzida do atributo Tamanho do produto.
+    codigo_grade_ml?: string | null;
 };
 
 export type CriacaoAnuncioProduto = CriacaoAnuncioBase & {
@@ -89,6 +98,7 @@ export type CriacaoAnuncioProduto = CriacaoAnuncioBase & {
     id_produto: number;
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
+    codigo_linha_grade_ml?: string | null;
 };
 
 export type CriacaoAnuncioItemFamilia = {
@@ -98,6 +108,8 @@ export type CriacaoAnuncioItemFamilia = {
     // Fotos só desta variação. No modelo User Products cada variação é um anúncio próprio no ML,
     // com galeria própria; quando vem vazio a variação herda as imagens comuns do anúncio.
     imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
+    // Linha da tabela de medidas correspondente ao tamanho desta variação ("<chart_id>:<n>").
+    codigo_linha_grade_ml?: string | null;
 };
 
 export type CriacaoAnuncioFamilia = CriacaoAnuncioBase & {

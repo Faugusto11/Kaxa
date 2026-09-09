@@ -292,6 +292,12 @@ create table anuncio_item (
     -- catálogo interno): sem poder dispensar um a um, o aviso do financeiro fica permanente e o
     -- usuário para de ler justamente o que deveria chamar atenção.
     ignorar_custo_anuncio_item boolean not null default false,
+    -- Tabela de medidas (guia de tamanhos) do Mercado Livre usada na publicacao deste item.
+    -- Categoria de moda so publica com os dois: SIZE_GRID_ID no anuncio e SIZE_GRID_ROW_ID na
+    -- linha correspondente ao tamanho daquela variacao (formato "<chart_id>:<n>"). Ficam por item
+    -- porque cada variacao aponta para uma linha diferente da mesma grade. Null fora de moda.
+    codigo_grade_ml varchar(40) null,
+    codigo_linha_grade_ml varchar(50) null,
 
     unique key uk_anuncio_item_codigo (id_anuncio, codigo_anuncio_item),
     key idx_anuncio_item_produto (id_produto),

@@ -52,6 +52,9 @@ export interface AnuncioItemDetalhe {
   imagens: ImagemAnuncioModel[];
   // Link público do MLB (como o comprador vê no Mercado Livre). Null em item ainda não publicado.
   permalink_anuncio_item: string | null;
+  // Tabela de medidas com que o item foi publicado. Null fora de categoria de moda.
+  codigo_grade_ml?: string | null;
+  codigo_linha_grade_ml?: string | null;
 }
 
 export interface AnuncioDetalheModel {
@@ -90,6 +93,34 @@ export interface ResultadoEdicaoAnuncioModel {
   avisos: string[];
 }
 
+// ── Tabela de medidas (guia de tamanhos) ──
+//
+// Em categoria de moda o Mercado Livre só publica com uma tabela de medidas da conta: o anúncio
+// aponta para a tabela (SIZE_GRID_ID) e cada variação para a linha do seu tamanho
+// (SIZE_GRID_ROW_ID). GET /api/anuncios/grades diz se a categoria exige e o que a conta já tem.
+
+export interface LinhaGradeModel {
+  codigo_linha_grade_ml: string;
+  tamanho: string | null;
+  descricao: string | null;
+}
+
+export interface GradeAnuncioModel {
+  codigo_grade_ml: string;
+  nome_grade: string;
+  linhas: LinhaGradeModel[];
+}
+
+export interface SituacaoGradeModel {
+  exige_grade: boolean;
+  dominio_ml: string | null;
+  // Atributos que o Mercado Livre usa para filtrar as tabelas (Marca, Gênero...), com o valor que
+  // está no produto. Os que estiverem em branco aparecem em filtros_faltando e impedem a busca.
+  filtros: { codigo_atributo_ml: string; nome_atributo: string; valor: string }[];
+  filtros_faltando: string[];
+  grades: GradeAnuncioModel[];
+}
+
 // ── Criação de anúncio (wizard /anuncios/criar) ──
 
 export interface AtributoProdutoMLModel {
@@ -124,6 +155,9 @@ interface CriacaoAnuncioBaseModel {
   descricao_anuncio?: string;
   tipo_anuncio: "classico" | "premium";
   imagens: CriacaoImagemModel[];
+  // Tabela de medidas escolhida (SIZE_GRID_ID). Só existe em categoria de moda, onde o Mercado
+  // Livre recusa a publicação sem ela.
+  codigo_grade_ml?: string | null;
 }
 
 export interface CriacaoAnuncioProdutoModel extends CriacaoAnuncioBaseModel {
@@ -131,6 +165,8 @@ export interface CriacaoAnuncioProdutoModel extends CriacaoAnuncioBaseModel {
   id_produto: number;
   valor_venda_anuncio_item: number;
   quantidade_anuncio_item: number;
+  // Linha da tabela correspondente ao tamanho (SIZE_GRID_ROW_ID, "<grade>:<n>").
+  codigo_linha_grade_ml?: string | null;
 }
 
 export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
@@ -143,6 +179,7 @@ export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
     imagens?: CriacaoImagemModel[];
+    codigo_linha_grade_ml?: string | null;
   }[];
 }
 

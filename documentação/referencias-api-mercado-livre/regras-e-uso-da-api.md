@@ -670,10 +670,70 @@ não há como saber de fora qual categoria cobra, uma obrigação local bloquear
 ML não pediria nada: quem decide é o `POST /items/validate`, que desde 03/09/2026 roda antes de toda
 publicação.
 
-**Guia de tamanhos: continua descoberta.** Não há vínculo com tabela de medidas nem `SIZE_GRID_ROW_ID`
-no payload, e categoria de moda que exija a grade ainda não publica pelo sistema. Com a validação
-agora rodando sempre (seção 6), pelo menos o erro aparece antes de qualquer coisa subir ao ar.
-`shipping` (ME1/ME2) e `sale_terms` (garantia) também seguem fora do payload.
+`shipping` (ME1/ME2) e `sale_terms` (garantia) seguem fora do payload.
+
+---
+
+## 13. Tabela de medidas / guia de tamanhos (09/09/2026)
+
+Resolvido — categoria de moda publica pelo sistema desde 09/09/2026. O que se sabe da API, tudo
+verificado contra a conta real (`seller_id` 639579265) a partir do servidor:
+
+**Quando o ML cobra.** Quando `GET /categories/{id}/attributes` traz o atributo `SIZE_GRID_ID`. Ele
+vem com a lista de **tags vazia** (e `SIZE_GRID_ROW_ID` vem `hidden` + `variation_attribute`), então
+não é "required" para ninguém que leia só as tags — e é por isso que
+`filtrarAtributosRelevantesML()` nunca os importou para a categoria local. A categoria também é
+`"vertical": "apparel"` e tem um atributo com a tag `grid_template_required` (em Calças, o `GENDER`).
+
+**O que o payload precisa carregar** (nível do item; em família, por membro, porque cada membro é um
+`POST /items` próprio):
+
+```json
+{ "id": "SIZE_GRID_ID",     "value_name": "3622900"   }
+{ "id": "SIZE_GRID_ROW_ID", "value_name": "3622900:6" }
+```
+
+Medido com `POST /items/validate` no mesmo payload de calça, variando só isso:
+
+| payload | resposta |
+|---|---|
+| sem os dois | `400 missing.fashion_grid.grid_id.values` — *Attribute [SIZE_GRID_ID] is missing* |
+| só `SIZE_GRID_ID` | `400 missing.fashion_grid.grid_row_id.values` |
+| os dois | erro de grade some |
+
+**Achar as grades da conta**: `POST /catalog/charts/search`.
+
+```json
+{ "domain_id": "PANTS", "site_id": "MLB", "seller_id": 639579265,
+  "attributes": [ { "id": "GENDER", "values": [{ "name": "Feminino" }] },
+                  { "id": "BRAND",  "values": [{ "name": "Genérica" }] } ] }
+```
+
+- `domain_id` vai **sem o prefixo do site** — `"PANTS"`, não `"MLB-PANTS"`; com prefixo o ML
+  concatena de novo e responde `400 chart_not_available_for_invalid_domain: Domain MLB-MLB-PANTS not
+  active`. O domínio sai de `GET /categories/{id}` → `settings.catalog_domain`.
+- Os filtros são obrigatórios e são exatamente os atributos com a tag **`grid_filter`** da categoria
+  (em Calças: `BRAND` e `GENDER`). Faltando um: `400 filters_validation_error /
+  required_filter_missing`. `AGE_GROUP` também é `grid_filter` na ficha, mas vem `hidden`+`read_only`
+  e não entra.
+- Lista vazia **não é erro**: quer dizer que a conta não tem grade para aquele filtro (aí só criando
+  uma, pelo site do ML ou por `POST /catalog/charts`).
+- A resposta já traz as linhas: `rows[].id` no formato `"<chart_id>:<n>"`, com `SIZE` (tamanho da
+  etiqueta), `FILTRABLE_SIZE` e as medidas (`HIP_CIRCUMFERENCE_FROM/TO`, `GARMENT_HIP_WIDTH_FROM/TO`...).
+  `GET /catalog/charts/{chart_id}` devolve a mesma coisa para uma grade só.
+- `GET /domains/MLB-PANTS/technical_specs?section=GRIDS` (aqui **com** prefixo) mostra a ficha dos
+  filtros da grade. Exige token: sem ele responde `403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES`.
+
+**Como o sistema faz.** `GET /api/anuncios/grades?ids=<produtos>` responde se a categoria exige
+grade, quais filtros ela usa (com o valor lido do produto), o que falta preencher e as grades da
+conta com suas linhas — `buscarSituacaoGradeAnuncio()` em `services/anuncios.ts`. A tela de criação
+mostra o cartão "Tabela de Medidas" só quando `exige_grade`, escolhe sozinha a única tabela quando
+só há uma e casa a linha de cada variação pelo atributo `SIZE` do produto. Na publicação,
+`resolverLinhasGradeAnuncio()` refaz a checagem: sem grade em categoria que exige, o erro sai daqui
+com texto explicando; a linha informada é conferida contra a grade e, quando não vem, é deduzida do
+tamanho. Os dois códigos ficam gravados em `anuncio_item.codigo_grade_ml` /
+`codigo_linha_grade_ml`. **Criar grade pelo sistema (`POST /catalog/charts`) continua fora** — a
+conta cria pelo site do ML; ver issue #48.
 
 ## Fontes
 

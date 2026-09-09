@@ -1,8 +1,13 @@
 import { db } from "../utils/banco.js";
+import { GradeMercadoLivre, LinhaGradeMercadoLivre } from "../models/mercadoLivre.js";
 import {
     atualizarAnuncioMercadoLivre,
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
+    buscarAtributosCategoriaMercadoLivre,
+    buscarDominioCategoriaMercadoLivre,
+    buscarGradeMercadoLivrePorId,
+    buscarGradesMercadoLivre,
     excluirAnuncioMercadoLivre,
     buscarDescricaoMercadoLivre,
     buscarTarifaMercadoLivre,
@@ -569,7 +574,8 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
         `select
             ai.id_anuncio_item, ai.id_anuncio, ai.id_produto, ai.codigo_anuncio_item,
             ai.nome_anuncio_item, ai.valor_venda_anuncio_item, ai.quantidade_anuncio_item,
-            ai.status_anuncio_item, ai.atributos_anuncio_item, ai.permalink_anuncio_item
+            ai.status_anuncio_item, ai.atributos_anuncio_item, ai.permalink_anuncio_item,
+            ai.codigo_grade_ml, ai.codigo_linha_grade_ml
         from anuncio_item ai
         where ai.id_anuncio = ?
         order by ai.id_anuncio_item asc`,
@@ -901,6 +907,231 @@ const sufixoAvisosValidacao = (avisos: AvisoMercadoLivre[]): string => {
 const avisosParaTela = (avisos: AvisoMercadoLivre[]): string[] =>
     [...new Set(avisos.map((a) => `Mercado Livre: ${a.mensagem}`))];
 
+// ==================== TABELA DE MEDIDAS (GUIA DE TAMANHOS) ====================
+//
+// Categoria de moda não publica sem apontar para uma tabela de medidas da conta: SIZE_GRID_ID no
+// item e SIZE_GRID_ROW_ID na linha do tamanho daquela variação. Os dois atributos não vêm com tag
+// "required" em GET /categories/{id}/attributes (SIZE_GRID_ID vem sem tag nenhuma e
+// SIZE_GRID_ROW_ID vem "hidden"), então não são importados para a categoria local nem aparecem no
+// cadastro — quem cobra é o ML na publicação, com "Attribute [SIZE_GRID_ID] is missing". Por isso
+// a grade é resolvida aqui, na hora de publicar, e não como atributo de categoria.
+//
+// Confirmado contra a conta em 09/09/2026 (POST /items/validate): sem os dois o ML reprova; com os
+// dois o erro some. Ver seção 12 de documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
+
+const ATRIBUTO_GRADE_ML = "SIZE_GRID_ID";
+const ATRIBUTO_LINHA_GRADE_ML = "SIZE_GRID_ROW_ID";
+const ATRIBUTO_TAMANHO_ML = "SIZE";
+
+export type LinhaGradeAnuncio = {
+    codigo_linha_grade_ml: string;
+    tamanho: string | null;
+    // Medidas da linha ("Contorno do quadril 88 cm - 91 cm"), só para o usuário reconhecer a linha
+    // certa quando duas grades têm os mesmos tamanhos.
+    descricao: string | null;
+};
+
+export type GradeAnuncio = {
+    codigo_grade_ml: string;
+    nome_grade: string;
+    linhas: LinhaGradeAnuncio[];
+};
+
+export type SituacaoGradeAnuncio = {
+    exige_grade: boolean;
+    dominio_ml: string | null;
+    // Atributos que o ML usa para filtrar as grades da conta (tag grid_filter — em Calças, Marca e
+    // Gênero), já com o valor lido do produto. Quem não estiver preenchido aparece em
+    // filtros_faltando: sem ele o POST /catalog/charts/search responde 400.
+    filtros: { codigo_atributo_ml: string; nome_atributo: string; valor: string }[];
+    filtros_faltando: string[];
+    grades: GradeAnuncio[];
+};
+
+// Lê da ficha da categoria no ML se ela usa guia de tamanhos e quais atributos filtram as grades.
+const analisarGradeCategoriaML = async (accessToken: string, codigoCategoriaML: string) => {
+    const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, codigoCategoriaML);
+
+    return {
+        exigeGrade: atributosML.some((a) => a.id === ATRIBUTO_GRADE_ML),
+        filtros: atributosML
+            .filter((a) => a.tags?.grid_filter && !a.tags?.hidden && !a.tags?.read_only)
+            .map((a) => ({ codigo_atributo_ml: a.id, nome_atributo: a.name })),
+    };
+};
+
+const valorAtributoProduto = (
+    atributos: { codigo_atributo_ml: string | null; valor: string }[],
+    codigoML: string,
+): string => (atributos.find((a) => a.codigo_atributo_ml === codigoML)?.valor ?? "").trim();
+
+// O nome da linha para a tela: o tamanho da etiqueta (SIZE) mais as medidas que a grade guarda.
+const descreverLinhaGrade = (linha: LinhaGradeMercadoLivre): LinhaGradeAnuncio => {
+    const valorDe = (id: string) =>
+        (linha.attributes?.find((a) => a.id === id)?.values?.[0]?.name ?? "").trim() || null;
+
+    const medidas = (linha.attributes ?? [])
+        .filter((a) => a.id !== ATRIBUTO_TAMANHO_ML && a.id !== "FILTRABLE_SIZE")
+        .map((a) => `${a.name ?? a.id}: ${(a.values ?? []).map((v) => v.name).filter(Boolean).join(", ")}`)
+        .filter((t) => !t.endsWith(": "));
+
+    return {
+        codigo_linha_grade_ml: String(linha.id),
+        tamanho: valorDe(ATRIBUTO_TAMANHO_ML),
+        descricao: medidas.length > 0 ? medidas.join(" · ") : null,
+    };
+};
+
+const normalizarGrade = (grade: GradeMercadoLivre): GradeAnuncio => ({
+    codigo_grade_ml: String(grade.id),
+    nome_grade: grade.names?.MLB ?? Object.values(grade.names ?? {})[0] ?? `Tabela ${grade.id}`,
+    linhas: (grade.rows ?? []).map(descreverLinhaGrade),
+});
+
+// Situação da tabela de medidas para um produto (ou para os membros de uma família, que precisam
+// compartilhar a mesma grade): se a categoria exige, quais filtros o ML vai pedir, o que falta
+// preencher no produto e quais grades a conta já tem. É o que a tela de criação consulta antes de
+// publicar — e o mesmo caminho que a publicação repete para validar.
+export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise<SituacaoGradeAnuncio> => {
+    if (idsProdutos.length === 0) throw { status: 400, message: "Informe ao menos um produto" };
+
+    const produtos = await Promise.all(
+        idsProdutos.map(async (id) => {
+            const produto = await buscarProdutoParaAnuncio(id);
+            if (!produto) throw { status: 404, message: `Produto ${id} não encontrado` };
+            return { produto, atributos: await buscarAtributosProdutoML(id) };
+        }),
+    );
+
+    const idCategoria = produtos[0].produto.id_categoria;
+    if (produtos.some((p) => p.produto.id_categoria !== idCategoria)) {
+        throw { status: 400, message: "Todos os produtos precisam estar na mesma categoria" };
+    }
+
+    const { categoria } = await buscarCategoriaParaAnuncio(idCategoria);
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const { exigeGrade, filtros } = await analisarGradeCategoriaML(accessToken, categoria.codigo_categoria_ml as string);
+
+    const vazio: SituacaoGradeAnuncio = { exige_grade: false, dominio_ml: null, filtros: [], filtros_faltando: [], grades: [] };
+    if (!exigeGrade) return vazio;
+
+    const dominio = await buscarDominioCategoriaMercadoLivre(accessToken, categoria.codigo_categoria_ml as string);
+    if (!dominio) {
+        throw {
+            status: 502,
+            message: `O Mercado Livre não informou o domínio de catálogo da categoria "${categoria.nome_categoria}", necessário para buscar as tabelas de medidas.`,
+        };
+    }
+
+    // Os filtros valem para o grupo inteiro: numa família, dois membros com marcas diferentes
+    // pediriam grades diferentes, e o ML publica uma grade por User Product.
+    const filtrosComValor = filtros.map((f) => {
+        const valores = new Set(produtos.map((p) => valorAtributoProduto(p.atributos, f.codigo_atributo_ml)));
+        if (valores.size > 1) {
+            throw {
+                status: 400,
+                message: `Os produtos têm valores diferentes em "${f.nome_atributo}". A tabela de medidas do Mercado Livre é uma só para o anúncio inteiro, então esse atributo precisa ser igual em todas as variações.`,
+            };
+        }
+        return { ...f, valor: [...valores][0] ?? "" };
+    });
+
+    const faltando = filtrosComValor.filter((f) => !f.valor).map((f) => f.nome_atributo);
+    if (faltando.length > 0) {
+        return { exige_grade: true, dominio_ml: dominio, filtros: filtrosComValor, filtros_faltando: faltando, grades: [] };
+    }
+
+    const usuario = (await buscarUsuarioMercadoLivre(accessToken)) as { id: number };
+    const grades = await buscarGradesMercadoLivre(accessToken, {
+        dominio,
+        sellerId: usuario.id,
+        filtros: filtrosComValor.map((f) => ({ id: f.codigo_atributo_ml, valor: f.valor })),
+    });
+
+    return {
+        exige_grade: true,
+        dominio_ml: dominio,
+        filtros: filtrosComValor,
+        filtros_faltando: [],
+        grades: grades.map(normalizarGrade),
+    };
+};
+
+// Resolve, para cada item que vai ao ar, a linha da grade que o payload precisa carregar. Devolve
+// um mapa vazio quando a categoria não usa guia de tamanhos — aí nada é acrescentado ao payload.
+//
+// A linha pode vir escolhida da tela; quando não vem, é deduzida pelo tamanho (SIZE) do produto,
+// que é o mesmo dado que o ML usa para montar a linha. Sem correspondência o erro sai aqui, com os
+// tamanhos que a grade tem — melhor do que o "missing.fashion_grid.grid_row_id.values" do ML.
+const resolverLinhasGradeAnuncio = async (
+    accessToken: string,
+    codigoCategoriaML: string,
+    codigoGrade: string | null | undefined,
+    itens: { id_produto: number; rotulo: string; atributos: { codigo_atributo_ml: string | null; valor: string }[]; codigo_linha_grade_ml?: string | null }[],
+): Promise<Map<number, { codigo_grade_ml: string; codigo_linha_grade_ml: string }>> => {
+    const { exigeGrade } = await analisarGradeCategoriaML(accessToken, codigoCategoriaML);
+    if (!exigeGrade) return new Map();
+
+    if (!codigoGrade) {
+        throw {
+            status: 400,
+            message:
+                "Esta categoria é de moda e o Mercado Livre só publica com uma tabela de medidas (guia de tamanhos). " +
+                "Escolha a tabela na etapa de configuração do anúncio. Se a conta ainda não tiver nenhuma para este " +
+                "tipo de peça, crie-a no Mercado Livre e tente de novo.",
+        };
+    }
+
+    const grade = await buscarGradeMercadoLivrePorId(accessToken, codigoGrade);
+    const linhas = (grade.rows ?? []).map(descreverLinhaGrade);
+    if (linhas.length === 0) {
+        throw { status: 400, message: `A tabela de medidas ${codigoGrade} não tem nenhuma linha de tamanho no Mercado Livre.` };
+    }
+
+    const tamanhosDisponiveis = linhas.map((l) => l.tamanho).filter(Boolean).join(", ");
+    const resolvidas = new Map<number, { codigo_grade_ml: string; codigo_linha_grade_ml: string }>();
+
+    for (const item of itens) {
+        const escolhida = (item.codigo_linha_grade_ml ?? "").trim();
+        if (escolhida) {
+            if (!linhas.some((l) => l.codigo_linha_grade_ml === escolhida)) {
+                throw { status: 400, message: `${item.rotulo}: a linha ${escolhida} não pertence à tabela de medidas ${codigoGrade}.` };
+            }
+            resolvidas.set(item.id_produto, { codigo_grade_ml: String(grade.id), codigo_linha_grade_ml: escolhida });
+            continue;
+        }
+
+        const tamanho = valorAtributoProduto(item.atributos, ATRIBUTO_TAMANHO_ML);
+        const porTamanho = tamanho
+            ? linhas.find((l) => (l.tamanho ?? "").toLowerCase() === tamanho.toLowerCase())
+            : undefined;
+
+        if (!porTamanho) {
+            throw {
+                status: 400,
+                message: tamanho
+                    ? `${item.rotulo}: a tabela de medidas escolhida não tem o tamanho "${tamanho}". Tamanhos da tabela: ${tamanhosDisponiveis}.`
+                    : `${item.rotulo}: preencha o atributo Tamanho para o Mercado Livre saber qual linha da tabela de medidas usar.`,
+            };
+        }
+
+        resolvidas.set(item.id_produto, { codigo_grade_ml: String(grade.id), codigo_linha_grade_ml: porTamanho.codigo_linha_grade_ml });
+    }
+
+    return resolvidas;
+};
+
+// Os dois atributos que o payload carrega quando a categoria usa guia de tamanhos.
+const atributosGradeML = (
+    grade: { codigo_grade_ml: string; codigo_linha_grade_ml: string } | undefined,
+): { id: string; value_name: string }[] =>
+    grade
+        ? [
+              { id: ATRIBUTO_GRADE_ML, value_name: grade.codigo_grade_ml },
+              { id: ATRIBUTO_LINHA_GRADE_ML, value_name: grade.codigo_linha_grade_ml },
+          ]
+        : [];
+
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
 export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise<ResultadoCriacaoAnuncio> => {
@@ -920,6 +1151,21 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
 
     const accessToken = await obterTokenAcessoMercadoLivre();
 
+    // Guia de tamanhos: em categoria de moda o ML exige SIZE_GRID_ID/SIZE_GRID_ROW_ID no payload.
+    // Fora dela o mapa volta vazio e nada muda.
+    const gradesPorProduto = await resolverLinhasGradeAnuncio(
+        accessToken,
+        categoria.codigo_categoria_ml as string,
+        dados.codigo_grade_ml,
+        [{
+            id_produto: produto.id_produto,
+            rotulo: produto.nome_produto,
+            atributos: atributosProduto,
+            codigo_linha_grade_ml: dados.codigo_linha_grade_ml,
+        }],
+    );
+    const gradeDoProduto = gradesPorProduto.get(produto.id_produto);
+
     const payload: Record<string, unknown> = {
         // Modelo User Products (ver documentação/referencias-api-mercado-livre): quem escreve o
         // título é o ML, compondo family_name + os atributos de variação do item — verificado na
@@ -938,6 +1184,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
         attributes: [
             ...mapearAtributosML(atributosProduto),
             ...atributosEmbalagemML(produto),
+            ...atributosGradeML(gradeDoProduto),
             { id: "SELLER_SKU", value_name: produto.sku_produto },
         ],
     };
@@ -984,9 +1231,10 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto): Promise
         `insert into anuncio_item (
             id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
             valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
-            permalink_anuncio_item
-        ) values (?, ?, ?, null, ?, ?, 'ativo', null, ?)`,
-        [idAnuncio, produto.id_produto, `${criado.id}-UNICO`, dados.valor_venda_anuncio_item, dados.quantidade_anuncio_item, criado.permalink],
+            permalink_anuncio_item, codigo_grade_ml, codigo_linha_grade_ml
+        ) values (?, ?, ?, null, ?, ?, 'ativo', null, ?, ?, ?)`,
+        [idAnuncio, produto.id_produto, `${criado.id}-UNICO`, dados.valor_venda_anuncio_item, dados.quantidade_anuncio_item, criado.permalink,
+         gradeDoProduto?.codigo_grade_ml ?? null, gradeDoProduto?.codigo_linha_grade_ml ?? null],
     )) as { insertId: number };
 
     for (let i = 0; i < dados.imagens.length; i++) {
@@ -1067,6 +1315,20 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
 
     const accessToken = await obterTokenAcessoMercadoLivre();
 
+    // Uma grade só para a família inteira (é o User Product que aponta para a tabela), com uma
+    // linha por membro: cada variação tem o seu tamanho.
+    const gradesPorProduto = await resolverLinhasGradeAnuncio(
+        accessToken,
+        categoria.codigo_categoria_ml as string,
+        dados.codigo_grade_ml,
+        membros.map((m) => ({
+            id_produto: m.produto.id_produto,
+            rotulo: m.produto.nome_produto,
+            atributos: m.atributos,
+            codigo_linha_grade_ml: m.item.codigo_linha_grade_ml,
+        })),
+    );
+
     const ordenar = (imagens: { url_imagem: string; ordem_exibicao_imagem: number }[]) =>
         [...imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
 
@@ -1092,6 +1354,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             attributes: [
                 ...mapearAtributosML(m.atributos),
                 ...atributosEmbalagemML(m.produto),
+                ...atributosGradeML(gradesPorProduto.get(m.produto.id_produto)),
                 { id: "SELLER_SKU", value_name: m.produto.sku_produto },
             ],
         };
@@ -1177,12 +1440,14 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
             if (idsAtributosVariante.has(a.id_atributo)) atributosVariante[a.nome_atributo] = a.valor;
         }
 
+        const gradeDoMembro = gradesPorProduto.get(p.membro.produto.id_produto);
+
         const resultadoItem = (await db.query(
             `insert into anuncio_item (
                 id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
                 valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
-                permalink_anuncio_item
-            ) values (?, ?, ?, ?, ?, ?, 'ativo', ?, ?)`,
+                permalink_anuncio_item, codigo_grade_ml, codigo_linha_grade_ml
+            ) values (?, ?, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?)`,
             [
                 idAnuncio,
                 p.membro.produto.id_produto,
@@ -1192,6 +1457,8 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia): Promise
                 p.membro.item.quantidade_anuncio_item,
                 Object.keys(atributosVariante).length > 0 ? JSON.stringify(atributosVariante) : null,
                 p.permalink,
+                gradeDoMembro?.codigo_grade_ml ?? null,
+                gradeDoMembro?.codigo_linha_grade_ml ?? null,
             ],
         )) as { insertId: number };
 

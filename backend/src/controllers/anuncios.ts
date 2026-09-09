@@ -10,7 +10,7 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
@@ -256,6 +256,27 @@ export const detalharAnuncio = async (req: Request, res: Response) => {
 };
 
 // Cria um anúncio novo (produto individual ou família) e publica no Mercado Livre.
+// Tabelas de medidas (guia de tamanhos) disponíveis para os produtos que vão virar anúncio.
+// Responde exige_grade:false em categoria que não é de moda — a tela então nem mostra o campo.
+// Aceita ?ids=1,2,3 (família) ou ?ids=1 (produto único).
+export const listarGradesAnuncio = async (req: Request, res: Response) => {
+    try {
+        const ids = (req.query.ids || "")
+            .toString()
+            .split(",")
+            .map((v) => Number(v.trim()))
+            .filter((v) => Number.isInteger(v) && v > 0);
+
+        if (ids.length === 0) {
+            return res.status(400).json({ error: "Informe ?ids= com o(s) id(s) do(s) produto(s)." });
+        }
+
+        return res.status(200).json(await buscarSituacaoGradeAnuncio(ids));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
 export const criar = async (req: Request, res: Response) => {
     try {
         const dados = req.body as CriacaoAnuncio;

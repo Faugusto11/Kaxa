@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 import { db } from "./banco.js";
 import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
-import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, GradeMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
@@ -856,6 +856,89 @@ export const buscarAtributosCategoriaMercadoLivre = async (
     );
 
     return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// ==================== TABELA DE MEDIDAS (GUIA DE TAMANHOS) ====================
+//
+// Categoria de moda ("vertical": "apparel", com o atributo SIZE_GRID_ID na ficha) não publica sem
+// apontar para uma tabela de medidas da conta: SIZE_GRID_ID no item e SIZE_GRID_ROW_ID na linha do
+// tamanho. Sem eles o ML responde 400 missing.fashion_grid.grid_id.values / grid_row_id.values —
+// verificado com POST /items/validate na conta em 09/09/2026. Ver seção 12 da referência do ML.
+
+// Domínio de catálogo da categoria (ex.: "MLB-PANTS"), que é a chave da tabela de medidas — a
+// grade não é por categoria, é por domínio, e o mesmo domínio serve várias categorias.
+export const buscarDominioCategoriaMercadoLivre = async (
+  accessToken: string,
+  codigoCategoriaMl: string,
+): Promise<string | null> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${codigoCategoriaMl}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    return (resposta.data?.settings?.catalog_domain as string | undefined) ?? null;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Grades de tamanho que a conta já tem para um domínio. Três detalhes que a API cobra e não
+// perdoa, todos confirmados contra a conta real:
+//   - domain_id vai SEM o prefixo do site ("PANTS", não "MLB-PANTS"); com prefixo o ML responde
+//     400 chart_not_available_for_invalid_domain, porque concatena o site de novo;
+//   - os filtros são obrigatórios e são exatamente os atributos com tag grid_filter da categoria
+//     (em Calças: BRAND e GENDER). Faltando um, 400 filters_validation_error;
+//   - lista vazia não é erro: significa que a conta ainda não criou grade para esse filtro.
+export const buscarGradesMercadoLivre = async (
+  accessToken: string,
+  parametros: {
+    dominio: string;
+    siteId?: string;
+    sellerId: number;
+    filtros: { id: string; valor: string }[];
+  },
+): Promise<GradeMercadoLivre[]> => {
+  const siteId = parametros.siteId ?? "MLB";
+  const dominioSemPrefixo = parametros.dominio.replace(new RegExp(`^${siteId}-`), "");
+
+  try {
+    const resposta = await axios.post(
+      `${mercadoLivreApiUrl}/catalog/charts/search`,
+      {
+        domain_id: dominioSemPrefixo,
+        site_id: siteId,
+        seller_id: parametros.sellerId,
+        attributes: parametros.filtros.map((f) => ({ id: f.id, values: [{ name: f.valor }] })),
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    return (resposta.data?.charts ?? []) as GradeMercadoLivre[];
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Uma grade específica, com todas as linhas. Usada na publicação para validar a linha escolhida e
+// para descobrir sozinho qual linha corresponde ao tamanho do produto.
+export const buscarGradeMercadoLivrePorId = async (
+  accessToken: string,
+  codigoGrade: string,
+): Promise<GradeMercadoLivre> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/catalog/charts/${codigoGrade}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    return resposta.data as GradeMercadoLivre;
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }

@@ -6,7 +6,7 @@ import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { chaveAtributo, chaveCusto, chaveEmbalagem, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
-import type { AtributoProdutoMLModel, CriacaoAnuncioModel } from "@/model/anuncioModel";
+import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
 // Medidas da embalagem: colunas do produto, não atributos da categoria — o pacote é do produto
@@ -20,6 +20,10 @@ const CAMPOS_EMBALAGEM = [
 ] as const;
 
 type CampoEmbalagem = (typeof CAMPOS_EMBALAGEM)[number]["campo"];
+
+// Atributo do ML que a linha da tabela de medidas usa como tamanho da etiqueta — é por ele que a
+// linha certa de cada variação é escolhida sozinha.
+const ATRIBUTO_TAMANHO_ML = "SIZE";
 
 const medidasDoProduto = (produto: Partial<Record<CampoEmbalagem, number | null>> | undefined) =>
   Object.fromEntries(
@@ -226,6 +230,17 @@ const Configurar = () => {
   const [nomeCategoria, setNomeCategoria] = useState("");
   const [carregandoCategoria, setCarregandoCategoria] = useState(true);
 
+  // Tabela de medidas (guia de tamanhos). Em categoria de moda o Mercado Livre recusa a publicação
+  // sem ela — e não é um valor digitável: é uma tabela criada na conta, que o backend lista aqui.
+  // Fora de moda o backend responde exige_grade:false e nada disto aparece.
+  const [situacaoGrade, setSituacaoGrade] = useState<SituacaoGradeModel | null>(null);
+  const [carregandoGrades, setCarregandoGrades] = useState(false);
+  // Só o que o usuário escolheu à mão: a tabela usada e a linha de cada variação são derivadas
+  // disto na renderização (uma tabela só = seleção automática; linha = tamanho do produto), sem
+  // estado espelhado que precisaria ser sincronizado a cada recarga da lista.
+  const [gradeEscolhida, setGradeEscolhida] = useState("");
+  const [linhasEscolhidas, setLinhasEscolhidas] = useState<Record<number, string>>({});
+
 
   // Edição ao vivo dos dados do produto (id_produto -> id_atributo -> valor) e do custo unitário.
   // O payload que vai ao ML é montado no backend a partir do produto, então ajustar aqui exige
@@ -261,8 +276,20 @@ const Configurar = () => {
   // categoria depois da gravação faz a opção aparecer nas sugestões dos outros produtos da família
   // sem recarregar a tela. Atributo do ML tem lista fechada e não gera opção nova, então não conta.
   const recarregarOpcoes = useRef(false);
+  // Marca que um atributo que filtra as tabelas de medidas (Marca, Gênero...) foi editado: a lista
+  // de tabelas depende deles, então precisa ser buscada de novo depois que o valor grava.
+  const recarregarGrades = useRef(false);
+
+  const idsProdutos = selecaoCriacao?.tipo === "produto"
+    ? [selecaoCriacao.produto.id_produto]
+    : selecaoCriacao?.familia.produtos.map((p) => p.id_produto) ?? [];
+  const chaveProdutos = idsProdutos.join(",");
 
   const { status: statusSalvamento, agendar, descarregar } = useAutoSalvarDadosProduto(async () => {
+    if (recarregarGrades.current) {
+      recarregarGrades.current = false;
+      carregarGrades();
+    }
     if (!recarregarOpcoes.current || !idCategoria) return;
     recarregarOpcoes.current = false;
     try {
@@ -273,6 +300,25 @@ const Configurar = () => {
       // sugestões seguem com a lista anterior — o valor já foi gravado no produto
     }
   });
+
+  // Pergunta ao backend se esta categoria usa guia de tamanhos e, se usar, quais tabelas a conta já
+  // tem para a Marca/Gênero destes produtos. Um erro aqui não trava a tela: a publicação ainda
+  // valida no ML, e a mensagem de lá diz o mesmo.
+  async function carregarGrades() {
+    if (!chaveProdutos) return;
+    setCarregandoGrades(true);
+    try {
+      const res = await fetch(`/api/anuncios/grades?ids=${chaveProdutos}`, { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao carregar as tabelas de medidas.");
+      setSituacaoGrade(data as SituacaoGradeModel);
+    } catch (err) {
+      setSituacaoGrade(null);
+      toast.error(err instanceof Error ? err.message : "Erro ao carregar as tabelas de medidas.");
+    } finally {
+      setCarregandoGrades(false);
+    }
+  }
 
   useEffect(() => {
     if (!idCategoria) return;
@@ -315,8 +361,45 @@ const Configurar = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selecaoCriacao?.tipo === "produto" ? selecaoCriacao.produto.id_produto : null]);
 
+  useEffect(() => {
+    carregarGrades();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveProdutos]);
+
   if (!selecaoCriacao) {
     return <p className="text-sm text-muted-foreground">Nenhum item selecionado. Volte e escolha um produto ou família.</p>;
+  }
+
+  // Atributo Tamanho da categoria: é o valor que casa com a linha da tabela de medidas.
+  const idAtributoTamanho = (atributosCategoria ?? []).find((a) => a.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.id_atributo ?? null;
+
+  function tamanhoDoProduto(idProduto: number): string {
+    if (!idAtributoTamanho) return "";
+    return (valoresAtributos[idProduto]?.[idAtributoTamanho] ?? "").trim();
+  }
+
+  const exigeGrade = situacaoGrade?.exige_grade === true;
+  const gradesDisponiveis = situacaoGrade?.grades ?? [];
+
+  // Uma tabela só na conta é o caso normal: vale sozinha, sem obrigar o usuário a escolher o
+  // óbvio. Uma escolha que sumiu da lista (recarga com outra Marca/Gênero) cai fora sozinha.
+  const gradeSelecionada = gradesDisponiveis.some((g) => g.codigo_grade_ml === gradeEscolhida)
+    ? gradeEscolhida
+    : gradesDisponiveis.length === 1
+      ? gradesDisponiveis[0].codigo_grade_ml
+      : "";
+  const gradeAtual = gradesDisponiveis.find((g) => g.codigo_grade_ml === gradeSelecionada) ?? null;
+
+  // A linha de cada variação sai do tamanho preenchido no produto — o mesmo dado que o Mercado
+  // Livre usa para montar a tabela. Escolher à mão só é preciso quando o tamanho não bate com
+  // nenhuma linha (ou não foi preenchido).
+  function linhaDoProduto(idProduto: number): string {
+    if (!gradeAtual) return "";
+    const escolhida = linhasEscolhidas[idProduto];
+    if (escolhida && gradeAtual.linhas.some((l) => l.codigo_linha_grade_ml === escolhida)) return escolhida;
+    const tamanho = tamanhoDoProduto(idProduto);
+    if (!tamanho) return "";
+    return gradeAtual.linhas.find((l) => (l.tamanho ?? "").toLowerCase() === tamanho.toLowerCase())?.codigo_linha_grade_ml ?? "";
   }
 
   const atributosObrigatorios = (atributosCategoria ?? []).filter((a) => a.obrigatorio_categoria_atributo);
@@ -353,6 +436,10 @@ const Configurar = () => {
     setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [attr.id_atributo]: valor } }));
 
     if (!attr.codigo_atributo_ml && attr.opcoes.length > 0) recarregarOpcoes.current = true;
+    // Marca e Gênero (os filtros da tabela de medidas) mudam quais tabelas o ML devolve.
+    if (attr.codigo_atributo_ml && (situacaoGrade?.filtros ?? []).some((f) => f.codigo_atributo_ml === attr.codigo_atributo_ml)) {
+      recarregarGrades.current = true;
+    }
 
     agendar(
       chaveAtributo(idProduto, attr.id_atributo),
@@ -464,6 +551,24 @@ const Configurar = () => {
       toast.error("Os produtos da família precisam estar na mesma categoria para anunciar juntos.");
       return;
     }
+    // Guia de tamanhos: o Mercado Livre reprova a publicação em categoria de moda sem a tabela e
+    // sem a linha de cada variação. Barrar aqui troca o erro cru do ML ("Attribute [SIZE_GRID_ID]
+    // is missing") por um campo que dá para preencher.
+    if (exigeGrade) {
+      if ((situacaoGrade?.filtros_faltando.length ?? 0) > 0) {
+        toast.error(`Preencha ${situacaoGrade?.filtros_faltando.join(" e ")} em "Dados do Produto" para o Mercado Livre encontrar as tabelas de medidas.`);
+        return;
+      }
+      if (!gradeSelecionada) {
+        toast.error("Escolha a tabela de medidas do anúncio.");
+        return;
+      }
+      const semLinha = produtosAlvo.filter((p) => !linhaDoProduto(p.id_produto));
+      if (semLinha.length > 0) {
+        toast.error(`Escolha a linha da tabela de medidas para: ${semLinha.map((p) => p.nome_produto).join(", ")}.`);
+        return;
+      }
+    }
 
     const imagensPayload = imagens.map((url_imagem, i) => ({ url_imagem, ordem_exibicao_imagem: i }));
 
@@ -488,6 +593,8 @@ const Configurar = () => {
         valor_venda_anuncio_item: precoNum,
         quantidade_anuncio_item: quantidade,
         imagens: imagensPayload,
+        codigo_grade_ml: exigeGrade ? gradeSelecionada : null,
+        codigo_linha_grade_ml: exigeGrade ? linhaDoProduto(selecaoCriacao.produto.id_produto) || null : null,
       };
     } else {
       const itens = selecaoCriacao.familia.produtos.map((p) => {
@@ -498,6 +605,7 @@ const Configurar = () => {
           valor_venda_anuncio_item: parseFloat((item?.preco ?? "").replace(",", ".")),
           quantidade_anuncio_item: item?.quantidade ?? 0,
           imagens: proprias.map((url_imagem, i) => ({ url_imagem, ordem_exibicao_imagem: i })),
+          codigo_linha_grade_ml: exigeGrade ? linhaDoProduto(p.id_produto) || null : null,
         };
       });
       if (itens.some((i) => !i.valor_venda_anuncio_item || i.valor_venda_anuncio_item <= 0)) {
@@ -516,6 +624,7 @@ const Configurar = () => {
         tipo_anuncio: tipoAnuncio,
         itens,
         imagens: imagensPayload,
+        codigo_grade_ml: exigeGrade ? gradeSelecionada : null,
       };
     }
 
@@ -698,6 +807,100 @@ const Configurar = () => {
                 )}
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tabela de medidas: só existe em categoria de moda, onde o Mercado Livre recusa a
+          publicação sem ela. A tabela é criada na conta do Mercado Livre; aqui só se escolhe. */}
+      {exigeGrade && (
+        <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-bold text-foreground">Tabela de Medidas</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Obrigatória nesta categoria: o Mercado Livre só publica roupa com um guia de tamanhos.
+                As tabelas são criadas na conta do Mercado Livre.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => carregarGrades()}
+              disabled={carregandoGrades}
+              className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+            >
+              <ArrowClockwise size={14} /> {carregandoGrades ? "Buscando..." : "Atualizar"}
+            </button>
+          </div>
+
+          <div className="p-6 flex flex-col gap-5">
+            {(situacaoGrade?.filtros_faltando.length ?? 0) > 0 ? (
+              <p className="text-xs leading-relaxed text-warning-foreground bg-warning rounded-lg p-3">
+                Preencha <strong>{situacaoGrade?.filtros_faltando.join(" e ")}</strong> em "Dados do Produto" acima: é
+                por esses atributos que o Mercado Livre encontra as tabelas de medidas da conta.
+              </p>
+            ) : gradesDisponiveis.length === 0 ? (
+              <p className="text-xs leading-relaxed text-destructive bg-destructive/10 rounded-lg p-3">
+                A conta não tem nenhuma tabela de medidas para {situacaoGrade?.filtros.map((f) => `${f.nome_atributo} "${f.valor}"`).join(" + ")}.
+                Crie a tabela no Mercado Livre (é lá que ela mora) e clique em "Atualizar".
+              </p>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+                    Tabela do anúncio <span className="text-destructive">*</span>
+                  </label>
+                  <select
+                    value={gradeSelecionada}
+                    onChange={(e) => { setGradeEscolhida(e.target.value); setDirty(true); }}
+                    className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                  >
+                    <option value="">Escolha uma tabela</option>
+                    {gradesDisponiveis.map((g) => (
+                      <option key={g.codigo_grade_ml} value={g.codigo_grade_ml}>
+                        {g.nome_grade} ({g.linhas.length} {g.linhas.length === 1 ? "tamanho" : "tamanhos"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {gradeAtual && (
+                  <div>
+                    <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+                      Linha de cada variação <span className="text-destructive">*</span>
+                    </label>
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Escolhida pelo Tamanho preenchido no produto. Ajuste se a peça usar outra linha da tabela.
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {produtosAlvo.map((prod) => (
+                        <div key={prod.id_produto} className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-border p-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-foreground truncate">{prod.nome_produto}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Tamanho no cadastro: {tamanhoDoProduto(prod.id_produto) || "não preenchido"}
+                            </p>
+                          </div>
+                          <select
+                            value={linhaDoProduto(prod.id_produto)}
+                            onChange={(e) => { setLinhasEscolhidas((prev) => ({ ...prev, [prod.id_produto]: e.target.value })); setDirty(true); }}
+                            className="w-full sm:w-72 flex-shrink-0 px-3 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                          >
+                            <option value="">Escolha a linha</option>
+                            {gradeAtual.linhas.map((l) => (
+                              <option key={l.codigo_linha_grade_ml} value={l.codigo_linha_grade_ml}>
+                                {l.tamanho ?? l.codigo_linha_grade_ml}
+                                {l.descricao ? ` — ${l.descricao}` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}

@@ -53,6 +53,13 @@ export type AtributoCategoriaMercadoLivre = {
     variation_attribute?: boolean;
     hidden?: boolean;
     read_only?: boolean;
+    // Filtro da tabela de medidas: em categoria de moda, o POST /catalog/charts/search exige
+    // exatamente os atributos marcados assim (em Calças, BRAND e GENDER) para achar as grades da
+    // conta. Omitir um responde 400 required_filter_missing.
+    grid_filter?: boolean;
+    // Aparece nos atributos da categoria quando ela usa guia de tamanhos (em Calças, no GENDER).
+    // Junto com a presença do atributo SIZE_GRID_ID é o que diz que a categoria exige grade.
+    grid_template_required?: boolean;
   };
   values?: { id: string; name: string }[];
   // Só presentes quando value_type é "number_unit" (ex.: UNIT_VOLUME) — o valor tem que ir
@@ -134,4 +141,26 @@ export type NotificacaoMercadoLivreLog = {
   status_notificacao_mercado_livre: "processada" | "ignorada" | "erro";
   detalhe_notificacao_mercado_livre: string | null;
   recebida_em_notificacao_mercado_livre: Date | string;
+};
+// ==================== TABELA DE MEDIDAS (GUIA DE TAMANHOS) ====================
+//
+// Grade de tamanhos da conta, devolvida por POST /catalog/charts/search e GET /catalog/charts/{id}.
+// Publicar em categoria de moda exige apontar para uma delas: SIZE_GRID_ID com o "id" da grade e
+// SIZE_GRID_ROW_ID com o "id" da linha (formato "<chart_id>:<n>"), que já vem pronto aqui.
+export type LinhaGradeMercadoLivre = {
+  id: string;
+  attributes?: { id: string; name?: string; values?: { id?: string; name?: string }[] }[];
+};
+
+export type GradeMercadoLivre = {
+  id: string | number;
+  names?: Record<string, string>;
+  domain_id?: string;
+  site_id?: string;
+  type?: string;
+  seller_id?: number;
+  measure_type?: string;
+  main_attribute_id?: string;
+  attributes?: { id: string; name?: string; values?: { id?: string; name?: string }[] }[];
+  rows?: LinhaGradeMercadoLivre[];
 };
