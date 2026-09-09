@@ -1091,6 +1091,28 @@ const resolverLinhasGradeAnuncio = async (
     const tamanhosDisponiveis = linhas.map((l) => l.tamanho).filter(Boolean).join(", ");
     const resolvidas = new Map<number, { codigo_grade_ml: string; codigo_linha_grade_ml: string }>();
 
+    // A grade carrega os valores dos filtros com que foi criada (Marca, Gênero). O ML recusa o item
+    // cujo atributo diverge do da grade — 400 invalid.fashion_grid.attributes.values, "Attribute
+    // [GENDER] is not valid", que não diz o que está errado. Verificado na conta em 09/09/2026.
+    const filtrosDaGrade = (grade.attributes ?? [])
+        .map((a) => ({ id: a.id, nome: a.name ?? a.id, valor: (a.values?.[0]?.name ?? "").trim() }))
+        .filter((f) => f.valor);
+
+    for (const item of itens) {
+        for (const filtro of filtrosDaGrade) {
+            const valorProduto = valorAtributoProduto(item.atributos, filtro.id);
+            if (valorProduto && valorProduto.toLowerCase() !== filtro.valor.toLowerCase()) {
+                throw {
+                    status: 400,
+                    message:
+                        `${item.rotulo}: a tabela de medidas escolhida é de ${filtro.nome} "${filtro.valor}", mas o produto está como ` +
+                        `"${valorProduto}". Escolha uma tabela do mesmo ${filtro.nome} ou corrija o produto — o Mercado Livre recusa a ` +
+                        "publicação quando os dois não batem.",
+                };
+            }
+        }
+    }
+
     for (const item of itens) {
         const escolhida = (item.codigo_linha_grade_ml ?? "").trim();
         if (escolhida) {

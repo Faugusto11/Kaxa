@@ -724,6 +724,11 @@ Medido com `POST /items/validate` no mesmo payload de calça, variando só isso:
 - `GET /domains/MLB-PANTS/technical_specs?section=GRIDS` (aqui **com** prefixo) mostra a ficha dos
   filtros da grade. Exige token: sem ele responde `403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES`.
 
+**Os filtros do item têm de bater com os da grade.** Publicar um item `GENDER: Masculino` apontando
+para uma grade criada com `GENDER: Feminino` responde `400 invalid.fashion_grid.attributes.values` —
+*Attribute [GENDER] is not valid*, sem dizer o que diverge. `resolverLinhasGradeAnuncio()` compara
+os dois antes de chamar o ML e diz qual atributo não bate.
+
 **Como o sistema faz.** `GET /api/anuncios/grades?ids=<produtos>` responde se a categoria exige
 grade, quais filtros ela usa (com o valor lido do produto), o que falta preencher e as grades da
 conta com suas linhas — `buscarSituacaoGradeAnuncio()` em `services/anuncios.ts`. A tela de criação
