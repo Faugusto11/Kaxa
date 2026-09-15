@@ -866,7 +866,7 @@ const Configurar = () => {
               <div className="text-xs text-muted-foreground mt-0.5">
                 Obrigatória nesta categoria: o Mercado Livre só publica roupa com um guia de tamanhos. A tabela fica na
                 conta do Mercado Livre e vale para todo o tipo de peça
-                {situacaoGrade?.dominio_ml ? ` (${situacaoGrade.dominio_ml})` : ""} — uma por gênero, não uma por anúncio.
+                {situacaoGrade?.dominio_ml ? ` (${situacaoGrade.dominio_ml})` : ""} — escolha a tabela da modelagem desta peça, no gênero dela.
               </div>
             </div>
             <div className="flex-shrink-0 flex items-center gap-4">

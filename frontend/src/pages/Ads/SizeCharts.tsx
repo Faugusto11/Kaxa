@@ -243,16 +243,19 @@ const SizeCharts = () => {
             <dt className="font-semibold text-foreground inline">Não é por produto nem por categoria: </dt>
             <dd className="inline">
               é por <strong>tipo de peça</strong> ({dados?.dominio_ml ?? "domínio do catálogo"}) e por{" "}
-              <strong>{nomeTemplate.toLowerCase()}</strong>. Uma tabela de calça feminina serve para qualquer categoria
-              de calça e para qualquer produto feminino seu; a mesma tabela não atende outro {nomeTemplate.toLowerCase()}.
+              <strong>{nomeTemplate.toLowerCase()}</strong>. Uma tabela de calça feminina <em>pode</em> ser usada em qualquer
+              calça feminina sua; a mesma tabela não atende outro {nomeTemplate.toLowerCase()}. O domínio define quais
+              colunas a tabela tem, não quantas tabelas existem: dá para ter várias no mesmo tipo de peça e gênero.
               A marca <em>não</em> separa tabelas — o Mercado Livre pede a marca na busca, mas a tabela não guarda marca.
             </dd>
           </div>
           <div>
             <dt className="font-semibold text-foreground inline">Quantas você precisa: </dt>
             <dd className="inline">
-              uma por {nomeTemplate.toLowerCase()} que você vende neste tipo de peça. Normalmente duas ou três no total,
-              não uma por anúncio.
+              no mínimo uma por {nomeTemplate.toLowerCase()} que você vende neste tipo de peça. Mas as medidas da peça
+              mudam de modelo para modelo — uma skinny 40 e uma wide leg 40 não têm a mesma largura de quadril —, então
+              vale criar uma tabela por modelagem (skinny, wide leg, reta…) e escolher a certa em cada anúncio. Tabela só
+              com medidas do corpo pode ser compartilhada; com medidas da peça, só entre peças de mesma modelagem.
             </dd>
           </div>
         </dl>
