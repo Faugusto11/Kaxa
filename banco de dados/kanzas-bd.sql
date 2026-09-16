@@ -344,8 +344,14 @@ create table token_mercado_livre (
 -- tem larguras diferentes, entao cada modelagem quer a sua tabela.
 --
 -- A modelagem e a familia, quando o produto pertence a uma, e o proprio produto quando ele e
--- avulso. Por isso uma linha aponta para familia OU para produto, nunca para os dois (o check
--- garante), em vez de uma coluna em cada tabela: assim a regra de resolucao fica num lugar so.
+-- avulso. Por isso uma linha aponta para familia OU para produto, nunca para os dois, em vez de uma
+-- coluna em cada tabela: assim a regra de resolucao fica num lugar so.
+--
+-- O ou-exclusivo nao tem CHECK porque o MariaDB 11.4 recusa CHECK sobre coluna de chave estrangeira
+-- com acao em cascata (erro 1901), e a cascata vale mais aqui: apagada a familia ou o produto, a
+-- sugestao tem de ir junto, senao sobra apontando para quem nao existe mais. Quem garante o
+-- ou-exclusivo e o unico caminho de escrita, salvarGradePreferida() em services/anuncios.ts, que
+-- preenche uma coluna so.
 -- Anuncio importado do ML nao entra aqui — ele nao vai ser criado de novo, entao nao ha o que
 -- sugerir; o que ele tem e a grade que o proprio ML devolve, gravada em anuncio_item.
 create table grade_preferida_ml (
@@ -359,9 +365,6 @@ create table grade_preferida_ml (
 
     unique key uk_grade_preferida_familia (id_familia, dominio_ml),
     unique key uk_grade_preferida_produto (id_produto, dominio_ml),
-
-    constraint chk_grade_preferida_origem
-        check ((id_familia is null) <> (id_produto is null)),
 
     constraint fk_grade_preferida_familia
         foreign key (id_familia)
