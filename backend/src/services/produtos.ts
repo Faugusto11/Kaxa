@@ -169,6 +169,9 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
 // Dados mínimos de um produto necessários para publicar um anúncio (ver services/anuncios.ts).
 export type ProdutoParaAnuncio = {
     id_produto: number;
+    // Família a que o produto pertence, quando pertence: é ela que descreve a modelagem, e por isso
+    // é nela que fica a tabela de medidas preferida (ver grade_preferida_ml).
+    id_familia: number | null;
     id_categoria: number;
     nome_produto: string;
     quantidade_produto: number;
@@ -189,7 +192,7 @@ export function medidaEmbalagem(valor: number | null | undefined): number | null
 
 export async function buscarProdutoParaAnuncio(idProduto: number): Promise<ProdutoParaAnuncio | null> {
     const linhas = (await db.query(
-        `SELECT id_produto, id_categoria, nome_produto, quantidade_produto, sku_produto,
+        `SELECT id_produto, id_familia, id_categoria, nome_produto, quantidade_produto, sku_produto,
                 altura_embalagem_produto, largura_embalagem_produto,
                 comprimento_embalagem_produto, peso_embalagem_produto
          FROM produto WHERE id_produto = ?`,

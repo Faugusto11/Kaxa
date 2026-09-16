@@ -119,6 +119,9 @@ export interface SituacaoGradeModel {
   filtros: { codigo_atributo_ml: string; nome_atributo: string; valor: string }[];
   filtros_faltando: string[];
   grades: GradeAnuncioModel[];
+  // Tabela usada da última vez nesta modelagem (família, ou o próprio produto quando avulso). Vem
+  // null quando não há histórico ou quando a tabela preferida não existe mais na conta do ML.
+  grade_preferida: { codigo_grade_ml: string; origem: "familia" | "produto" } | null;
 }
 
 // Modelo do formulário de criação de tabela, lido da ficha do domínio no Mercado Livre: quais

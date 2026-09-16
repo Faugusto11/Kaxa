@@ -338,6 +338,44 @@ create table token_mercado_livre (
         check (id_token_mercado_livre = 1)
 );
 
+-- Tabela de medidas preferida de uma modelagem. O vinculo real do anuncio com a tabela do Mercado
+-- Livre e anuncio_item.codigo_grade_ml (o que foi publicado); esta tabela guarda so a sugestao para
+-- o proximo anuncio, porque a modelagem e que manda nas medidas: uma skinny 40 e uma wide leg 40
+-- tem larguras diferentes, entao cada modelagem quer a sua tabela.
+--
+-- A modelagem e a familia, quando o produto pertence a uma, e o proprio produto quando ele e
+-- avulso. Por isso uma linha aponta para familia OU para produto, nunca para os dois (o check
+-- garante), em vez de uma coluna em cada tabela: assim a regra de resolucao fica num lugar so.
+-- Anuncio importado do ML nao entra aqui — ele nao vai ser criado de novo, entao nao ha o que
+-- sugerir; o que ele tem e a grade que o proprio ML devolve, gravada em anuncio_item.
+create table grade_preferida_ml (
+    id_grade_preferida_ml int auto_increment primary key,
+    id_familia int null,
+    id_produto int null,
+    -- Dominio de catalogo do ML ("MLB-PANTS"): a preferencia so vale dentro dele. Se a categoria do
+    -- produto mudar de dominio, a sugestao antiga simplesmente nao e encontrada.
+    dominio_ml varchar(60) not null,
+    codigo_grade_ml varchar(40) not null,
+
+    unique key uk_grade_preferida_familia (id_familia, dominio_ml),
+    unique key uk_grade_preferida_produto (id_produto, dominio_ml),
+
+    constraint chk_grade_preferida_origem
+        check ((id_familia is null) <> (id_produto is null)),
+
+    constraint fk_grade_preferida_familia
+        foreign key (id_familia)
+        references familia(id_familia)
+        on delete cascade
+        on update cascade,
+
+    constraint fk_grade_preferida_produto
+        foreign key (id_produto)
+        references produto(id_produto)
+        on delete cascade
+        on update cascade
+);
+
 -- Imagem pertence ao item anunciado, não ao cadastro interno do produto.
 create table imagem (
     id_imagem int auto_increment primary key,

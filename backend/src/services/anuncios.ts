@@ -75,6 +75,14 @@ const montarNomeVariacaoFamilia = (anuncio: AnuncioML): string => {
     return partes.length > 0 ? partes.join(" / ") : anuncio.title;
 };
 
+// Guia de tamanhos publicado, lido do próprio anúncio no ML (SIZE_GRID_ID no item e
+// SIZE_GRID_ROW_ID na variação). É o único caminho para anúncio importado: ele não tem produto
+// cadastrado, então não há categoria, gênero nem preferência local de onde deduzir a tabela.
+const gradePublicadaML = (anuncio: AnuncioML) => ({
+    codigo_grade_ml: obterValorAtributo(anuncio, "SIZE_GRID_ID"),
+    codigo_linha_grade_ml: obterValorAtributo(anuncio, "SIZE_GRID_ROW_ID"),
+});
+
 // Subconjunto de atributos de variação guardado em anuncio_item.atributos_anuncio_item (JSON).
 const montarAtributosVariacao = (anuncio: AnuncioML): Record<string, string> | null => {
     const atributos: Record<string, string> = {};
@@ -282,21 +290,31 @@ const upsertAnuncioItem = async (
     status: "ativo" | "pausado" | "encerrado",
     atributos: Record<string, string> | null,
     permalink: string | null,
+    // Guia de tamanhos que o anúncio usa no ML. Anúncio importado não tem produto nem família aqui,
+    // então não há preferência a consultar: o que vale é o que o próprio ML devolve. Sem isto a
+    // tela mostraria "sem tabela" para uma calça que tem tabela no ML.
+    grade: { codigo_grade_ml: string | null; codigo_linha_grade_ml: string | null } = {
+        codigo_grade_ml: null,
+        codigo_linha_grade_ml: null,
+    },
 ): Promise<number | undefined> => {
     const resultadoItem = (await db.query(
         `insert into anuncio_item (
             id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
             valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
-            permalink_anuncio_item
-        ) values (?, null, ?, ?, ?, ?, ?, ?, ?)
+            permalink_anuncio_item, codigo_grade_ml, codigo_linha_grade_ml
+        ) values (?, null, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on duplicate key update
             nome_anuncio_item = values(nome_anuncio_item),
             valor_venda_anuncio_item = values(valor_venda_anuncio_item),
             quantidade_anuncio_item = values(quantidade_anuncio_item),
             status_anuncio_item = values(status_anuncio_item),
             atributos_anuncio_item = values(atributos_anuncio_item),
-            permalink_anuncio_item = values(permalink_anuncio_item)`,
-        [idAnuncio, codigoItem, nomeItem, valor, quantidade, status, atributos ? JSON.stringify(atributos) : null, permalink],
+            permalink_anuncio_item = values(permalink_anuncio_item),
+            codigo_grade_ml = values(codigo_grade_ml),
+            codigo_linha_grade_ml = values(codigo_linha_grade_ml)`,
+        [idAnuncio, codigoItem, nomeItem, valor, quantidade, status, atributos ? JSON.stringify(atributos) : null, permalink,
+         grade.codigo_grade_ml, grade.codigo_linha_grade_ml],
     )) as { insertId: number };
 
     return resultadoItem.insertId || (await db.query(
@@ -366,7 +384,12 @@ const persistirAnuncioComVariacoes = async (accessToken: string, anuncio: Anunci
         const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
         codigos.push(codigoItem);
         const nomeItem = variacao.attribute_combinations.map((a) => `${a.name}: ${a.value_name}`).join(" / ");
-        const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null, anuncio.permalink);
+        // Formato com "variations": a grade é do anúncio, e a linha de cada variação não vem nesta
+        // resposta — fica só o código da tabela, que já é o que a tela precisa mostrar.
+        const idItem = await upsertAnuncioItem(
+            idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null, anuncio.permalink,
+            { codigo_grade_ml: gradePublicadaML(anuncio).codigo_grade_ml, codigo_linha_grade_ml: null },
+        );
         if (idItem) await sincronizarImagensItem(idItem, fotos);
     }
     await removerItensOrfaos(idAnuncio, codigos);
@@ -391,7 +414,7 @@ const persistirAnuncioFamilia = async (accessToken: string, familyId: string, me
         const idItem = await upsertAnuncioItem(
             idAnuncio, membro.id, montarNomeVariacaoFamilia(membro),
             membro.price, membro.available_quantity, normalizarStatusML(membro.status),
-            montarAtributosVariacao(membro), membro.permalink,
+            montarAtributosVariacao(membro), membro.permalink, gradePublicadaML(membro),
         );
         if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(membro));
     }
@@ -409,7 +432,10 @@ const persistirAnuncioAvulso = async (accessToken: string, anuncio: AnuncioML) =
     );
 
     const codigoItem = `${anuncio.id}-UNICO`;
-    const idItem = await upsertAnuncioItem(idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null, anuncio.permalink);
+    const idItem = await upsertAnuncioItem(
+        idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null, anuncio.permalink,
+        gradePublicadaML(anuncio),
+    );
     if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(anuncio));
     await removerItensOrfaos(idAnuncio, [codigoItem]);
 
@@ -956,6 +982,78 @@ export type SituacaoGradeAnuncio = {
     filtros: { codigo_atributo_ml: string; nome_atributo: string; valor: string }[];
     filtros_faltando: string[];
     grades: GradeAnuncio[];
+    // Tabela sugerida para estes produtos: a usada da última vez nesta modelagem. Null quando não
+    // há histórico, ou quando a tabela preferida não está mais na conta (excluída no ML).
+    grade_preferida: { codigo_grade_ml: string; origem: "familia" | "produto" } | null;
+};
+
+// ---- Tabela preferida da modelagem (grade_preferida_ml) ----
+//
+// A escolha certa não é do produto nem do gênero: é da modelagem. Skinny e wide leg no mesmo
+// tamanho 40 têm larguras diferentes, então cada modelagem quer a sua tabela. No sistema a
+// modelagem é a família; para o produto avulso, que não tem família, é o próprio produto. Uma linha
+// só, com id_familia OU id_produto, em vez de uma coluna em cada tabela — assim a regra de
+// resolução mora num lugar só e não diverge entre os dois caminhos.
+
+const buscarGradePreferida = async (
+    idsProdutos: number[],
+    dominio: string,
+): Promise<{ codigo_grade_ml: string; origem: "familia" | "produto" } | null> => {
+    if (idsProdutos.length === 0) return null;
+
+    const marcadores = idsProdutos.map(() => "?").join(", ");
+    // A família ganha do produto: quando o produto pertence a uma, é a família que descreve a
+    // modelagem. A preferência do produto é o caso do avulso — e serve de exceção para o membro que
+    // realmente usa outra tabela.
+    const linhas = (await db.query(
+        `select gp.codigo_grade_ml,
+                case when gp.id_produto is null then 'familia' else 'produto' end as origem
+           from grade_preferida_ml gp
+          where gp.dominio_ml = ?
+            and (gp.id_produto in (${marcadores})
+                 or gp.id_familia in (select p.id_familia from produto p
+                                       where p.id_produto in (${marcadores}) and p.id_familia is not null))
+          order by origem desc`,
+        [dominio, ...idsProdutos, ...idsProdutos],
+    )) as { codigo_grade_ml: string; origem: "familia" | "produto" }[];
+
+    // order by origem desc: "produto" antes de "familia" no alfabeto invertido.
+    return linhas[0] ?? null;
+};
+
+// Registra a escolha depois de a publicação dar certo. Silencia qualquer falha de propósito: o
+// anúncio já está no ar, e uma sugestão que não foi salva custa um clique da próxima vez — muito
+// menos do que um erro depois de publicado, que o usuário não teria como interpretar.
+const registrarGradePreferida = async (
+    accessToken: string,
+    codigoCategoriaML: string,
+    origem: { tipo: "familia"; id: number } | { tipo: "produto"; id: number },
+    codigoGrade: string | null | undefined,
+): Promise<void> => {
+    if (!codigoGrade) return;
+    try {
+        const dominio = await buscarDominioCategoriaMercadoLivre(accessToken, codigoCategoriaML);
+        if (dominio) await salvarGradePreferida(origem, dominio, codigoGrade);
+    } catch {
+        // Sugestão não é dado crítico.
+    }
+};
+
+// Grava depois de publicar, nunca antes: o que interessa é o que o ML aceitou. Sem transação
+// própria porque a sugestão não é dado crítico — falhar aqui não pode derrubar um anúncio que já
+// está publicado, e é por isso que quem chama engole o erro.
+export const salvarGradePreferida = async (
+    origem: { tipo: "familia"; id: number } | { tipo: "produto"; id: number },
+    dominio: string,
+    codigoGrade: string,
+): Promise<void> => {
+    const coluna = origem.tipo === "familia" ? "id_familia" : "id_produto";
+    await db.query(
+        `insert into grade_preferida_ml (${coluna}, dominio_ml, codigo_grade_ml)
+         values (?, ?, ?)
+         on duplicate key update codigo_grade_ml = values(codigo_grade_ml)`,
+        [origem.id, dominio, codigoGrade],
+    );
 };
 
 // Lê da ficha da categoria no ML se ela usa guia de tamanhos e quais atributos filtram as grades.
@@ -1075,11 +1173,13 @@ const contextoGradeProduto = async (idsProdutos: number[]) => {
 export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise<SituacaoGradeAnuncio> => {
     const { accessToken, exigeGrade, dominio, filtros } = await contextoGradeProduto(idsProdutos);
 
-    if (!exigeGrade) return { exige_grade: false, dominio_ml: null, filtros: [], filtros_faltando: [], grades: [] };
+    if (!exigeGrade) {
+        return { exige_grade: false, dominio_ml: null, filtros: [], filtros_faltando: [], grades: [], grade_preferida: null };
+    }
 
     const faltando = filtros.filter((f) => !f.valor).map((f) => f.nome_atributo);
     if (faltando.length > 0) {
-        return { exige_grade: true, dominio_ml: dominio, filtros, filtros_faltando: faltando, grades: [] };
+        return { exige_grade: true, dominio_ml: dominio, filtros, filtros_faltando: faltando, grades: [], grade_preferida: null };
     }
 
     const usuario = (await buscarUsuarioMercadoLivre(accessToken)) as { id: number };
@@ -1089,7 +1189,16 @@ export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise
         filtros: filtros.map((f) => ({ id: f.codigo_atributo_ml, valor: f.valor })),
     });
 
-    return { exige_grade: true, dominio_ml: dominio, filtros, filtros_faltando: [], grades: grades.map(normalizarGrade) };
+    const disponiveis = grades.map(normalizarGrade);
+
+    // A preferência só vale se a tabela ainda existir na conta: excluída no ML, a sugestão viraria
+    // uma escolha inválida que só apareceria como erro na publicação.
+    const preferida = await buscarGradePreferida(idsProdutos, dominio);
+    const grade_preferida = preferida && disponiveis.some((g) => g.codigo_grade_ml === preferida.codigo_grade_ml)
+        ? preferida
+        : null;
+
+    return { exige_grade: true, dominio_ml: dominio, filtros, filtros_faltando: [], grades: disponiveis, grade_preferida };
 };
 
 // ---- Criação de tabela de medidas na conta (o ML não tem edição de linha nem exclusão) ----
@@ -1563,6 +1672,15 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         );
     }
 
+    // A modelagem de um produto avulso é ele mesmo; se ele pertence a uma família, a família é que
+    // descreve a modelagem e é nela que a escolha fica registrada.
+    await registrarGradePreferida(
+        accessToken,
+        categoria.codigo_categoria_ml as string,
+        produto.id_familia ? { tipo: "familia", id: produto.id_familia } : { tipo: "produto", id: produto.id_produto },
+        gradeDoProduto?.codigo_grade_ml,
+    );
+
     return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
 };
 
@@ -1791,6 +1909,15 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
             );
         }
     }
+
+    // A tabela é uma só para o anúncio inteiro (o que muda entre os membros é a linha), então basta
+    // a do primeiro membro para registrar a escolha da família.
+    await registrarGradePreferida(
+        accessToken,
+        categoria.codigo_categoria_ml as string,
+        { tipo: "familia", id: dados.id_familia },
+        gradesPorProduto.get(membros[0].produto.id_produto)?.codigo_grade_ml,
+    );
 
     return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
 };

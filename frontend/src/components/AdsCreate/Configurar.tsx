@@ -388,13 +388,18 @@ const Configurar = () => {
   // tabela de medidas da outra no Mercado Livre.
   const generoDoProduto = (situacaoGrade?.filtros ?? []).find((f) => f.codigo_atributo_ml === "GENDER")?.valor ?? "";
 
-  // Uma tabela só na conta é o caso normal: vale sozinha, sem obrigar o usuário a escolher o
-  // óbvio. Uma escolha que sumiu da lista (recarga com outra Marca/Gênero) cai fora sozinha.
+  // Ordem de preferência: o que o usuário escolheu aqui, a tabela usada da última vez nesta
+  // modelagem e, por fim, a única da conta. A sugestão vem antes do "só tem uma" porque quando há
+  // várias é justamente onde errar é fácil: nomes como "Tamanho" e "Medida" não dizem de qual peça
+  // são. Uma escolha que sumiu da lista (recarga com outra Marca/Gênero) cai fora sozinha.
+  const gradePreferida = situacaoGrade?.grade_preferida ?? null;
   const gradeSelecionada = gradesDisponiveis.some((g) => g.codigo_grade_ml === gradeEscolhida)
     ? gradeEscolhida
-    : gradesDisponiveis.length === 1
-      ? gradesDisponiveis[0].codigo_grade_ml
-      : "";
+    : gradePreferida && gradesDisponiveis.some((g) => g.codigo_grade_ml === gradePreferida.codigo_grade_ml)
+      ? gradePreferida.codigo_grade_ml
+      : gradesDisponiveis.length === 1
+        ? gradesDisponiveis[0].codigo_grade_ml
+        : "";
   const gradeAtual = gradesDisponiveis.find((g) => g.codigo_grade_ml === gradeSelecionada) ?? null;
 
   // A linha de cada variação sai do tamanho preenchido no produto — o mesmo dado que o Mercado
@@ -933,9 +938,16 @@ const Configurar = () => {
                     {gradesDisponiveis.map((g) => (
                       <option key={g.codigo_grade_ml} value={g.codigo_grade_ml}>
                         {g.nome_grade} ({g.linhas.length} {g.linhas.length === 1 ? "tamanho" : "tamanhos"})
+                        {gradePreferida?.codigo_grade_ml === g.codigo_grade_ml ? " — usada da última vez" : ""}
                       </option>
                     ))}
                   </select>
+                  {gradePreferida && (
+                    <p className="text-xs text-muted-foreground mt-1.5">
+                      Sugerida por ser a tabela do último anúncio {gradePreferida.origem === "familia" ? "desta família" : "deste produto"}.
+                      Confira se é a modelagem certa: as medidas da peça mudam entre modelagens no mesmo tamanho.
+                    </p>
+                  )}
                 </div>
 
                 {gradeAtual && (
