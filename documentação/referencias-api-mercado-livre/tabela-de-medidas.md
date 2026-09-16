@@ -72,5 +72,7 @@ na conta em qualquer modo: não existe dry-run para `POST /catalog/charts`.
   <https://global-selling.mercadolibre.com/devsite/create-an-item-with-size-chart>.
   Atenção: a doc está incompleta (não menciona `DELETE`/`PUT`, e traz `main_attribute` como array,
   que o ML recusa). Confie mais na seção 13, que foi verificada contra a conta.
-- **Não testado ainda**: editar tabela (`PUT /catalog/charts/{id}`) e acrescentar linha
-  (`POST /catalog/charts/{id}/rows`).
+- **Editar tabela**: testado em 16/09/2026 e existe, ao contrário do que a doc oficial sugere.
+  Renomear, corrigir medida de uma linha e acrescentar tamanho: dá. Mudar o tamanho de uma linha,
+  apagar linha e trocar o gênero da tabela: não dá. Detalhes e erros exatos na seção 13. Ainda **não
+  está implementado no sistema** — a tela só cria e exclui.

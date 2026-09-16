@@ -776,7 +776,34 @@ recém-criada **não aparece na busca imediatamente**: medido, entra entre 0 e 5
 POST (o `GET /catalog/charts/{id}` já a devolve em t+0). A tela mostra na hora a que o POST
 devolveu e recarrega a lista depois de alguns segundos. Criar,
 listar e excluir foram verificados de ponta a ponta em 09/09/2026 (duas tabelas de teste criadas e
-excluídas). Editar linha continua não existindo: só acrescentar.
+excluídas).
+
+**O que o PUT edita e o que ele não edita** (medido em 16/09/2026, três tabelas de teste criadas,
+editadas e excluídas). Ao contrário do que esta seção dizia antes, editar linha **existe** — a doc
+oficial só não descreve:
+
+- `PUT /catalog/charts/{id}` com `{"names": {"MLB": "novo nome"}}` renomeia. Funciona sozinho.
+- `PUT` com `attributes` no corpo é recusado com `400 chart_attributes_edition_error` — *"Chart's
+  general attributes cannot be edited"*. Ou seja: **o gênero de uma tabela é imutável**, o que
+  mantém de pé a regra de uma tabela por gênero. Mandar de volta o corpo que o GET devolveu falha
+  por isso: tem de se remover `attributes` antes.
+- `PUT` com `{"rows": [...]}` edita as medidas, e é **parcial**: as linhas não enviadas ficam como
+  estão. Cada linha precisa do seu `id` (`"<chart_id>:<n>"`).
+- Dentro da linha, o atributo principal (`SIZE`) **não pode ir junto**: `400
+  row_main_attribute_edition_error` — *"cannot be edited because it is a main attribute"*. Então
+  muda-se a medida de um tamanho, nunca o tamanho em si. Sem o `id` da linha, o ML entende que são
+  linhas novas e responde `400 main_attribute_value_unique_error` (tamanho duplicado).
+- `POST /catalog/charts/{id}/rows` acrescenta **uma** linha, e o corpo é a linha crua —
+  `{"attributes": [...]}`, com `SIZE` e `FILTRABLE_SIZE` dentro. `{"rows": [...]}` responde
+  `400 attributes: must not be empty` e um array responde erro de desserialização.
+- **As medidas têm de ser únicas entre as linhas**: repetir o valor de uma coluna em dois tamanhos
+  dá `400 duplicated_measure_value`. Faz sentido (dois tamanhos com o mesmo quadril não são dois
+  tamanhos), mas pega quem copia uma linha para criar outra.
+- **Apagar linha não existe**: `DELETE /catalog/charts/{id}/rows/{rowId}` responde `404 resource not
+  found`. Tirar um tamanho da tabela exige recriar a tabela.
+
+Resumindo o que dá e o que não dá: renomear sim, corrigir medida sim, acrescentar tamanho sim;
+mudar o tamanho de uma linha não, apagar uma linha não, trocar o gênero não.
 
 **Como o sistema faz.** `GET /api/anuncios/grades?ids=<produtos>` responde se a categoria exige
 grade, quais filtros ela usa (com o valor lido do produto), o que falta preencher e as grades da
