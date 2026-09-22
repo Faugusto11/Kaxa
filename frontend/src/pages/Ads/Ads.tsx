@@ -577,9 +577,15 @@ const Ads = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chavePendente, mlConectado]);
 
+  // Os três cards particionam o total: somados, dão exatamente anuncios.length. O terceiro é
+  // definido como "tudo o que não está ativo nem pausado com estoque" justamente por isso — antes
+  // ele contava só os pausados sem estoque, e os encerrados (a maior fatia do acervo) não
+  // apareciam em card nenhum, deixando a soma bem menor que o total exibido ao lado.
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
   const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
-  const totalPausadosSemEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total === 0).length;
+  const totalSemEstoqueOuEncerrado = anuncios.filter(
+    (a) => a.status_anuncio !== "ativo" && !(a.status_anuncio === "pausado" && a.quantidade_total > 0),
+  ).length;
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -591,7 +597,7 @@ const Ads = () => {
             { label: "Total", valor: anuncios.length, cor: "text-foreground", bg: "bg-card border-border" },
             { label: "Ativos", valor: totalAtivos, cor: "text-primary", bg: "bg-card border-border" },
             { label: "Pausados", valor: totalPausadosComEstoque, cor: "text-warning-foreground", bg: "bg-card border-border" },
-            { label: "Pausados sem estoque", valor: totalPausadosSemEstoque, cor: "text-destructive", bg: "bg-card border-border" },
+            { label: "Sem estoque/Encerrado", valor: totalSemEstoqueOuEncerrado, cor: "text-destructive", bg: "bg-card border-border" },
           ].map(({ label, valor, cor, bg }) => (
             <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-muted transition-colors ${bg}`}>
               <p className="text-xs text-muted-foreground font-medium">{label}</p>
