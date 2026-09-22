@@ -253,3 +253,57 @@ export const alterarSenhaComVerificacao = async (senhaAtual: string, novaSenha: 
     return { codigoRecuperacao: novoCodigoRecuperacao };
 };
 
+
+// Apaga tudo que veio do Mercado Livre: anúncios (e seus itens, imagens e preferências de tabela
+// de medidas), vendas e a auditoria de webhooks, devolvendo o sistema ao estado de quem nunca
+// integrou. É a saída para quem desconectou de vez, ou conectou a conta errada e não quer conviver
+// com um acervo que não é seu.
+//
+// O que NÃO sai: produto, família, categoria, atributo e entrada de estoque. São cadastro próprio
+// do sistema — a NF-e de compra não tem nada a ver com o ML, e apagar categoria/atributo derrubaria
+// os produtos junto.
+//
+// A baixa de estoque das vendas apagadas NÃO é revertida: o estoque atual é o que existe na
+// prateleira, e ressuscitar unidades já vendidas criaria estoque que não existe. Quem chama avisa.
+export const apagarDadosMercadoLivre = async () => {
+    const conexao = await db.getConnection();
+
+    try {
+        await conexao.beginTransaction();
+
+        // Ordem ditada pelas FKs: venda_item aponta para anuncio_item com "on delete restrict",
+        // então as vendas saem antes dos anúncios. imagem e anuncio_item saem em cascata.
+        const vendasItens = await conexao.query(`delete from venda_item`);
+        const vendas = await conexao.query(`delete from venda`);
+        const anuncios = await conexao.query(`delete from anuncio`);
+        await conexao.query(`delete from grade_preferida_ml`);
+        const notificacoes = await conexao.query(`delete from notificacao_mercado_livre`);
+
+        // Zera também o id do usuário: é ele que marca "esta instalação já integrou" (ver
+        // buscarStatusMercadoLivre). Sem isso o sistema seguiria avisando sobre um acervo que
+        // acabou de ser apagado.
+        await conexao.query(
+            `update token_mercado_livre set
+                id_usuario_token_mercado_livre = null,
+                access_key_token_mercado_livre = null,
+                refresh_key_token_mercado_livre = null,
+                data_expiracao_token_mercado_livre = null,
+                status_token_mercado_livre = 'desconectado'
+            where id_token_mercado_livre = 1`,
+        );
+
+        await conexao.commit();
+
+        return {
+            anuncios: Number(anuncios.affectedRows ?? 0),
+            vendas: Number(vendas.affectedRows ?? 0),
+            itensVendidos: Number(vendasItens.affectedRows ?? 0),
+            notificacoes: Number(notificacoes.affectedRows ?? 0),
+        };
+    } catch (error) {
+        await conexao.rollback();
+        throw error;
+    } finally {
+        await conexao.release();
+    }
+};

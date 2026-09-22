@@ -6,7 +6,10 @@ import {
   salvarCredenciaisML,
   salvarModoHomologacaoML,
   alterarSenhaComVerificacao,
+  apagarDadosMercadoLivre,
+  buscarConfiguracaoSistema,
 } from "../services/configuracao.js";
+import argon2 from "argon2";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -56,6 +59,32 @@ export const desconectarML = async (req: Request, res: Response) => {
     await desconectarMercadoLivre();
 
     return res.json({ message: "Mercado Livre desconectado com sucesso" });
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+// Apaga todo o acervo vindo do Mercado Livre. Destrutivo e sem volta, então a senha do admin é
+// cobrada de novo aqui: a sessão já aberta prova que alguém entrou uma vez, não que quem está na
+// frente da tela agora pode apagar o histórico inteiro de vendas.
+export const apagarDadosML = async (req: Request, res: Response) => {
+  try {
+    const { senha } = req.body as { senha?: string };
+
+    if (!senha) {
+      return res.status(400).json({ error: "Informe a senha de administrador para confirmar." });
+    }
+
+    const configuracao = await buscarConfiguracaoSistema();
+    const senhaValida = await argon2.verify(configuracao.admin_senha_configuracao_sistema, senha);
+
+    if (!senhaValida) {
+      return res.status(401).json({ error: "Senha incorreta." });
+    }
+
+    const apagados = await apagarDadosMercadoLivre();
+
+    return res.json({ message: "Dados do Mercado Livre apagados.", apagados });
   } catch (error) {
     return responderErro(res, error);
   }
