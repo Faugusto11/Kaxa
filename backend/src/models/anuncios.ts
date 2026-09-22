@@ -141,6 +141,7 @@ export type AnuncioListagem = {
     custo_minimo: number | null;
     custo_maximo: number | null;
     itens_com_custo: number;
+    itens_com_produto: number;
     id_categoria: number | null;
 };
 

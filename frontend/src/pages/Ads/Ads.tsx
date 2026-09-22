@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash } from "@phosphor-icons/react";
+import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, Warning } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -20,6 +20,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -52,6 +58,7 @@ type AnuncioListagem = {
   custo_minimo: number | null;
   custo_maximo: number | null;
   itens_com_custo: number;
+  itens_com_produto: number;
   id_categoria: number | null;
 };
 
@@ -104,14 +111,29 @@ const formatarPreco = (valor: number | null) => {
 const chaveTarifa = (preco: number, tipo: "classico" | "premium", idCategoria: number | null) =>
   `${preco}|${tipo}|${idCategoria ?? ""}`;
 
-type MargemAnuncio = { custo: string; lucro: string | null; positivo: boolean };
+// Uma ponta da faixa do anúncio: o item mais barato e o mais caro. Anúncio de preço único tem só
+// uma; família com variações de preços diferentes tem duas, e a tela mostra o intervalo.
+type PontaMargem = {
+  preco: number;
+  custo: number;
+  tarifa: number | null;
+  lucro: number | null;
+  percentual: number | null;
+};
+
+type MargemAnuncio =
+  // Vinculado a produto do sistema, mas nenhum deles tem custo preenchido: a tela marca, porque
+  // esse é o mesmo dado que faz o Financeiro apurar lucro incompleto.
+  | { tipo: "sem-custo" }
+  | { tipo: "com-custo"; custo: string; lucro: string | null; positivo: boolean; pontas: PontaMargem[] };
 
 const calcularMargem = (
   anuncio: AnuncioListagem,
   tarifas: Record<string, number>,
 ): MargemAnuncio | null => {
   const { custo_minimo, custo_maximo, preco_minimo, preco_maximo } = anuncio;
-  if (custo_minimo === null || anuncio.itens_com_custo === 0) return null;
+  if (anuncio.itens_com_produto === 0) return null;
+  if (custo_minimo === null || anuncio.itens_com_custo === 0) return { tipo: "sem-custo" };
 
   const custo =
     custo_maximo !== null && custo_maximo !== custo_minimo
@@ -120,19 +142,27 @@ const calcularMargem = (
 
   // Extremos: o par (menor preço, menor custo) e o (maior preço, maior custo). Iguais, viram uma
   // porcentagem só; diferentes, viram a faixa em que a margem do anúncio cai.
-  const pontas: { preco: number; custo: number }[] = [];
-  if (preco_minimo !== null) pontas.push({ preco: preco_minimo, custo: custo_minimo });
+  const entradas: { preco: number; custo: number }[] = [];
+  if (preco_minimo !== null) entradas.push({ preco: preco_minimo, custo: custo_minimo });
   if (preco_maximo !== null && preco_maximo !== preco_minimo) {
-    pontas.push({ preco: preco_maximo, custo: custo_maximo ?? custo_minimo });
+    entradas.push({ preco: preco_maximo, custo: custo_maximo ?? custo_minimo });
   }
 
-  const percentuais: number[] = [];
-  for (const ponta of pontas) {
-    const tarifa = tarifas[chaveTarifa(ponta.preco, anuncio.tipo_anuncio, anuncio.id_categoria)];
-    if (tarifa === undefined || ponta.preco <= 0) return { custo, lucro: null, positivo: true };
-    percentuais.push(((ponta.preco - ponta.custo - tarifa) / ponta.preco) * 100);
+  const pontas: PontaMargem[] = entradas.map((entrada) => {
+    const tarifa = tarifas[chaveTarifa(entrada.preco, anuncio.tipo_anuncio, anuncio.id_categoria)] ?? null;
+    const lucro = tarifa !== null ? entrada.preco - entrada.custo - tarifa : null;
+    return {
+      ...entrada,
+      tarifa,
+      lucro,
+      percentual: lucro !== null && entrada.preco > 0 ? (lucro / entrada.preco) * 100 : null,
+    };
+  });
+
+  const percentuais = pontas.map((p) => p.percentual).filter((p): p is number => p !== null);
+  if (percentuais.length !== pontas.length || percentuais.length === 0) {
+    return { tipo: "com-custo", custo, lucro: null, positivo: true, pontas };
   }
-  if (percentuais.length === 0) return { custo, lucro: null, positivo: true };
 
   const menor = Math.min(...percentuais);
   const maior = Math.max(...percentuais);
@@ -141,7 +171,7 @@ const calcularMargem = (
       ? `${menor.toFixed(0)}–${maior.toFixed(0)}%`
       : `${menor.toFixed(0)}%`;
 
-  return { custo, lucro, positivo: menor > 0 };
+  return { tipo: "com-custo", custo, lucro, positivo: menor > 0, pontas };
 };
 
 type ModalVincularProps = {
@@ -628,6 +658,7 @@ const Ads = () => {
       </div>
 
       {/* Tabela */}
+      <TooltipProvider delayDuration={200}>
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto w-full">
           <table className="w-full text-left border-collapse min-w-[800px] md:min-w-0">
@@ -697,28 +728,14 @@ const Ads = () => {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </th>
-                {/* Qtd. — sort numérico */}
+                {/* Status + estoque — filtro de status e as duas ordenações, já que a coluna
+                    passou a carregar as duas informações. */}
                 <th className="px-4 md:px-6 py-4 text-center">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
-                        Qtd. <SortIcon coluna="quantidade" sortColuna={sortColuna} sortDirecao={sortDirecao} />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="center" className="w-44">
-                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "quantidade" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("quantidade", "asc")}><ArrowUp size={13} />Menor → Maior</DropdownMenuItem>
-                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "quantidade" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("quantidade", "desc")}><ArrowDown size={13} />Maior → Menor</DropdownMenuItem>
-                      {sortColuna === "quantidade" && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar</DropdownMenuItem></>}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </th>
-                {/* Status — filtro */}
-                <th className="px-4 md:px-6 py-4 text-center">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
-                        Status
-                        {filtroStatus ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna="status" sortColuna={sortColuna} sortDirecao={sortDirecao} />}
+                        Status / Estoque
+                        {filtroStatus ? <FunnelSimple size={11} className="text-primary flex-shrink-0" /> : <SortIcon coluna={sortColuna === "quantidade" ? "quantidade" : "status"} sortColuna={sortColuna} sortDirecao={sortDirecao} />}
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center" className="w-44">
@@ -728,9 +745,11 @@ const Ads = () => {
                         </DropdownMenuItem>
                       ))}
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "status" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("status", "asc")}><ArrowUp size={13} />A → Z</DropdownMenuItem>
-                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "status" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("status", "desc")}><ArrowDown size={13} />Z → A</DropdownMenuItem>
-                      {(filtroStatus || sortColuna === "status") && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setFiltroStatus(""); setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar tudo</DropdownMenuItem></>}
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "status" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("status", "asc")}><ArrowUp size={13} />Status A → Z</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "status" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("status", "desc")}><ArrowDown size={13} />Status Z → A</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "quantidade" && sortDirecao === "asc" ? "text-primary" : ""}`} onClick={() => forcarSort("quantidade", "asc")}><ArrowUp size={13} />Estoque menor → maior</DropdownMenuItem>
+                      <DropdownMenuItem className={`gap-2 cursor-pointer ${sortColuna === "quantidade" && sortDirecao === "desc" ? "text-primary" : ""}`} onClick={() => forcarSort("quantidade", "desc")}><ArrowDown size={13} />Estoque maior → menor</DropdownMenuItem>
+                      {(filtroStatus || sortColuna === "status" || sortColuna === "quantidade") && <><DropdownMenuSeparator /><DropdownMenuItem className="gap-2 cursor-pointer text-muted-foreground" onClick={() => { setFiltroStatus(""); setSortColuna(null); setPaginaAtual(0); }}><X size={13} />Limpar tudo</DropdownMenuItem></>}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </th>
@@ -741,10 +760,10 @@ const Ads = () => {
             </thead>
             <tbody className="divide-y divide-border">
               {carregando ? (
-                <TableLoadingRow colSpan={7} texto="Carregando anúncios..." />
+                <TableLoadingRow colSpan={6} texto="Carregando anúncios..." />
               ) : listaExibida.length === 0 ? (
                 <TableEmptyRow
-                  colSpan={7}
+                  colSpan={6}
                   icone={Megaphone}
                   titulo={anuncios.length === 0 ? "Nenhum anúncio encontrado" : "Nenhum resultado para os filtros aplicados"}
                   dica={anuncios.length === 0 ? (
@@ -762,9 +781,9 @@ const Ads = () => {
                     {/* Anúncio — miniatura na altura da linha, como na listagem do próprio ML.
                         object-contain para a foto não sair cortada nem esticada quando não for
                         quadrada; o padding dá a folga entre a imagem e a borda do quadro. */}
-                    <td className="px-4 md:px-6 py-3">
+                    <td className="px-4 md:px-6 py-2">
                       <div className="flex items-center gap-3.5">
-                        <div className="h-16 w-16 rounded-xl bg-background border border-border flex-shrink-0 overflow-hidden p-1">
+                        <div className="h-21 w-21 rounded-xl bg-background border border-border flex-shrink-0 overflow-hidden p-1">
                           {anuncio.thumbnail ? (
                             <img
                               src={anuncio.thumbnail}
@@ -777,7 +796,7 @@ const Ads = () => {
                             />
                           ) : (
                             <div className="h-full w-full flex items-center justify-center">
-                              <Megaphone className="h-5 w-5 text-border" />
+                              <Megaphone className="h-6 w-6 text-border" />
                             </div>
                           )}
                         </div>
@@ -802,7 +821,7 @@ const Ads = () => {
                     </td>
 
                     {/* Família / Produto vinculado */}
-                    <td className="px-4 md:px-6 py-3 hidden md:table-cell">
+                    <td className="px-4 md:px-6 py-2 hidden md:table-cell">
                       {anuncio.tipo_origem_anuncio === "importado" ? (
                         <div className="flex items-center gap-1.5">
                           {anuncio.nome_familia ? (
@@ -848,14 +867,14 @@ const Ads = () => {
                     </td>
 
                     {/* Tipo */}
-                    <td className="px-4 md:px-6 py-3">
+                    <td className="px-4 md:px-6 py-2">
                       <span className={`text-[12px] font-medium ${anuncio.tipo_anuncio === "premium" ? "text-warning-foreground" : "text-muted-foreground"}`}>
                         {TIPO_ANUNCIO_LABEL[anuncio.tipo_anuncio]}
                       </span>
                     </td>
 
                     {/* Preço — com custo e margem embaixo quando o anúncio tem produto vinculado */}
-                    <td className="px-4 md:px-6 py-3 text-right">
+                    <td className="px-4 md:px-6 py-2 text-right">
                       <div className="flex flex-col items-end gap-0.5">
                         <span className="text-[13px] md:text-sm font-bold text-foreground">
                           {anuncio.preco_maximo !== null && anuncio.preco_maximo !== anuncio.preco_minimo
@@ -865,44 +884,91 @@ const Ads = () => {
                         {(() => {
                           const margem = calcularMargem(anuncio, tarifas);
                           if (!margem) return null;
+
+                          if (margem.tipo === "sem-custo") {
+                            return (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/70 border-b border-dotted border-muted-foreground/40 cursor-default">
+                                    <Warning size={11} />
+                                    sem custo
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="left" className="text-xs">
+                                  O produto vinculado está sem custo cadastrado, então o lucro deste
+                                  anúncio não pode ser calculado — nem aqui, nem no Financeiro.
+                                </TooltipContent>
+                              </Tooltip>
+                            );
+                          }
+
                           return (
-                            <span
-                              className="text-[11px] text-muted-foreground whitespace-nowrap"
-                              title="Custo do produto vinculado e margem já descontada a tarifa do Mercado Livre"
-                            >
-                              Custo {margem.custo}
-                              {margem.lucro && (
-                                <span className={margem.positivo ? "text-primary" : "text-destructive"}>
-                                  {" · "}{margem.lucro}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="text-[11px] text-muted-foreground whitespace-nowrap cursor-default">
+                                  Custo {margem.custo}
+                                  {margem.lucro && (
+                                    <span className={margem.positivo ? "text-primary" : "text-destructive"}>
+                                      {" · "}{margem.lucro}
+                                    </span>
+                                  )}
                                 </span>
-                              )}
-                            </span>
+                              </TooltipTrigger>
+                              <TooltipContent side="left" className="text-xs">
+                                <div className="flex flex-col gap-1.5 py-0.5">
+                                  {margem.pontas.map((ponta) => (
+                                    <div key={ponta.preco} className="flex flex-col gap-0.5">
+                                      <div className="flex justify-between gap-4">
+                                        <span className="opacity-70">Preço</span>
+                                        <span className="font-semibold">{formatarPreco(ponta.preco)}</span>
+                                      </div>
+                                      <div className="flex justify-between gap-4">
+                                        <span className="opacity-70">Custo</span>
+                                        <span className="font-semibold">− {formatarPreco(ponta.custo)}</span>
+                                      </div>
+                                      <div className="flex justify-between gap-4">
+                                        <span className="opacity-70">Tarifa ML</span>
+                                        <span className="font-semibold">
+                                          {ponta.tarifa !== null ? `− ${formatarPreco(ponta.tarifa)}` : "indisponível"}
+                                        </span>
+                                      </div>
+                                      <div className="flex justify-between gap-4 border-t border-background/20 pt-0.5">
+                                        <span className="opacity-70">Lucro por unidade</span>
+                                        <span className="font-semibold">
+                                          {ponta.lucro !== null && ponta.percentual !== null
+                                            ? `${formatarPreco(ponta.lucro)} (${ponta.percentual.toFixed(1)}%)`
+                                            : "—"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))}
+                                  <p className="opacity-70 max-w-[13rem]">
+                                    Tarifa consultada no Mercado Livre para este preço, tipo de anúncio e
+                                    categoria. Frete e impostos não entram na conta.
+                                  </p>
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
                           );
                         })()}
                       </div>
                     </td>
 
-                    {/* Quantidade */}
-                    <td className="px-4 md:px-6 py-3 text-center">
-                      <span className={`text-[12px] font-semibold ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
-                        {anuncio.quantidade_total} un.
-                      </span>
-                    </td>
-
-                    {/* Status */}
-                    <td className="px-4 md:px-6 py-3 text-center">
+                    {/* Status + estoque na mesma célula: são a mesma pergunta ("dá para vender
+                        isso agora?") e ocupavam duas colunas para dizer uma coisa só. */}
+                    <td className="px-4 md:px-6 py-2 text-center">
                       <div className="flex flex-col items-center gap-1">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CLASS[anuncio.status_anuncio]}`}>
                           {STATUS_LABEL[anuncio.status_anuncio]}
                         </span>
-                        {anuncio.quantidade_total === 0 && anuncio.status_anuncio === "pausado" && (
-                          <span className="text-[10px] text-destructive font-medium">Sem estoque</span>
-                        )}
+                        <span className={`text-[11px] font-semibold ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                          {anuncio.quantidade_total === 0 ? "sem estoque" : `${anuncio.quantidade_total} un.`}
+                        </span>
                       </div>
                     </td>
 
                     {/* Ações */}
-                    <td className="px-4 md:px-6 py-3 text-right">
+                    <td className="px-4 md:px-6 py-2 text-right">
                       <div className="flex justify-end items-center gap-1.5">
                         {anuncio.permalink_anuncio ? (
                           <a href={anuncio.permalink_anuncio} target="_blank" rel="noopener noreferrer">
@@ -1019,6 +1085,7 @@ const Ads = () => {
           </div>
         )}
       </div>
+      </TooltipProvider>
 
       {/* Modal vincular */}
       {modalAnuncio && (

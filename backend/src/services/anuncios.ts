@@ -228,6 +228,9 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             min(nullif(pr.custo_produto, 0)) as custo_minimo,
             max(nullif(pr.custo_produto, 0)) as custo_maximo,
             count(nullif(pr.custo_produto, 0)) as itens_com_custo,
+            -- Itens que apontam para um produto do sistema: separa "anúncio sem vínculo nenhum"
+            -- (não há custo a cobrar) de "vinculado, mas com custo em branco" (a tela avisa).
+            count(ai.id_produto) as itens_com_produto,
             -- Categoria de um dos produtos vinculados: a tarifa do ML varia por categoria, e sem
             -- ela a margem exibida seria a de uma categoria genérica.
             min(pr.id_categoria) as id_categoria,
