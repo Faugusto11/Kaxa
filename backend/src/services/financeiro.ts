@@ -1,8 +1,10 @@
 import { db } from "../utils/banco.js";
-import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, ResumoFinanceiro } from "../models/financeiro.js";
+import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, RegraCustoEstimado, ResumoFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
+import { consultarTarifasEmLote } from "./anuncios.js";
 
 type LinhaBase = {
+    id_venda_item: number;
     id_venda: number;
     cod_venda: string;
     data_venda: Date | string;
@@ -15,6 +17,8 @@ type LinhaBase = {
     id_anuncio: number;
     codigo_anuncio: string;
     titulo_anuncio: string;
+    tipo_anuncio: "classico" | "premium";
+    id_categoria: number | null;
     id_produto: number | null;
     nome_produto: string | null;
     sku_produto: string | null;
@@ -56,9 +60,10 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
     return (await db.query(
         `select
             v.id_venda, v.cod_venda, v.data_venda,
-            vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
+            vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
             ai.codigo_anuncio_item, ai.id_produto, ai.id_anuncio_item, ai.ignorar_custo_anuncio_item,
-            a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
+            a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio, a.tipo_anuncio,
+            p.id_categoria,
             p.nome_produto, p.sku_produto, p.id_familia,
             f.nome_familia
          from venda v
@@ -389,46 +394,132 @@ export const buscarCompraDetalhe = async (id: number | string): Promise<CompraDe
     return agruparLinhasEmCompras(linhas)[0];
 };
 
-// Itens com custo ausente, para a tela sinalizar (não ocultar) dados incompletos — #25/#26.
-// Devolve também os itens já ignorados, marcados com `ignorado: true`. A tela precisa deles para
-// oferecer o caminho de volta — um aviso que só some não dá como ser desfeito depois.
+// Itens com custo ausente, para a tela sinalizar (não ocultar) dados incompletos — #25/#26. São a
+// matéria-prima do modal de custos: cada um vira uma linha selecionável que vai receber uma regra
+// (custo zero ou lucro alvo) ou, melhor ainda, o vínculo do anúncio com um produto do sistema.
 export const custosAusentesFinanceiro = async (filtros: FiltroFinanceiro): Promise<ItemCustoAusente[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
 
     return linhas
         .filter((linha) => linha.custo_venda_item === null)
         .map((linha) => ({
+            id_venda_item: linha.id_venda_item,
             id_venda: linha.id_venda,
             cod_venda: linha.cod_venda,
             data_venda: linha.data_venda,
             id_anuncio: linha.id_anuncio,
             id_anuncio_item: linha.id_anuncio_item,
             codigo_anuncio_item: linha.codigo_anuncio_item,
+            tipo_anuncio: linha.tipo_anuncio,
+            id_categoria: linha.id_categoria,
             titulo_anuncio: linha.titulo_anuncio,
             nome_produto: linha.nome_produto,
             quantidade_venda_item: linha.quantidade_venda_item,
             valor_venda_item: linha.valor_venda_item,
-            ignorado: !!linha.ignorar_custo_anuncio_item,
         }));
 };
 
-// Liga/desliga o aviso de custo ausente de um anúncio inteiro, não de uma linha de venda: o mesmo
-// MLB reaparece em dezenas de pedidos, e dispensar pedido a pedido devolveria o aviso na venda
-// seguinte do mesmo item.
-export const definirIgnorarCustoAnuncioItem = async (idAnuncioItem: number, ignorar: boolean): Promise<void> => {
-    // A existência é conferida antes do update porque o driver conta linhas *alteradas*: reenviar o
-    // mesmo valor devolveria zero e viraria um 404 falso.
-    const existe = (await db.query(
-        "select id_anuncio_item from anuncio_item where id_anuncio_item = ?",
-        [idAnuncioItem],
-    )) as { id_anuncio_item: number }[];
+// Custo por unidade que a regra atribui a uma venda. A conta do lucro alvo é
+//
+//     custo = valor / (1 + percentual/100) - tarifa
+//
+// ou seja, do preço de venda tira-se o lucro desejado e a tarifa que o ML cobrou; o que sobra é o
+// que a peça teria custado para aquele lucro se realizar. Quando a tarifa não pôde ser consultada,
+// ou quando descontá-la levaria o custo abaixo de zero (item barato com tarifa alta), a tarifa sai
+// da conta em vez de zerar o custo: um custo menor do que o real subestima o lucro, enquanto um
+// custo zero o infla — e inflar é o erro que este modal existe para corrigir.
+const custoUnitarioPelaRegra = (
+    valorUnitario: number,
+    regra: RegraCustoEstimado,
+    tarifa: number | null,
+): number => {
+    if (regra.tipo === "zero") return 0;
 
-    if (!existe[0]) {
-        throw { status: 404, message: "Item de anúncio não encontrado" } as ErroController;
+    const semTarifa = valorUnitario / (1 + regra.percentual / 100);
+    if (tarifa === null) return Number(semTarifa.toFixed(2));
+
+    const comTarifa = semTarifa - tarifa;
+    return Number((comTarifa > 0 ? comTarifa : semTarifa).toFixed(2));
+};
+
+// Preenche o custo das vendas escolhidas no modal de custos ausentes e para de cobrar o vínculo
+// desses anúncios (ignorar_custo_anuncio_item), porque a decisão já foi tomada: o custo daquele
+// anúncio é estimado. As vendas futuras dele nascem sem custo e não voltam a aparecer no aviso —
+// a tela as identifica como estimadas por não terem produto vinculado, e o caminho definitivo
+// continua sendo vincular o anúncio a um produto do sistema.
+export const aplicarCustoEstimado = async (
+    idsVendaItem: number[],
+    regra: RegraCustoEstimado,
+): Promise<{ aplicados: number; semTarifa: number }> => {
+    if (!Array.isArray(idsVendaItem) || idsVendaItem.length === 0) {
+        throw { status: 400, message: "Selecione ao menos uma venda" } as ErroController;
+    }
+    if (regra.tipo === "lucro" && !(regra.percentual > 0)) {
+        throw { status: 400, message: "Informe um percentual de lucro maior que zero" } as ErroController;
     }
 
+    const linhas = (await db.query(
+        `select vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item,
+                ai.id_anuncio_item, a.tipo_anuncio, p.id_categoria
+         from venda_item vi
+         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         join anuncio a on a.id_anuncio = ai.id_anuncio
+         left join produto p on p.id_produto = ai.id_produto
+         where vi.id_venda_item in (?) and vi.custo_venda_item is null`,
+        [idsVendaItem],
+    )) as {
+        id_venda_item: number;
+        valor_venda_item: number;
+        quantidade_venda_item: number;
+        id_anuncio_item: number;
+        tipo_anuncio: "classico" | "premium";
+        id_categoria: number | null;
+    }[];
+
+    if (linhas.length === 0) {
+        throw { status: 404, message: "Nenhuma das vendas selecionadas está sem custo" } as ErroController;
+    }
+
+    // Tarifas de uma vez só, e apenas quando a regra precisa delas. Falha aqui não derruba a
+    // aplicação: cai no caminho sem tarifa, que é o combinado.
+    let tarifas = new Map<string, number>();
+    if (regra.tipo === "lucro") {
+        try {
+            const consultadas = await consultarTarifasEmLote(
+                linhas.map((linha) => ({
+                    preco: linha.valor_venda_item,
+                    tipo_anuncio: linha.tipo_anuncio,
+                    id_categoria: linha.id_categoria,
+                })),
+            );
+            tarifas = new Map(consultadas.map((t) => [t.chave, t.tarifa]));
+        } catch (erro) {
+            console.error("Tarifa do ML indisponível ao estimar custo; seguindo sem descontá-la:", erro);
+        }
+    }
+
+    let semTarifa = 0;
+
+    for (const linha of linhas) {
+        const chave = `${linha.valor_venda_item}|${linha.tipo_anuncio}|${linha.id_categoria ?? ""}`;
+        const tarifa = regra.tipo === "lucro" ? tarifas.get(chave) ?? null : null;
+        if (regra.tipo === "lucro" && tarifa === null) semTarifa++;
+
+        const unitario = custoUnitarioPelaRegra(linha.valor_venda_item, regra, tarifa);
+
+        // custo_venda_item é o custo da LINHA, não o unitário — mesma convenção de
+        // aplicarBaixaEstoque em services/vendas.ts, que grava custo_produto * quantidade.
+        await db.query("update venda_item set custo_venda_item = ? where id_venda_item = ?", [
+            Number((unitario * linha.quantidade_venda_item).toFixed(2)),
+            linha.id_venda_item,
+        ]);
+    }
+
+    const idsAnuncioItem = [...new Set(linhas.map((linha) => linha.id_anuncio_item))];
     await db.query(
-        "update anuncio_item set ignorar_custo_anuncio_item = ? where id_anuncio_item = ?",
-        [ignorar, idAnuncioItem],
+        "update anuncio_item set ignorar_custo_anuncio_item = true where id_anuncio_item in (?)",
+        [idsAnuncioItem],
     );
+
+    return { aplicados: linhas.length, semTarifa };
 };

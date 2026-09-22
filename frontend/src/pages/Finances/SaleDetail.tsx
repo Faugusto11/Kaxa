@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowSquareOut, MapPin, Package, User, Warning } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Calculator, MapPin, Package, User, Warning } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
@@ -143,6 +143,14 @@ export default function SaleDetail() {
                         {item.custo_venda_item === null && (
                           <p className="text-[11px] text-warning-foreground mt-0.5 flex items-center gap-1">
                             <Warning size={11} /> Sem custo cadastrado
+                          </p>
+                        )}
+                        {/* Custo sem produto vinculado só pode ter vindo de uma regra aplicada no
+                            Financeiro: a baixa automática só grava custo quando existe produto com
+                            custo cadastrado. Marcar evita ler como medido o que foi arbitrado. */}
+                        {item.custo_venda_item !== null && !item.id_produto && (
+                          <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <Calculator size={11} /> Custo estimado por regra
                           </p>
                         )}
                       </td>

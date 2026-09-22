@@ -2,13 +2,13 @@ import { Request, Response } from "express";
 import {
     buscarCompraDetalhe,
     custosAusentesFinanceiro,
-    definirIgnorarCustoAnuncioItem,
+    aplicarCustoEstimado,
     listarCompras,
     lucroPorAgrupamento,
     resumoFinanceiro,
 } from "../services/financeiro.js";
 import { listarVendas } from "../services/vendas.js";
-import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro } from "../models/financeiro.js";
+import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro, RegraCustoEstimado } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -72,20 +72,26 @@ export const custos = async (req: Request, res: Response) => {
     }
 };
 
-// Dispensa (ou reativa) o aviso de custo ausente de um anúncio. É PATCH em anuncio_item, mas mora
-// no financeiro porque é a tela do financeiro que levanta e que dispensa o aviso.
-export const ignorarCustoAusente = async (req: Request, res: Response) => {
+// Aplica a regra de custo escolhida no modal às vendas selecionadas. Substituiu o "ignorar": antes
+// a única saída para uma venda sem custo era calar o aviso, e o lucro seguia calculado como se a
+// peça fosse de graça. Agora a decisão vira número — zero assumido ou custo deduzido do lucro alvo.
+export const aplicarCustos = async (req: Request, res: Response) => {
     try {
-        const idAnuncioItem = Number(req.params.id);
-        if (!Number.isInteger(idAnuncioItem) || idAnuncioItem <= 0) {
-            return res.status(400).json({ error: "Item de anúncio inválido" });
+        const { itens, regra } = req.body as { itens?: unknown; regra?: RegraCustoEstimado };
+
+        if (!Array.isArray(itens) || itens.some((id) => !Number.isInteger(id) || id <= 0)) {
+            return res.status(400).json({ error: "Informe 'itens' como uma lista de ids de venda" });
         }
-        if (typeof req.body?.ignorar !== "boolean") {
-            return res.status(400).json({ error: "Informe 'ignorar' como true ou false" });
+        if (regra?.tipo !== "zero" && regra?.tipo !== "lucro") {
+            return res.status(400).json({ error: "Informe 'regra.tipo' como 'zero' ou 'lucro'" });
         }
 
-        await definirIgnorarCustoAnuncioItem(idAnuncioItem, req.body.ignorar);
-        return res.json({ id_anuncio_item: idAnuncioItem, ignorado: req.body.ignorar });
+        const resultado = await aplicarCustoEstimado(
+            itens as number[],
+            regra.tipo === "lucro" ? { tipo: "lucro", percentual: Number(regra.percentual) } : { tipo: "zero" },
+        );
+
+        return res.json(resultado);
     } catch (error) {
         return responderErro(res, error);
     }

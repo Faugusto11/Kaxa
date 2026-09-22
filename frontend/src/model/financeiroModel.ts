@@ -37,6 +37,7 @@ export interface LinhaRankingLucroModel {
 }
 
 export interface ItemCustoAusenteModel {
+  id_venda_item: number;
   id_venda: number;
   cod_venda: string;
   data_venda: string;
@@ -47,8 +48,10 @@ export interface ItemCustoAusenteModel {
   nome_produto: string | null;
   quantidade_venda_item: number;
   valor_venda_item: number;
-  // Aviso dispensado para o anúncio: o item continua na lista, mas fora do contador e do alerta.
-  ignorado: boolean;
+  // Tipo do anúncio e categoria do produto vinculado (quando há): o modal precisa dos dois para
+  // consultar a tarifa do ML e prever o mesmo custo que o backend vai gravar.
+  tipo_anuncio: "classico" | "premium";
+  id_categoria: number | null;
 }
 
 export interface FiltroFinanceiroModel {

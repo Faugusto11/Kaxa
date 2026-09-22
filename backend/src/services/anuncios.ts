@@ -234,6 +234,18 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             -- Categoria de um dos produtos vinculados: a tarifa do ML varia por categoria, e sem
             -- ela a margem exibida seria a de uma categoria genérica.
             min(pr.id_categoria) as id_categoria,
+            -- Custo estimado: média ponderada do custo que a tela do Financeiro atribuiu às vendas
+            -- deste anúncio quando ele não tem produto vinculado (regra de custo zero ou de lucro
+            -- alvo). Não é custo de cadastro — a listagem mostra marcado como estimativa, porque
+            -- confundir os dois faria passar por medido um número que foi arbitrado.
+            (
+                select sum(vi.custo_venda_item) / nullif(sum(vi.quantidade_venda_item), 0)
+                from venda_item vi
+                join anuncio_item ai3 on ai3.id_anuncio_item = vi.id_anuncio_item
+                where ai3.id_anuncio = a.id_anuncio
+                  and ai3.id_produto is null
+                  and vi.custo_venda_item is not null
+            ) as custo_estimado,
             (
                 select img.url_imagem
                 from anuncio_item ai2

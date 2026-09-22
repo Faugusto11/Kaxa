@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
-import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, PlugsConnected, Stack, Trash, Warning } from "@phosphor-icons/react";
+import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, Calculator, FunnelSimple, PlugsConnected, Stack, Trash, Warning } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -60,6 +60,7 @@ type AnuncioListagem = {
   custo_maximo: number | null;
   itens_com_custo: number;
   itens_com_produto: number;
+  custo_estimado: number | null;
   id_categoria: number | null;
 };
 
@@ -126,6 +127,10 @@ type MargemAnuncio =
   // Vinculado a produto do sistema, mas nenhum deles tem custo preenchido: a tela marca, porque
   // esse é o mesmo dado que faz o Financeiro apurar lucro incompleto.
   | { tipo: "sem-custo" }
+  // Custo arbitrado no Financeiro (regra de custo zero ou de lucro alvo) para um anúncio sem
+  // produto vinculado. Aparece marcado como estimativa: passar por medido um número que foi
+  // arbitrado é pior do que não mostrá-lo.
+  | { tipo: "estimado"; custo: string }
   | { tipo: "com-custo"; custo: string; lucro: string | null; positivo: boolean; pontas: PontaMargem[] };
 
 const calcularMargem = (
@@ -133,6 +138,9 @@ const calcularMargem = (
   tarifas: Record<string, number>,
 ): MargemAnuncio | null => {
   const { custo_minimo, custo_maximo, preco_minimo, preco_maximo } = anuncio;
+  if (anuncio.custo_estimado !== null) {
+    return { tipo: "estimado", custo: formatarPreco(anuncio.custo_estimado) };
+  }
   if (anuncio.itens_com_produto === 0) return null;
   if (custo_minimo === null || anuncio.itens_com_custo === 0) return { tipo: "sem-custo" };
 
@@ -921,6 +929,24 @@ const Ads = () => {
                         {(() => {
                           const margem = calcularMargem(anuncio, tarifas);
                           if (!margem) return null;
+
+                          if (margem.tipo === "estimado") {
+                            return (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground border-b border-dotted border-muted-foreground/40 cursor-default">
+                                    <Calculator size={11} />
+                                    custo estimado {margem.custo}
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="left" className="text-xs">
+                                  Este anúncio não tem produto do sistema vinculado. O custo veio de
+                                  uma regra aplicada no Financeiro, não de cadastro — é média do que
+                                  foi atribuído às vendas dele.
+                                </TooltipContent>
+                              </Tooltip>
+                            );
+                          }
 
                           if (margem.tipo === "sem-custo") {
                             return (

@@ -1,0 +1,437 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
+import { ArrowSquareOut, CheckSquare, MagnifyingGlass, Square, X } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { ItemCustoAusenteModel } from "@/model/financeiroModel";
+
+// Modal de custos ausentes, em duas etapas: escolher as vendas e depois a regra que dá custo a
+// elas. Substituiu a lista com um "Ignorar" por linha — dispensar o aviso não corrigia número
+// nenhum, só escondia o problema, e o lucro seguia calculado como se a peça fosse de graça.
+//
+// As duas regras assumem a falta de cadastro em vez de fingir que ela não existe:
+//   zero  — o custo é mesmo zero (brinde, amostra) e o lucro é o faturamento inteiro;
+//   lucro — custo = valor / (1 + percentual/100) − tarifa do ML, ou seja, do preço tiram-se o
+//           lucro desejado e a tarifa cobrada, e o que sobra é o que a peça teria custado.
+//
+// Quem calcula para valer é o backend; o que esta tela mostra é a mesma conta, com as tarifas
+// consultadas no mesmo endpoint, para o número previsto ser o número aplicado.
+
+type Props = {
+  aberto: boolean;
+  onOpenChange: (aberto: boolean) => void;
+  itens: ItemCustoAusenteModel[];
+  onAplicado: () => void | Promise<void>;
+};
+
+type Etapa = "selecao" | "regra";
+type TipoRegra = "zero" | "lucro";
+
+const formatarPreco = (valor: number) =>
+  valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const formatarData = (data: string) =>
+  new Date(data).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+const chaveTarifa = (preco: number, tipo: "classico" | "premium", idCategoria: number | null) =>
+  `${preco}|${tipo}|${idCategoria ?? ""}`;
+
+const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props) => {
+  const [etapa, setEtapa] = useState<Etapa>("selecao");
+  const [busca, setBusca] = useState("");
+  const [selecionados, setSelecionados] = useState<Set<number>>(new Set());
+  const [tipoRegra, setTipoRegra] = useState<TipoRegra>("lucro");
+  const [percentual, setPercentual] = useState("30");
+  const [tarifas, setTarifas] = useState<Record<string, number>>({});
+  const [aplicando, setAplicando] = useState(false);
+
+  // Cada abertura começa do zero: seleção herdada de uma visita anterior aplicaria regra em venda
+  // que o usuário não está vendo. O reset roda ao fechar, não ao abrir, para o estado já chegar
+  // limpo na próxima abertura (e não piscar a lista antiga por um render).
+  useEffect(() => {
+    if (aberto) return;
+    setEtapa("selecao");
+    setBusca("");
+    setSelecionados(new Set());
+  }, [aberto]);
+
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    if (!termo) return itens;
+    return itens.filter((item) =>
+      [item.nome_produto, item.titulo_anuncio, item.codigo_anuncio_item, item.cod_venda]
+        .filter((campo): campo is string => !!campo)
+        .some((campo) => campo.toLowerCase().includes(termo)),
+    );
+  }, [itens, busca]);
+
+  const itensSelecionados = useMemo(
+    () => itens.filter((item) => selecionados.has(item.id_venda_item)),
+    [itens, selecionados],
+  );
+
+  // "Selecionar todos" age sobre o que a busca está mostrando, não sobre a lista inteira: marcar
+  // em silêncio o que está fora do filtro é o caminho mais curto para aplicar regra sem querer.
+  const todosFiltradosMarcados =
+    filtrados.length > 0 && filtrados.every((item) => selecionados.has(item.id_venda_item));
+
+  const alternarTodosFiltrados = () => {
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      for (const item of filtrados) {
+        if (todosFiltradosMarcados) novo.delete(item.id_venda_item);
+        else novo.add(item.id_venda_item);
+      }
+      return novo;
+    });
+  };
+
+  const alternarItem = (idVendaItem: number) => {
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(idVendaItem)) novo.delete(idVendaItem);
+      else novo.add(idVendaItem);
+      return novo;
+    });
+  };
+
+  // Tarifas dos preços selecionados, para a prévia bater com o que o backend vai gravar. Falha é
+  // silenciosa: sem tarifa a conta segue sem descontá-la, que é a mesma regra do backend.
+  const combos = useMemo(
+    () =>
+      itensSelecionados.map((item) => ({
+        preco: item.valor_venda_item,
+        tipo_anuncio: item.tipo_anuncio,
+        id_categoria: item.id_categoria,
+      })),
+    [itensSelecionados],
+  );
+
+  const chavesPendentes = combos
+    .map((c) => chaveTarifa(c.preco, c.tipo_anuncio, c.id_categoria))
+    .filter((chave, indice, todas) => todas.indexOf(chave) === indice)
+    .filter((chave) => tarifas[chave] === undefined)
+    .sort()
+    .join(";");
+
+  useEffect(() => {
+    if (etapa !== "regra" || tipoRegra !== "lucro" || chavesPendentes === "") return;
+
+    let cancelado = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/anuncios/tarifas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ combos }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { tarifas: { chave: string; tarifa: number }[] };
+        if (cancelado) return;
+        setTarifas((atual) => ({ ...atual, ...Object.fromEntries(data.tarifas.map((t) => [t.chave, t.tarifa])) }));
+      } catch {
+        // Sem tarifa a prévia mostra a conta sem desconto, como o backend fará.
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etapa, tipoRegra, chavesPendentes]);
+
+  const percentualNumero = Number(percentual.replace(",", "."));
+  const percentualValido = tipoRegra === "zero" || (Number.isFinite(percentualNumero) && percentualNumero > 0);
+
+  // Mesma fórmula do backend (services/financeiro.ts): quando descontar a tarifa levaria o custo
+  // abaixo de zero, a tarifa sai da conta — custo zero inflaria o lucro, que é justamente o erro
+  // que este modal existe para corrigir.
+  const custoUnitario = (item: ItemCustoAusenteModel): { valor: number; semTarifa: boolean } => {
+    if (tipoRegra === "zero") return { valor: 0, semTarifa: false };
+
+    const semTarifa = item.valor_venda_item / (1 + percentualNumero / 100);
+    const tarifa = tarifas[chaveTarifa(item.valor_venda_item, item.tipo_anuncio, item.id_categoria)];
+    if (tarifa === undefined) return { valor: semTarifa, semTarifa: true };
+
+    const comTarifa = semTarifa - tarifa;
+    return comTarifa > 0 ? { valor: comTarifa, semTarifa: false } : { valor: semTarifa, semTarifa: true };
+  };
+
+  const semTarifaDescontada = percentualValido && tipoRegra === "lucro"
+    ? itensSelecionados.filter((item) => custoUnitario(item).semTarifa).length
+    : 0;
+
+  const aplicar = async () => {
+    setAplicando(true);
+    try {
+      const res = await fetch("/api/financeiro/custos/aplicar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          itens: itensSelecionados.map((item) => item.id_venda_item),
+          regra: tipoRegra === "zero" ? { tipo: "zero" } : { tipo: "lucro", percentual: percentualNumero },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Não foi possível aplicar o custo.");
+
+      toast.success(`Custo aplicado a ${data.aplicados} venda(s).`);
+      onOpenChange(false);
+      await onAplicado();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível aplicar o custo.");
+    } finally {
+      setAplicando(false);
+    }
+  };
+
+  return (
+    <Dialog open={aberto} onOpenChange={(v) => { if (!aplicando) onOpenChange(v); }}>
+      <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+          <DialogTitle className="text-base font-semibold text-foreground">
+            {etapa === "selecao" ? "Vendas sem custo cadastrado" : "Como calcular o custo"}
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            {etapa === "selecao" ? (
+              <>
+                Estas vendas entram no lucro como se a peça fosse de graça. Escolha quais vão receber
+                um custo — ou vincule o anúncio a um produto do sistema, que resolve de vez.
+              </>
+            ) : (
+              <>
+                A regra vale para {itensSelecionados.length} venda(s) selecionada(s). O custo fica
+                gravado na venda e o anúncio para de cobrar o vínculo.
+              </>
+            )}
+          </p>
+        </DialogHeader>
+
+        {etapa === "selecao" ? (
+          <>
+            <div className="px-6 pt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="relative flex-1">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <input
+                  type="text"
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                  placeholder="Buscar por produto, anúncio ou pedido..."
+                  className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm
+                             placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                />
+                {busca && (
+                  <button
+                    type="button"
+                    onClick={() => setBusca("")}
+                    className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={alternarTodosFiltrados}
+                disabled={filtrados.length === 0}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground
+                           disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer transition-colors"
+              >
+                {todosFiltradosMarcados ? <Square size={14} /> : <CheckSquare size={14} />}
+                {todosFiltradosMarcados
+                  ? "Limpar seleção"
+                  : busca
+                    ? `Selecionar ${filtrados.length} resultado(s)`
+                    : "Selecionar todos"}
+              </button>
+            </div>
+
+            <div className="px-6 py-3 max-h-80 overflow-y-auto">
+              {filtrados.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-6 text-center">
+                  {itens.length === 0 ? "Nenhuma venda sem custo." : "Nenhum resultado para a busca."}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {filtrados.map((item) => {
+                    const marcado = selecionados.has(item.id_venda_item);
+                    return (
+                      <li key={item.id_venda_item} className="py-2.5">
+                        <label className="flex items-start gap-3 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={marcado}
+                            onChange={() => alternarItem(item.id_venda_item)}
+                            className="mt-1 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                          />
+                          <div className="min-w-0 flex-1">
+                            {/* Sem produto vinculado o nome não existe, mas o título do anúncio sim
+                                — é ele que diz o que foi vendido. */}
+                            <p className="text-sm font-medium text-foreground break-words">
+                              {item.nome_produto ?? item.titulo_anuncio}
+                            </p>
+                            <div className="flex items-center justify-between gap-4 mt-0.5">
+                              <p className="text-xs text-muted-foreground">
+                                {formatarData(item.data_venda)} · {item.quantidade_venda_item} un.
+                              </p>
+                              <p className="text-xs font-medium text-foreground shrink-0">
+                                {formatarPreco(item.valor_venda_item)} / un.
+                              </p>
+                            </div>
+                            {!item.nome_produto && (
+                              <Link
+                                to={`/anuncios?vincular=${item.id_anuncio}`}
+                                onClick={(e) => { e.stopPropagation(); onOpenChange(false); }}
+                                title="Vincular este anúncio a um produto do sistema"
+                                className="inline-flex items-center gap-1 mt-1 text-[11px] text-muted-foreground hover:text-primary hover:underline"
+                              >
+                                Vincular a um produto
+                                <ArrowSquareOut size={10} className="shrink-0" />
+                              </Link>
+                            )}
+                          </div>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="px-6 py-4 flex flex-col gap-4 max-h-80 overflow-y-auto">
+            <div className="flex flex-col gap-2">
+              <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer">
+                <input
+                  type="radio"
+                  checked={tipoRegra === "lucro"}
+                  onChange={() => setTipoRegra("lucro")}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">Deduzir de um lucro alvo</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    custo = valor da venda ÷ (1 + lucro) − tarifa do Mercado Livre
+                  </p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={percentual}
+                      onChange={(e) => setPercentual(e.target.value)}
+                      onFocus={() => setTipoRegra("lucro")}
+                      className="w-24 px-3 py-1.5 border border-border rounded-lg bg-background text-sm
+                                 focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <span className="text-xs text-muted-foreground">% de lucro</span>
+                  </div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer">
+                <input
+                  type="radio"
+                  checked={tipoRegra === "zero"}
+                  onChange={() => setTipoRegra("zero")}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">Considerar custo zero</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    O lucro passa a ser o faturamento inteiro. É o que já acontecia por omissão —
+                    aqui vira decisão registrada.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            {percentualValido && (
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+                  Prévia
+                </p>
+                <ul className="divide-y divide-border rounded-xl border border-border">
+                  {itensSelecionados.slice(0, 6).map((item) => {
+                    const { valor } = custoUnitario(item);
+                    return (
+                      <li key={item.id_venda_item} className="px-3 py-2 flex items-center justify-between gap-3">
+                        <span className="text-xs text-foreground truncate">
+                          {item.nome_produto ?? item.titulo_anuncio}
+                        </span>
+                        <span className="text-xs font-medium text-foreground shrink-0">
+                          {formatarPreco(item.valor_venda_item)} → custo {formatarPreco(valor)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                  {itensSelecionados.length > 6 && (
+                    <li className="px-3 py-2 text-xs text-muted-foreground">
+                      e mais {itensSelecionados.length - 6} venda(s) com a mesma regra
+                    </li>
+                  )}
+                </ul>
+                {semTarifaDescontada > 0 && (
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Em {semTarifaDescontada} venda(s) a tarifa não entrou na conta — ou não pôde ser
+                    consultada, ou descontá-la deixaria o custo negativo.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Ação principal à esquerda do grupo, saída à direita — o grupo todo alinhado à direita. */}
+        <DialogFooter className="px-6 py-4 border-t border-border gap-2 sm:justify-end">
+          {etapa === "selecao" ? (
+            <>
+              <Button
+                className="rounded-xl"
+                disabled={selecionados.size === 0}
+                onClick={() => setEtapa("regra")}
+              >
+                Próximo ({selecionados.size})
+              </Button>
+              <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+                Cancelar
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                className="rounded-xl"
+                disabled={aplicando || !percentualValido || itensSelecionados.length === 0}
+                onClick={aplicar}
+              >
+                {aplicando ? "Aplicando..." : "Aplicar custo"}
+              </Button>
+              <Button
+                variant="outline"
+                className="rounded-xl"
+                disabled={aplicando}
+                onClick={() => setEtapa("selecao")}
+              >
+                Voltar
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default ModalCustosAusentes;

@@ -60,22 +60,33 @@ export type LinhaRankingLucro = {
 // Um item de venda sem custo_produto cadastrado no momento da venda — usado para sinalizar dados
 // incompletos em vez de escondê-los atrás de um lucro calculado como se o custo fosse zero.
 export type ItemCustoAusente = {
+    id_venda_item: number;
     id_venda: number;
     cod_venda: string;
     data_venda: Date | string;
     id_anuncio: number;
     id_anuncio_item: number;
     codigo_anuncio_item: string;
+    // Tipo do anúncio e categoria do produto vinculado (quando há): é o que a consulta de tarifa do
+    // ML precisa, além do preço, para a tela prever o mesmo custo que o backend vai gravar.
+    tipo_anuncio: "classico" | "premium";
+    id_categoria: number | null;
     // Título do anúncio no ML. É o que a tela mostra quando o item não tem produto do sistema
     // vinculado: "Sem vínculo" descreve a pendência, mas não diz ao usuário o que foi vendido.
     titulo_anuncio: string;
     nome_produto: string | null;
     quantidade_venda_item: number;
     valor_venda_item: number;
-    // Aviso dispensado para este anúncio (ignorar_custo_anuncio_item). Continua na lista, marcado,
-    // para poder ser reativado — some do contador e do alerta, não do sistema.
-    ignorado: boolean;
 };
+
+// Regra escolhida na tela para preencher o custo de vendas que nasceram sem ele.
+export type RegraCustoEstimado =
+    // Custo zero: o lucro passa a ser o faturamento inteiro. Assumido explicitamente, não por
+    // omissão como acontecia antes.
+    | { tipo: "zero" }
+    // Lucro alvo: o custo é deduzido do preço de venda, descontada a tarifa do ML.
+    // custo = valor / (1 + percentual/100) - tarifa
+    | { tipo: "lucro"; percentual: number };
 
 // Aba "Compras" do financeiro: gasto da empresa registrado em entrada_estoque (NF-e ou cadastro
 // manual de produto), não em venda — é o outro lado do fluxo de caixa.
