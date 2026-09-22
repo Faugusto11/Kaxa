@@ -380,15 +380,6 @@ const Config = () => {
                 />
               </button>
             </div>
-
-            <div className="mt-4 bg-muted rounded-lg px-4 py-3 text-sm text-muted-foreground">
-              <p className="font-semibold text-foreground mb-1">O que ele não cobre</p>
-              <p>
-                O Mercado Livre não tem ambiente de testes: só a criação pode ser validada sem publicar.
-                Editar e pausar/reativar anúncios existentes continuam valendo de verdade, e as imagens
-                enviadas na configuração do anúncio sobem para a sua conta antes da validação.
-              </p>
-            </div>
           </section>
 
           {/* Alterar senha */}
@@ -510,7 +501,7 @@ const Config = () => {
                 <div>
                   <h2 className="text-base font-bold text-foreground">Mercado Livre</h2>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    OAuth 2.0 — sincroniza anúncios, vendas e estoque com a conta do vendedor.
+                    OAuth 2.0 — sincroniza anúncios, vendas e estoque com a conta na plataforma.
                   </p>
                 </div>
               </div>
