@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, Warning } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -288,6 +289,12 @@ const Ads = () => {
   const navigate = useNavigate();
   const [parametrosBusca, setParametrosBusca] = useSearchParams();
   const { alterarStatusAnuncio, excluirAnuncio } = useAnuncioContext();
+  // Sem conta do ML conectada o acervo vira consulta: continua listado, mas cinza e sem ação —
+  // toda operação daqui termina no ML, e o backend já recusa (middlewares/mercadoLivre.ts).
+  const { conectado: mlConectado } = useMercadoLivre();
+  const mlIndisponivel = mlConectado === false;
+  const semML = "Conecte a conta do Mercado Livre em Configurações para usar esta ação.";
+
   const [anuncios, setAnuncios] = useState<AnuncioListagem[]>([]);
   const [filtrados, setFiltrados] = useState<AnuncioListagem[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -539,7 +546,7 @@ const Ads = () => {
     .join(";");
 
   useEffect(() => {
-    if (chavePendente === "") return;
+    if (chavePendente === "" || mlConectado !== true) return;
 
     let cancelado = false;
     (async () => {
@@ -566,7 +573,7 @@ const Ads = () => {
       cancelado = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chavePendente]);
+  }, [chavePendente, mlConectado]);
 
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
   const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
@@ -647,12 +654,19 @@ const Ads = () => {
               )}
             </div>
 
-            <Link to="/anuncios/criar">
-              <Button className="rounded-xl py-5 w-full">
+            {mlIndisponivel ? (
+              <Button className="rounded-xl py-5 w-full" disabled title={semML}>
                 <Plus size={18} />
                 Novo Anúncio
               </Button>
-            </Link>
+            ) : (
+              <Link to="/anuncios/criar">
+                <Button className="rounded-xl py-5 w-full">
+                  <Plus size={18} />
+                  Novo Anúncio
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -776,7 +790,7 @@ const Ads = () => {
                     key={anuncio.id_anuncio}
                     className={`hover:bg-muted/50 transition-colors ${
                       anuncio.status_anuncio === "encerrado" ? "opacity-55" : ""
-                    }`}
+                    } ${mlIndisponivel ? "grayscale opacity-60" : ""}`}
                   >
                     {/* Anúncio — miniatura na altura da linha, como na listagem do próprio ML.
                         object-contain para a foto não sair cortada nem esticada quando não for
@@ -831,8 +845,9 @@ const Ads = () => {
                               </span>
                               <button
                                 onClick={() => abrirModal(anuncio)}
-                                title="Alterar vínculo"
-                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors"
+                                disabled={mlIndisponivel}
+                                title={mlIndisponivel ? semML : "Alterar vínculo"}
+                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
                               >
                                 <LinkIcon className="h-3.5 w-3.5" />
                               </button>
@@ -844,8 +859,9 @@ const Ads = () => {
                               </span>
                               <button
                                 onClick={() => abrirModal(anuncio)}
-                                title="Alterar vínculo"
-                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors"
+                                disabled={mlIndisponivel}
+                                title={mlIndisponivel ? semML : "Alterar vínculo"}
+                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
                               >
                                 <LinkIcon className="h-3.5 w-3.5" />
                               </button>
@@ -853,8 +869,9 @@ const Ads = () => {
                           ) : (
                             <button
                               onClick={() => abrirModal(anuncio)}
-                              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors"
-                              title="Vincular a família ou produto"
+                              disabled={mlIndisponivel}
+                              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                              title={mlIndisponivel ? semML : "Vincular a família ou produto"}
                             >
                               <LinkBreak className="h-3 w-3" />
                               <span>Vincular</span>
@@ -983,8 +1000,14 @@ const Ads = () => {
                         )}
 
                         <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border">
+                          <DropdownMenuTrigger asChild disabled={mlIndisponivel}>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              disabled={mlIndisponivel}
+                              title={mlIndisponivel ? semML : undefined}
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border disabled:opacity-40"
+                            >
                               <DotsThreeVertical size={15} />
                             </Button>
                           </DropdownMenuTrigger>

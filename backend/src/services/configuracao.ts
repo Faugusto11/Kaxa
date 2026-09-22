@@ -78,7 +78,7 @@ export const buscarConfiguracaoSistema = async () => {
     return configuracao;
 };
 
-const buscarStatusMercadoLivre = async (): Promise<StatusMercadoLivre> => {
+export const buscarStatusMercadoLivre = async (): Promise<StatusMercadoLivre> => {
     const linhas = (await db.query(
         `select
             id_usuario_token_mercado_livre,

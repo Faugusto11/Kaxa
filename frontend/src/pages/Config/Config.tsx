@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useTheme } from "@/Context/ThemeContext";
+import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import logoMercadoLivre from "@/assets/mercado-livre.png";
 
 const IconeMercadoLivre = () => (
@@ -50,6 +51,9 @@ const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
 const Config = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { theme, preferencia, setPreferencia } = useTheme();
+  // O aviso de conta desconectada e os bloqueios de rota leem o mesmo contexto: avisá-lo aqui faz
+  // a faixa aparecer e sumir na hora, sem recarregar a página.
+  const { recarregar: recarregarStatusML } = useMercadoLivre();
 
   const abaInicial: Aba = searchParams.get("aba") === "conexoes" || searchParams.get("ml") ? "conexoes" : "geral";
   const [aba, setAba] = useState<Aba>(abaInicial);
@@ -142,6 +146,7 @@ const Config = () => {
       setAba("conexoes"); // eslint-disable-line react-hooks/set-state-in-effect
       setSearchParams({}, { replace: true });
       carregarConfiguracoes();
+      recarregarStatusML();
     } else if (resultado === "erro") {
       toast.error("Falha ao conectar com o Mercado Livre.");
       setAba("conexoes");
@@ -223,6 +228,7 @@ const Config = () => {
       setStatusML("desconectado");
       setIdUsuarioML(null);
       setDataExpiracaoML(null);
+      recarregarStatusML();
     } catch {
       toast.error("Erro ao desconectar.");
     } finally {

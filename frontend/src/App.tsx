@@ -41,6 +41,11 @@ import { ProductProvider } from "./Context/ProductContext";
 import { FamiliesProvider } from "./Context/FamiliesContext";
 import { CategoriesProvider } from "./Context/CategoriesContext";
 import { AnuncioProvider } from "./Context/AdsContext";
+import { MercadoLivreProvider } from "./Context/MercadoLivreContext";
+import {
+  AvisoMercadoLivreDesconectado,
+  RotaExigeMercadoLivre,
+} from "./components/MercadoLivreDesconectado";
 import { UnsavedChangesProvider } from "./Context/UnsavedChangesContext";
 
 function AuthenticatedApp() {
@@ -49,7 +54,9 @@ function AuthenticatedApp() {
       <FamiliesProvider>
         <CategoriesProvider>
           <AnuncioProvider>
-            <AuthenticatedLayout />
+            <MercadoLivreProvider>
+              <AuthenticatedLayout />
+            </MercadoLivreProvider>
           </AnuncioProvider>
         </CategoriesProvider>
       </FamiliesProvider>
@@ -71,6 +78,7 @@ function AuthenticatedLayout() {
         }`}
       >
         <Header />
+        <AvisoMercadoLivreDesconectado />
         <div className="flex-1 overflow-y-auto pb-14 md:pb-0">
           <Routes>
             <Route element={<ProtectedRoute session={true} />}>
@@ -87,13 +95,20 @@ function AuthenticatedLayout() {
               <Route path="/categorias/editar/:id" element={<EditCategorie />} />
 
               <Route path="/anuncios" element={<Ads />} />
-              <Route path="/anuncios/criar" element={<AdsCreate />} />
-              <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
-              <Route path="/anuncios/tabelas-medidas" element={<SizeCharts />} />
 
-              <Route path="/financeiro" element={<Finances />} />
-              <Route path="/financeiro/compras/:id" element={<PurchaseDetail />} />
-              <Route path="/financeiro/vendas/:id" element={<SaleDetail />} />
+              {/* Telas que só existem contra a conta do ML: criar e editar anúncio, tabelas de
+                  medidas e o Financeiro (que é a leitura das vendas de lá). Sem conta conectada
+                  viram a explicação do bloqueio — o backend recusa as chamadas de todo jeito.
+                  A listagem de anúncios fica de fora: ela mostra o acervo esmaecido. */}
+              <Route element={<RotaExigeMercadoLivre />}>
+                <Route path="/anuncios/criar" element={<AdsCreate />} />
+                <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
+                <Route path="/anuncios/tabelas-medidas" element={<SizeCharts />} />
+
+                <Route path="/financeiro" element={<Finances />} />
+                <Route path="/financeiro/compras/:id" element={<PurchaseDetail />} />
+                <Route path="/financeiro/vendas/:id" element={<SaleDetail />} />
+              </Route>
 
               <Route path="/familias" element={<Families />} />
               <Route path="/familias/criar" element={<CreateFamilie />} />
