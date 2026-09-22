@@ -45,6 +45,7 @@ import { MercadoLivreProvider } from "./Context/MercadoLivreContext";
 import {
   AvisoMercadoLivreDesconectado,
   RotaExigeMercadoLivre,
+  RotaExigeMercadoLivreComAcervo,
 } from "./components/MercadoLivreDesconectado";
 import { UnsavedChangesProvider } from "./Context/UnsavedChangesContext";
 
@@ -94,16 +95,18 @@ function AuthenticatedLayout() {
               <Route path="/categorias/criar" element={<CreateCategorie />} />
               <Route path="/categorias/editar/:id" element={<EditCategorie />} />
 
-              <Route path="/anuncios" element={<Ads />} />
-
-              {/* Telas que só existem contra a conta do ML: criar e editar anúncio, tabelas de
-                  medidas e o Financeiro (que é a leitura das vendas de lá). Sem conta conectada
-                  viram a explicação do bloqueio — o backend recusa as chamadas de todo jeito.
-                  A listagem de anúncios fica de fora: ela mostra o acervo esmaecido. */}
+              {/* Criar e editar anúncio exigem a conta conectada em qualquer situação: publicar
+                  passa por OAuth, tendo acervo ou não. */}
               <Route element={<RotaExigeMercadoLivre />}>
                 <Route path="/anuncios/criar" element={<AdsCreate />} />
                 <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
                 <Route path="/anuncios/tabelas-medidas" element={<SizeCharts />} />
+              </Route>
+
+              {/* Anúncios e Financeiro mostram o acervo trazido do ML. Só fecham para quem já
+                  integrou e perdeu a conexão; numa instalação nova abrem vazias, como antes. */}
+              <Route element={<RotaExigeMercadoLivreComAcervo />}>
+                <Route path="/anuncios" element={<Ads />} />
 
                 <Route path="/financeiro" element={<Finances />} />
                 <Route path="/financeiro/compras/:id" element={<PurchaseDetail />} />

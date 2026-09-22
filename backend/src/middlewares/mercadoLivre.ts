@@ -32,3 +32,29 @@ export const exigirMercadoLivreConectado = async (
         return res.status(500).json({ error: "Erro ao verificar a conexão com o Mercado Livre" });
     }
 };
+
+// Variante para o que é leitura de acervo — Financeiro e Vendas. Aqui a recusa só vale para quem
+// já integrou e perdeu a conexão: numa instalação que nunca conectou o ML não há venda nenhuma para
+// esconder, e as compras (entrada de estoque por NF-e) são dados locais, que nada têm a ver com o
+// Mercado Livre. Bloquear essa tela antes da primeira conexão esconderia dado próprio sem motivo.
+export const exigirMercadoLivreSeJaIntegrado = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+) => {
+    try {
+        const status = await buscarStatusMercadoLivre();
+
+        if (status.jaIntegrado && status.status !== "conectado") {
+            return res.status(409).json({
+                error: "Reconecte a conta do Mercado Livre em Configurações para consultar estes dados.",
+                codigo: "ML_DESCONECTADO",
+            });
+        }
+
+        return next();
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ error: "Erro ao verificar a conexão com o Mercado Livre" });
+    }
+};

@@ -19,6 +19,10 @@ export type StatusMercadoLivre = {
     status: "desconectado" | "conectado" | "erro";
     idUsuario: number | null;
     dataExpiracao: Date | string | null;
+    // Se a conta já esteve conectada alguma vez. Separa "ainda não integrou" (instalação nova, que
+    // o onboarding atende) de "integrou e agora está fora do ar" — só o segundo caso é problema, e
+    // só nele a tela avisa e bloqueia.
+    jaIntegrado: boolean;
 };
 
 export type ConfiguracaoPublicaSistema = {

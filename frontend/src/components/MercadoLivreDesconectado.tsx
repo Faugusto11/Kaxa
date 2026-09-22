@@ -8,11 +8,12 @@ import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 // Persistente de propósito: um toast some e o usuário volta a clicar em botões que não funcionam
 // mais. Some sozinha quando a conta reconecta, sem recarregar a página.
 export const AvisoMercadoLivreDesconectado = () => {
-  const { conectado } = useMercadoLivre();
+  const { desconectadoComAcervo } = useMercadoLivre();
   const { pathname } = useLocation();
 
-  // Em Configurações o aviso seria barulho: é exatamente a tela onde se resolve o problema.
-  if (conectado !== false || pathname.startsWith("/configuracoes")) return null;
+  // Em Configurações o aviso seria barulho: é exatamente a tela onde se resolve o problema. E
+  // quem nunca conectou a conta não perdeu nada — para esse caso existe o onboarding.
+  if (!desconectadoComAcervo || pathname.startsWith("/configuracoes")) return null;
 
   return (
     <div className="bg-destructive/10 border-b border-destructive/20 px-4 md:px-6 py-2.5">
@@ -47,9 +48,8 @@ export const BloqueioMercadoLivre = () => (
     <div className="max-w-md">
       <h2 className="text-lg font-bold text-foreground">Conta do Mercado Livre desconectada</h2>
       <p className="text-sm text-muted-foreground mt-1.5">
-        Esta tela trabalha direto com a conta do Mercado Livre — criar e editar anúncios, tabelas de
-        medidas, vendas e faturamento. Sem a conta conectada não há de onde tirar esses dados nem
-        para onde mandar as alterações.
+        Esta tela trabalha direto com a conta do Mercado Livre — anúncios, tabelas de medidas,
+        vendas e faturamento. Sem a conta conectada não é possível realizar essas ações.
       </p>
     </div>
     <Link to="/configuracoes?aba=conexoes">
@@ -61,12 +61,25 @@ export const BloqueioMercadoLivre = () => (
   </div>
 );
 
-// Guarda de rota: mesmo papel do ProtectedRoute, só que para a conexão com o ML.
+// Guarda das rotas que não podem sequer abrir sem a conta: criar e editar anúncio, tabelas de
+// medidas. Valem mesmo em instalação nova — publicar exige OAuth, tendo acervo ou não.
 export const RotaExigeMercadoLivre = () => {
   const { conectado } = useMercadoLivre();
 
   if (conectado === null) return <Spinner className="size-8 absolute top-1/2 left-1/2" />;
   if (!conectado) return <BloqueioMercadoLivre />;
+
+  return <Outlet />;
+};
+
+// Guarda das telas que mostram acervo — Anúncios e Financeiro. Só fecha para quem já integrou e
+// perdeu a conexão: antes da primeira conexão elas abrem vazias, como sempre abriram, e quem
+// conduz o usuário dali é o onboarding do Mercado Livre.
+export const RotaExigeMercadoLivreComAcervo = () => {
+  const { conectado, desconectadoComAcervo } = useMercadoLivre();
+
+  if (conectado === null) return <Spinner className="size-8 absolute top-1/2 left-1/2" />;
+  if (desconectadoComAcervo) return <BloqueioMercadoLivre />;
 
   return <Outlet />;
 };

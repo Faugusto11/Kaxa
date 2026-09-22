@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { buscar, listar, sincronizar } from "../controllers/vendas.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
-import { exigirMercadoLivreConectado } from "../middlewares/mercadoLivre.js";
+import { exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
 
 // Vendas são pedidos do Mercado Livre: mesma regra do Financeiro, de onde a tela as consulta.
-const exigirML = [exigirAutenticacao, exigirMercadoLivreConectado];
+const exigirML = [exigirAutenticacao, exigirMercadoLivreSeJaIntegrado];
 
 const route = Router();
 

@@ -12,6 +12,12 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 type EstadoMercadoLivre = {
   conectado: boolean | null;
+  // A conta já esteve conectada alguma vez. Instalação nova (nunca integrada) não tem anúncio nem
+  // venda para proteger, e quem cuida dela é o onboarding — nela o aviso de reconectar seria só
+  // um alarme sobre algo que nunca existiu.
+  jaIntegrado: boolean;
+  // Verdadeiro só no caso que interessa: já integrou e perdeu a conexão.
+  desconectadoComAcervo: boolean;
   idUsuario: number | null;
   recarregar: () => Promise<void>;
 };
@@ -20,6 +26,7 @@ const MercadoLivreContext = createContext<EstadoMercadoLivre | undefined>(undefi
 
 export const MercadoLivreProvider = ({ children }: { children: React.ReactNode }) => {
   const [conectado, setConectado] = useState<boolean | null>(null);
+  const [jaIntegrado, setJaIntegrado] = useState(false);
   const [idUsuario, setIdUsuario] = useState<number | null>(null);
 
   const recarregar = useCallback(async () => {
@@ -28,6 +35,7 @@ export const MercadoLivreProvider = ({ children }: { children: React.ReactNode }
       if (!res.ok) throw new Error("status indisponível");
       const data = await res.json();
       setConectado(data?.mercadoLivre?.status === "conectado");
+      setJaIntegrado(data?.mercadoLivre?.jaIntegrado === true);
       setIdUsuario(data?.mercadoLivre?.idUsuario ?? null);
     } catch {
       // Falha de rede não é desconexão: manter o último estado conhecido evita travar a tela
@@ -42,7 +50,15 @@ export const MercadoLivreProvider = ({ children }: { children: React.ReactNode }
   }, [recarregar]);
 
   return (
-    <MercadoLivreContext.Provider value={{ conectado, idUsuario, recarregar }}>
+    <MercadoLivreContext.Provider
+      value={{
+        conectado,
+        jaIntegrado,
+        desconectadoComAcervo: conectado === false && jaIntegrado,
+        idUsuario,
+        recarregar,
+      }}
+    >
       {children}
     </MercadoLivreContext.Provider>
   );

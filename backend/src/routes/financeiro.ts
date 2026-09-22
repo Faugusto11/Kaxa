@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { compraDetalhe, compras, custos, ignorarCustoAusente, lucro, resumo, vendas } from "../controllers/financeiro.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
-import { exigirMercadoLivreConectado } from "../middlewares/mercadoLivre.js";
+import { exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
 
-// O Financeiro inteiro é leitura de vendas do Mercado Livre: sem conta conectada, não há de quem
-// sejam os números na tela, então a rota nem responde (ver middlewares/mercadoLivre.ts).
-const exigirML = [exigirAutenticacao, exigirMercadoLivreConectado];
+// O Financeiro é, em boa parte, leitura de vendas do Mercado Livre: desconectado depois de já ter
+// integrado, os números na tela seriam de uma conta que o sistema não alcança mais, então a rota
+// nem responde. Antes da primeira conexão continua liberado — ver middlewares/mercadoLivre.ts.
+const exigirML = [exigirAutenticacao, exigirMercadoLivreSeJaIntegrado];
 
 const route = Router();
 

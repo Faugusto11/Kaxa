@@ -90,15 +90,39 @@ export const buscarStatusMercadoLivre = async (): Promise<StatusMercadoLivre> =>
 
     const linha = linhas[0];
 
+    // Sem linha de token o acervo ainda tem a palavra final: uma base que já sincronizou anúncios
+    // e depois teve o registro de token apagado continua sendo uma integração perdida, não uma
+    // instalação nova.
     if (!linha) {
-        return { status: "desconectado", idUsuario: null, dataExpiracao: null };
+        return {
+            status: "desconectado",
+            idUsuario: null,
+            dataExpiracao: null,
+            jaIntegrado: await houveIntegracaoMercadoLivre(null),
+        };
     }
 
     return {
         status: linha.status_token_mercado_livre,
         idUsuario: linha.id_usuario_token_mercado_livre,
         dataExpiracao: linha.data_expiracao_token_mercado_livre,
+        jaIntegrado: await houveIntegracaoMercadoLivre(linha.id_usuario_token_mercado_livre),
     };
+};
+
+// Desconectar limpa os tokens mas preserva o id do usuário do ML, então ele sozinho já denuncia uma
+// integração passada. O acervo entra como segunda evidência: anúncio ou venda no banco só chega
+// aqui vindo do ML, e cobre o caso de o registro de token ter sido zerado à mão.
+const houveIntegracaoMercadoLivre = async (idUsuario: number | null): Promise<boolean> => {
+    if (idUsuario !== null) return true;
+
+    const linhas = (await db.query(
+        `select
+            exists(select 1 from anuncio limit 1) as tem_anuncio,
+            exists(select 1 from venda limit 1) as tem_venda`,
+    )) as { tem_anuncio: number; tem_venda: number }[];
+
+    return !!linhas[0]?.tem_anuncio || !!linhas[0]?.tem_venda;
 };
 
 export const obterConfiguracaoPublicaSistema = async (): Promise<ConfiguracaoPublicaSistema> => {

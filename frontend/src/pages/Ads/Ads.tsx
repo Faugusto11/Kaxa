@@ -289,8 +289,10 @@ const Ads = () => {
   const navigate = useNavigate();
   const [parametrosBusca, setParametrosBusca] = useSearchParams();
   const { alterarStatusAnuncio, excluirAnuncio } = useAnuncioContext();
-  // Sem conta do ML conectada o acervo vira consulta: continua listado, mas cinza e sem ação —
-  // toda operação daqui termina no ML, e o backend já recusa (middlewares/mercadoLivre.ts).
+  // Esta tela só abre desconectada numa instalação que nunca integrou o ML (quem já integrou e
+  // perdeu a conexão cai na tela de bloqueio, em RotaExigeMercadoLivreComAcervo). Aí a lista está
+  // vazia, mas as ações continuam desabilitadas: todas terminam no ML, e o backend já as recusa
+  // (middlewares/mercadoLivre.ts).
   const { conectado: mlConectado } = useMercadoLivre();
   const mlIndisponivel = mlConectado === false;
   const semML = "Conecte a conta do Mercado Livre em Configurações para usar esta ação.";
@@ -794,7 +796,7 @@ const Ads = () => {
                     key={anuncio.id_anuncio}
                     className={`hover:bg-muted/50 transition-colors ${
                       anuncio.status_anuncio === "encerrado" ? "opacity-55" : ""
-                    } ${mlIndisponivel ? "grayscale opacity-60" : ""}`}
+                    }`}
                   >
                     {/* Anúncio — miniatura na altura da linha, como na listagem do próprio ML.
                         object-contain para a foto não sair cortada nem esticada quando não for
