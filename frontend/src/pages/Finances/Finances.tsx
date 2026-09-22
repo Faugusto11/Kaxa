@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowCounterClockwise, ArrowRight, ArrowSquareOut, BellSlash, ChartLineUp, MagnifyingGlass, Package, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowRight, ArrowSquareOut, BellSlash, ChartLineUp, MagnifyingGlass, Package, PlugsConnected, Receipt, Warning, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import PaginacaoTabela from "@/components/ui/table-pagination";
 import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
 import TabelaDesempenho from "@/components/Finances/TabelaDesempenho";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
+import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 
@@ -110,6 +112,11 @@ const CampoBusca = ({
 );
 
 export default function FaturamentoLucro() {
+  // Esta tela só abre desconectada numa instalação que nunca integrou o ML (quem já integrou e
+  // perdeu a conexão cai na tela de bloqueio). Aí o vazio não é "ainda não vendeu nada": é que não
+  // existe conta de onde as vendas viriam, e é isso que a tela precisa dizer.
+  const { conectado: mlConectado } = useMercadoLivre();
+
   const [aba, setAba] = useState<Aba>("geral");
 
   const [resumo, setResumo] = useState<ResumoFinanceiroModel | null>(null);
@@ -257,12 +264,23 @@ export default function FaturamentoLucro() {
                 <ChartLineUp size={32} />
               </div>
               <div className="space-y-1.5">
-                <h2 className="text-lg font-bold text-foreground">Ainda não há vendas registradas</h2>
+                <h2 className="text-lg font-bold text-foreground">
+                  {mlConectado === false ? "Conecte a conta do Mercado Livre" : "Ainda não há vendas registradas"}
+                </h2>
                 <p className="text-sm text-muted-foreground max-w-md">
-                  As vendas confirmadas no Mercado Livre chegam automaticamente por notificação. Os
-                  indicadores de faturamento, custos e lucro aparecem aqui assim que houver vendas.
+                  {mlConectado === false
+                    ? "As vendas vêm da conta do Mercado Livre. Conecte a conta em Configurações para ver os dados de venda aqui."
+                    : "Os indicadores de faturamento, custos e lucro aparecem aqui assim que houver vendas."}
                 </p>
               </div>
+              {mlConectado === false && (
+                <Link to="/configuracoes?aba=conexoes">
+                  <Button className="rounded-xl">
+                    <PlugsConnected size={17} />
+                    Ir para Configurações
+                  </Button>
+                </Link>
+              )}
             </div>
           ) : (
             <>
