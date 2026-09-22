@@ -179,6 +179,20 @@ esconder do usuário o motivo real da recusa.
   da URL `mlstatic`, **não** por `source`. Reenviar uma foto existente como `source` faz o ML
   recusar com "Cannot update item". Só uploads novos vão como `source`.
 - O ML substitui o **array inteiro** de `pictures`; a primeira é a capa.
+- **O id da foto inclui o sufixo de data.** Na URL
+  `https://http2.mlstatic.com/D_686561-MLB112283825903_052026-O.webp` o id é
+  `686561-MLB112283825903_052026`, e não o `686561-MLB112283825903` que salta aos olhos. Um regex
+  que parasse no fim dos dígitos produzia um id que o ML não reconhece, e o `PUT` voltava com
+  `Invalid pictures.id` seguido de `Picture id ... does not exist` — mesmo numa edição que só
+  mudava o estoque. Corrigido em 22/09/2026 em `extrairIdPictureML()`, conferido contra
+  `GET /items/MLB4713394939`, cujo `pictures[].id` traz o sufixo. A URL tem a forma
+  `D_<prefixo?><id>-<tamanho>.<ext>`, com prefixo (`NQ_NP_`, `NQ_NP_2X_`) só em miniatura e tamanho
+  numa letra (`O` original, `I`, `V`).
+- **Só se manda `pictures` quando a galeria mudou.** A tela envia a galeria inteira em toda edição,
+  inclusive quando o usuário só mexeu no estoque. Como o ML substitui o array inteiro, reenviar
+  sem necessidade sobrescreveria com a cópia local uma foto trocada no ML e ainda não sincronizada
+  aqui — e expunha a edição a recusas de id sem relação com o que se quis mudar. `galeriaMudou()`
+  compara URLs e ordem com o que está no banco antes de incluir o campo no payload.
 
 **Galeria é por item, não por anúncio.** No modelo User Products cada MLB (cada variação/membro de
 família) tem seu próprio `pictures` — o anúncio-pai em si não tem imagens, é só um agrupamento

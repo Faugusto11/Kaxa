@@ -2040,17 +2040,52 @@ const reconciliarFamilyId = async (accessToken: string, idAnuncio: number, detal
     await db.query(`update anuncio set codigo_anuncio = ? where id_anuncio = ?`, [codigoAtual, idAnuncio]);
 };
 
+// Extrai o id da foto a partir da URL do mlstatic. O id NÃO é só o "686561-MLB112283825903" que
+// salta aos olhos: ele inclui o sufixo de data que vem depois — o id real é
+// "686561-MLB112283825903_052026". Um regex que parasse nos dígitos devolvia um id que o ML não
+// reconhece, e o PUT voltava com "Invalid pictures.id" / "Picture id ... does not exist"
+// (verificado contra GET /items/MLB4713394939 em 22/09/2026).
+//
+// A URL tem a forma https://http2.mlstatic.com/D_<prefixo?><id>-<tamanho>.<ext>, onde o prefixo
+// (NQ_NP_, NQ_NP_2X_) só aparece em miniatura e o tamanho é uma letra (O de original, I, V...).
+// Devolve null para o que não for foto hospedada no ML — upload novo do próprio sistema, que vai
+// como "source".
+const extrairIdPictureML = (url: string): string | null => {
+    const arquivo = url.split("?")[0].split("/").pop() ?? "";
+    const semExtensao = arquivo.replace(/\.[a-z0-9]+$/i, "");
+    const corpo = semExtensao.replace(/^D_(?:NQ_)?(?:NP_)?(?:2X_)?/, "");
+    const semSufixo = corpo.replace(/-[A-Z]$/, "");
+    return /^\d+-ML[A-Z]\d+(?:_\d+)?$/.test(semSufixo) ? semSufixo : null;
+};
+
 // Monta o array "pictures" do payload do ML a partir da galeria editada de UM item. Fotos já
-// hospedadas no ML precisam ser referenciadas pelo id extraído da URL mlstatic — reenviar uma
-// existente como "source" faz o ML recusar com "Cannot update item". Só upload novo (URL local
-// do próprio sistema) vai como source. O ML substitui o array inteiro; a primeira é a capa.
+// hospedadas no ML precisam ser referenciadas pelo id — reenviar uma existente como "source" faz o
+// ML recusar com "Cannot update item". Só upload novo (URL local do próprio sistema) vai como
+// source. O ML substitui o array inteiro; a primeira é a capa.
 const montarPicturesML = (imagens: EdicaoImagem[]): ({ id: string } | { source: string })[] =>
     [...imagens]
         .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
         .map((img) => {
-            const idML = img.url_imagem.match(/(\d+-ML[A-Z]\d+)/);
-            return idML ? { id: idML[1] } : { source: img.url_imagem };
+            const idML = extrairIdPictureML(img.url_imagem);
+            return idML ? { id: idML } : { source: img.url_imagem };
         });
+
+// A tela manda a galeria em toda edição, mesmo quando o usuário só mexeu no estoque. Reenviar
+// "pictures" sem necessidade é arriscado: o ML substitui o array inteiro, então uma foto trocada
+// lá e ainda não sincronizada aqui seria sobrescrita pela cópia local antiga — e ainda expõe a
+// edição a recusas de id que nada têm a ver com o que se quis mudar. Só vai ao ML a galeria que
+// mudou de verdade (mesma ordem, mesmas URLs = não mudou).
+const galeriaMudou = (recebidas: EdicaoImagem[] | undefined, atuais: { url_imagem: string; ordem_exibicao_imagem: number }[]): boolean => {
+    if (recebidas === undefined) return false;
+
+    const ordenar = (lista: { url_imagem: string; ordem_exibicao_imagem: number }[]) =>
+        [...lista].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem).map((i) => i.url_imagem);
+
+    const novas = ordenar(recebidas);
+    const antigas = ordenar(atuais);
+
+    return novas.length !== antigas.length || novas.some((url, i) => url !== antigas[i]);
+};
 
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
@@ -2110,8 +2145,8 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             }
             // Galeria própria do membro: cada MLB da família tem seu próprio array de pictures no
             // ML, então a edição de imagem vai junto do PUT desse item específico, nunca dos outros.
-            if (recebido?.imagens !== undefined) {
-                payloadItem.pictures = montarPicturesML(recebido.imagens);
+            if (galeriaMudou(recebido?.imagens, item.imagens)) {
+                payloadItem.pictures = montarPicturesML(recebido!.imagens!);
             }
             const enviaNomeNesteItem = novoNome !== undefined && !nomeEnviado;
             if (enviaNomeNesteItem) payloadItem.family_name = novoNome;
@@ -2191,7 +2226,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             .map((item) => itensRecebidos.get(item.id_anuncio_item)?.imagens)
             .find((imgs) => imgs !== undefined);
         if (galeriaCompartilhada !== undefined) {
-            payload.pictures = montarPicturesML(galeriaCompartilhada);
+            // A comparação é contra a galeria do primeiro item: em variação nativa todos os itens
+            // locais espelham a mesma galeria do MLB.
+            if (galeriaMudou(galeriaCompartilhada, detalhe.itens[0]?.imagens ?? [])) {
+                payload.pictures = montarPicturesML(galeriaCompartilhada);
+            }
             itensParaPersistir = (dados.itens ?? []).map((i) => ({ ...i, imagens: galeriaCompartilhada }));
         }
     } else if (detalhe.itens.length > 0) {
@@ -2200,8 +2239,8 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         const recebido = itensRecebidos.get(item.id_anuncio_item);
         payload.price = Number(recebido?.valor_venda_anuncio_item ?? item.valor_venda_anuncio_item);
         payload.available_quantity = Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item);
-        if (recebido?.imagens !== undefined) {
-            payload.pictures = montarPicturesML(recebido.imagens);
+        if (galeriaMudou(recebido?.imagens, item.imagens)) {
+            payload.pictures = montarPicturesML(recebido!.imagens!);
         }
     }
 
