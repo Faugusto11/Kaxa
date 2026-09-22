@@ -727,6 +727,20 @@ const normalizarAviso = (bruto: unknown): AvisoMercadoLivre | null => {
   return null;
 };
 
+// Avisos que o ML devolve, a conta nunca vai deixar de receber, e que não pedem nada de quem está
+// usando o sistema. Mostrá-los só ensina o usuário a ignorar toast — e aí ele ignora também o que
+// importa (preço recusado, item não atualizado).
+//
+// "User has not mode me1": me1 é o Mercado Envios 1, em que o vendedor usa a própria conta de
+// transportadora. A Modamym não tem essa modalidade habilitada e não pretende ter, então o ML
+// repete o aviso a cada reativação de anúncio — o envio segue no modo que a conta tem, e não há
+// decisão a tomar. Aparece ao despausar porque o ML só reavalia o envio quando o item volta a
+// ficar ativo.
+const AVISOS_ML_IGNORADOS = [/user has not mode me1/i];
+
+const avisoRelevante = (aviso: AvisoMercadoLivre): boolean =>
+  !AVISOS_ML_IGNORADOS.some((padrao) => padrao.test(`${aviso.codigo ?? ""} ${aviso.mensagem}`));
+
 export const extrairAvisosMercadoLivre = (resposta: unknown): AvisoMercadoLivre[] => {
   if (!resposta || typeof resposta !== "object") return [];
 
@@ -737,7 +751,8 @@ export const extrairAvisosMercadoLivre = (resposta: unknown): AvisoMercadoLivre[
 
   return brutos
     .map(normalizarAviso)
-    .filter((a): a is AvisoMercadoLivre => a !== null);
+    .filter((a): a is AvisoMercadoLivre => a !== null)
+    .filter(avisoRelevante);
 };
 
 // Qualquer aviso que mencione preço é tratado como "o preço não foi aplicado". A checagem é

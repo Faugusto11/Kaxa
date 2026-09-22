@@ -138,6 +138,16 @@ Esta é a regra mais perigosa da lista, porque o caminho de falha é um **sucess
     módulo financeiro (issues #25/#26), que lê `valor_venda_anuncio_item`.
   - Os avisos sobem no JSON de `PUT /api/anuncios/:id` e `PATCH /api/anuncios/:id/status` no campo
     `avisos`, e viram toasts em `AdsEdit.tsx` e `Ads.tsx`.
+  - **Lista de avisos ignorados** (`AVISOS_ML_IGNORADOS`, no mesmo util): avisos que a conta sempre
+    vai receber e que não pedem decisão nenhuma são descartados antes de virar toast. Hoje tem um
+    só: **`User has not mode me1`**, visto em 22/09/2026 ao reativar um anúncio. `me1` é o Mercado
+    Envios 1, em que o vendedor usa a própria conta de transportadora; a Modamym não tem a
+    modalidade e não pretende ter, então o ML repete o aviso a cada reativação — o envio segue no
+    modo que a conta tem. Aparece ao **despausar** porque o ML só reavalia o envio quando o item
+    volta a ficar ativo. Só entra nessa lista aviso que seja ruído permanente: um toast que ninguém
+    precisa ler ensina a ignorar os que importam (preço recusado, item não atualizado). O parente
+    `shipping.lost_me1_by_user`, citado na seção 6, **não** foi incluído — não foi visto em
+    resposta de `PUT`, só como causa de warning do `/items/validate`.
 
 > **Verificação pendente.** O formato exato do array de warnings não pôde ser confirmado contra a
 > API — não havia token disponível na hora da implementação. O parser foi escrito tolerante por
