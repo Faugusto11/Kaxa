@@ -54,6 +54,7 @@ export type FiltroVendas = {
     status?: "pago" | "cancelado";
     id_anuncio?: number;
     id_produto?: number;
+    id_familia?: number;
     // Busca livre por código do pedido, nome do produto, SKU interno ou código do MLB.
     busca?: string;
 };

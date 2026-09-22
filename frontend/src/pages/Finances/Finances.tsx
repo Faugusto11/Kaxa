@@ -343,6 +343,7 @@ export default function FaturamentoLucro() {
                 carregando={carregando}
                 agrupamento={agrupamento}
                 onAgrupamentoChange={setAgrupamento}
+                periodo={periodo}
               />
             </>
           )}

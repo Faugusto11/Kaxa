@@ -348,7 +348,10 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
         parametros.push(filtros.data_de);
     }
     if (filtros.data_ate) {
-        condicoes.push("v.data_venda <= ?");
+        // Dia seguinte em vez de "<=": data_venda é datetime, e comparar com a data pura deixaria
+        // de fora tudo que foi vendido depois da meia-noite do último dia do período — inclusive a
+        // lista de pedidos de um único dia, que voltaria vazia. Mesma regra do financeiro.
+        condicoes.push("v.data_venda < date_add(?, interval 1 day)");
         parametros.push(filtros.data_ate);
     }
     if (filtros.status) {
@@ -362,6 +365,10 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
     if (filtros.id_produto) {
         condicoes.push("ai.id_produto = ?");
         parametros.push(filtros.id_produto);
+    }
+    if (filtros.id_familia) {
+        condicoes.push("p.id_familia = ?");
+        parametros.push(filtros.id_familia);
     }
     if (filtros.busca?.trim()) {
         const termo = `%${filtros.busca.trim()}%`;

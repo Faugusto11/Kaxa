@@ -42,7 +42,11 @@ export const resumo = async (req: Request, res: Response) => {
 export const vendas = async (req: Request, res: Response) => {
     try {
         const filtros = filtrosDaQuery(req);
-        const dados = await listarVendas({ ...filtros, status: "pago", busca: buscaDaQuery(req) });
+        const dados = await listarVendas({
+            ...filtros,
+            status: "pago",
+            busca: buscaDaQuery(req),
+        });
         return res.json({ vendas: dados });
     } catch (error) {
         return responderErro(res, error);

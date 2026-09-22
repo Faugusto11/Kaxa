@@ -1,10 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, MagnifyingGlass, Receipt, X } from "@phosphor-icons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import PaginacaoTabela from "@/components/ui/table-pagination";
 import type { AgrupamentoLucroModel, LinhaRankingLucroModel } from "@/model/financeiroModel";
+import type { PeriodoModel } from "@/model/periodoModel";
+import ModalPedidosDoGrupo, { type FiltroPedidos } from "./ModalPedidosDoGrupo";
+
+// Filtro de pedidos por trás de uma linha do ranking. A chave do grupo já carrega o que identifica
+// o vínculo ("produto-12", "familia-3", "anuncio-40"), então não é preciso um campo novo vindo do
+// backend. Devolve null para o grupo "Sem produto vinculado", que junta anúncios diferentes e não
+// tem um filtro único que o represente — nele o atalho continua sendo trocar de agrupamento.
+const filtroDaLinha = (linha: LinhaRankingLucroModel, periodo: PeriodoModel): FiltroPedidos | null => {
+  // "" no período significa "sem limite" — mandar o parâmetro vazio faria o backend filtrar por
+  // uma data que não existe.
+  const datas = {
+    ...(periodo.de ? { data_de: periodo.de } : {}),
+    ...(periodo.ate ? { data_ate: periodo.ate } : {}),
+  };
+  const [tipo, id] = linha.chave.split("-");
+
+  if (tipo === "produto" && id) return { ...datas, id_produto: Number(id) };
+  if (tipo === "familia" && id) return { ...datas, id_familia: Number(id) };
+  if (tipo === "anuncio" && id) return { ...datas, id_anuncio: Number(id) };
+  // Fora dos três, só resta o anúncio avulso que algumas linhas carregam.
+  return linha.id_anuncio !== null ? { ...datas, id_anuncio: linha.id_anuncio } : null;
+};
 
 type ChaveColuna = "quantidade_vendida" | "preco_medio_unitario" | "faturamento" | "custo" | "lucro" | "margem";
 type ChaveOrdenacao = ChaveColuna | "rotulo";
@@ -129,9 +151,11 @@ const TabelaDesempenho = ({
   carregando,
   agrupamento,
   onAgrupamentoChange,
+  periodo,
 }: {
   linhas: LinhaRankingLucroModel[];
   carregando: boolean;
+  periodo: PeriodoModel;
   agrupamento: AgrupamentoLucroModel;
   onAgrupamentoChange: (valor: AgrupamentoLucroModel) => void;
 }) => {
@@ -139,6 +163,10 @@ const TabelaDesempenho = ({
   const { colunas: colunasVisiveis, ordenacao } = preferencias;
   // A busca não entra nas preferências salvas de propósito: filtro é o recorte do momento, e voltar
   // à tela dias depois com uma busca antiga ainda aplicada esconderia dados sem explicação.
+  // Grupo cujos pedidos estão abertos no modal. Guarda a linha inteira porque o título do modal é
+  // o rótulo dela.
+  const [grupoAberto, setGrupoAberto] = useState<LinhaRankingLucroModel | null>(null);
+
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(0);
   const [porPagina, setPorPagina] = useState("20");
@@ -355,7 +383,22 @@ const TabelaDesempenho = ({
               linhasDaPagina.map((linha) => (
                 <tr key={linha.chave} className="hover:bg-muted/30 transition-colors">
                   <td className="px-4 md:px-6 py-4">
-                    <p className="text-sm font-medium text-foreground">{linha.rotulo}</p>
+                    {/* O rótulo abre os pedidos por trás do número. Vira botão só quando o grupo tem
+                        um filtro que o represente: no grupo "Sem produto vinculado", que junta
+                        anúncios diferentes, continua sendo texto, e o caminho é o atalho abaixo. */}
+                    {filtroDaLinha(linha, periodo) ? (
+                      <button
+                        type="button"
+                        onClick={() => setGrupoAberto(linha)}
+                        title="Ver os pedidos deste grupo"
+                        className="text-sm font-medium text-foreground hover:text-primary hover:underline text-left cursor-pointer inline-flex items-center gap-1.5 group/rotulo"
+                      >
+                        {linha.rotulo}
+                        <Receipt size={12} className="shrink-0 text-muted-foreground opacity-0 group-hover/rotulo:opacity-100 transition-opacity" />
+                      </button>
+                    ) : (
+                      <p className="text-sm font-medium text-foreground">{linha.rotulo}</p>
+                    )}
                     {/* SKU discreto sob o nome: identifica o produto do sistema por trás do anúncio
                         sem competir com o título. Vários SKUs acontecem quando o anúncio tem
                         variações ligadas a produtos diferentes. */}
@@ -420,6 +463,13 @@ const TabelaDesempenho = ({
         onPaginaChange={setPagina}
         porPagina={porPagina}
         onPorPaginaChange={setPorPagina}
+      />
+
+      <ModalPedidosDoGrupo
+        aberto={grupoAberto !== null}
+        onOpenChange={(aberto) => { if (!aberto) setGrupoAberto(null); }}
+        titulo={grupoAberto ? `Pedidos · ${grupoAberto.rotulo}` : ""}
+        filtro={grupoAberto ? filtroDaLinha(grupoAberto, periodo) : null}
       />
     </div>
   );
