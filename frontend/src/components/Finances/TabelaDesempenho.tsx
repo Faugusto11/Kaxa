@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, MagnifyingGlass, X } from "@phosphor-icons/react";
-import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import PaginacaoTabela from "@/components/ui/table-pagination";
@@ -392,11 +391,6 @@ const TabelaDesempenho = ({
                       >
                         {linha.total_anuncios} anúncio(s) sem vínculo — ver um a um
                       </button>
-                    )}
-                    {linha.itens_com_custo_ausente > 0 && (
-                      <Badge className="bg-warning text-warning-foreground mt-1">
-                        {linha.itens_com_custo_ausente} sem custo
-                      </Badge>
                     )}
                   </td>
 
