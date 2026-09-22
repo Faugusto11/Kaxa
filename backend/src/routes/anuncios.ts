@@ -1,6 +1,7 @@
 import { Router, raw } from "express";
 import {
     consultarTarifa,
+    consultarTarifasLote,
     alterarStatus,
     autenticarMercadoLivre,
     buscarAnuncio,
@@ -56,6 +57,7 @@ route.post(
 );
 // Antes de "/:id" para o Express não tratar "tarifa"/"grades" como id de anúncio.
 route.get("/tarifa", exigirAutenticacao, consultarTarifa);
+route.post("/tarifas", exigirAutenticacao, consultarTarifasLote);
 route.get("/grades", exigirAutenticacao, listarGradesAnuncio);
 // Tela de tabelas de medidas: lista o que a conta tem no domínio e cria uma nova.
 route.get("/tabelas-medidas", exigirAutenticacao, listarTabelasMedidas);

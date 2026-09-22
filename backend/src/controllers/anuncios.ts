@@ -10,9 +10,10 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
+import type { ComboTarifa } from "../services/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
 import { obterModoHomologacaoML } from "../services/configuracao.js";
 import { ErroController } from "../models/utils.js";
@@ -140,6 +141,29 @@ export const consultarTarifa = async (req: Request, res: Response) => {
         }
 
         return res.json(await consultarTarifaAnuncio(preco, tipo, categoria));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Tarifas de uma página inteira da listagem de uma vez (ver consultarTarifasEmLote).
+export const consultarTarifasLote = async (req: Request, res: Response) => {
+    try {
+        const combos = req.body?.combos;
+
+        if (!Array.isArray(combos)) {
+            return res.status(400).json({ error: "Envie combos: [{ preco, tipo_anuncio, id_categoria }]" });
+        }
+
+        const tarifas = await consultarTarifasEmLote(
+            combos.map((combo: ComboTarifa) => ({
+                preco: Number(combo.preco),
+                tipo_anuncio: combo.tipo_anuncio,
+                id_categoria: combo.id_categoria != null ? Number(combo.id_categoria) : null,
+            })),
+        );
+
+        return res.json({ tarifas });
     } catch (error) {
         return responderErro(res, error);
     }

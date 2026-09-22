@@ -49,6 +49,10 @@ type AnuncioListagem = {
   total_itens: number;
   total_variacoes: number;
   thumbnail: string | null;
+  custo_minimo: number | null;
+  custo_maximo: number | null;
+  itens_com_custo: number;
+  id_categoria: number | null;
 };
 
 type VinculosDisponiveis = {
@@ -86,6 +90,58 @@ const STATUS_PESO: Record<StatusAnuncio, number> = {
 const formatarPreco = (valor: number | null) => {
   if (valor === null) return "—";
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+};
+
+// ---------------------------------------------------------------------------
+// Custo e margem ao lado do preço
+//
+// Só anúncios com vínculo interno têm custo: o custo mora no produto, e anúncio importado sem
+// vínculo não tem de onde tirá-lo. A margem desconta a tarifa que o ML cobra na venda, consultada
+// na própria API (POST /api/anuncios/tarifas) — a tarifa varia por preço, tipo de anúncio e
+// categoria, e uma porcentagem chumbada aqui mostraria lucro onde não há, justamente nos itens
+// baratos, onde a parcela fixa pesa mais. Sem tarifa carregada a linha mostra só o custo: um número
+// com cara de exato e errado é pior do que número nenhum.
+const chaveTarifa = (preco: number, tipo: "classico" | "premium", idCategoria: number | null) =>
+  `${preco}|${tipo}|${idCategoria ?? ""}`;
+
+type MargemAnuncio = { custo: string; lucro: string | null; positivo: boolean };
+
+const calcularMargem = (
+  anuncio: AnuncioListagem,
+  tarifas: Record<string, number>,
+): MargemAnuncio | null => {
+  const { custo_minimo, custo_maximo, preco_minimo, preco_maximo } = anuncio;
+  if (custo_minimo === null || anuncio.itens_com_custo === 0) return null;
+
+  const custo =
+    custo_maximo !== null && custo_maximo !== custo_minimo
+      ? `${formatarPreco(custo_minimo)} – ${formatarPreco(custo_maximo)}`
+      : formatarPreco(custo_minimo);
+
+  // Extremos: o par (menor preço, menor custo) e o (maior preço, maior custo). Iguais, viram uma
+  // porcentagem só; diferentes, viram a faixa em que a margem do anúncio cai.
+  const pontas: { preco: number; custo: number }[] = [];
+  if (preco_minimo !== null) pontas.push({ preco: preco_minimo, custo: custo_minimo });
+  if (preco_maximo !== null && preco_maximo !== preco_minimo) {
+    pontas.push({ preco: preco_maximo, custo: custo_maximo ?? custo_minimo });
+  }
+
+  const percentuais: number[] = [];
+  for (const ponta of pontas) {
+    const tarifa = tarifas[chaveTarifa(ponta.preco, anuncio.tipo_anuncio, anuncio.id_categoria)];
+    if (tarifa === undefined || ponta.preco <= 0) return { custo, lucro: null, positivo: true };
+    percentuais.push(((ponta.preco - ponta.custo - tarifa) / ponta.preco) * 100);
+  }
+  if (percentuais.length === 0) return { custo, lucro: null, positivo: true };
+
+  const menor = Math.min(...percentuais);
+  const maior = Math.max(...percentuais);
+  const lucro =
+    maior - menor >= 0.5
+      ? `${menor.toFixed(0)}–${maior.toFixed(0)}%`
+      : `${menor.toFixed(0)}%`;
+
+  return { custo, lucro, positivo: menor > 0 };
 };
 
 type ModalVincularProps = {
@@ -432,6 +488,56 @@ const Ads = () => {
   const limitAd = offsetAd + parseInt(anunciosPorPagina);
   const listaExibidaPaginada = listaExibida.slice(offsetAd, limitAd);
 
+  // Tarifas só da página visível, e só dos anúncios que têm custo para comparar. As respostas se
+  // acumulam no mesmo objeto: voltar para uma página já vista não consulta o ML de novo (o backend
+  // também guarda em cache). Falha aqui é silenciosa de propósito — conta do ML desconectada não
+  // pode encher a tela de anúncios de erro; a linha simplesmente fica só com o custo.
+  const [tarifas, setTarifas] = useState<Record<string, number>>({});
+
+  const combosPagina = listaExibidaPaginada
+    .filter((a) => a.custo_minimo !== null && a.itens_com_custo > 0)
+    .flatMap((a) =>
+      [a.preco_minimo, a.preco_maximo === a.preco_minimo ? null : a.preco_maximo]
+        .filter((p): p is number => p !== null && p > 0)
+        .map((preco) => ({ preco, tipo_anuncio: a.tipo_anuncio, id_categoria: a.id_categoria })),
+    );
+  const combosFaltando = combosPagina.filter(
+    (c) => tarifas[chaveTarifa(c.preco, c.tipo_anuncio, c.id_categoria)] === undefined,
+  );
+  const chavePendente = [...new Set(combosFaltando.map((c) => chaveTarifa(c.preco, c.tipo_anuncio, c.id_categoria)))]
+    .sort()
+    .join(";");
+
+  useEffect(() => {
+    if (chavePendente === "") return;
+
+    let cancelado = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/anuncios/tarifas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ combos: combosFaltando }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { tarifas: { chave: string; tarifa: number }[] };
+        if (cancelado) return;
+        setTarifas((atual) => ({
+          ...atual,
+          ...Object.fromEntries(data.tarifas.map((t) => [t.chave, t.tarifa])),
+        }));
+      } catch {
+        // Silencioso: ver comentário acima.
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chavePendente]);
+
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
   const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
   const totalPausadosSemEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total === 0).length;
@@ -542,12 +648,12 @@ const Ads = () => {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </th>
-                {/* Família — sort por nome */}
+                {/* Vínculo interno (família, produto ou nenhum) — sort por nome */}
                 <th className="px-4 md:px-6 py-4 hidden md:table-cell">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
-                        Família <SortIcon coluna="familia" sortColuna={sortColuna} sortDirecao={sortDirecao} />
+                        Vínculo <SortIcon coluna="familia" sortColuna={sortColuna} sortDirecao={sortDirecao} />
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-44">
@@ -653,15 +759,17 @@ const Ads = () => {
                       anuncio.status_anuncio === "encerrado" ? "opacity-55" : ""
                     }`}
                   >
-                    {/* Anúncio */}
-                    <td className="px-4 md:px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
+                    {/* Anúncio — miniatura na altura da linha, como na listagem do próprio ML.
+                        object-contain para a foto não sair cortada nem esticada quando não for
+                        quadrada; o padding dá a folga entre a imagem e a borda do quadro. */}
+                    <td className="px-4 md:px-6 py-3">
+                      <div className="flex items-center gap-3.5">
+                        <div className="h-16 w-16 rounded-xl bg-background border border-border flex-shrink-0 overflow-hidden p-1">
                           {anuncio.thumbnail ? (
                             <img
                               src={anuncio.thumbnail}
                               alt={anuncio.titulo_anuncio}
-                              className="h-full w-full object-cover"
+                              className="h-full w-full object-contain rounded-lg"
                               loading="lazy"
                               onError={(e) => {
                                 (e.target as HTMLImageElement).style.display = "none";
@@ -669,29 +777,32 @@ const Ads = () => {
                             />
                           ) : (
                             <div className="h-full w-full flex items-center justify-center">
-                              <Megaphone className="h-4 w-4 text-border" />
+                              <Megaphone className="h-5 w-5 text-border" />
                             </div>
                           )}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex flex-col gap-0.5">
                           <p
-                            className="text-sm font-semibold text-foreground truncate max-w-[160px] md:max-w-[280px]"
+                            className="text-sm font-semibold text-foreground leading-snug line-clamp-2 max-w-[200px] md:max-w-[320px]"
                             title={anuncio.titulo_anuncio}
                           >
                             {anuncio.titulo_anuncio}
                           </p>
-                          {anuncio.total_variacoes > 0 && (
-                            <span className="inline-flex items-center gap-1 mt-0.5 text-[11px] font-medium text-primary">
-                              <Stack size={11} weight="bold" />
-                              {anuncio.total_variacoes} variações
-                            </span>
-                          )}
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <span className="font-mono tracking-tight">{anuncio.codigo_anuncio}</span>
+                            {anuncio.total_variacoes > 0 && (
+                              <span className="inline-flex items-center gap-1 font-medium text-primary">
+                                <Stack size={11} weight="bold" />
+                                {anuncio.total_variacoes} variações
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>
 
                     {/* Família / Produto vinculado */}
-                    <td className="px-4 md:px-6 py-4 hidden md:table-cell">
+                    <td className="px-4 md:px-6 py-3 hidden md:table-cell">
                       {anuncio.tipo_origem_anuncio === "importado" ? (
                         <div className="flex items-center gap-1.5">
                           {anuncio.nome_familia ? (
@@ -737,30 +848,49 @@ const Ads = () => {
                     </td>
 
                     {/* Tipo */}
-                    <td className="px-4 md:px-6 py-4">
+                    <td className="px-4 md:px-6 py-3">
                       <span className={`text-[12px] font-medium ${anuncio.tipo_anuncio === "premium" ? "text-warning-foreground" : "text-muted-foreground"}`}>
                         {TIPO_ANUNCIO_LABEL[anuncio.tipo_anuncio]}
                       </span>
                     </td>
 
-                    {/* Preço */}
-                    <td className="px-4 md:px-6 py-4 text-right">
-                      <span className="text-[13px] md:text-sm font-bold text-foreground">
-                        {anuncio.preco_maximo !== null && anuncio.preco_maximo !== anuncio.preco_minimo
-                          ? `${formatarPreco(anuncio.preco_minimo)} – ${formatarPreco(anuncio.preco_maximo)}`
-                          : formatarPreco(anuncio.preco_minimo)}
-                      </span>
+                    {/* Preço — com custo e margem embaixo quando o anúncio tem produto vinculado */}
+                    <td className="px-4 md:px-6 py-3 text-right">
+                      <div className="flex flex-col items-end gap-0.5">
+                        <span className="text-[13px] md:text-sm font-bold text-foreground">
+                          {anuncio.preco_maximo !== null && anuncio.preco_maximo !== anuncio.preco_minimo
+                            ? `${formatarPreco(anuncio.preco_minimo)} – ${formatarPreco(anuncio.preco_maximo)}`
+                            : formatarPreco(anuncio.preco_minimo)}
+                        </span>
+                        {(() => {
+                          const margem = calcularMargem(anuncio, tarifas);
+                          if (!margem) return null;
+                          return (
+                            <span
+                              className="text-[11px] text-muted-foreground whitespace-nowrap"
+                              title="Custo do produto vinculado e margem já descontada a tarifa do Mercado Livre"
+                            >
+                              Custo {margem.custo}
+                              {margem.lucro && (
+                                <span className={margem.positivo ? "text-primary" : "text-destructive"}>
+                                  {" · "}{margem.lucro}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })()}
+                      </div>
                     </td>
 
                     {/* Quantidade */}
-                    <td className="px-4 md:px-6 py-4 text-center">
+                    <td className="px-4 md:px-6 py-3 text-center">
                       <span className={`text-[12px] font-semibold ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
                         {anuncio.quantidade_total} un.
                       </span>
                     </td>
 
                     {/* Status */}
-                    <td className="px-4 md:px-6 py-4 text-center">
+                    <td className="px-4 md:px-6 py-3 text-center">
                       <div className="flex flex-col items-center gap-1">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CLASS[anuncio.status_anuncio]}`}>
                           {STATUS_LABEL[anuncio.status_anuncio]}
@@ -772,7 +902,7 @@ const Ads = () => {
                     </td>
 
                     {/* Ações */}
-                    <td className="px-4 md:px-6 py-4 text-right">
+                    <td className="px-4 md:px-6 py-3 text-right">
                       <div className="flex justify-end items-center gap-1.5">
                         {anuncio.permalink_anuncio ? (
                           <a href={anuncio.permalink_anuncio} target="_blank" rel="noopener noreferrer">
@@ -818,9 +948,14 @@ const Ads = () => {
                                 ordem: "Excluir" só aparece para quem já está encerrado. Rascunho
                                 nunca foi ao ML, mas passa pelo mesmo caminho para não ficar sem
                                 nenhuma saída — encerrá-lo só mexe no banco local. */}
+                            {/* variant="destructive" em vez de classes soltas: no hover o item
+                                padrão pinta TODOS os filhos com a cor de destaque (regra
+                                focus:**:text-accent-foreground do componente), e o ícone destrutivo
+                                sumia no fundo claro. A variante já trata texto e ícone juntos. */}
                             {anuncio.status_anuncio === "encerrado" ? (
                               <DropdownMenuItem
-                                className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                variant="destructive"
+                                className="gap-2 cursor-pointer"
                                 onClick={() => setExcluirAlvo(anuncio)}
                               >
                                 <Trash size={14} />
@@ -828,7 +963,8 @@ const Ads = () => {
                               </DropdownMenuItem>
                             ) : (
                               <DropdownMenuItem
-                                className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                variant="destructive"
+                                className="gap-2 cursor-pointer"
                                 onClick={() => setEncerrarAlvo(anuncio)}
                               >
                                 <XCircle size={14} />

@@ -138,6 +138,10 @@ export type AnuncioListagem = {
     total_itens: number;
     total_variacoes: number;
     thumbnail: string | null;
+    custo_minimo: number | null;
+    custo_maximo: number | null;
+    itens_com_custo: number;
+    id_categoria: number | null;
 };
 
 export type ResultadoSincronizacao = {
