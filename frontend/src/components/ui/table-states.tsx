@@ -20,17 +20,21 @@ export const TableLoadingRow = ({ colSpan, texto }: { colSpan: number; texto: st
 /**
  * Linha de estado vazio. `dica` só aparece quando a lista está de fato vazia (e não quando os
  * filtros é que não retornaram nada), para orientar o próximo passo sem confundir os dois casos.
+ * `acao` é o botão que resolve o vazio, quando existe um; fica fora do parágrafo da dica, que é
+ * texto corrido.
  */
 export const TableEmptyRow = ({
   colSpan,
   icone: Icone,
   titulo,
   dica,
+  acao,
 }: {
   colSpan: number;
   icone: Icon;
   titulo: string;
   dica?: ReactNode;
+  acao?: ReactNode;
 }) => (
   <tr>
     <td colSpan={colSpan} className="px-4 md:px-6 py-14 text-center">
@@ -42,6 +46,7 @@ export const TableEmptyRow = ({
           <p className="text-sm font-medium text-muted-foreground">{titulo}</p>
           {dica && <p className="text-xs text-muted-foreground mt-1">{dica}</p>}
         </div>
+        {acao}
       </div>
     </td>
   </tr>

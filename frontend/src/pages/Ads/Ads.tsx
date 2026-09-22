@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
-import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, Stack, Trash, Warning } from "@phosphor-icons/react";
+import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, FunnelSimple, PlugsConnected, Stack, Trash, Warning } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
@@ -788,6 +788,14 @@ const Ads = () => {
                   titulo={anuncios.length === 0 ? "Nenhum anúncio encontrado" : "Nenhum resultado para os filtros aplicados"}
                   dica={anuncios.length === 0 ? (
                     <>Conecte a conta do Mercado Livre em <span className="font-medium">Configurações</span> para importar seus anúncios.</>
+                  ) : undefined}
+                  acao={anuncios.length === 0 && mlIndisponivel ? (
+                    <Link to="/configuracoes?aba=conexoes">
+                      <Button className="rounded-xl">
+                        <PlugsConnected size={17} />
+                        Ir para Configurações
+                      </Button>
+                    </Link>
                   ) : undefined}
                 />
               ) : (
