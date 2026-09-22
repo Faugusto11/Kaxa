@@ -654,19 +654,23 @@ const Ads = () => {
               )}
             </div>
 
-            {mlIndisponivel ? (
-              <Button className="rounded-xl py-5 w-full" disabled title={semML}>
-                <Plus size={18} />
-                Novo Anúncio
-              </Button>
-            ) : (
-              <Link to="/anuncios/criar">
-                <Button className="rounded-xl py-5 w-full">
+            {/* O w-full do botão é relativo ao wrapper, não à barra de filtros: sem ele o botão
+                desabilitado (que não tem o Link em volta) se esticava por toda a linha. */}
+            <div className="w-full md:w-auto">
+              {mlIndisponivel ? (
+                <Button className="rounded-xl py-5 w-full" disabled title={semML}>
                   <Plus size={18} />
                   Novo Anúncio
                 </Button>
-              </Link>
-            )}
+              ) : (
+                <Link to="/anuncios/criar">
+                  <Button className="rounded-xl py-5 w-full">
+                    <Plus size={18} />
+                    Novo Anúncio
+                  </Button>
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </div>
