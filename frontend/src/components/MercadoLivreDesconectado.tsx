@@ -73,18 +73,17 @@ const DialogoApagarDados = ({
         <div className="px-6 py-5 flex flex-col gap-4">
           <div className="text-sm text-muted-foreground flex flex-col gap-2">
             <p>
-              Serão apagados <span className="font-semibold text-foreground">todos os anúncios,
-              vendas e o registro de notificações</span> vindos do Mercado Livre. Não tem volta.
+              <span className="font-semibold text-foreground">Todos os anúncios, vendas e registro
+              de notificações vindos do Mercado Livre serão apagados.</span> Essa ação não é
+              reversível.
             </p>
             <p>
-              Produtos, famílias, categorias e as compras de entrada de estoque{" "}
-              <span className="font-semibold text-foreground">não são afetados</span> — são cadastro
-              próprio do sistema.
+              Produtos, famílias, categorias, compras de entrada de estoque e anúncios no Mercado
+              Livre <span className="font-semibold text-foreground">não serão afetados</span>.
             </p>
             <p>
-              O estoque <span className="font-semibold text-foreground">não volta ao que era</span>:
-              as unidades baixadas pelas vendas já saíram da prateleira, e devolvê-las criaria
-              estoque que não existe.
+              O estoque de produtos no sistema{" "}
+              <span className="font-semibold text-foreground">não volta ao que era</span>.
             </p>
           </div>
 
