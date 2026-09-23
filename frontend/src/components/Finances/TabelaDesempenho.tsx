@@ -35,9 +35,10 @@ type Ordenacao = { coluna: ChaveOrdenacao; direcao: "asc" | "desc" };
 type Coluna = {
   chave: ChaveColuna;
   label: string;
-  // Colunas de custo, lucro e margem saem do custo cadastrado no produto. Sem vínculo esse número
-  // não existe — a célula mostra "—" em vez de repetir o faturamento como se fosse lucro.
-  dependeDeVinculo?: boolean;
+  // Colunas de custo, lucro e margem saem do custo gravado na venda (do produto vinculado ou
+  // estimado no modal de custos). Sem custo esse número não existe — a célula mostra "—" em vez de
+  // repetir o faturamento como se fosse lucro.
+  dependeDeCusto?: boolean;
   valor: (linha: LinhaRankingLucroModel) => number;
   formatar: (linha: LinhaRankingLucroModel) => string;
   classe?: (linha: LinhaRankingLucroModel) => string;
@@ -91,14 +92,14 @@ const COLUNAS: Coluna[] = [
   {
     chave: "custo",
     label: "Custo",
-    dependeDeVinculo: true,
+    dependeDeCusto: true,
     valor: (l) => l.custo,
     formatar: (l) => formatarPreco(l.custo),
   },
   {
     chave: "lucro",
     label: "Lucro",
-    dependeDeVinculo: true,
+    dependeDeCusto: true,
     valor: (l) => l.lucro,
     formatar: (l) => formatarPreco(l.lucro),
     classe: (l) => `font-medium ${l.lucro >= 0 ? "text-primary" : "text-destructive"}`,
@@ -106,7 +107,7 @@ const COLUNAS: Coluna[] = [
   {
     chave: "margem",
     label: "Margem",
-    dependeDeVinculo: true,
+    dependeDeCusto: true,
     valor: margemDaLinha,
     formatar: (l) => `${margemDaLinha(l).toFixed(1)}%`,
     classe: (l) => `font-medium ${l.lucro >= 0 ? "text-primary" : "text-destructive"}`,
@@ -234,10 +235,10 @@ const TabelaDesempenho = ({
     return [...linhasFiltradas].sort((a, b) => {
       if (!coluna) return sinal * a.rotulo.localeCompare(b.rotulo, "pt-BR");
 
-      // Grupo sem vínculo não tem custo, lucro nem margem — vai para o fim nas duas direções, em vez
-      // de encabeçar a tabela por causa de um zero que ninguém calculou.
-      const aSemValor = !!coluna.dependeDeVinculo && a.skus.length === 0;
-      const bSemValor = !!coluna.dependeDeVinculo && b.skus.length === 0;
+      // Grupo sem custo gravado não tem custo, lucro nem margem — vai para o fim nas duas direções,
+      // em vez de encabeçar a tabela por causa de um zero que ninguém calculou.
+      const aSemValor = !!coluna.dependeDeCusto && !a.possui_custo;
+      const bSemValor = !!coluna.dependeDeCusto && !b.possui_custo;
       if (aSemValor !== bSemValor) return aSemValor ? 1 : -1;
       if (aSemValor && bSemValor) return a.rotulo.localeCompare(b.rotulo, "pt-BR");
 
@@ -412,6 +413,11 @@ const TabelaDesempenho = ({
                     {linha.individual && (
                       <p className="text-[11px] text-muted-foreground mt-0.5">Produto individual</p>
                     )}
+                    {/* Custo que veio de uma regra do modal de custos, não do produto: o número é
+                        uma estimativa, e a linha precisa dizer isso para não passar por custo real. */}
+                    {linha.custo_estimado && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Custo estimado</p>
+                    )}
                     {/* Sem SKU não há o que calcular de custo, e a saída é vincular. Na visão por
                         anúncio o atalho leva direto ao modal de vínculo daquele anúncio; nas outras,
                         a linha junta vários anúncios e o caminho é trocar de agrupamento. */}
@@ -438,8 +444,8 @@ const TabelaDesempenho = ({
                   </td>
 
                   {colunas.map((coluna) =>
-                    coluna.dependeDeVinculo && linha.skus.length === 0 ? (
-                      <td key={coluna.chave} className={td} title="Grupo sem produto do sistema vinculado">
+                    coluna.dependeDeCusto && !linha.possui_custo ? (
+                      <td key={coluna.chave} className={td} title="Sem custo cadastrado nem estimado">
                         —
                       </td>
                     ) : (

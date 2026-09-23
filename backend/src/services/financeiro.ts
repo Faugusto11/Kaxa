@@ -238,6 +238,8 @@ export const lucroPorAgrupamento = async (
             quantidade_vendida: 0,
             preco_medio_unitario: 0,
             total_anuncios: 0,
+            possui_custo: false,
+            custo_estimado: false,
             skus: [],
         };
 
@@ -246,6 +248,10 @@ export const lucroPorAgrupamento = async (
         grupo.lucro = grupo.faturamento - grupo.custo;
         grupo.quantidade_vendida += linha.quantidade_venda_item;
         if (custoAusenteVisivel(linha)) grupo.itens_com_custo_ausente++;
+        if (linha.custo_venda_item !== null) {
+            grupo.possui_custo = true;
+            if (!linha.id_produto) grupo.custo_estimado = true;
+        }
 
         const anuncios = anunciosDoGrupo.get(chave) ?? new Set<number>();
         anuncios.add(linha.id_anuncio);
@@ -272,7 +278,7 @@ export const lucroPorAgrupamento = async (
             total_anuncios: anunciosDoGrupo.get(grupo.chave)?.size ?? 0,
             skus: [...(skusDoGrupo.get(grupo.chave) ?? [])].sort(),
         }))
-        // Ordena por faturamento, não por lucro: sem vínculo com o sistema não há custo, e o lucro
+        // Ordena por faturamento, não por lucro: sem custo gravado, o lucro
         // desses grupos seria igual ao faturamento — o que os jogaria para o topo por falta de dado
         // em vez de por desempenho.
         .sort((a, b) => b.faturamento - a.faturamento);

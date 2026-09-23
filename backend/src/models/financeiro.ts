@@ -51,9 +51,14 @@ export type LinhaRankingLucro = {
     // Anúncios distintos somados no grupo. Serve à linha "Sem produto vinculado", que junta muitos
     // anúncios e precisa dizer quantos são em vez de parecer um único item.
     total_anuncios: number;
-    // SKUs internos dos produtos vinculados ao grupo. Vazio significa nenhum vínculo — e aí custo e
-    // lucro não são calculáveis, porque o custo só existe no cadastro do produto. A tela mostra "—"
-    // nessas colunas em vez de um lucro igual ao faturamento, que seria falso.
+    // Alguma venda do grupo tem custo gravado — pelo produto vinculado ou por uma regra aplicada no
+    // modal de custos ausentes. É isso, e não ter SKU, que decide se custo/lucro têm número: um
+    // anúncio sem produto com custo estimado tem lucro de verdade para mostrar.
+    possui_custo: boolean;
+    // Alguma venda do grupo tem custo gravado sem produto vinculado, ou seja, estimado por regra.
+    custo_estimado: boolean;
+    // SKUs internos dos produtos vinculados ao grupo. Vazio significa nenhum vínculo; o custo pode
+    // existir mesmo assim, estimado no modal de custos (ver possui_custo/custo_estimado).
     skus: string[];
 };
 

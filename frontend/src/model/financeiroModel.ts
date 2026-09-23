@@ -32,7 +32,12 @@ export interface LinhaRankingLucroModel {
   preco_medio_unitario: number;
   // Anúncios distintos somados no grupo — a linha "Sem produto vinculado" junta vários.
   total_anuncios: number;
-  // Vazio = nenhum produto do sistema vinculado; sem isso não há custo, e custo/lucro aparecem "—".
+  // Alguma venda do grupo tem custo gravado (do produto ou estimado no modal). Sem isso não há
+  // custo, e custo/lucro/margem aparecem "—".
+  possui_custo: boolean;
+  // Parte do custo do grupo foi estimada por regra, sem produto vinculado.
+  custo_estimado: boolean;
+  // Vazio = nenhum produto do sistema vinculado.
   skus: string[];
 }
 
