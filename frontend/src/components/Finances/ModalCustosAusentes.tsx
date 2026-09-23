@@ -253,12 +253,13 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!aplicando) onOpenChange(v); }}>
-      <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
-          <DialogTitle className="text-base font-semibold text-foreground">
+      {/* sm:max-w-3xl, não max-w-*: o DialogContent base traz sm:max-w-md, que venceria. */}
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
+        <DialogHeader className="px-7 pt-6 pb-5 pr-14 border-b border-border">
+          <DialogTitle className="text-lg font-semibold text-foreground">
             {etapa === "selecao" ? "Vendas sem custo cadastrado" : "Como calcular o custo"}
           </DialogTitle>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             {etapa === "selecao" ? (
               <>
                 Estes produtos foram vendidos sem custo cadastrado e entram no lucro como se fossem
@@ -276,7 +277,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
         {etapa === "selecao" ? (
           <>
-            <div className="px-6 pt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="px-7 pt-5 pb-3 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
@@ -286,7 +287,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   placeholder="Buscar por produto, anúncio ou pedido..."
-                  className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm
+                  className="block w-full pl-9 pr-8 py-2.5 border border-border rounded-lg bg-background text-sm
                              placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                 />
                 {busca && (
@@ -304,10 +305,10 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                 type="button"
                 onClick={alternarTodosFiltrados}
                 disabled={filtrados.length === 0}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground
                            disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer transition-colors"
               >
-                {todosFiltradosMarcados ? <Square size={14} /> : <CheckSquare size={14} />}
+                {todosFiltradosMarcados ? <Square size={16} /> : <CheckSquare size={16} />}
                 {todosFiltradosMarcados
                   ? "Limpar seleção"
                   : busca
@@ -316,45 +317,50 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
               </button>
             </div>
 
-            <div className="px-6 py-3 max-h-80 overflow-y-auto">
+            <div className="px-4 pb-3 flex-1 min-h-0 overflow-y-auto">
               {filtrados.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6 text-center">
                   {itens.length === 0 ? "Nenhum produto vendido sem custo." : "Nenhum resultado para a busca."}
                 </p>
               ) : (
-                <ul className="divide-y divide-border">
+                <ul className="flex flex-col gap-1">
                   {filtrados.map((grupo) => (
-                    <li key={grupo.id_anuncio_item} className="py-2.5">
-                      <label className="flex items-start gap-3 cursor-pointer">
+                    <li key={grupo.id_anuncio_item}>
+                      <label
+                        className={`flex items-start gap-3.5 rounded-xl px-3 py-3 cursor-pointer transition-colors ${
+                          selecionados.has(grupo.id_anuncio_item) ? "bg-primary/5" : "hover:bg-muted/60"
+                        }`}
+                      >
                         <input
                           type="checkbox"
                           checked={selecionados.has(grupo.id_anuncio_item)}
                           onChange={() => alternarGrupo(grupo.id_anuncio_item)}
-                          className="mt-1 h-4 w-4 shrink-0 accent-primary cursor-pointer"
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-primary cursor-pointer"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-foreground break-words">{grupo.rotulo}</p>
-                          <div className="flex items-center justify-between gap-4 mt-0.5">
-                            <p className="text-xs text-muted-foreground">
-                              {grupo.vendas.length} venda(s) · {grupo.unidades} un.
-                            </p>
-                            <p className="text-xs font-medium text-foreground shrink-0">
-                              {grupo.precoMinimo === grupo.precoMaximo
-                                ? `${formatarPreco(grupo.precoMinimo)} / un.`
-                                : `${formatarPreco(grupo.precoMinimo)} – ${formatarPreco(grupo.precoMaximo)} / un.`}
-                            </p>
-                          </div>
+                          <p className="text-sm font-medium text-foreground leading-snug break-words">{grupo.rotulo}</p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {grupo.vendas.length} venda(s) · {grupo.unidades} un.
+                          </p>
                           {!grupo.nome_produto && (
                             <Link
                               to={`/anuncios?vincular=${grupo.id_anuncio}`}
                               onClick={(e) => { e.stopPropagation(); onOpenChange(false); }}
                               title="Vincular este anúncio a um produto do sistema"
-                              className="inline-flex items-center gap-1 mt-1 text-[11px] text-muted-foreground hover:text-primary hover:underline"
+                              className="inline-flex items-center gap-1 mt-1.5 text-xs text-muted-foreground hover:text-primary hover:underline"
                             >
                               Vincular a um produto
-                              <ArrowSquareOut size={10} className="shrink-0" />
+                              <ArrowSquareOut size={12} className="shrink-0" />
                             </Link>
                           )}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-medium text-foreground tabular-nums whitespace-nowrap">
+                            {grupo.precoMinimo === grupo.precoMaximo
+                              ? formatarPreco(grupo.precoMinimo)
+                              : `${formatarPreco(grupo.precoMinimo)} – ${formatarPreco(grupo.precoMaximo)}`}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">por unidade</p>
                         </div>
                       </label>
                     </li>
@@ -364,9 +370,13 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
             </div>
           </>
         ) : (
-          <div className="px-6 py-4 flex flex-col gap-4 max-h-80 overflow-y-auto">
-            <div className="flex flex-col gap-2">
-              <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer">
+          <div className="px-7 py-5 flex flex-col gap-5 flex-1 min-h-0 overflow-y-auto">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label
+                className={`flex items-start gap-3 rounded-xl border-[1.5px] p-4 cursor-pointer transition-colors ${
+                  tipoRegra === "lucro" ? "border-primary bg-primary/5" : "border-border hover:border-ring/60"
+                }`}
+              >
                 <input
                   type="radio"
                   checked={tipoRegra === "lucro"}
@@ -375,10 +385,10 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                 />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">Deduzir de um lucro alvo</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                     custo = valor da venda ÷ (1 + lucro) − tarifa do Mercado Livre
                   </p>
-                  <div className="flex items-center gap-2 mt-2">
+                  <div className="flex items-center gap-2 mt-3">
                     <input
                       type="number"
                       min="0"
@@ -394,7 +404,11 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                 </div>
               </label>
 
-              <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer">
+              <label
+                className={`flex items-start gap-3 rounded-xl border-[1.5px] p-4 cursor-pointer transition-colors ${
+                  tipoRegra === "zero" ? "border-primary bg-primary/5" : "border-border hover:border-ring/60"
+                }`}
+              >
                 <input
                   type="radio"
                   checked={tipoRegra === "zero"}
@@ -403,7 +417,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                 />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">Considerar custo zero</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                     O lucro passa a ser o faturamento inteiro.
                   </p>
                 </div>
@@ -412,7 +426,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
             {percentualValido && (
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
                   Prévia
                 </p>
                 <ul className="divide-y divide-border rounded-xl border border-border">
@@ -423,12 +437,12 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                     const menor = Math.min(...custos);
                     const maior = Math.max(...custos);
                     return (
-                      <li key={grupo.id_anuncio_item} className="px-3 py-2 flex items-center justify-between gap-3">
-                        <span className="text-xs text-foreground truncate">
+                      <li key={grupo.id_anuncio_item} className="px-4 py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-sm text-foreground min-w-0 truncate">
                           {grupo.rotulo}
                           <span className="text-muted-foreground"> · {grupo.vendas.length} venda(s)</span>
                         </span>
-                        <span className="text-xs font-medium text-foreground shrink-0">
+                        <span className="text-sm font-medium text-foreground shrink-0 tabular-nums">
                           custo {menor === maior
                             ? formatarPreco(menor)
                             : `${formatarPreco(menor)} – ${formatarPreco(maior)}`} / un.
@@ -437,7 +451,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                     );
                   })}
                   {gruposSelecionados.length > 6 && (
-                    <li className="px-3 py-2 text-xs text-muted-foreground">
+                    <li className="px-4 py-2.5 text-xs text-muted-foreground">
                       e mais {gruposSelecionados.length - 6} produto(s) com a mesma regra
                     </li>
                   )}
@@ -454,7 +468,12 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
         )}
 
         {/* Ação principal à esquerda do grupo, saída à direita — o grupo todo alinhado à direita. */}
-        <DialogFooter className="px-6 py-4 border-t border-border gap-2 sm:justify-end">
+        <DialogFooter className="px-7 py-4 border-t border-border gap-2 sm:items-center">
+          <p className="hidden sm:block text-xs text-muted-foreground sm:mr-auto">
+            {selecionados.size > 0
+              ? `${gruposSelecionados.length} produto(s) · ${itensSelecionados.length} venda(s) selecionada(s)`
+              : `${grupos.length} produto(s) sem custo`}
+          </p>
           {etapa === "selecao" ? (
             <>
               <Button
