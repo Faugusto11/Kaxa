@@ -470,20 +470,29 @@ const CreateCategorie = () => {
 
   // Chamado ao escolher uma categoria no combobox de ML: já traz os atributos obrigatórios/de
   // variação (Cor, Tamanho etc) direto pro formulário, sem precisar de um passo manual depois.
+  // Guarda a última categoria pedida: se o usuário trocar rápido, uma resposta atrasada da
+  // categoria anterior não pode repor os atributos dela no formulário.
+  const ultimaCategoriaImportadaRef = useRef<string | null>(null);
+
   async function importarAtributosDaCategoriaML(codigoCategoriaMl: string) {
+    ultimaCategoriaImportadaRef.current = codigoCategoriaMl;
     try {
       const res = await fetch(`/api/categorias/atributos-ml?id=${encodeURIComponent(codigoCategoriaMl)}`, { credentials: "include" });
       const data = await res.json();
+      if (ultimaCategoriaImportadaRef.current !== codigoCategoriaMl) return;
       if (!res.ok) {
         toast.error(data.error || "Erro ao buscar atributos da categoria no Mercado Livre.");
         return;
       }
 
       const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; permite_variacao: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
-      if (atributosML.length === 0) return;
 
       setAtributos((prev) => {
-        const atualizados = [...prev];
+        // Trocou de categoria (ex.: Calça → Perfume): os atributos importados da categoria
+        // anterior saem do formulário. Só ficam os locais (criados à mão) e os que a nova
+        // categoria também tem, que são sobrescritos logo abaixo.
+        const codigosNovos = new Set(atributosML.map((a) => a.codigo_atributo_ml));
+        const atualizados = prev.filter((row) => !row.codigo_atributo_ml || codigosNovos.has(row.codigo_atributo_ml));
         atributosML.forEach((a, i) => {
           const idxExistente = atualizados.findIndex((row) => row.nome_atributo.trim().toLowerCase() === a.nome_atributo.trim().toLowerCase());
           const local = atributosDisponiveis.find((x) => x.nome_atributo.toLowerCase() === a.nome_atributo.toLowerCase());
@@ -510,7 +519,9 @@ const CreateCategorie = () => {
         return atualizados;
       });
 
-      toast.success(`${atributosML.length} atributo(s) do Mercado Livre adicionados ao formulário.`);
+      if (atributosML.length > 0) {
+        toast.success(`${atributosML.length} atributo(s) do Mercado Livre adicionados ao formulário.`);
+      }
     } catch {
       toast.error("Erro ao buscar atributos da categoria no Mercado Livre.");
     }
