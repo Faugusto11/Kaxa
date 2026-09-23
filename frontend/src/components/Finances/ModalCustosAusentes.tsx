@@ -404,8 +404,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-foreground">Considerar custo zero</p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    O lucro passa a ser o faturamento inteiro. É o que já acontecia por omissão —
-                    aqui vira decisão registrada.
+                    O lucro passa a ser o faturamento inteiro.
                   </p>
                 </div>
               </label>
