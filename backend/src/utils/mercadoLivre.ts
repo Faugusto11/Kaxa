@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import { gunzipSync } from "node:zlib";
 import { db } from "./banco.js";
 import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
 import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, GradeMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
@@ -803,36 +804,26 @@ export const enviarImagemMercadoLivre = async (
   return { id: dados.id, url };
 };
 
-// As categorias do site MLB (raiz da árvore) e as subcategorias de uma categoria (usadas pra
-// montar/cachear a árvore inteira e permitir busca por nome de categoria de fato — ver
-// utils/arvoreCategoriasML.ts). Sem o Authorization o próprio /sites/MLB/categories é bloqueado
-// pelo PolicyAgent do ML (403), mesmo sendo documentado como público.
-export const buscarCategoriasRaizMercadoLivre = async (
+// A árvore inteira de categorias do site MLB num arquivo só (JSON comprimido em gzip, ~1,5 MB,
+// ~12 mil nós), usada pela busca por nome de categoria — ver utils/arvoreCategoriasML.ts.
+// Substituiu a varredura nó a nó (/sites/MLB/categories + /categories/{id} por filho), que fazia
+// uma requisição por nó e levava minutos na primeira busca depois de cada reinício do backend.
+// O ML serve o gzip como application/json sem Content-Encoding, então a descompressão é manual.
+// O Authorization vai junto porque o /sites/MLB/categories, documentado como público, já foi
+// bloqueado pelo PolicyAgent do ML (403) sem ele.
+export const buscarArvoreCompletaCategoriasMercadoLivre = async (
   accessToken: string,
-): Promise<{ id: string; name: string }[]> => {
+): Promise<Record<string, NoArvoreCategoriaMercadoLivre>> => {
   try {
-    const resposta = await axios.get<{ id: string; name: string }[]>(
-      `${mercadoLivreApiUrl}/sites/MLB/categories`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
-    );
+    const resposta = await axios.get<ArrayBuffer>(`${mercadoLivreApiUrl}/sites/MLB/categories/all`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      responseType: "arraybuffer",
+      timeout: 60_000,
+    });
 
-    return resposta.data;
-  } catch (error) {
-    return tratarErroMercadoLivre(error);
-  }
-};
-
-export const buscarSubcategoriasMercadoLivre = async (
-  accessToken: string,
-  idCategoria: string,
-): Promise<{ id: string; name: string }[]> => {
-  try {
-    const resposta = await axios.get<NoArvoreCategoriaMercadoLivre>(
-      `${mercadoLivreApiUrl}/categories/${idCategoria}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
-    );
-
-    return resposta.data.children_categories ?? [];
+    const bruto = Buffer.from(resposta.data);
+    const ehGzip = bruto[0] === 0x1f && bruto[1] === 0x8b;
+    return JSON.parse((ehGzip ? gunzipSync(bruto) : bruto).toString("utf8"));
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }

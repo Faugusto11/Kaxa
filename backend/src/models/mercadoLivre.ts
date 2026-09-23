@@ -41,6 +41,7 @@ export type NoArvoreCategoriaMercadoLivre = {
   id: string;
   name: string;
   children_categories?: { id: string; name: string }[];
+  path_from_root?: { id: string; name: string }[];
 };
 
 export type AtributoCategoriaMercadoLivre = {

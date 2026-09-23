@@ -448,6 +448,25 @@ Consequências que valem lembrar:
 
 ---
 
+### 8.1. Árvore de categorias — `/sites/MLB/categories/all` (23/09/2026)
+
+A busca por nome de categoria (`GET /api/categorias/buscar-ml?q=`, combobox de criar/editar
+categoria) precisa da árvore inteira do MLB. `GET /sites/MLB/categories/all` a entrega de uma vez:
+um JSON comprimido em **gzip** (~1,5 MB baixados, ~29 MB descomprimidos, ~12,2 mil nós, dos quais
+~10,6 mil folhas), em forma de objeto `{ id: nó }`. Cada nó traz `children_categories` (vazio = folha,
+ou seja, postável) e `path_from_root`.
+
+- O ML serve o arquivo como `Content-Type: application/json` **sem** `Content-Encoding: gzip`, então
+  o cliente HTTP não descomprime sozinho: `buscarArvoreCompletaCategoriasMercadoLivre()` baixa como
+  `arraybuffer` e passa por `gunzipSync` quando os bytes começam com o cabeçalho gzip.
+- Antes o projeto montava a árvore nó a nó (`/sites/MLB/categories` + `/categories/{id}` por
+  filho): ~12 mil requisições, minutos de espera na primeira busca após cada reinício do backend.
+  Com o dump, download + parse levam ~1,5 s.
+- O cache fica em memória em `utils/arvoreCategoriasML.ts` (24 h) e é aquecido em segundo plano
+  ao subir o servidor (`aquecerArvoreCategoriasML()` em `server.ts`), quando há ML conectado.
+- `/sites/MLB/categories/all` respondeu sem token no teste, mas `/sites/MLB/categories` já foi
+  bloqueado pelo PolicyAgent (403) sem `Authorization` — por isso o token vai junto.
+
 ---
 
 ## 9. Tarifa de venda — `listing_prices`

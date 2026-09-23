@@ -1,10 +1,10 @@
-import { buscarCategoriasRaizMercadoLivre, buscarSubcategoriasMercadoLivre } from "./mercadoLivre.js";
+import { buscarArvoreCompletaCategoriasMercadoLivre, obterTokenAcessoMercadoLivre } from "./mercadoLivre.js";
 
 // Busca por nome de categoria de verdade (não por predição de título de anúncio, que é o que faz
 // o endpoint /sites/MLB/domain_discovery/search — usado antes aqui e trocado por isso porque
 // termos curtos como "roupa" ou "perfume" acertavam domínios de nicho em vez da categoria principal).
-// A árvore inteira do site MLB só tem uns 30 nós na raiz e a maioria das subcategorias já é folha
-// (postável), então cacheamos ela em memória e refazemos a busca localmente por nome.
+// A árvore do site MLB vem inteira de /sites/MLB/categories/all (um download só); guardamos em
+// memória só as folhas (as categorias postáveis) e refazemos a busca localmente por nome.
 
 type NoFolhaCategoriaML = { id: string; name: string; caminho: string };
 
@@ -15,35 +15,16 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const normalizar = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-async function mapComConcorrencia<T, R>(itens: T[], concorrencia: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const resultados: R[] = new Array(itens.length);
-  let indice = 0;
-  async function worker() {
-    while (indice < itens.length) {
-      const i = indice++;
-      resultados[i] = await fn(itens[i]);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(concorrencia, itens.length) }, worker));
-  return resultados;
-}
-
 async function carregarArvoreCategorias(accessToken: string): Promise<NoFolhaCategoriaML[]> {
-  const folhas: NoFolhaCategoriaML[] = [];
+  const nos = await buscarArvoreCompletaCategoriasMercadoLivre(accessToken);
 
-  async function expandir(id: string, nome: string, caminho: string) {
-    const filhos = await buscarSubcategoriasMercadoLivre(accessToken, id);
-    if (filhos.length === 0) {
-      folhas.push({ id, name: nome, caminho });
-      return;
-    }
-    await mapComConcorrencia(filhos, 8, (filho) => expandir(filho.id, filho.name, `${caminho} > ${filho.name}`));
-  }
-
-  const raiz = await buscarCategoriasRaizMercadoLivre(accessToken);
-  await mapComConcorrencia(raiz, 8, (categoria) => expandir(categoria.id, categoria.name, categoria.name));
-
-  return folhas;
+  return Object.values(nos)
+    .filter((no) => !no.children_categories?.length)
+    .map((no) => ({
+      id: no.id,
+      name: no.name,
+      caminho: (no.path_from_root ?? [{ id: no.id, name: no.name }]).map((p) => p.name).join(" > "),
+    }));
 }
 
 async function obterArvoreCategorias(accessToken: string): Promise<NoFolhaCategoriaML[]> {
@@ -87,4 +68,14 @@ export async function buscarCategoriasPorNomeML(
     .sort((a, b) => a.pontuacao - b.pontuacao || a.no.caminho.split(" > ").length - b.no.caminho.split(" > ").length)
     .slice(0, 8)
     .map((x) => ({ category_id: x.no.id, category_name: x.no.name, domain_name: x.no.caminho }));
+}
+
+// Chamado ao subir o servidor: carrega a árvore em segundo plano para a primeira busca da tela de
+// categorias não pagar o download. Sem Mercado Livre conectado não há o que carregar, e a busca
+// tenta de novo quando for usada.
+export function aquecerArvoreCategoriasML(): void {
+  obterTokenAcessoMercadoLivre()
+    .then((token) => obterArvoreCategorias(token))
+    .then((arvore) => console.log(`Árvore de categorias do Mercado Livre carregada (${arvore.length} categorias).`))
+    .catch(() => { /* sem conexão com o ML ainda; a busca carrega sob demanda */ });
 }
