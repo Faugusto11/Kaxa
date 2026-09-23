@@ -299,11 +299,11 @@ export default function FaturamentoLucro() {
                       </div>
                       <div className="flex items-center gap-6 md:gap-8 flex-wrap">
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Entradas</p>
+                          <p className="text-[11px] text-muted-foreground">Faturamento</p>
                           <p className="text-base font-semibold text-foreground">{formatarPreco(resumo.faturamento)}</p>
                         </div>
                         <div>
-                          <p className="text-[11px] text-muted-foreground">Saídas</p>
+                          <p className="text-[11px] text-muted-foreground">Gastos</p>
                           <p className="text-base font-semibold text-foreground">− {formatarPreco(resumo.custo_compras)}</p>
                         </div>
                         <div className="pl-6 md:pl-8 border-l border-border">
