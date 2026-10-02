@@ -365,10 +365,23 @@ Na edição vale a mesma troca: `PUT /items/{id}` recebe **`family_name`**, não
 recalcula o título e replica a mudança para todos os itens do mesmo User Product, de forma
 assíncrona — por isso, num anúncio de família, o `family_name` vai em **um** membro só.
 
-O `family_name` é editável **mesmo com venda**: o que o ML congela após a primeira venda é o
-`title`, que agora é derivado. O bloqueio que o projeto aplicava ao renomear foi retirado; detalhes
-e o efeito colateral do `family_id` recalculado estão em
-`titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+**Correção de 02/10/2026 — testado na conta de teste:** `PUT /items/{id}` com `family_name` foi
+recusado **sempre** (`400 BODY_INVALID_FIELDS — The field family name is invalid`), mesmo repetindo
+o valor atual e mesmo 10 minutos depois de publicar; `PUT` só com `title` responde `You cannot
+modify the title if the item has a family_name`. O que aceitou foi o recurso da família,
+`PUT /user-products-families/{family_id}` com `{ family_name }`. Acompanhado num teste longo: o
+recurso da família só existe cerca de **30 s** depois da publicação (antes, `404`); aceito o `PUT`,
+o `family_name` e o `title` do item (`family_name` + atributos de variação) mudaram em cerca de
+**1 minuto**. Por isso `renomearNoMercadoLivre()`
+(`services/anuncios.ts`) tenta os dois, nessa ordem, e, se ambos recusarem, devolve uma mensagem
+clara **antes** de aplicar qualquer outra alteração da edição. Logo depois de renomear pela família
+o ML pode responder `409 conflict` (KvsException) a outro `PUT` no mesmo item — é o ML ainda
+gravando; `atualizarAnuncioMercadoLivre()` espera e repete até 3 vezes.
+
+A documentação oficial de User Products diz que o `family_name` só pode ser alterado **enquanto
+nenhuma condição de venda teve venda** — a afirmação anterior deste projeto, de que era editável
+"mesmo com venda", não se sustenta. Detalhes e o efeito colateral do `family_id` recalculado estão
+em `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
 
 O limite do `family_name` é o `max_title_length` do domínio — 60 em MLB-PANTS, verificado em
 `GET /categories/{id}`. `GET /user-products/{user_product_id}` devolve o User Product com `name`
@@ -969,8 +982,16 @@ no ML; com eles, nota e etiqueta saem sozinhas. Antes isso era preenchido à mã
 - CEST aparece com e sem pontos (`2805900`, `28.059.00`); o sistema envia só dígitos.
 - Não verificado: a resposta para item sem dado fiscal (os três consultados tinham). O código trata
   `404` como "nada cadastrado".
+- **`tax_payer_type` (02/10/2026, conta de teste):** `POST /items/fiscal_information` respondeu
+  `json_validation_error` com `fields: [{ field: "tax_payer_type", message: "A valid tax_payer_type is
+  required in order to create this SKU" }]`. Nenhum valor enviado mudou o erro — nem no corpo nem
+  em `tax_information` (`PJ`, `PF`, `company`, `simples_nacional`, `MEI`...). O usuário de teste é
+  pessoa física (CPF, sem dados de empresa): o campo é do **cadastro fiscal da conta**, não do envio.
+  `erroDadosFiscaisML()` lê `fields` (a mensagem de topo é só "Many errors. N embedded errors") e
+  traduz esse caso para "a conta não tem cadastro fiscal de empresa". Na conta real, que é PJ e usa
+  o Faturador, a expectativa é que o envio passe — ainda não exercitado lá.
 
-**Escrita — pela documentação, ainda não exercitada contra a conta:**
+**Escrita — pela documentação; na conta de teste esbarra no `tax_payer_type` (abaixo):**
 
 - `POST /items/fiscal_information` cria; `PUT /items/fiscal_information/{sku}` atualiza.
 - `POST /items/fiscal_information/items` com `{ sku, item_id, variation_id? }` liga o SKU ao item.

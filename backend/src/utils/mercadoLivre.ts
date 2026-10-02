@@ -694,26 +694,39 @@ export const renomearFamiliaUserProductsML = async (accessToken: string, familyI
   }
 };
 
+// 409 "conflict" (KvsException) é o ML ainda gravando uma alteração anterior do mesmo item — visto
+// em 02/10/2026 logo depois de renomear a família. Não é recusa: esperar e repetir resolve.
+const TENTATIVAS_CONFLITO = 3;
+const ESPERA_CONFLITO_MS = 4000;
+
 export const atualizarAnuncioMercadoLivre = async (
   accessToken: string,
   codigoAnuncio: string,
   payload: Record<string, unknown>,
 ) => {
-  try {
-    const resposta = await axios.put(
-      `${mercadoLivreApiUrl}/items/${codigoAnuncio}`,
-      payload,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      const resposta = await axios.put(
+        `${mercadoLivreApiUrl}/items/${codigoAnuncio}`,
+        payload,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
         },
-      },
-    );
+      );
 
-    return resposta.data;
-  } catch (error) {
-    return tratarErroMercadoLivre(error);
+      return resposta.data;
+    } catch (error) {
+      const resposta = (error as AxiosError).response;
+      const conflito = resposta?.status === 409 && /conflict/i.test(JSON.stringify(resposta.data ?? ""));
+      if (conflito && tentativa < TENTATIVAS_CONFLITO) {
+        await new Promise((ok) => setTimeout(ok, ESPERA_CONFLITO_MS * tentativa));
+        continue;
+      }
+      return tratarErroMercadoLivre(error);
+    }
   }
 };
 

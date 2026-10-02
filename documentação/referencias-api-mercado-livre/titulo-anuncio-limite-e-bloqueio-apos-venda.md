@@ -42,10 +42,15 @@ A regra da seção 2 continua valendo para `title` — mas `title` deixou de ser
 nesta conta. No modelo User Products quem se edita é o **`family_name`**, e o `title` é derivado
 dele mais os atributos de variação do item.
 
-**`family_name` é editável mesmo com venda.** A documentação oficial é explícita: alterar o
-`family_name` de um item faz o ML **recalcular o `title`** e replicar a mudança para todos os itens
-do mesmo User Product, de forma assíncrona. O congelamento pós-venda é do campo derivado, não do
-nome — então o bloqueio que o projeto aplicava ao renomear foi retirado.
+**Correção de 02/10/2026:** a documentação oficial de User Products restringe a alteração do
+`family_name` a itens **sem venda**, e na conta de teste o `PUT /items` com `family_name` foi
+recusado mesmo sem venda — ver "Renomear depois de publicado" na seção 10 de
+`regras-e-uso-da-api.md` para os dois caminhos que o código tenta e a mensagem quando ambos
+recusam. O texto abaixo descreve a premissa original (editável mesmo com venda), que não se
+confirmou.
+
+Premissa original: alterar o `family_name` de um item faz o ML **recalcular o `title`** e replicar a
+mudança para todos os itens do mesmo User Product, de forma assíncrona.
 
 Duas consequências para o código:
 
