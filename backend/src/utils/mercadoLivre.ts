@@ -564,6 +564,25 @@ export const buscarInformacaoFiscalItemML = async (
   }
 };
 
+// Este recurso responde "Many errors. N embedded errors" e põe o motivo real em "fields". Um deles
+// não depende do envio: "tax_payer_type" é exigido quando a CONTA não tem cadastro fiscal de empresa
+// (visto em 02/10/2026 num usuário de teste, CPF sem dados de empresa — nenhum valor no corpo muda
+// o erro). Esse vira uma mensagem que diz o que fazer; os demais trazem campo e motivo.
+const erroDadosFiscaisML = (error: unknown): never => {
+  const campos = ((error as AxiosError).response?.data as { fields?: { field?: string; message?: string }[] } | undefined)?.fields ?? [];
+  if (campos.some((c) => c.field === "tax_payer_type")) {
+    throw {
+      status: 400,
+      message: "a conta do Mercado Livre não tem cadastro fiscal de empresa (Faturador); cadastre os dados fiscais da empresa no Mercado Livre",
+    };
+  }
+  if (campos.length > 0) {
+    console.error("Erro do Mercado Livre:", JSON.stringify((error as AxiosError).response?.data));
+    throw { status: (error as AxiosError).response?.status ?? 400, message: campos.map((c) => `${c.field}: ${c.message}`).join("; ") };
+  }
+  return tratarErroMercadoLivre(error);
+};
+
 export const salvarInformacaoFiscalSkuML = async (
   accessToken: string,
   dados: InformacaoFiscalML,
@@ -577,7 +596,7 @@ export const salvarInformacaoFiscalSkuML = async (
       await axios.post(`${mercadoLivreApiUrl}/items/fiscal_information`, dados, { headers });
     }
   } catch (error) {
-    tratarErroMercadoLivre(error);
+    erroDadosFiscaisML(error);
   }
 };
 
@@ -594,7 +613,7 @@ export const vincularSkuFiscalItemML = async (
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
   } catch (error) {
-    tratarErroMercadoLivre(error);
+    erroDadosFiscaisML(error);
   }
 };
 
@@ -653,6 +672,22 @@ export const buscarAnuncioMercadoLivre = async (
 // Atualiza um anúncio existente no Mercado Livre. PUT /items/{id} aceita title, price,
 // available_quantity, status e variations. ML exige enviar TODOS os ids de variação no array,
 // senão as ausentes são removidas. Sucesso retorna {} com status 200.
+// Renomeia a família User Products direto no recurso da família (testes de 02/10/2026): em
+// conta de teste o PUT /items com family_name foi recusado sempre ("The field family name is
+// invalid"), e este recurso aceitou. É o segundo caminho, tentado só quando o primeiro recusa.
+export const renomearFamiliaUserProductsML = async (accessToken: string, familyId: string | number, nome: string) => {
+  try {
+    const resposta = await axios.put(
+      `${mercadoLivreApiUrl}/user-products-families/${familyId}`,
+      { family_name: nome },
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 export const atualizarAnuncioMercadoLivre = async (
   accessToken: string,
   codigoAnuncio: string,

@@ -2,6 +2,7 @@ import { db } from "../utils/banco.js";
 import { GradeMercadoLivre, LinhaGradeMercadoLivre } from "../models/mercadoLivre.js";
 import {
     atualizarAnuncioMercadoLivre,
+    renomearFamiliaUserProductsML,
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
     buscarAtributosCategoriaMercadoLivre,
@@ -2107,6 +2108,37 @@ const galeriaMudou = (recebidas: EdicaoImagem[] | undefined, atuais: { url_image
     return novas.length !== antigas.length || novas.some((url, i) => url !== antigas[i]);
 };
 
+const MENSAGEM_NOME_RECUSADO =
+    "O Mercado Livre não aceitou o novo nome deste anúncio. Ele só permite renomear enquanto nenhuma " +
+    "variação teve venda, e pode recusar enquanto ainda processa um anúncio recém-publicado. Nada foi alterado.";
+
+// Renomeia o anúncio no ML (modelo User Products: o que se edita é o family_name, e o title é
+// recalculado pelo ML). Caminho oficial primeiro — PUT /items com family_name; se o ML recusar o
+// family_name, tenta o recurso da família (PUT /user-products-families/{id}). Nos testes de
+// 02/10/2026 (conta de teste) o primeiro foi recusado sempre e o segundo funcionou uma vez — por
+// isso os dois. Devolve o title novo quando o ML já o informa, ou null (recalculado depois, de
+// forma assíncrona). Lança erro claro se os dois recusarem — antes de qualquer outra alteração.
+const renomearNoMercadoLivre = async (accessToken: string, codigoMLB: string, novoNome: string): Promise<string | null> => {
+    try {
+        const resposta = await atualizarAnuncioMercadoLivre(accessToken, codigoMLB, { family_name: novoNome });
+        const titulo = (resposta as { title?: unknown } | null)?.title;
+        return typeof titulo === "string" && titulo.trim() ? titulo : null;
+    } catch (erro) {
+        if (!/family.?name/i.test((erro as ErroController)?.message ?? "")) throw erro;
+    }
+
+    const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);
+    if (item?.family_id != null) {
+        try {
+            await renomearFamiliaUserProductsML(accessToken, item.family_id, novoNome);
+            return null;
+        } catch {
+            // cai na mensagem abaixo
+        }
+    }
+    throw { status: 400, message: MENSAGEM_NOME_RECUSADO } as ErroController;
+};
+
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
@@ -2140,7 +2172,13 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio
                 ? dados.titulo_anuncio
                 : undefined;
+        // Nome primeiro, num MLB qualquer do grupo: se o ML recusar, nada mais é aplicado.
         let nomeEnviado = false;
+        const primeiroMLB = detalhe.itens.find((i) => isCodigoMLB(i.codigo_anuncio_item))?.codigo_anuncio_item;
+        if (novoNome !== undefined && primeiroMLB) {
+            await renomearNoMercadoLivre(accessToken, primeiroMLB, novoNome);
+            nomeEnviado = true;
+        }
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
         // o banco divergindo do ML quando a família tem vários itens editados de uma vez.
@@ -2168,15 +2206,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             if (galeriaMudou(recebido?.imagens, item.imagens)) {
                 payloadItem.pictures = montarPicturesML(recebido!.imagens!);
             }
-            const enviaNomeNesteItem = novoNome !== undefined && !nomeEnviado;
-            if (enviaNomeNesteItem) payloadItem.family_name = novoNome;
-
             if (Object.keys(payloadItem).length === 0) continue;
 
             try {
                 const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
                 avisos.push(...extrairAvisosMercadoLivre(resposta));
-                if (enviaNomeNesteItem) nomeEnviado = true;
                 if (recebido) itensAplicados.push(recebido);
             } catch (erro) {
                 const motivo = (erro as ErroController)?.message ?? "erro desconhecido";
@@ -2205,13 +2239,10 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
     const payload: Record<string, unknown> = {};
 
-    // No modelo User Products quem se edita é o family_name, não o title: o title é derivado
-    // (family_name + atributos de variação) e é justamente ele que o ML congela depois da primeira
-    // venda. Editar family_name é permitido mesmo com venda — o ML recalcula o title e propaga a
-    // mudança para todos os itens do mesmo User Product. Ver seção 10 da referência do ML.
-    if (dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio) {
-        payload.family_name = dados.titulo_anuncio;
-    }
+    // No modelo User Products quem se edita é o family_name, não o title (derivado dele mais os
+    // atributos de variação). Vai num passo próprio, antes do resto — ver renomearNoMercadoLivre.
+    const novoNome =
+        dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio ? dados.titulo_anuncio : undefined;
 
     if (dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio) {
         payload.status = STATUS_LOCAL_PARA_ML[dados.status_anuncio];
@@ -2272,14 +2303,14 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
 
+        if (novoNome !== undefined) {
+            const tituloML = await renomearNoMercadoLivre(accessToken, codigoML, novoNome);
+            if (tituloML) dadosPersistir = { ...dadosPersistir, titulo_anuncio: tituloML };
+        }
+
         if (Object.keys(payload).length > 0) {
             const resposta = await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
             avisos.push(...extrairAvisosMercadoLivre(resposta));
-
-            const tituloML = (resposta as { title?: unknown } | null)?.title;
-            if (payload.family_name !== undefined && typeof tituloML === "string" && tituloML.trim()) {
-                dadosPersistir = { ...dadosPersistir, titulo_anuncio: tituloML };
-            }
         }
 
         if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {

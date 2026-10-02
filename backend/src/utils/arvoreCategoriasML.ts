@@ -45,25 +45,45 @@ async function obterArvoreCategorias(accessToken: string): Promise<NoFolhaCatego
   return carregamentoEmAndamento;
 }
 
+// Reduz uma palavra ao singular aproximado, para "batom" achar "Batons" e "bolsa" achar "Bolsas".
+// Não é um lematizador: só os plurais regulares do português que aparecem nos nomes de categoria
+// (-ões/-ães → -ão, -ns → -m, -is → -l, -res/-zes/-ses → sem "es", -s → sem "s").
+const singular = (palavra: string): string => {
+  if (palavra.length <= 3) return palavra;
+  if (/(oes|aes)$/.test(palavra)) return palavra.slice(0, -3) + "ao";
+  if (palavra.endsWith("ns")) return palavra.slice(0, -2) + "m";
+  if (/[aeou]is$/.test(palavra)) return palavra.slice(0, -2) + "l";
+  if (/(r|z|s)es$/.test(palavra)) return palavra.slice(0, -2);
+  if (palavra.endsWith("s")) return palavra.slice(0, -1);
+  return palavra;
+};
+
+const palavras = (texto: string) => normalizar(texto).split(/[^a-z0-9]+/).filter(Boolean).map(singular);
+
+// Pontuação de uma categoria para o termo, menor é melhor; -1 = não casa. Toda palavra do termo
+// precisa casar (no começo de alguma palavra do nome); só se o nome não casar é que se tenta o
+// caminho da categoria, com peso pior. Exportada para teste.
+export function pontuarCategoria(nome: string, caminho: string, termo: string): number {
+  const doTermo = palavras(termo);
+  if (doTermo.length === 0) return -1;
+  const doNome = palavras(nome);
+  if (doNome.join(" ") === doTermo.join(" ")) return 0;
+  const casaEm = (alvo: string[]) => doTermo.every((t) => alvo.some((p) => p.startsWith(t)));
+  if (casaEm(doNome)) return doNome[0].startsWith(doTermo[0]) ? 1 : 2;
+  if (casaEm(palavras(caminho))) return 3;
+  return -1;
+}
+
 export async function buscarCategoriasPorNomeML(
   accessToken: string,
   termo: string,
 ): Promise<{ category_id: string; category_name: string; domain_name?: string }[]> {
-  const termoNormalizado = normalizar(termo.trim());
-  if (!termoNormalizado) return [];
+  if (!normalizar(termo.trim())) return [];
 
   const arvore = await obterArvoreCategorias(accessToken);
 
-  const pontuar = (no: NoFolhaCategoriaML): number => {
-    const nomeNormalizado = normalizar(no.name);
-    if (nomeNormalizado === termoNormalizado) return 0;
-    if (nomeNormalizado.startsWith(termoNormalizado)) return 1;
-    if (nomeNormalizado.includes(termoNormalizado)) return 2;
-    return -1;
-  };
-
   return arvore
-    .map((no) => ({ no, pontuacao: pontuar(no) }))
+    .map((no) => ({ no, pontuacao: pontuarCategoria(no.name, no.caminho, termo) }))
     .filter((x) => x.pontuacao >= 0)
     .sort((a, b) => a.pontuacao - b.pontuacao || a.no.caminho.split(" > ").length - b.no.caminho.split(" > ").length)
     .slice(0, 8)
