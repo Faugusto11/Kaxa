@@ -51,8 +51,11 @@ export const garantirConfiguracaoSistema = async () => {
     const codigoRecuperacaoInicial = gerarCodigoRecuperacao();
     const recoveryHash = await argon2.hash(codigoRecuperacaoInicial);
 
-    await db.query(
-        `insert into configuracao_sistema (
+    // "insert ignore": dois primeiros acessos simultâneos numa instalação nova chegam aqui juntos;
+    // o segundo não pode estourar na chave primária (#57). Quem perdeu a corrida relê a linha do
+    // outro e não devolve código de recuperação, porque o código que vale é o que foi gravado.
+    const resultado = await db.query(
+        `insert ignore into configuracao_sistema (
             id_configuracao_sistema,
             admin_senha_configuracao_sistema,
             codigo_recuperacao_configuracao_sistema
@@ -66,10 +69,11 @@ export const garantirConfiguracaoSistema = async () => {
         throw new Error("Nao foi possivel criar configuracao inicial do sistema");
     }
 
+    const criadaAgora = Number(resultado.affectedRows) > 0;
     return {
         configuracao: configuracaoCriada,
-        codigoRecuperacaoInicial,
-        criadaAgora: true,
+        codigoRecuperacaoInicial: criadaAgora ? codigoRecuperacaoInicial : null,
+        criadaAgora,
     };
 };
 

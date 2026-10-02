@@ -2,6 +2,31 @@ import { ProdutoBuscaModel, ProductModel } from "../models/produtos.js";
 import { db } from "../utils/banco.js";
 import { StatusCode } from "../utils/http-helper.js";
 
+// Soma uma reposição ao estoque e recalcula o custo pelo médio ponderado (#57, regra decidida):
+// (qtd_atual × custo_atual + qtd_nova × custo_novo) / (qtd_atual + qtd_nova). Custo novo zerado é
+// "não informado" e mantém o atual; custo atual zerado é "nunca informado" e cede ao novo — em
+// nenhum dos dois casos faz sentido diluir a média com um zero que não é preço de verdade.
+// O custo vem antes da quantidade no SET: o MariaDB avalia as atribuições da esquerda para a
+// direita, e a média precisa da quantidade de antes da reposição.
+export async function reporEstoqueProduto(
+  conn: { query: (sql: string, valores: unknown[]) => Promise<unknown> },
+  idProduto: number,
+  quantidade: number,
+  custoUnitario: number,
+) {
+  await conn.query(
+    `UPDATE produto SET
+       custo_produto = CASE
+         WHEN ? <= 0 THEN custo_produto
+         WHEN custo_produto = 0 OR quantidade_produto <= 0 THEN ?
+         ELSE ROUND((quantidade_produto * custo_produto + ? * ?) / (quantidade_produto + ?), 2)
+       END,
+       quantidade_produto = quantidade_produto + ?
+     WHERE id_produto = ?`,
+    [custoUnitario, custoUnitario, quantidade, custoUnitario, quantidade, quantidade, idProduto],
+  );
+}
+
 // Busca produtos por nome ou GTIN para o campo de SKU nas telas de cadastro (manual e NF-e): em vez
 // de o usuário arriscar digitar um SKU novo para um produto que já existe, ele pesquisa por algo que
 // já sabe (nome ou código de barras) e reaproveita o SKU do resultado encontrado.
@@ -84,10 +109,7 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
       if (existente.length > 0) {
         idProduto = Number(existente[0].id_produto);
         somouEmExistente = true;
-        await conn.query(
-          "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
-          [quantidade, idProduto],
-        );
+        await reporEstoqueProduto(conn, idProduto, quantidade, custo);
       } else {
         const values = [
           p.id_familia ?? null,

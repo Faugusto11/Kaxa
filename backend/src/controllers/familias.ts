@@ -203,6 +203,21 @@ export const deletarFamilia = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
+    // A FK do anúncio é "on delete set null": apagar a família deixaria o anúncio como
+    // tipo 'familia' sem família, ainda vivo no ML e sem vínculo com o estoque (#57).
+    const anunciosAtivos = (await db.query(
+      `select id_anuncio from anuncio
+       where id_familia = ? and tipo_origem_anuncio = 'familia'
+         and status_anuncio in ('rascunho', 'ativo', 'pausado')`,
+      [id],
+    )) as { id_anuncio: number }[];
+
+    if (anunciosAtivos.length > 0) {
+      return res.status(409).json({
+        error: "Família possui anúncios ativos. Encerre-os antes de excluir.",
+      });
+    }
+
     const resultado = (await db.query(
       `delete from familia where id_familia = ?`,
       [id],

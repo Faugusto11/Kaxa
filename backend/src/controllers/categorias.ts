@@ -635,7 +635,7 @@ async function resolverAtributo(
 
   if (attr.id_atributo) {
     await conn.query(
-      `UPDATE atributo SET id_unidade = ?, codigo_atributo_ml = COALESCE(?, codigo_atributo_ml) WHERE id_atributo = ?`,
+      `UPDATE atributo SET id_unidade = COALESCE(?, id_unidade), codigo_atributo_ml = COALESCE(?, codigo_atributo_ml) WHERE id_atributo = ?`,
       [idUnidade, attr.codigo_atributo_ml || null, attr.id_atributo],
     );
     return attr.id_atributo;

@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, reporEstoqueProduto, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 import { ErroController } from "../models/utils.js";
 
@@ -248,10 +248,7 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
         continue;
       }
 
-      await conn.query(
-        "UPDATE produto SET quantidade_produto = quantidade_produto + ? WHERE id_produto = ?",
-        [Number(item.quantidade), idProduto],
-      );
+      await reporEstoqueProduto(conn, idProduto, Number(item.quantidade), Number(item.custo_unitario ?? 0));
 
       await conn.query(
         `INSERT INTO entrada_estoque_item
