@@ -1,4 +1,4 @@
-import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Desktop, CaretDown, BellRinging } from "@phosphor-icons/react";
+import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Desktop, CaretDown, BellRinging, ArrowSquareOut } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -54,6 +54,22 @@ const buscarUrlNotificacoesML = async (): Promise<UrlNotificacoesML> => {
   if (!res.ok) throw new Error("Erro ao carregar a URL de notificações");
   return res.json();
 };
+
+// Painel onde ficam os apps da conta de desenvolvedor (credenciais, redirect URI, URL de
+// notificações e tópicos). A documentação do ML não publica um link direto para editar um app.
+const URL_DEVCENTER_ML = "https://developers.mercadolivre.com.br/devcenter";
+
+const LinkDevCenter = () => (
+  <a
+    href={URL_DEVCENTER_ML}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-flex items-center gap-0.5 font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+  >
+    Mercado Livre Developers
+    <ArrowSquareOut size={12} />
+  </a>
+);
 
 const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
   const res = await fetch("/api/configuracoes/mercado-livre/credenciais", { credentials: "include" });
@@ -626,7 +642,7 @@ const Config = () => {
                 <div className="px-6 pb-6">
                   <p className="text-sm text-muted-foreground mb-5">
                     Client ID e Client Secret do app registrado no{" "}
-                    <span className="font-medium text-foreground">Mercado Livre Developers</span>.
+                    <LinkDevCenter />.
                     O Secret é armazenado criptografado.
                   </p>
                   <form onSubmit={salvarCredenciais} className="space-y-4">
@@ -739,7 +755,7 @@ const Config = () => {
                   <p className="text-sm text-muted-foreground">
                     Endereço que o Mercado Livre envia atualizações de vendas ou mudanças de anúncio. Deve ser
                     cadastrado no campo de notificações do app cadastrado no{" "}
-                    <span className="font-medium text-foreground">Mercado Livre Developers</span>.
+                    <LinkDevCenter />.
                   </p>
                   {!urlNotificacoes?.url ? (
                     <p className="text-sm text-muted-foreground bg-muted rounded-lg px-4 py-2.5">
@@ -762,6 +778,15 @@ const Config = () => {
                           <Copy className="h-4 w-4" />
                           Copiar
                         </button>
+                        <a
+                          href={URL_DEVCENTER_ML}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
+                        >
+                          <ArrowSquareOut className="h-4 w-4" />
+                          Abrir app no ML
+                        </a>
                       </div>
                       {urlNotificacoes.situacao === "configurada" ? (
                         <p className="text-sm text-primary bg-primary/10 rounded-lg px-4 py-2.5">
