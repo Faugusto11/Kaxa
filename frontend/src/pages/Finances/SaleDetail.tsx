@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowSquareOut, Calculator, MapPin, Package, PencilSimple, Prohibit, Storefront, Trash, User, Warning } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Calculator, FileText, MapPin, Package, PencilSimple, Prohibit, Storefront, Tag, Trash, User, Warning } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { useProductContext } from "@/Context/ProductContext";
-import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
+import type { DocumentosVendaModel, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 
 const STATUS_LABEL: Record<StatusVenda, string> = { pago: "Pago", cancelado: "Cancelado" };
 const STATUS_CLASS: Record<StatusVenda, string> = {
@@ -28,6 +28,32 @@ export default function SaleDetail() {
   const [venda, setVenda] = useState<VendaDetalheModel | null>(null);
   const [carregando, setCarregando] = useState(true);
   const { buscaTodosProdutos } = useProductContext();
+
+  // Nota fiscal e etiqueta (#45): consultadas no ML à parte, para a página não esperar por elas. O
+  // resultado guarda o id da venda a que pertence — ao trocar de venda, o da anterior é ignorado.
+  const [consultaDocumentos, setConsultaDocumentos] = useState<
+    { idVenda: number; dados?: DocumentosVendaModel; erro?: string } | null
+  >(null);
+
+  useEffect(() => {
+    if (!venda || venda.origem_venda !== "mercado_livre") return;
+    const idVenda = venda.id_venda;
+    let cancelado = false;
+    fetch(`/api/vendas/${idVenda}/documentos`, { credentials: "include" })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Não foi possível consultar os documentos no Mercado Livre.");
+        if (!cancelado) setConsultaDocumentos({ idVenda, dados: data });
+      })
+      .catch((err) => {
+        if (!cancelado) {
+          setConsultaDocumentos({ idVenda, erro: err instanceof Error ? err.message : "Não foi possível consultar os documentos." });
+        }
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [venda?.id_venda, venda?.origem_venda]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ações só da venda manual (#50); a do ML é só leitura.
   const [editando, setEditando] = useState(false);
@@ -102,6 +128,9 @@ export default function SaleDetail() {
   const totalUnidades = venda.itens.reduce((s, i) => s + i.quantidade_venda_item, 0);
   const nomeComprador = venda.nome_comprador_venda || venda.apelido_comprador_venda;
   const manual = venda.origem_venda === "manual";
+  const consultaAtual = consultaDocumentos?.idVenda === venda.id_venda ? consultaDocumentos : null;
+  const documentos = consultaAtual?.dados ?? null;
+  const erroDocumentos = consultaAtual?.erro ?? null;
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -315,6 +344,53 @@ export default function SaleDetail() {
               </p>
             </div>
           </div>
+
+          {!manual && (
+            <div className="bg-card rounded-xl border border-border overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/40">
+                <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <FileText size={15} className="text-muted-foreground" />
+                  Documentos
+                </h2>
+              </div>
+              <div className="px-4 py-3 space-y-2">
+                {erroDocumentos ? (
+                  <p className="text-xs text-destructive">{erroDocumentos}</p>
+                ) : !documentos ? (
+                  <p className="text-xs text-muted-foreground">Consultando o Mercado Livre...</p>
+                ) : (
+                  [
+                    { chave: "nota-fiscal", rotulo: "Baixar nota fiscal", icone: FileText, doc: documentos.nota_fiscal },
+                    { chave: "etiqueta", rotulo: "Baixar etiqueta", icone: Tag, doc: documentos.etiqueta },
+                  ].map(({ chave, rotulo, icone: Icone, doc }) =>
+                    doc.disponivel ? (
+                      <a
+                        key={chave}
+                        href={`/api/vendas/${venda.id_venda}/${chave}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted transition-colors"
+                      >
+                        <Icone size={15} /> {rotulo}
+                      </a>
+                    ) : (
+                      <div key={chave}>
+                        <button
+                          type="button"
+                          disabled
+                          title={doc.motivo ?? undefined}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium opacity-50 cursor-not-allowed"
+                        >
+                          <Icone size={15} /> {rotulo}
+                        </button>
+                        <p className="text-[11px] text-muted-foreground mt-1">{doc.motivo}</p>
+                      </div>
+                    ),
+                  )
+                )}
+              </div>
+            </div>
+          )}
 
           {manual && (
             <div className="bg-card rounded-xl border border-border overflow-hidden">

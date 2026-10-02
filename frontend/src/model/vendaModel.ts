@@ -33,6 +33,18 @@ export interface VendaDetalheModel {
   itens: VendaItemDetalheModel[];
 }
 
+// Nota fiscal do Faturador e etiqueta do Mercado Envios de uma venda do ML (#45). motivo explica
+// por que o documento ainda não está disponível.
+export interface DisponibilidadeDocumentoModel {
+  disponivel: boolean;
+  motivo: string | null;
+}
+
+export interface DocumentosVendaModel {
+  nota_fiscal: DisponibilidadeDocumentoModel;
+  etiqueta: DisponibilidadeDocumentoModel;
+}
+
 export interface FiltroVendasModel {
   data_de?: string;
   data_ate?: string;

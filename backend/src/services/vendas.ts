@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { db } from "../utils/banco.js";
 import {
+    baixarArquivoMercadoLivre,
+    baixarEtiquetaMercadoLivre,
     buscarConfiguracaoMercadoLivre,
+    buscarEnvioMercadoLivre,
+    buscarNotaFiscalPedidoMercadoLivre,
+    buscarPedidoMercadoLivrePorId,
     buscarPedidosMercadoLivre,
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
@@ -687,4 +692,88 @@ export const excluirVendaManual = async (idVenda: number): Promise<void> => {
         await ajustarEstoqueDaVenda(idVenda, 1, conn);
         await conn.query("delete from venda where id_venda = ?", [idVenda]);
     });
+};
+
+// ======================= NOTA FISCAL E ETIQUETA (#45) =======================
+// Os dois documentos vêm do ML sob demanda, sem cópia local. A nota é a que o Faturador emitiu
+// (/users/{id}/invoices/orders/{pedido}); a etiqueta é a do Mercado Envios para o envio do pedido.
+
+export type DisponibilidadeDocumento = { disponivel: boolean; motivo: string | null };
+export type DocumentosVenda = { nota_fiscal: DisponibilidadeDocumento; etiqueta: DisponibilidadeDocumento };
+
+const contextoVendaML = async (idVenda: number) => {
+    const [venda] = (await db.query("select cod_venda, origem_venda from venda where id_venda = ?", [idVenda])) as {
+        cod_venda: string;
+        origem_venda: string;
+    }[];
+    if (!venda) throw { status: 404, message: "Venda não encontrada" } as ErroController;
+    if (venda.origem_venda !== "mercado_livre") {
+        throw { status: 400, message: "Venda manual não tem nota fiscal nem etiqueta do Mercado Livre" } as ErroController;
+    }
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const idUsuario = (await buscarConfiguracaoMercadoLivre())?.id_usuario_token_mercado_livre;
+    if (!idUsuario) throw { status: 400, message: "Conecte o Mercado Livre pelo OAuth em Configurações" } as ErroController;
+
+    return { codVenda: venda.cod_venda, accessToken, idUsuario };
+};
+
+const situacaoNotaFiscal = (nota: Awaited<ReturnType<typeof buscarNotaFiscalPedidoMercadoLivre>>): DisponibilidadeDocumento => {
+    if (!nota) return { disponivel: false, motivo: "A nota fiscal ainda não foi emitida pelo Faturador do Mercado Livre." };
+    if (nota.status !== "authorized") return { disponivel: false, motivo: `Nota fiscal com status "${nota.status}" no Faturador.` };
+    if (!nota.attributes?.danfe_location) return { disponivel: false, motivo: "O Mercado Livre não informou o PDF desta nota." };
+    return { disponivel: true, motivo: null };
+};
+
+const MOTIVO_STATUS_ENVIO: Record<string, string> = {
+    pending: "O envio ainda está pendente no Mercado Livre; a etiqueta é liberada quando ficar pronto para despacho.",
+    handling: "O Mercado Livre ainda está preparando o envio; a etiqueta é liberada quando ficar pronto para despacho.",
+    shipped: "O pedido já foi despachado; a etiqueta não está mais disponível.",
+    delivered: "O pedido já foi entregue; a etiqueta não está mais disponível.",
+    not_delivered: "O envio foi encerrado sem entrega; a etiqueta não está mais disponível.",
+    cancelled: "O envio foi cancelado.",
+};
+
+const situacaoEtiqueta = (envio: Awaited<ReturnType<typeof buscarEnvioMercadoLivre>> | null): DisponibilidadeDocumento => {
+    if (!envio) return { disponivel: false, motivo: "Este pedido não tem envio pelo Mercado Envios." };
+    const tipo = envio.logistic?.type;
+    // Flex está fora do escopo (a Modamym não usa); Full é despachado pelo próprio ML.
+    if (tipo === "self_service") return { disponivel: false, motivo: "Envio Flex não usa etiqueta do Mercado Livre." };
+    if (tipo === "fulfillment") return { disponivel: false, motivo: "Envio pelo Full: quem despacha e etiqueta é o Mercado Livre." };
+    if (envio.status === "ready_to_ship") return { disponivel: true, motivo: null };
+    return { disponivel: false, motivo: MOTIVO_STATUS_ENVIO[envio.status] ?? `Envio com status "${envio.status}" no Mercado Livre.` };
+};
+
+const buscarEnvioDoPedido = async (accessToken: string, codVenda: string) => {
+    const pedido = await buscarPedidoMercadoLivrePorId(accessToken, codVenda);
+    return pedido.shipping?.id ? buscarEnvioMercadoLivre(accessToken, pedido.shipping.id) : null;
+};
+
+// Só consulta — não baixa nada (baixar a etiqueta a marcaria como impressa no ML).
+export const consultarDocumentosVenda = async (idVenda: number): Promise<DocumentosVenda> => {
+    const { codVenda, accessToken, idUsuario } = await contextoVendaML(idVenda);
+    const [nota, envio] = await Promise.all([
+        buscarNotaFiscalPedidoMercadoLivre(accessToken, idUsuario, codVenda),
+        buscarEnvioDoPedido(accessToken, codVenda),
+    ]);
+    return { nota_fiscal: situacaoNotaFiscal(nota), etiqueta: situacaoEtiqueta(envio) };
+};
+
+export const baixarNotaFiscalVenda = async (idVenda: number): Promise<{ pdf: Buffer; nome: string }> => {
+    const { codVenda, accessToken, idUsuario } = await contextoVendaML(idVenda);
+    const nota = await buscarNotaFiscalPedidoMercadoLivre(accessToken, idUsuario, codVenda);
+    const situacao = situacaoNotaFiscal(nota);
+    if (!situacao.disponivel) throw { status: 404, message: situacao.motivo } as ErroController;
+
+    const pdf = await baixarArquivoMercadoLivre(accessToken, nota!.attributes!.danfe_location!);
+    return { pdf, nome: `nota-fiscal-${nota!.invoice_number ?? codVenda}.pdf` };
+};
+
+export const baixarEtiquetaVenda = async (idVenda: number): Promise<{ pdf: Buffer; nome: string }> => {
+    const { codVenda, accessToken } = await contextoVendaML(idVenda);
+    const envio = await buscarEnvioDoPedido(accessToken, codVenda);
+    const situacao = situacaoEtiqueta(envio);
+    if (!situacao.disponivel) throw { status: 404, message: situacao.motivo } as ErroController;
+
+    return { pdf: await baixarEtiquetaMercadoLivre(accessToken, envio!.id), nome: `etiqueta-${codVenda}.pdf` };
 };

@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { buscar, cancelarManual, editarManual, excluirManual, listar, registrarManual, sincronizar } from "../controllers/vendas.js";
+import { buscar, cancelarManual, documentos, editarManual, etiqueta, excluirManual, listar, notaFiscal, registrarManual, sincronizar } from "../controllers/vendas.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
-import { exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
+import { exigirMercadoLivreConectado, exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
 
 // Vendas são pedidos do Mercado Livre: mesma regra do Financeiro, de onde a tela as consulta.
 const exigirML = [exigirAutenticacao, exigirMercadoLivreSeJaIntegrado];
@@ -11,6 +11,13 @@ const route = Router();
 route.get("/", exigirML, listar);
 route.post("/sincronizar-ml", exigirML, sincronizar);
 route.get("/:id", exigirML, buscar);
+
+// Nota fiscal do Faturador e etiqueta do Mercado Envios (#45), buscadas no ML na hora: exigem a
+// conta conectada, não só já ter integrado.
+const exigirMLConectado = [exigirAutenticacao, exigirMercadoLivreConectado];
+route.get("/:id/documentos", exigirMLConectado, documentos);
+route.get("/:id/nota-fiscal", exigirMLConectado, notaFiscal);
+route.get("/:id/etiqueta", exigirMLConectado, etiqueta);
 
 // Venda manual (#50): não passa pelo ML, então não exige a conta conectada — só o login. Venda do
 // ML recusada no service (403).

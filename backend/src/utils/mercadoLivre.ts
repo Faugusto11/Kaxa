@@ -434,6 +434,84 @@ export const buscarPedidosMercadoLivre = async (
 
 // Busca um único pedido pelo id (GET /orders/{id}) — usado pelo webhook de notificações (#43), que
 // só recebe a referência do recurso ("resource": "/orders/123"), nunca o pedido completo.
+// ===================== NOTA FISCAL E ETIQUETA (#45) =====================
+// Verificado contra a conta real em 02/10/2026 — ver seção 14 de
+// documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
+
+export type NotaFiscalMercadoLivre = {
+  id: number;
+  status: string; // "authorized" quando a SEFAZ autorizou
+  invoice_number?: number | string;
+  attributes?: { danfe_location?: string | null; xml_location?: string | null };
+};
+
+// Nota emitida pelo Faturador para o pedido. 404 é o estado normal enquanto ela não sai: devolve
+// null em vez de erro.
+export const buscarNotaFiscalPedidoMercadoLivre = async (
+  accessToken: string,
+  idUsuario: string | number,
+  idPedido: string | number,
+): Promise<NotaFiscalMercadoLivre | null> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/users/${idUsuario}/invoices/orders/${idPedido}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return resposta.data;
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return null;
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Binário de um caminho da API (danfe_location da nota). O ML responde o PDF com Content-Type
+// application/json; quem chama serve como PDF.
+export const baixarArquivoMercadoLivre = async (accessToken: string, caminho: string): Promise<Buffer> => {
+  try {
+    const url = caminho.startsWith("http") ? caminho : `${mercadoLivreApiUrl}${caminho}`;
+    const resposta = await axios.get(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      responseType: "arraybuffer",
+    });
+    return Buffer.from(resposta.data);
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+export type EnvioMercadoLivre = {
+  id: number;
+  status: string; // pending, handling, ready_to_ship, shipped, delivered, cancelled...
+  substatus?: string | null;
+  logistic?: { type?: string | null; mode?: string | null };
+};
+
+export const buscarEnvioMercadoLivre = async (accessToken: string, idEnvio: string | number): Promise<EnvioMercadoLivre> => {
+  try {
+    // x-format-new: formato atual, com o tipo logístico dentro de "logistic".
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/shipments/${idEnvio}`, {
+      headers: { Authorization: `Bearer ${accessToken}`, "x-format-new": "true" },
+    });
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// PDF da etiqueta. Atenção: baixar a etiqueta é o que o ML entende como "impressa" — pode mudar o
+// substatus do envio de ready_to_print para printed. Só chamar a pedido do usuário.
+export const baixarEtiquetaMercadoLivre = async (accessToken: string, idEnvio: string | number): Promise<Buffer> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/shipment_labels`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { shipment_ids: idEnvio, response_type: "pdf" },
+      responseType: "arraybuffer",
+    });
+    return Buffer.from(resposta.data);
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 export const buscarPedidoMercadoLivrePorId = async (
   accessToken: string,
   idPedido: string | number,

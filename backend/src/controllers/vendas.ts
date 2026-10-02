@@ -1,7 +1,10 @@
 import { Request, Response } from "express";
 import {
     buscarVendaDetalhe,
+    baixarEtiquetaVenda,
+    baixarNotaFiscalVenda,
     cancelarVendaManual,
+    consultarDocumentosVenda,
     editarVendaManual,
     excluirVendaManual,
     listarVendas,
@@ -88,6 +91,37 @@ export const excluirManual = async (req: Request, res: Response) => {
     try {
         await excluirVendaManual(idDaRota(req));
         return res.status(204).send();
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const documentos = async (req: Request, res: Response) => {
+    try {
+        return res.json(await consultarDocumentosVenda(idDaRota(req)));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// "inline": abre no visualizador de PDF do navegador, de onde dá para imprimir ou salvar.
+const servirPdf = (res: Response, { pdf, nome }: { pdf: Buffer; nome: string }) => {
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${nome}"`);
+    return res.send(pdf);
+};
+
+export const notaFiscal = async (req: Request, res: Response) => {
+    try {
+        return servirPdf(res, await baixarNotaFiscalVenda(idDaRota(req)));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const etiqueta = async (req: Request, res: Response) => {
+    try {
+        return servirPdf(res, await baixarEtiquetaVenda(idDaRota(req)));
     } catch (error) {
         return responderErro(res, error);
     }

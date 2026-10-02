@@ -85,6 +85,8 @@ export type PedidoMercadoLivre = {
     unit_price: number;
   }[];
   shipping?: {
+    // Id do envio no Mercado Envios: é por ele que se chega ao status e à etiqueta (#45).
+    id?: number | null;
     receiver_address?: {
       state?: { id?: string; name?: string };
       city?: { id?: string; name?: string };

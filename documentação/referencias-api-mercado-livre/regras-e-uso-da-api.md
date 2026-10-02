@@ -906,6 +906,49 @@ tamanho. Os dois códigos ficam gravados em `anuncio_item.codigo_grade_ml` /
 `codigo_linha_grade_ml`. **Criar grade pelo sistema (`POST /catalog/charts`) continua fora** — a
 conta cria pelo site do ML; ver issue #48.
 
+## 14. Nota fiscal do Faturador e etiqueta de envio (#45, 02/10/2026)
+
+Verificado contra a conta real em 02/10/2026, com GETs só de leitura em três pedidos pagos.
+
+**A Modamym emite nota só pelo Faturador do ML** — não há upload de XML de NF-e emitida fora. Por
+isso `GET /packs/{pack_id}/fiscal_documents`, que a issue previa, **não serve**: é o recurso de quem
+envia a própria nota ao ML, e respondeu `404` em todos os pedidos, inclusive nos que tinham nota.
+
+**Nota do Faturador:**
+
+- `GET /users/{user_id}/invoices/orders/{order_id}` — `404` enquanto a nota não foi emitida (estado
+  normal, não erro). Emitida, devolve `id`, `status` (`authorized` quando a SEFAZ autorizou),
+  `invoice_number`, `invoice_series`, `pack_id`, `shipment` e `attributes`, que traz
+  `danfe_location` e `xml_location`.
+- `danfe_location` é um caminho relativo da API —
+  `/users/{user_id}/invoices/sites/MLB/documents/danfe/{invoice_id}` — e o `GET` nele devolve o
+  **PDF** (começa com `%PDF-`), embora com `Content-Type: application/json`. O backend serve como
+  `application/pdf`. `xml_location` (`/users/{user_id}/invoices/documents/xml/{invoice_id}/authorized`)
+  devolve o XML.
+- `attributes.danfe` é uma URL `http://internal.mercadolibre.com/...` — interna do ML, não usar.
+- Não existem `/users/{id}/invoices/documents/pdf/{invoice_id}` nem `.../pdf/{invoice_id}/authorized`
+  (ambos `404`), apesar de aparecerem em resumos da documentação.
+
+**Etiqueta (Mercado Envios):**
+
+- O id do envio vem em `order.shipping.id` (`GET /orders/{id}`); não é guardado localmente.
+- `GET /shipments/{id}` com o cabeçalho `x-format-new: true` traz `status`, `substatus` e
+  `logistic.type`/`logistic.mode`. Na conta: `me2` com `xd_drop_off`.
+- A etiqueta só existe em `status = ready_to_ship`. Em `pending`/`handling` ainda não foi liberada;
+  em `shipped`/`delivered` já não está disponível. `logistic.type = self_service` (Flex, fora do
+  escopo) e `fulfillment` (Full) não têm etiqueta do vendedor.
+- `GET /shipment_labels?shipment_ids={id}&response_type=pdf` devolve o PDF direto. **Baixar a
+  etiqueta é o que o ML entende como imprimi-la** — pode mudar o substatus de `ready_to_print` para
+  `printed` —, então só é chamado a pedido do usuário, nunca na consulta de disponibilidade. Por
+  isso a verificação de 02/10 não baixou nenhuma etiqueta.
+
+**No projeto:** `GET /api/vendas/:id/documentos` (só consulta, diz o que está disponível e por quê),
+`GET /api/vendas/:id/nota-fiscal` e `GET /api/vendas/:id/etiqueta` (servem o PDF `inline`, sem
+gravar nada). Exigem a conta conectada (`exigirMercadoLivreConectado`). Lógica em
+`services/vendas.ts`; chamadas ao ML em `utils/mercadoLivre.ts`.
+
+---
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
