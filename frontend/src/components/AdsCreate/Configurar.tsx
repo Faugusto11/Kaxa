@@ -651,6 +651,16 @@ const Configurar = () => {
         toast.error("Informe uma quantidade válida para todos os produtos da família.");
         return;
       }
+      // Mesma regra do produto individual: o max do input não impede digitar acima do estoque.
+      const acimaDoEstoque = selecaoCriacao.familia.produtos.filter(
+        (p) => (itensFamilia[p.id_produto]?.quantidade ?? 0) > p.quantidade_produto,
+      );
+      if (acimaDoEstoque.length > 0) {
+        toast.error(
+          `Quantidade acima do estoque: ${acimaDoEstoque.map((p) => `${p.nome_produto} (máx. ${p.quantidade_produto})`).join(", ")}.`,
+        );
+        return;
+      }
       dados = {
         tipo_origem_anuncio: "familia",
         id_familia: selecaoCriacao.familia.familia.id_familia,

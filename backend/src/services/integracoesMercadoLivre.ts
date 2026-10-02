@@ -50,10 +50,19 @@ const processarPedido = async (notificacao: NotificacaoMercadoLivre): Promise<st
     const accessToken = await obterTokenAcessoMercadoLivre();
     const idPedido = extrairIdDoRecurso(notificacao.resource);
     const pedido = await buscarPedidoMercadoLivrePorId(accessToken, idPedido);
-    const { inserida, baixaEstoqueAplicada, avisos } = await processarPedidoVenda(pedido);
+    const processado = await processarPedidoVenda(pedido);
 
+    if (!processado) {
+        throw {
+            ignorada: true,
+            motivo: `Pedido ${idPedido} com status '${pedido.status}' ainda não é venda paga nem cancelada.`,
+        };
+    }
+
+    const { inserida, baixaEstoqueAplicada, estoqueDevolvido, avisos } = processado;
     const partes = [inserida ? "venda inserida" : "venda atualizada"];
     if (baixaEstoqueAplicada) partes.push("baixa de estoque aplicada");
+    if (estoqueDevolvido) partes.push("pedido cancelado, estoque devolvido");
     if (avisos.length > 0) partes.push(...avisos);
     return partes.join("; ");
 };

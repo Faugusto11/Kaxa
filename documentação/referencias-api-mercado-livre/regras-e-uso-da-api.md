@@ -503,6 +503,18 @@ por pedido, como precisaria em `/items`. Implementado em `buscarPedidosMercadoLi
 no servidor). Os demais (`confirmed`, `payment_required`, etc.) são etapas intermediárias do
 checkout, sem baixa de estoque nem relevância para o financeiro — ficam de fora.
 
+**O `orders_v2` não filtra status** (#55, corrigido em 02/10/2026): a notificação chega já na
+criação do pedido, ainda em `confirmed`/`payment_required`/`payment_in_process`. Antes
+`statusVendaDoPedido()` tratava tudo que não fosse `cancelled` como pago, e o webhook baixava
+estoque de pedido não pago. Hoje o mapeamento é explícito — `paid` e `partially_refunded` → `pago`;
+`cancelled` e `invalid` → `cancelado`; qualquer outro status → nada é gravado (a notificação fica
+`ignorada` na auditoria e o pedido entra quando chegar a notificação de `paid`).
+Um pedido que chega `cancelled` depois de pago **devolve o estoque** pelo próprio `orders_v2`
+(`reverterBaixaEstoque()`), não só pelo tópico `payments` — cancelamento sem estorno de pagamento
+só aparece aqui. Baixa e devolução rodam numa transação junto com o guard
+`baixa_estoque_aplicada_venda`, então o mesmo cancelamento chegando pelos dois tópicos devolve uma
+vez só.
+
 **Endereço nem sempre vem completo.** `shipping.receiver_address` depende do modo de envio do
 pedido e pode faltar. Por isso `venda.estado_venda`/`cidade_venda` são colunas nulas (migradas de
 `not null` para `null` nesta feature) — melhor gravar a venda sem endereço do que falhar a
