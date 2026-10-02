@@ -472,7 +472,15 @@ export const enviarImagem = async (req: Request, res: Response) => {
             return res.status(400).json({ error: "Imagem vazia" });
         }
 
-        const nomeArquivo = (req.headers["x-nome-arquivo"] || "imagem.jpg").toString();
+        // O front manda o nome com encodeURIComponent (header HTTP não carrega acento nem espaço
+        // cru); sem decodificar, o ML recebia "foto%20de%20produto.jpg" (#56).
+        const nomeCodificado = (req.headers["x-nome-arquivo"] || "imagem.jpg").toString();
+        let nomeArquivo = nomeCodificado;
+        try {
+            nomeArquivo = decodeURIComponent(nomeCodificado);
+        } catch {
+            // Sequência % inválida: segue com o valor cru em vez de recusar a imagem.
+        }
         const accessToken = await obterTokenAcessoMercadoLivre();
         const imagem = await enviarImagemMercadoLivre(accessToken, buffer, nomeArquivo, tipoMime);
 

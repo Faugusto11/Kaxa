@@ -262,7 +262,7 @@ export const trocarCodigoPorTokenMercadoLivre = async (
   return salvarTokensMercadoLivre(tokens);
 };
 
-export const renovarTokenMercadoLivre = async (refreshToken: string) => {
+const renovarTokenNoMercadoLivre = async (refreshToken: string) => {
   const { clientId, clientSecret } = await obterConfiguracaoToken();
 
   const corpo = criarCorpoFormulario({
@@ -274,6 +274,20 @@ export const renovarTokenMercadoLivre = async (refreshToken: string) => {
 
   const tokens = await requisitarTokenMercadoLivre(corpo);
   return salvarTokensMercadoLivre(tokens);
+};
+
+// Renovação em andamento, compartilhada entre chamadores concorrentes. O ML troca o refresh token a
+// cada uso: duas renovações paralelas com o mesmo refresh token fazem a segunda receber
+// invalid_grant e derrubam a conexão — uma rajada de webhooks perto da expiração bastava (#56).
+let renovacaoEmAndamento: ReturnType<typeof renovarTokenNoMercadoLivre> | null = null;
+
+export const renovarTokenMercadoLivre = (refreshToken: string) => {
+  if (!renovacaoEmAndamento) {
+    renovacaoEmAndamento = renovarTokenNoMercadoLivre(refreshToken).finally(() => {
+      renovacaoEmAndamento = null;
+    });
+  }
+  return renovacaoEmAndamento;
 };
 
 // Refresh token já guardado, para a renovação manual não precisar recebê-lo do cliente.
@@ -1056,11 +1070,22 @@ export const atualizarDescricaoMercadoLivre = async (
 };
 
 // Busca detalhes de múltiplos anúncios de uma vez (limite de 20 por chamada na API do ML).
+const LIMITE_MULTIGET = 20;
+
 export const buscarAnunciosEmLoteMercadoLivre = async (
   accessToken: string,
   codigos: string[],
 ): Promise<AnuncioML[]> => {
   if (codigos.length === 0) return [];
+
+  // O multiget aceita no máximo 20 ids por chamada. Quem chama nem sempre sabe quantos são (uma
+  // família de moda passa fácil de 20 variações), então o lote é quebrado aqui (#56).
+  if (codigos.length > LIMITE_MULTIGET) {
+    const lotes: string[][] = [];
+    for (let i = 0; i < codigos.length; i += LIMITE_MULTIGET) lotes.push(codigos.slice(i, i + LIMITE_MULTIGET));
+    const resultados = await Promise.all(lotes.map((lote) => buscarAnunciosEmLoteMercadoLivre(accessToken, lote)));
+    return resultados.flat();
+  }
 
   try {
     // Sem "attributes" o multiget devolve um conjunto reduzido de campos e NÃO traz "variations",

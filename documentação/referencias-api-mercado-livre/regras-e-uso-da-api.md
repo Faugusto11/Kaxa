@@ -387,13 +387,22 @@ as demais voltam como avisos e entram na mensagem de "passaria na validação".
 
 ## 7. Sincronização
 
-Não há agendador: nada no backend usa `setInterval`, `cron` ou dependência de scheduling. A
-sincronização de anúncios acontece **apenas por clique**, em `POST /api/anuncios/sincronizar-ml`
-(conta inteira, em lotes de 20) e `POST /api/anuncios/:id/sincronizar` (um anúncio). Abrir
-`/anuncios` lê só o banco local.
+Não há agendador de sincronização (o único `setInterval` do backend é a limpeza do limite de
+tentativas de senha, em `utils/loginRateLimit.ts`). A reconciliação contínua é pelos webhooks (seção
+11). A sincronização em massa — `sincronizarAnunciosML()` (conta inteira, em lotes de 20) e
+`sincronizarVendasML()` — roda sozinha uma vez, logo depois de conectar a conta pelo OAuth; os
+botões "Sincronizar ML" das telas saíram em 02/09/2026. `POST /api/anuncios/:id/sincronizar`
+continua existindo para um anúncio só. Abrir `/anuncios` lê só o banco local.
 
-O único comportamento automático é a **renovação do token**, em `obterTokenAcessoMercadoLivre()`,
-que renova sob demanda quando o token guardado expirou.
+**Multiget limitado a 20 ids.** `buscarAnunciosEmLoteMercadoLivre()` quebra a lista em lotes de 20
+por conta própria (#56) — antes dependia de quem chamava, e `anuncioPossuiVenda()` mandava todos os
+MLBs de uma família de uma vez.
+
+**Renovação do token** — sob demanda, em `obterTokenAcessoMercadoLivre()`, quando o token guardado
+expirou. O ML troca o refresh token a cada uso, então duas renovações paralelas com o mesmo refresh
+token fazem a segunda receber `invalid_grant` e derrubam a conexão. Por isso
+`renovarTokenMercadoLivre()` guarda a renovação em andamento numa promise compartilhada: quem chega
+durante uma renovação espera a mesma (#56). Isso cobre um processo só, que é o que o projeto roda.
 
 ---
 
