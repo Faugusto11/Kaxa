@@ -35,6 +35,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { chaveTarifa } from "@/lib/tarifa";
+import ModalDadosFiscais from "@/components/Ads/ModalDadosFiscais";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -61,6 +62,8 @@ type AnuncioListagem = {
   custo_maximo: number | null;
   itens_com_custo: number;
   itens_com_produto: number;
+  // Itens com produto do sistema sem NCM ou origem: a nota da primeira venda não sairia (#61).
+  itens_fiscal_pendente: number;
   custo_estimado: number | null;
   id_categoria: number | null;
 };
@@ -315,6 +318,7 @@ const Ads = () => {
   const [sortDirecao, setSortDirecao] = useState<"asc" | "desc">("asc");
 
   const [modalAnuncio, setModalAnuncio] = useState<AnuncioListagem | null>(null);
+  const [fiscalAnuncio, setFiscalAnuncio] = useState<AnuncioListagem | null>(null);
   const [encerrarAlvo, setEncerrarAlvo] = useState<AnuncioListagem | null>(null);
   const [encerrando, setEncerrando] = useState(false);
   const [excluirAlvo, setExcluirAlvo] = useState<AnuncioListagem | null>(null);
@@ -867,6 +871,17 @@ const Ads = () => {
                               </span>
                             )}
                           </div>
+                          {anuncio.itens_fiscal_pendente > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setFiscalAnuncio(anuncio)}
+                              title="Sem NCM ou origem, o Faturador do Mercado Livre não emite a nota da venda. Clique para preencher."
+                              className="inline-flex items-center gap-1 w-fit text-[11px] font-medium text-destructive hover:underline"
+                            >
+                              <Warning size={11} />
+                              Dados fiscais incompletos
+                            </button>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -1166,6 +1181,15 @@ const Ads = () => {
       </TooltipProvider>
 
       {/* Modal vincular */}
+      {fiscalAnuncio && (
+        <ModalDadosFiscais
+          idAnuncio={fiscalAnuncio.id_anuncio}
+          titulo={fiscalAnuncio.titulo_anuncio}
+          onFechar={() => setFiscalAnuncio(null)}
+          onSalvo={carregarAnuncios}
+        />
+      )}
+
       {modalAnuncio && (
         <ModalVincularFamilia
           anuncio={modalAnuncio}

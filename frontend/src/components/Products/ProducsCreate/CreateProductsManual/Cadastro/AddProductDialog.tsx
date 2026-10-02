@@ -11,6 +11,7 @@ import { useProductContext } from "@/Context/ProductContext";
 import { type ProductModel } from "@/model/productModel";
 import { Package } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
+import SelectOrigem from "@/components/Products/SelectOrigem";
 import { Button } from "@/components/ui/button";
 
 import {
@@ -58,6 +59,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [GTIN, setGTIN] = useState<string>("");
   const [NCM, setNCM] = useState<string>("");
   const [CEST, setCEST] = useState<string>("");
+  const [origem, setOrigem] = useState<number | null>(null);
   // Medidas do pacote pronto para envio (cm e g) — caixa, saco ou envelope, o que for usado. Do
   // produto físico, não da categoria; opcionais porque o
   // Mercado Livre só as exige em parte das categorias — quem cobra é a validação do anúncio.
@@ -74,6 +76,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       setGTIN("");
       setNCM("");
       setCEST("");
+      setOrigem(null);
     setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
       setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
       setQuantidade(undefined);
@@ -127,6 +130,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       gtin_produto: GTIN,
       ncm_produto: NCM,
       cest_produto: CEST,
+      origem_produto: origem,
       altura_embalagem_produto: numeroOuNulo(embalagem.altura),
       largura_embalagem_produto: numeroOuNulo(embalagem.largura),
       comprimento_embalagem_produto: numeroOuNulo(embalagem.comprimento),
@@ -142,6 +146,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     setGTIN("");
     setNCM("");
     setCEST("");
+    setOrigem(null);
     setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
     setQuantidade(undefined);
     setCustoUnit(undefined);
@@ -296,6 +301,18 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
           </div>
+
+          {/* Origem da mercadoria: opcional aqui como NCM e CEST; exigida ao anunciar (#61). */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+              Origem da mercadoria
+              <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                opcional
+              </Badge>
+            </Label>
+            <SelectOrigem className={inputBase} valor={origem} onChange={setOrigem} />
+          </div>
+
           {/* Row 3.5: Embalagem — o pacote pronto para envio (caixa, saco ou envelope), pedido pelo
               Mercado Envios ao publicar. Em pacote achatado, a altura é a espessura. */}
           <div className="grid grid-cols-4 gap-4">

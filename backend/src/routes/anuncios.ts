@@ -1,5 +1,7 @@
 import { Router, raw } from "express";
 import {
+    consultarDadosFiscais,
+    salvarDadosFiscais,
     consultarTarifa,
     consultarTarifasLote,
     alterarStatus,
@@ -67,6 +69,10 @@ route.get("/tabelas-medidas", exigirAutenticacao, exigirMercadoLivreConectado, l
 route.post("/tabelas-medidas", exigirAutenticacao, exigirMercadoLivreConectado, criarTabelaMedidas);
 route.delete("/tabelas-medidas/:id", exigirAutenticacao, exigirMercadoLivreConectado, excluirTabelaMedidas);
 route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
+// Dados fiscais dos produtos do anúncio (#61). Consultar funciona sem a conta conectada (mostra só o
+// lado do sistema); salvar manda ao ML na hora, então exige a conta.
+route.get("/:id/dados-fiscais", exigirAutenticacao, consultarDadosFiscais);
+route.put("/:id/dados-fiscais", exigirAutenticacao, exigirMercadoLivreConectado, salvarDadosFiscais);
 route.put("/:id", exigirAutenticacao, exigirMercadoLivreConectado, editar);
 route.patch("/:id/status", exigirAutenticacao, exigirMercadoLivreConectado, alterarStatus);
 route.delete("/:id", exigirAutenticacao, exigirMercadoLivreConectado, excluir);

@@ -37,6 +37,11 @@ function extrairDadosInfNFe(infNFe: any): NFeParsed {
         const ean = String(prod.cEAN ?? "").replace(/\D/g, "") || null;
         const ncm = String(prod.NCM ?? "").replace(/\D/g, "") || null;
         const cest = String(prod.CEST ?? "").replace(/\D/g, "") || null;
+        // O grupo do ICMS muda de nome conforme a tributação (ICMS00, ICMSSN102...), mas todos têm
+        // <orig>: pega o do primeiro que houver.
+        const grupoIcms = Object.values(det.imposto?.ICMS ?? {})[0] as { orig?: unknown } | undefined;
+        const origemTexto = String(grupoIcms?.orig ?? "").trim();
+        const origem = /^[0-8]$/.test(origemTexto) ? Number(origemTexto) : null;
         // cProd = código do produto no fornecedor; serve de SKU natural para casar reimportações.
         const codigoFornecedor = String(prod.cProd ?? "").trim() || null;
 
@@ -48,6 +53,7 @@ function extrairDadosInfNFe(infNFe: any): NFeParsed {
             ean: ean ? ean.substring(0, 13) : null,
             ncm: ncm ? ncm.substring(0, 8) : null,
             cest: cest ? cest.substring(0, 7) : null,
+            origem,
             codigo_fornecedor: codigoFornecedor ? codigoFornecedor.substring(0, 80) : null,
         };
     });

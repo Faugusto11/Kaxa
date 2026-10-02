@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import toast from "react-hot-toast";
+import { rotuloOrigem } from "@/lib/origemMercadoria";
 
 type AtributoDetalhe = {
   id_atributo: number;
@@ -45,6 +46,7 @@ type ProdutoDetalhe = {
   custo_produto: number;
   gtin_produto: string | null;
   ncm_produto: string | null;
+  origem_produto: number | null;
   cest_produto: string | null;
   nome_categoria: string;
   nome_familia: string | null;
@@ -189,6 +191,7 @@ const ViewProduct = () => {
               <Row icon={<Barcode size={14} />} label="GTIN / EAN" value={produto.gtin_produto || "—"} mono />
               <Row icon={<Hash size={14} />} label="NCM" value={produto.ncm_produto || "—"} mono />
               <Row icon={<Scales size={14} />} label="CEST" value={produto.cest_produto || "—"} mono />
+              <Row icon={<Hash size={14} />} label="Origem" value={rotuloOrigem(produto.origem_produto) ?? "—"} />
             </div>
           </div>
 

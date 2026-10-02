@@ -5,6 +5,7 @@ export interface NFeItemModel {
   ean: string | null;
   ncm: string | null;
   cest: string | null;
+  origem: number | null;
   codigo_fornecedor: string | null;
 }
 
@@ -65,6 +66,8 @@ export interface ProductModel {
   gtin_produto: string | undefined,
   ncm_produto: string | undefined,
   cest_produto: string | undefined,
+  // Origem da mercadoria (código da NF-e, 0 a 8); null = não informada. Exigida para anunciar (#61).
+  origem_produto?: number | null,
   // Embalagem: altura/largura/comprimento em cm e peso em gramas. É do produto físico, não da
   // categoria. O Mercado Livre só as exige em parte das categorias (fluxo Mercado Envios que pede
   // dimensão), então ficam opcionais aqui e quem cobra é a validação do anúncio.

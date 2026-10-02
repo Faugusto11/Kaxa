@@ -512,6 +512,92 @@ export const baixarEtiquetaMercadoLivre = async (accessToken: string, idEnvio: s
   }
 };
 
+// ===================== DADOS FISCAIS DO SKU (#61) =====================
+// O Faturador emite a nota a partir dos dados fiscais do SKU ligado ao anúncio. Leitura verificada
+// na conta real em 02/10/2026; escrita pela documentação — ver seção 15 da referência da API.
+
+export type InformacaoFiscalML = {
+  sku: string;
+  title?: string;
+  type?: string;
+  measurement_unit?: string;
+  cost?: number;
+  tax_information: {
+    ncm?: string | null;
+    cest?: string | null;
+    csosn?: string | null;
+    ean?: string | null;
+    origin_type?: string | null;
+    origin_detail?: string | null;
+    gross_weight?: number | null;
+    net_weight?: number | null;
+  };
+};
+
+const statusDoErro = (error: unknown) => (error as AxiosError).response?.status;
+
+export const buscarInformacaoFiscalSkuML = async (accessToken: string, sku: string): Promise<InformacaoFiscalML | null> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/items/fiscal_information/${encodeURIComponent(sku)}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return resposta.data;
+  } catch (error) {
+    if (statusDoErro(error) === 404) return null;
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// SKU fiscal ligado ao anúncio (e os dados dele). null quando o anúncio ainda não tem nenhum.
+export const buscarInformacaoFiscalItemML = async (
+  accessToken: string,
+  idItem: string,
+): Promise<{ sku: InformacaoFiscalML | null } | null> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/items/${idItem}/fiscal_information/detail`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return resposta.data;
+  } catch (error) {
+    if (statusDoErro(error) === 404) return null;
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+export const salvarInformacaoFiscalSkuML = async (
+  accessToken: string,
+  dados: InformacaoFiscalML,
+  existe: boolean,
+): Promise<void> => {
+  try {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    if (existe) {
+      await axios.put(`${mercadoLivreApiUrl}/items/fiscal_information/${encodeURIComponent(dados.sku)}`, dados, { headers });
+    } else {
+      await axios.post(`${mercadoLivreApiUrl}/items/fiscal_information`, dados, { headers });
+    }
+  } catch (error) {
+    tratarErroMercadoLivre(error);
+  }
+};
+
+export const vincularSkuFiscalItemML = async (
+  accessToken: string,
+  sku: string,
+  idItem: string,
+  idVariacao?: string | null,
+): Promise<void> => {
+  try {
+    await axios.post(
+      `${mercadoLivreApiUrl}/items/fiscal_information/items`,
+      { sku, item_id: idItem, ...(idVariacao ? { variation_id: Number(idVariacao) } : {}) },
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+  } catch (error) {
+    tratarErroMercadoLivre(error);
+  }
+};
+
 export const buscarPedidoMercadoLivrePorId = async (
   accessToken: string,
   idPedido: string | number,

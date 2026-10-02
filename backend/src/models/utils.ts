@@ -12,6 +12,8 @@ export interface NFeItem {
     ean: string | null;
     ncm: string | null;
     cest: string | null;
+    // <orig> do ICMS do item (0 a 8): origem da mercadoria, dado fiscal do Faturador (#61).
+    origem: number | null;
     codigo_fornecedor: string | null;
 }
 

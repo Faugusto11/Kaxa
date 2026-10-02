@@ -5,6 +5,7 @@ import { ArrowLeft, Package } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import SelectOrigem from "@/components/Products/SelectOrigem";
 import {
   Select,
   SelectContent,
@@ -48,6 +49,7 @@ const EditProducts = () => {
   const [gtin, setGtin] = useState("");
   const [ncm, setNcm] = useState("");
   const [cest, setCest] = useState("");
+  const [origem, setOrigem] = useState<number | null>(null);
   const [embalagem, setEmbalagem] = useState({ altura: "", largura: "", comprimento: "", peso: "" });
   const [categoria, setCategoria] = useState("");
   const [familia, setFamilia] = useState("");
@@ -68,6 +70,7 @@ const EditProducts = () => {
     setGtin(actualProduct.gtin_produto ?? "");
     setNcm(actualProduct.ncm_produto ?? "");
     setCest(actualProduct.cest_produto ?? "");
+    setOrigem(actualProduct.origem_produto ?? null);
     const medida = (v: number | null | undefined) => (v == null ? "" : String(v));
     setEmbalagem({
       altura: medida(actualProduct.altura_embalagem_produto),
@@ -146,6 +149,7 @@ const EditProducts = () => {
         gtin_produto: gtin || undefined,
         ncm_produto: ncm || undefined,
         cest_produto: cest || undefined,
+        origem_produto: origem,
         altura_embalagem_produto: numeroOuNulo(embalagem.altura),
         largura_embalagem_produto: numeroOuNulo(embalagem.largura),
         comprimento_embalagem_produto: numeroOuNulo(embalagem.comprimento),
@@ -305,6 +309,18 @@ const EditProducts = () => {
                 onChange={(e) => setCest(e.target.value)}
               />
             </div>
+          </div>
+
+
+          {/* Origem da mercadoria: opcional aqui como NCM e CEST; exigida ao anunciar (#61). */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+              Origem da mercadoria
+              <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                opcional
+              </Badge>
+            </Label>
+            <SelectOrigem className={inputBase} valor={origem} onChange={setOrigem} />
           </div>
 
           {/* Embalagem — medida do produto físico, exigida pelo Mercado Livre em parte das

@@ -27,6 +27,7 @@ import {
 import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, EdicaoImagem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
 import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
+import { exigirDadosFiscais } from "./fiscal.js";
 import { obterModoHomologacaoML } from "./configuracao.js";
 
 // Em modo homologação a criação não produz anúncio nenhum — nem no ML nem no banco —, então não
@@ -231,6 +232,11 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             -- Itens que apontam para um produto do sistema: separa "anúncio sem vínculo nenhum"
             -- (não há custo a cobrar) de "vinculado, mas com custo em branco" (a tela avisa).
             count(ai.id_produto) as itens_com_produto,
+            -- Itens com produto do sistema sem NCM ou origem: o Faturador não emitiria a nota da
+            -- primeira venda. A tela avisa e abre o formulário fiscal (#61).
+            coalesce(sum(case when ai.id_produto is not null
+                and (pr.ncm_produto is null or pr.ncm_produto = '' or pr.origem_produto is null)
+                then 1 else 0 end), 0) as itens_fiscal_pendente,
             -- Categoria de um dos produtos vinculados: a tarifa do ML varia por categoria, e sem
             -- ela a margem exibida seria a de uma categoria genérica.
             min(pr.id_categoria) as id_categoria,
@@ -1665,6 +1671,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
     }
 
     await verificarSkuDisponivel(produto.id_produto, produto.nome_produto);
+    await exigirDadosFiscais([produto.id_produto]);
 
     const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(produto.id_categoria);
     const atributosProduto = await buscarAtributosProdutoML(produto.id_produto);
@@ -1829,6 +1836,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
         }
         await verificarSkuDisponivel(m.produto.id_produto, m.produto.nome_produto);
     }
+    await exigirDadosFiscais(membros.map((m) => m.produto.id_produto));
 
     // Atributos de variação continuam importando localmente: são eles que nomeiam a variação na
     // tela (atributos_anuncio_item). No payload do ML vão junto dos demais, no "attributes" do

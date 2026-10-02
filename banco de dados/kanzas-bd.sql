@@ -71,6 +71,10 @@ create table produto (
     gtin_produto varchar(14),
     ncm_produto varchar(8),
     cest_produto varchar(7),
+    -- Origem da mercadoria, código da NF-e (0 nacional ... 8; tabela no manual da NF-e). Opcional
+    -- no cadastro como NCM e CEST, mas exigida para anunciar: é dado fiscal que o Faturador do ML
+    -- precisa para emitir a nota (#61). Vem do <orig> do ICMS quando o produto entra por NF-e.
+    origem_produto tinyint null,
     -- Medidas do pacote pronto para envio (caixa, saco ou envelope), em cm, e peso em gramas. Sao
     -- do produto fisico, nao da categoria: o
     -- Mercado Envios as exige na publicacao (SELLER_PACKAGE_HEIGHT/WIDTH/LENGTH/WEIGHT) e o ML nao
@@ -103,6 +107,9 @@ create table produto (
 
     constraint chk_produto_custo
         check (custo_produto >= 0),
+
+    constraint chk_produto_origem
+        check (origem_produto is null or origem_produto between 0 and 8),
 
     constraint chk_produto_embalagem
         check (

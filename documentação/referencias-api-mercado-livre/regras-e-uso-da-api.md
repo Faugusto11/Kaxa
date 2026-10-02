@@ -949,6 +949,42 @@ gravar nada). Exigem a conta conectada (`exigirMercadoLivreConectado`). Lógica 
 
 ---
 
+## 15. Dados fiscais do SKU para o Faturador (#61, 02/10/2026)
+
+Na primeira venda de um SKU o Faturador só emite a NF-e se o SKU tiver os dados fiscais cadastrados
+no ML; com eles, nota e etiqueta saem sozinhas. Antes isso era preenchido à mão no painel do ML.
+
+**Leitura — verificada na conta real em 02/10/2026:**
+
+- `GET /items/{item_id}/fiscal_information/detail` — o SKU fiscal ligado ao anúncio e os dados dele
+  (`{ item_id, seller_id, sku: { sku, title, type, measurement_unit, cost, tax_information } }`).
+- `GET /items/fiscal_information/{sku}` — os dados de um SKU.
+- `tax_information` em uso na conta: `ncm`, `cest`, `csosn` (`102`), `ean`, `origin_type`
+  (`reseller`), `origin_detail` (`0`), `gross_weight`/`net_weight` (kg).
+- A conta é do **Simples**: `GET /users/{id}/invoices/tax_rules` volta vazio — não há regra
+  tributária; vale o CSOSN. Por isso `origin_type`/`csosn` são constantes em `services/fiscal.ts`
+  e não campos do produto.
+- O SKU fiscal pode diferir do SKU do anúncio: num item sem `SELLER_SKU` o ML gerou um código
+  próprio. O sistema usa o `sku_produto` e liga ao item.
+- CEST aparece com e sem pontos (`2805900`, `28.059.00`); o sistema envia só dígitos.
+- Não verificado: a resposta para item sem dado fiscal (os três consultados tinham). O código trata
+  `404` como "nada cadastrado".
+
+**Escrita — pela documentação, ainda não exercitada contra a conta:**
+
+- `POST /items/fiscal_information` cria; `PUT /items/fiscal_information/{sku}` atualiza.
+- `POST /items/fiscal_information/items` com `{ sku, item_id, variation_id? }` liga o SKU ao item.
+- Não aceita produto em formato de kit/composto.
+
+**No projeto:** produto tem `origem_produto` (0–8, opcional no cadastro, lido do `<orig>` do ICMS na
+importação de NF-e). Anunciar exige NCM (8 dígitos) e origem (`exigirDadosFiscais`), e a tela de
+criação pede os dois ali mesmo. Depois de publicar ou editar, `enviarDadosFiscaisDoAnuncio` cria no
+ML só o que falta e liga o SKU — não sobrescreve dado que já está lá. A tela de anúncios marca
+"Dados fiscais incompletos" e abre um formulário que mostra os valores do ML ao lado e, ao salvar,
+atualiza (`PUT`). Falha do ML aqui vira aviso; nunca desfaz anúncio publicado.
+
+---
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>

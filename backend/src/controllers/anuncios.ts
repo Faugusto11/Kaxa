@@ -10,6 +10,7 @@ import {
     renovarTokenMercadoLivre,
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
+import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
 import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
@@ -424,14 +425,18 @@ export const criar = async (req: Request, res: Response) => {
 // Em modo homologação nada foi criado, então não há anúncio para devolver nem "201 Created" a
 // responder: 200 com homologacao:true, para o frontend dizer que passou na validação em vez de
 // mandar o usuário para a tela de anúncio publicado.
-const responderCriacao = (res: Response, resultado: ResultadoCriacaoAnuncio) => {
+const responderCriacao = async (res: Response, resultado: ResultadoCriacaoAnuncio) => {
     if ("homologacao" in resultado) {
         return res.status(200).json({ homologacao: true, message: resultado.mensagem });
     }
 
+    // Publicado: manda os dados fiscais dos produtos e liga cada SKU ao item (#61). Falha aqui vira
+    // aviso — o anúncio já está no ar e não é desfeito por isso.
+    const avisosFiscais = "id_anuncio" in resultado ? await enviarDadosFiscaisDoAnuncio(resultado.id_anuncio) : [];
+
     // Avisos do POST /items/validate: o anúncio foi publicado, mas o ML mudou algo por conta
     // própria e a tela precisa dizer o quê.
-    return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio: resultado, avisos: resultado.avisos ?? [] });
+    return res.status(201).json({ message: "Anúncio criado com sucesso", anuncio: resultado, avisos: [...(resultado.avisos ?? []), ...avisosFiscais] });
 };
 
 // Edita o anúncio: envia ao Mercado Livre (se importado) e persiste localmente.
@@ -448,6 +453,8 @@ export const editar = async (req: Request, res: Response) => {
         }
 
         const { anuncio, avisos } = await editarAnuncio(id, dados);
+        // Só cria no ML o dado fiscal que falta e liga o SKU; não sobrescreve o que já está lá.
+        avisos.push(...await enviarDadosFiscaisDoAnuncio(id));
 
         return res.json({ message: "Anúncio atualizado com sucesso", anuncio, avisos });
     } catch (error) {
@@ -555,6 +562,28 @@ export const buscarAnuncio = async (req: Request, res: Response) => {
         const anuncio = await buscarAnuncioMercadoLivre(accessToken, id);
 
         return res.json(anuncio);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Formulário fiscal da tela de anúncios (#61): o que o sistema e o ML têm de cada produto do anúncio.
+export const consultarDadosFiscais = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return res.status(400).json({ error: "id inválido" });
+        return res.json(await consultarDadosFiscaisAnuncio(id));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const salvarDadosFiscais = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return res.status(400).json({ error: "id inválido" });
+        const avisos = await salvarDadosFiscaisAnuncio(id, req.body?.produtos);
+        return res.json({ message: "Dados fiscais salvos", avisos, ...(await consultarDadosFiscaisAnuncio(id)) });
     } catch (error) {
         return responderErro(res, error);
     }

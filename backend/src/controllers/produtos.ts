@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, reporEstoqueProduto, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, origemProduto, reporEstoqueProduto, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 import { ErroController } from "../models/utils.js";
 
@@ -214,8 +214,8 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
 
         const insResult = (await conn.query(
           `INSERT INTO produto
-                        (id_categoria, nome_produto, quantidade_produto, custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto)
-                     VALUES (?, ?, 0, ?, ?, ?, ?, ?)`,
+                        (id_categoria, nome_produto, quantidade_produto, custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto, origem_produto)
+                     VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)`,
           [
             Number(item.id_categoria),
             item.nome_produto,
@@ -224,6 +224,7 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
             item.gtin ?? null,
             item.ncm ?? null,
             item.cest ?? null,
+            origemProduto(item.origem),
           ],
         )) as any;
         idProduto = Number(insResult.insertId);
@@ -330,10 +331,11 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
       return res.status(400).json({ error: "id inválido" });
     }
 
-    const { atributos, custo_produto, embalagem } = req.body as {
+    const { atributos, custo_produto, embalagem, fiscal } = req.body as {
       atributos?: { id_atributo: number; valor: string }[];
       custo_produto?: number | null;
       embalagem?: Partial<Record<CampoEmbalagem, number | null>>;
+      fiscal?: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null };
     };
 
     if (atributos !== undefined && !Array.isArray(atributos)) {
@@ -354,6 +356,14 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
       atributos,
       custo_produto: custo_produto === undefined ? undefined : custo_produto === null ? null : Number(custo_produto),
       embalagem: medidas,
+      // Só os três campos fiscais conhecidos seguem adiante, como nas medidas.
+      fiscal: fiscal && typeof fiscal === "object"
+        ? {
+            ...("ncm_produto" in fiscal ? { ncm_produto: fiscal.ncm_produto ?? null } : {}),
+            ...("cest_produto" in fiscal ? { cest_produto: fiscal.cest_produto ?? null } : {}),
+            ...("origem_produto" in fiscal ? { origem_produto: fiscal.origem_produto ?? null } : {}),
+          }
+        : undefined,
     });
 
     return res.status(200).json({ atributos: atualizados });

@@ -24,6 +24,7 @@ import {
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
+import SelectOrigem from "@/components/Products/SelectOrigem";
 
 interface ProductDialogProps {
   open: boolean;
@@ -245,6 +246,18 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 }
               />
             </div>
+          </div>
+
+
+          {/* Origem da mercadoria: opcional aqui como NCM e CEST; exigida ao anunciar (#61). */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
+              Origem da mercadoria
+              <Badge variant="secondary" className="text-[10px] px-1 py-0 font-normal normal-case tracking-normal">
+                opcional
+              </Badge>
+            </Label>
+            <SelectOrigem className={inputBase} valor={produtoEmEdicao?.origem_produto} onChange={(v) => setProdutoEmEdicao((prev) => (prev ? { ...prev, origem_produto: v } : prev))} />
           </div>
 
           {/* Row 4: Família + Categoria */}

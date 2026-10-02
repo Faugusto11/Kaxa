@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import AnaliseFinanceira, { type ItemAnalise } from "./AnaliseFinanceira";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { chaveAtributo, chaveCusto, chaveEmbalagem, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
+import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
+import SelectOrigem from "@/components/Products/SelectOrigem";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
@@ -31,6 +32,23 @@ const medidasDoProduto = (produto: Partial<Record<CampoEmbalagem, number | null>
   Object.fromEntries(
     CAMPOS_EMBALAGEM.map(({ campo }) => [campo, produto?.[campo] == null ? "" : String(produto[campo])]),
   ) as Record<CampoEmbalagem, string>;
+
+// Dados fiscais que o Faturador do ML exige para emitir a nota da primeira venda (#61). Opcionais
+// no cadastro do produto, obrigatórios para anunciar: quem ainda não tem preenche aqui mesmo.
+type DadosFiscais = { ncm: string; cest: string; origem: number | null };
+
+const fiscalDoProduto = (produto: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null } | undefined): DadosFiscais => ({
+  ncm: produto?.ncm_produto ?? "",
+  cest: produto?.cest_produto ?? "",
+  origem: produto?.origem_produto ?? null,
+});
+
+const pendenciasFiscais = (f: DadosFiscais | undefined): string[] => {
+  const faltando: string[] = [];
+  if ((f?.ncm ?? "").replace(/\D/g, "").length !== 8) faltando.push("NCM");
+  if (f?.origem === null || f?.origem === undefined) faltando.push("origem");
+  return faltando;
+};
 
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
 const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
@@ -271,6 +289,11 @@ const Configurar = () => {
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, medidasDoProduto(p)]))
       : {},
   );
+  const [fiscais, setFiscais] = useState<Record<number, DadosFiscais>>(() =>
+    selecaoCriacao?.tipo === "familia"
+      ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, fiscalDoProduto(p)]))
+      : {},
+  );
   const [custos, setCustos] = useState<Record<number, string>>(() =>
     selecaoCriacao?.tipo === "familia"
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, String(p.custo_produto ?? "")]))
@@ -357,6 +380,7 @@ const Configurar = () => {
           });
           setCustos({ [idProduto]: String(custoProduto ?? "") });
           setEmbalagens({ [idProduto]: medidasDoProduto(data.produto ?? data) });
+          setFiscais({ [idProduto]: fiscalDoProduto(data.produto ?? data) });
         }
       } catch {
         // segue sem atributos — o bloqueio de obrigatórios abaixo cobre o caso
@@ -517,6 +541,38 @@ const Configurar = () => {
     );
   }
 
+  // NCM e CEST só gravam completos (8 e 7 dígitos) ou vazios: um código pela metade no cadastro do
+  // produto não serve a nada. A origem grava na hora.
+  function definirFiscal(idProduto: number, campo: keyof DadosFiscais, valor: string | number | null) {
+    const atual = fiscais[idProduto] ?? fiscalDoProduto(undefined);
+    const anterior = atual[campo];
+    setFiscais((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? fiscalDoProduto(undefined)), [campo]: valor } }));
+
+    const coluna = campo === "ncm" ? "ncm_produto" : campo === "cest" ? "cest_produto" : "origem_produto";
+    if (campo !== "origem") {
+      const digitos = String(valor ?? "").replace(/\D/g, "");
+      if (digitos && digitos.length !== (campo === "ncm" ? 8 : 7)) return;
+    }
+
+    agendar(
+      chaveFiscal(idProduto, campo),
+      {
+        idProduto,
+        corpo: { fiscal: { [coluna]: campo === "origem" ? valor : String(valor ?? "") || null } },
+        valor: String(valor ?? ""),
+        reverter: (valorAnterior) =>
+          setFiscais((prev) => ({
+            ...prev,
+            [idProduto]: {
+              ...(prev[idProduto] ?? fiscalDoProduto(undefined)),
+              [campo]: campo === "origem" ? (valorAnterior === "" ? null : Number(valorAnterior)) : valorAnterior,
+            },
+          })),
+      },
+      String(anterior ?? ""),
+    );
+  }
+
   function RotuloSalvamento({ chave }: { chave: string }) {
     const estado = statusSalvamento[chave];
     if (!estado) return null;
@@ -584,6 +640,13 @@ const Configurar = () => {
     }
     if (categoriaDivergente) {
       toast.error("Os produtos da família precisam estar na mesma categoria para anunciar juntos.");
+      return;
+    }
+    const semFiscal = produtosAlvo
+      .map((p) => ({ nome: p.nome_produto, faltando: pendenciasFiscais(fiscais[p.id_produto]) }))
+      .filter((p) => p.faltando.length > 0);
+    if (semFiscal.length > 0) {
+      toast.error(`Preencha os dados fiscais em "Dados do Produto": ${semFiscal.map((p) => `${p.nome} (${p.faltando.join(" e ")})`).join("; ")}.`);
       return;
     }
     // Guia de tamanhos: o Mercado Livre reprova a publicação em categoria de moda sem a tabela e
@@ -845,6 +908,59 @@ const Configurar = () => {
                       </div>
                     </div>
                   ))}
+                </div>
+
+                {/* Dados fiscais: exigidos para anunciar (#61). O Faturador do ML monta a nota da
+                    primeira venda com eles; sem eles a nota não sai. */}
+                <div>
+                  <p className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                    Dados fiscais
+                    <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                      ML: nota fiscal
+                    </span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {([
+                      ["ncm", "NCM", "8 dígitos", 10],
+                      ["cest", "CEST (opcional)", "7 dígitos", 9],
+                    ] as const).map(([campo, rotulo, dica, max]) => (
+                      <div key={campo}>
+                        <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground mb-1">
+                          {rotulo}
+                          <RotuloSalvamento chave={chaveFiscal(prod.id_produto, campo)} />
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={max}
+                          value={fiscais[prod.id_produto]?.[campo] ?? ""}
+                          onChange={(e) => definirFiscal(prod.id_produto, campo, e.target.value)}
+                          placeholder={dica}
+                          className={`w-full px-3 py-2.5 border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${
+                            campo === "ncm" && pendenciasFiscais(fiscais[prod.id_produto]).includes("NCM") ? "border-destructive/60" : "border-border"
+                          }`}
+                        />
+                      </div>
+                    ))}
+                    <div>
+                      <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground mb-1">
+                        Origem da mercadoria
+                        <RotuloSalvamento chave={chaveFiscal(prod.id_produto, "origem")} />
+                      </label>
+                      <SelectOrigem
+                        valor={fiscais[prod.id_produto]?.origem}
+                        onChange={(v) => definirFiscal(prod.id_produto, "origem", v)}
+                        className={`w-full px-3 py-2.5 border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${
+                          pendenciasFiscais(fiscais[prod.id_produto]).includes("origem") ? "border-destructive/60" : "border-border"
+                        }`}
+                      />
+                    </div>
+                  </div>
+                  {pendenciasFiscais(fiscais[prod.id_produto]).length > 0 && (
+                    <p className="text-xs text-destructive mt-1">
+                      Obrigatório para anunciar: falta {pendenciasFiscais(fiscais[prod.id_produto]).join(" e ")}.
+                    </p>
+                  )}
                 </div>
 
                 {/* Fotos da variação: no modelo User Products cada variação é um anúncio próprio no

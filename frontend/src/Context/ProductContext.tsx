@@ -43,6 +43,7 @@ function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
     gtin_produto: item.ean ?? undefined,
     ncm_produto: item.ncm ?? undefined,
     cest_produto: item.cest ?? undefined,
+    origem_produto: item.origem ?? null,
   };
 }
 
@@ -117,6 +118,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
             sku: p.sku_produto ?? null,
             ncm: p.ncm_produto ?? null,
             cest: p.cest_produto ?? null,
+            origem: p.origem_produto ?? null,
             atributos: p.atributos ?? [],
           })),
         }),

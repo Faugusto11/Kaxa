@@ -78,10 +78,10 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
 
   const query = `INSERT INTO produto (
             id_familia, id_categoria, nome_produto, quantidade_produto,
-            custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto,
+            custo_produto, sku_produto, gtin_produto, ncm_produto, cest_produto, origem_produto,
             altura_embalagem_produto, largura_embalagem_produto,
             comprimento_embalagem_produto, peso_embalagem_produto
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
   let conn;
   try {
@@ -121,6 +121,7 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
           p.gtin_produto ?? null,
           p.ncm_produto ?? null,
           p.cest_produto ?? null,
+          origemProduto(p.origem_produto),
           medidaEmbalagem(p.altura_embalagem_produto),
           medidaEmbalagem(p.largura_embalagem_produto),
           medidaEmbalagem(p.comprimento_embalagem_produto),
@@ -351,6 +352,14 @@ export async function registrarOpcaoDigitada(
 // (valores dos atributos) e o custo unitário, que é dado interno da ferramenta. Não passa pelo
 // serviceEditarProduto porque ele reescreve o produto inteiro — daqui só chegam esses campos, e o
 // resto do cadastro (SKU, NCM, família...) não pode ser zerado por omissão.
+// Origem da mercadoria: código da NF-e de 0 a 8, ou null. Qualquer outra coisa vira null em vez de
+// estourar o CHECK do banco com uma mensagem que a tela não saberia explicar.
+export const origemProduto = (valor: unknown): number | null => {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = Number(valor);
+  return Number.isInteger(n) && n >= 0 && n <= 8 ? n : null;
+};
+
 export const CAMPOS_EMBALAGEM = [
   "altura_embalagem_produto",
   "largura_embalagem_produto",
@@ -366,6 +375,8 @@ export async function atualizarDadosParaAnuncio(
     atributos?: { id_atributo: number; valor: string }[];
     custo_produto?: number | null;
     embalagem?: Partial<Record<CampoEmbalagem, number | null>>;
+    // Dados fiscais exigidos para anunciar (#61), preenchidos na própria tela de criação do anúncio.
+    fiscal?: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null };
   },
 ) {
   const existe = (await db.query(
@@ -390,6 +401,21 @@ export async function atualizarDadosParaAnuncio(
     const valor = dados.embalagem?.[campo];
     if (valor === undefined) continue;
     await db.query(`UPDATE produto SET ${campo} = ? WHERE id_produto = ?`, [medidaEmbalagem(valor), idProduto]);
+  }
+
+  // Campo a campo, pelo mesmo motivo da embalagem. NCM e CEST guardam só os dígitos (o que o
+  // Faturador usa), cortados no tamanho da coluna.
+  const fiscal = dados.fiscal ?? {};
+  if (fiscal.ncm_produto !== undefined) {
+    const ncm = String(fiscal.ncm_produto ?? "").replace(/\D/g, "").slice(0, 8);
+    await db.query(`UPDATE produto SET ncm_produto = ? WHERE id_produto = ?`, [ncm || null, idProduto]);
+  }
+  if (fiscal.cest_produto !== undefined) {
+    const cest = String(fiscal.cest_produto ?? "").replace(/\D/g, "").slice(0, 7);
+    await db.query(`UPDATE produto SET cest_produto = ? WHERE id_produto = ?`, [cest || null, idProduto]);
+  }
+  if (fiscal.origem_produto !== undefined) {
+    await db.query(`UPDATE produto SET origem_produto = ? WHERE id_produto = ?`, [origemProduto(fiscal.origem_produto), idProduto]);
   }
 
   await validarValoresDeLista(db, dados.atributos ?? []);
@@ -441,6 +467,7 @@ export async function serviceEditarProduto(p: ProductModel) {
     gtin_produto = ?,
     ncm_produto = ?,
     cest_produto = ?,
+    origem_produto = ?,
     altura_embalagem_produto = ?,
     largura_embalagem_produto = ?,
     comprimento_embalagem_produto = ?,
@@ -457,6 +484,7 @@ export async function serviceEditarProduto(p: ProductModel) {
       p.gtin_produto,
       p.ncm_produto,
       p.cest_produto,
+      origemProduto(p.origem_produto),
       medidaEmbalagem(p.altura_embalagem_produto),
       medidaEmbalagem(p.largura_embalagem_produto),
       medidaEmbalagem(p.comprimento_embalagem_produto),

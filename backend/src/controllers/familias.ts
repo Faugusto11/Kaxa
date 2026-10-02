@@ -55,6 +55,7 @@ export const buscarFamilia = async (req: Request, res: Response) => {
         gtin_produto,
         ncm_produto,
         cest_produto,
+        origem_produto,
         altura_embalagem_produto,
         largura_embalagem_produto,
         comprimento_embalagem_produto,

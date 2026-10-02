@@ -12,6 +12,8 @@ export interface ProductModel {
     gtin_produto: string | undefined,
     ncm_produto: string | undefined,
     cest_produto: string | undefined,
+    // Origem da mercadoria (código da NF-e, 0 a 8). Null = não informada (#61).
+    origem_produto?: number | null,
     // Embalagem: altura/largura/comprimento em cm, peso em gramas. Null = ainda não medido.
     // O Mercado Envios exige as quatro na publicação (SELLER_PACKAGE_*, montado em
     // services/anuncios.ts), e são do produto físico — não da categoria.

@@ -142,6 +142,7 @@ export type AnuncioListagem = {
     custo_maximo: number | null;
     itens_com_custo: number;
     itens_com_produto: number;
+    itens_fiscal_pendente: number;
     // Custo médio atribuído por regra às vendas deste anúncio (Financeiro), quando não há produto
     // vinculado de onde tirar custo de verdade. Null quando nunca se aplicou regra.
     custo_estimado: number | null;
