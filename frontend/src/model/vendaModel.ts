@@ -1,12 +1,14 @@
 export type StatusVenda = "pago" | "cancelado";
+export type OrigemVenda = "mercado_livre" | "manual";
 
 export interface VendaItemDetalheModel {
   id_venda_item: number;
-  id_anuncio_item: number;
-  codigo_anuncio_item: string;
-  id_anuncio: number;
-  codigo_anuncio: string;
-  titulo_anuncio: string;
+  // Campos de anúncio são nulos em item de venda manual (#50).
+  id_anuncio_item: number | null;
+  codigo_anuncio_item: string | null;
+  id_anuncio: number | null;
+  codigo_anuncio: string | null;
+  titulo_anuncio: string | null;
   id_produto: number | null;
   nome_produto: string | null;
   sku_produto: string | null;
@@ -26,6 +28,8 @@ export interface VendaDetalheModel {
   baixa_estoque_aplicada_venda: boolean;
   nome_comprador_venda: string | null;
   apelido_comprador_venda: string | null;
+  origem_venda: OrigemVenda;
+  canal_venda: string | null;
   itens: VendaItemDetalheModel[];
 }
 
@@ -35,6 +39,7 @@ export interface FiltroVendasModel {
   status?: StatusVenda;
   id_anuncio?: number;
   id_produto?: number;
+  origem?: OrigemVenda;
   busca?: string;
 }
 

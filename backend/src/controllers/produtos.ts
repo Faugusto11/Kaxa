@@ -428,6 +428,19 @@ export const deletarProduto = async (req: Request, res: Response) => {
       });
     }
 
+    // Venda manual aponta direto para o produto (#50); apagá-lo apagaria o histórico da venda.
+    const vendasManuais = (await conn.query(
+      `SELECT 1 FROM venda_item WHERE id_produto = ? LIMIT 1`,
+      [id],
+    )) as any[];
+
+    if (vendasManuais.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: "Produto possui vendas registradas no sistema. Exclua ou edite essas vendas antes de excluir o produto.",
+      });
+    }
+
     await conn.query(`DELETE FROM anuncio_item WHERE id_produto = ?`, [id]);
 
     const entradasVinculadas = (await conn.query(

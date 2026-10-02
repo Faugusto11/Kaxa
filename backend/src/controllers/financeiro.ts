@@ -45,6 +45,8 @@ export const vendas = async (req: Request, res: Response) => {
         const dados = await listarVendas({
             ...filtros,
             status: "pago",
+            // Linha "Vendas manuais" do ranking por anúncio abre os pedidos dela por aqui (#50).
+            origem: req.query.origem === "manual" || req.query.origem === "mercado_livre" ? req.query.origem : undefined,
             busca: buscaDaQuery(req),
         });
         return res.json({ vendas: dados });

@@ -477,8 +477,14 @@ create table venda (
     -- cadastro do comprador no ML e pode faltar (privacidade) — por isso os dois, separados.
     nome_comprador_venda varchar(150) null,
     apelido_comprador_venda varchar(60) null,
+    -- Venda registrada à mão (#50): loja física, WhatsApp, Instagram... Não vai ao ML, tem
+    -- cod_venda gerado pelo sistema ("MANUAL-...", sem colidir com o id numérico de pedido do ML)
+    -- e é a única que pode ser editada ou excluída.
+    origem_venda enum('mercado_livre', 'manual') not null default 'mercado_livre',
+    canal_venda varchar(60) null,
 
     unique key uk_venda_codigo (cod_venda),
+    key idx_venda_origem (origem_venda),
     key idx_venda_data (data_venda),
     key idx_venda_estado_cidade (estado_venda, cidade_venda),
     key idx_venda_status (status_venda),
@@ -491,15 +497,21 @@ create table venda (
 create table venda_item (
     id_venda_item int auto_increment primary key,
     id_venda int not null,
-    id_anuncio_item int not null,
+    -- Item vendido pelo ML aponta para o anúncio (e chega ao produto por ele); item de venda manual
+    -- não tem anúncio e aponta direto para o produto (#50). Um dos dois sempre existe — regra da
+    -- aplicação, não CHECK: o MariaDB recusa CHECK sobre coluna de FK com "on update cascade".
+    id_anuncio_item int null,
+    id_produto int null,
     quantidade_venda_item int not null,
     valor_venda_item decimal(10,2) not null,
     custo_venda_item decimal(10,2) null,
 
     -- Evita duplicar o item ao rodar o sync de novo sobre o mesmo pedido.
     unique key uk_venda_item_venda_anuncio_item (id_venda, id_anuncio_item),
+    unique key uk_venda_item_venda_produto (id_venda, id_produto),
     key idx_venda_item_venda (id_venda),
     key idx_venda_item_anuncio_item (id_anuncio_item),
+    key idx_venda_item_produto (id_produto),
 
     constraint fk_venda_item_venda
         foreign key (id_venda)
@@ -512,6 +524,13 @@ create table venda_item (
         references anuncio_item(id_anuncio_item)
         on delete restrict
         on update cascade,
+
+    constraint fk_venda_item_produto
+        foreign key (id_produto)
+        references produto(id_produto)
+        on delete restrict
+        on update cascade,
+
 
     constraint chk_venda_item_quantidade
         check (quantidade_venda_item > 0),

@@ -20,6 +20,7 @@ export type FiltroPedidos = {
   id_produto?: number;
   id_familia?: number;
   id_anuncio?: number;
+  origem?: "manual";
   data_de?: string;
   data_ate?: string;
 };

@@ -1,5 +1,13 @@
 import { Request, Response } from "express";
-import { buscarVendaDetalhe, listarVendas, sincronizarVendasML } from "../services/vendas.js";
+import {
+    buscarVendaDetalhe,
+    cancelarVendaManual,
+    editarVendaManual,
+    excluirVendaManual,
+    listarVendas,
+    registrarVendaManual,
+    sincronizarVendasML,
+} from "../services/vendas.js";
 import { FiltroVendas } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
 
@@ -15,6 +23,7 @@ const filtrosDaQuery = (req: Request): FiltroVendas => ({
     status: req.query.status === "pago" || req.query.status === "cancelado" ? req.query.status : undefined,
     id_anuncio: req.query.id_anuncio ? Number(req.query.id_anuncio) : undefined,
     id_produto: req.query.id_produto ? Number(req.query.id_produto) : undefined,
+    origem: req.query.origem === "manual" || req.query.origem === "mercado_livre" ? req.query.origem : undefined,
     busca: typeof req.query.busca === "string" ? req.query.busca : undefined,
 });
 
@@ -40,6 +49,45 @@ export const sincronizar = async (_req: Request, res: Response) => {
     try {
         const resultado = await sincronizarVendasML();
         return res.json(resultado);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+const idDaRota = (req: Request) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw { status: 400, message: "Venda inválida" } as ErroController;
+    return id;
+};
+
+export const registrarManual = async (req: Request, res: Response) => {
+    try {
+        return res.status(201).json(await registrarVendaManual(req.body));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const editarManual = async (req: Request, res: Response) => {
+    try {
+        return res.json(await editarVendaManual(idDaRota(req), req.body));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const cancelarManual = async (req: Request, res: Response) => {
+    try {
+        return res.json(await cancelarVendaManual(idDaRota(req)));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const excluirManual = async (req: Request, res: Response) => {
+    try {
+        await excluirVendaManual(idDaRota(req));
+        return res.status(204).send();
     } catch (error) {
         return responderErro(res, error);
     }

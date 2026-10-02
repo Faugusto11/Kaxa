@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, PlugsConnected, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, PlugsConnected, Plus, Receipt, Warning, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,10 +10,11 @@ import PaginacaoTabela from "@/components/ui/table-pagination";
 import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
 import TabelaDesempenho from "@/components/Finances/TabelaDesempenho";
 import ModalCustosAusentes from "@/components/Finances/ModalCustosAusentes";
+import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
-import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
+import type { OrigemVenda, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 
 type Aba = "geral" | "compras" | "vendas";
 
@@ -130,6 +131,8 @@ export default function FaturamentoLucro() {
   const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("anuncio");
   const [periodo, setPeriodo] = useState<PeriodoModel>(PERIODO_PADRAO);
   const [filtroStatusVenda, setFiltroStatusVenda] = useState<StatusVenda | "">("");
+  const [filtroOrigemVenda, setFiltroOrigemVenda] = useState<OrigemVenda | "">("");
+  const [registrandoVenda, setRegistrandoVenda] = useState(false);
   const [buscaVendas, setBuscaVendas] = useState("");
   const [buscaCompras, setBuscaCompras] = useState("");
 
@@ -155,6 +158,7 @@ export default function FaturamentoLucro() {
 
       const paramsVendas = new URLSearchParams(paramsBase);
       if (filtroStatusVenda) paramsVendas.set("status", filtroStatusVenda);
+      if (filtroOrigemVenda) paramsVendas.set("origem", filtroOrigemVenda);
       if (buscaVendas.trim()) paramsVendas.set("busca", buscaVendas.trim());
 
       const paramsCompras = new URLSearchParams(paramsBase);
@@ -190,7 +194,7 @@ export default function FaturamentoLucro() {
     } finally {
       if (carga === ultimaCarga.current) setCarregando(false);
     }
-  }, [periodo.de, periodo.ate, agrupamento, filtroStatusVenda, buscaVendas, buscaCompras]);
+  }, [periodo.de, periodo.ate, agrupamento, filtroStatusVenda, filtroOrigemVenda, buscaVendas, buscaCompras]);
 
   useEffect(() => {
     const timeout = setTimeout(carregar, 300);
@@ -463,8 +467,34 @@ export default function FaturamentoLucro() {
                 setBuscaVendas(v);
                 setPaginaVendas(0);
               }}
-              placeholder="Buscar por pedido, produto ou código do item..."
+              placeholder="Buscar por pedido, produto, comprador ou canal..."
             />
+            <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <select
+                value={filtroOrigemVenda}
+                onChange={(e) => {
+                  setFiltroOrigemVenda(e.target.value as OrigemVenda | "");
+                  setPaginaVendas(0);
+                }}
+                className="appearance-none w-44 pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                <option value="">Todas as origens</option>
+                <option value="mercado_livre">Mercado Livre</option>
+                <option value="manual">Manuais</option>
+              </select>
+              {filtroOrigemVenda && (
+                <button
+                  onClick={() => {
+                    setFiltroOrigemVenda("");
+                    setPaginaVendas(0);
+                  }}
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
             <div className="relative">
               <select
                 value={filtroStatusVenda}
@@ -490,6 +520,10 @@ export default function FaturamentoLucro() {
                 </button>
               )}
             </div>
+            <Button className="rounded-lg" onClick={() => setRegistrandoVenda(true)}>
+              <Plus size={15} /> Registrar venda
+            </Button>
+            </div>
           </div>
 
           <div className="overflow-x-auto w-full">
@@ -513,7 +547,14 @@ export default function FaturamentoLucro() {
                 ) : (
                   vendasDaPagina.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">{venda.cod_venda}</td>
+                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
+                        {venda.cod_venda}
+                        {venda.origem_venda === "manual" && (
+                          <span className="block text-[11px] font-normal text-muted-foreground">
+                            Manual{venda.canal_venda ? ` · ${venda.canal_venda}` : ""}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">{formatarData(venda.data_venda)}</td>
                       <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
                         {venda.cidade_venda && venda.estado_venda
@@ -631,6 +672,11 @@ export default function FaturamentoLucro() {
         onAplicado={carregar}
       />
 
+      {/* Montado só quando aberto: o formulário nasce limpo a cada registro. */}
+      {registrandoVenda && (
+        <ModalVendaManual aberto onOpenChange={setRegistrandoVenda} onSalvo={() => carregar()} />
+      )}
+
       <Dialog open={!!vendaNoModal} onOpenChange={(v) => { if (!v) setVendaNoModal(null); }}>
         <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
           {vendaNoModal && (
@@ -655,7 +701,7 @@ export default function FaturamentoLucro() {
                           {item.nome_produto ?? `Produto #${item.id_produto}`}
                         </Link>
                       ) : (
-                        <p className="text-sm font-medium text-foreground break-words">{item.titulo_anuncio}</p>
+                        <p className="text-sm font-medium text-foreground break-words">{item.titulo_anuncio ?? "Item sem produto"}</p>
                       )}
                       <div className="flex items-center justify-between gap-4 mt-0.5">
                         <p className="text-xs text-muted-foreground">
@@ -669,14 +715,16 @@ export default function FaturamentoLucro() {
                       {!item.id_produto && (
                         <p className="text-[10px] text-muted-foreground/70 mt-0.5">Sem vínculo com produto do sistema</p>
                       )}
-                      <Link
-                        to={`/anuncios/editar/${item.id_anuncio}`}
-                        onClick={() => setVendaNoModal(null)}
-                        className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
-                      >
-                        <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
-                        <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
-                      </Link>
+                      {item.id_anuncio !== null && (
+                        <Link
+                          to={`/anuncios/editar/${item.id_anuncio}`}
+                          onClick={() => setVendaNoModal(null)}
+                          className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline mt-1"
+                        >
+                          <span className="truncate font-mono">{item.codigo_anuncio_item}</span>
+                          <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>

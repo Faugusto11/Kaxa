@@ -19,6 +19,9 @@ const filtroDaLinha = (linha: LinhaRankingLucroModel, periodo: PeriodoModel): Fi
     ...(periodo.de ? { data_de: periodo.de } : {}),
     ...(periodo.ate ? { data_ate: periodo.ate } : {}),
   };
+  // Linha das vendas manuais no agrupamento por anúncio (#50): não têm anúncio, mas têm origem.
+  if (linha.chave === "venda-manual") return { ...datas, origem: "manual" };
+
   const [tipo, id] = linha.chave.split("-");
 
   if (tipo === "produto" && id) return { ...datas, id_produto: Number(id) };

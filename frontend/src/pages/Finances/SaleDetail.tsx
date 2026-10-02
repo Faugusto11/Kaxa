@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowSquareOut, Calculator, MapPin, Package, User, Warning } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Calculator, MapPin, Package, PencilSimple, Prohibit, Storefront, Trash, User, Warning } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ModalVendaManual from "@/components/Finances/ModalVendaManual";
+import { useProductContext } from "@/Context/ProductContext";
 import type { StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 
 const STATUS_LABEL: Record<StatusVenda, string> = { pago: "Pago", cancelado: "Cancelado" };
@@ -24,6 +27,40 @@ export default function SaleDetail() {
 
   const [venda, setVenda] = useState<VendaDetalheModel | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const { buscaTodosProdutos } = useProductContext();
+
+  // Ações só da venda manual (#50); a do ML é só leitura.
+  const [editando, setEditando] = useState(false);
+  const [confirmacao, setConfirmacao] = useState<"cancelar" | "excluir" | null>(null);
+  const [executando, setExecutando] = useState(false);
+
+  async function executarConfirmacao() {
+    if (!venda || !confirmacao) return;
+    setExecutando(true);
+    try {
+      const res = await fetch(
+        confirmacao === "cancelar" ? `/api/vendas/${venda.id_venda}/cancelar` : `/api/vendas/${venda.id_venda}`,
+        { method: confirmacao === "cancelar" ? "PATCH" : "DELETE", credentials: "include" },
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Não foi possível concluir a ação.");
+      }
+      buscaTodosProdutos();
+      if (confirmacao === "excluir") {
+        toast.success("Venda excluída e estoque devolvido.");
+        navigate("/financeiro");
+        return;
+      }
+      setVenda(await res.json());
+      toast.success("Venda cancelada e estoque devolvido.");
+      setConfirmacao(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível concluir a ação.");
+    } finally {
+      setExecutando(false);
+    }
+  }
 
   useEffect(() => {
     carregar();
@@ -64,6 +101,7 @@ export default function SaleDetail() {
   const valorTotal = venda.itens.reduce((s, i) => s + i.valor_venda_item * i.quantidade_venda_item, 0);
   const totalUnidades = venda.itens.reduce((s, i) => s + i.quantidade_venda_item, 0);
   const nomeComprador = venda.nome_comprador_venda || venda.apelido_comprador_venda;
+  const manual = venda.origem_venda === "manual";
 
   return (
     <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
@@ -73,12 +111,67 @@ export default function SaleDetail() {
         </Button>
         <div className="flex items-center gap-3">
           <div>
-            <p className="text-lg font-semibold text-foreground">Pedido {venda.cod_venda}</p>
-            <p className="text-sm text-muted-foreground mt-0.5">{formatarData(venda.data_venda)}</p>
+            <p className="text-lg font-semibold text-foreground">{manual ? "Venda" : "Pedido"} {venda.cod_venda}</p>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {formatarData(venda.data_venda)}
+              {manual && ` · Venda manual${venda.canal_venda ? ` (${venda.canal_venda})` : ""}`}
+            </p>
           </div>
           <Badge className={STATUS_CLASS[venda.status_venda]}>{STATUS_LABEL[venda.status_venda]}</Badge>
         </div>
+        {manual && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            {venda.status_venda === "pago" && (
+              <>
+                <Button variant="outline" className="rounded-xl" onClick={() => setEditando(true)}>
+                  <PencilSimple size={15} /> Editar
+                </Button>
+                <Button variant="outline" className="rounded-xl" onClick={() => setConfirmacao("cancelar")}>
+                  <Prohibit size={15} /> Cancelar venda
+                </Button>
+              </>
+            )}
+            <Button
+              variant="outline"
+              className="rounded-xl text-destructive border-destructive/30 hover:bg-destructive/10"
+              onClick={() => setConfirmacao("excluir")}
+            >
+              <Trash size={15} /> Excluir
+            </Button>
+          </div>
+        )}
       </header>
+
+      {editando && (
+        <ModalVendaManual aberto onOpenChange={setEditando} venda={venda} onSalvo={setVenda} />
+      )}
+
+      <Dialog open={!!confirmacao} onOpenChange={(v) => { if (!v && !executando) setConfirmacao(null); }}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>{confirmacao === "cancelar" ? "Cancelar esta venda?" : "Excluir esta venda?"}</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              {confirmacao === "cancelar"
+                ? "A venda continua no histórico como cancelada, sai do faturamento e o estoque dos produtos é devolvido."
+                : venda.status_venda === "pago"
+                  ? "A venda é apagada de vez e o estoque dos produtos é devolvido. Use para registros feitos por engano."
+                  : "A venda cancelada é apagada de vez do histórico."}
+            </p>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className="rounded-xl" disabled={executando} onClick={() => setConfirmacao(null)}>
+              Voltar
+            </Button>
+            <Button
+              className={`rounded-xl ${confirmacao === "excluir" ? "bg-destructive text-white hover:bg-destructive/90" : ""}`}
+              disabled={executando}
+              onClick={executarConfirmacao}
+            >
+              {executando ? "Aguarde..." : confirmacao === "cancelar" ? "Cancelar venda" : "Excluir venda"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
@@ -127,7 +220,7 @@ export default function SaleDetail() {
                             {item.nome_produto ?? `Produto #${item.id_produto}`}
                           </Link>
                         ) : (
-                          <p className="text-sm font-medium text-foreground break-words">{item.titulo_anuncio}</p>
+                          <p className="text-sm font-medium text-foreground break-words">{item.titulo_anuncio ?? "Item sem produto"}</p>
                         )}
                         {item.sku_produto && item.id_produto && (
                           <Link
@@ -155,13 +248,17 @@ export default function SaleDetail() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <Link
-                          to={`/anuncios/editar/${item.id_anuncio}`}
-                          className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline"
-                        >
-                          <span className="font-mono break-words">{item.codigo_anuncio_item}</span>
-                          <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
-                        </Link>
+                        {item.id_anuncio !== null ? (
+                          <Link
+                            to={`/anuncios/editar/${item.id_anuncio}`}
+                            className="flex items-start gap-1 text-[11px] text-muted-foreground hover:text-primary hover:underline"
+                          >
+                            <span className="font-mono break-words">{item.codigo_anuncio_item}</span>
+                            <ArrowSquareOut size={10} className="shrink-0 mt-0.5" />
+                          </Link>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className="text-sm font-semibold text-foreground">{item.quantidade_venda_item}</span>
@@ -193,7 +290,9 @@ export default function SaleDetail() {
             <div className="divide-y divide-border">
               <div className="px-4 py-3">
                 <span className="text-sm text-muted-foreground block mb-1">Nome</span>
-                <p className="text-sm font-medium text-foreground">{nomeComprador ?? "Não informado pelo Mercado Livre"}</p>
+                <p className="text-sm font-medium text-foreground">
+                  {nomeComprador ?? (manual ? "Não informado" : "Não informado pelo Mercado Livre")}
+                </p>
                 {venda.nome_comprador_venda && venda.apelido_comprador_venda && (
                   <p className="text-[11px] text-muted-foreground mt-0.5">@{venda.apelido_comprador_venda}</p>
                 )}
@@ -210,10 +309,27 @@ export default function SaleDetail() {
             </div>
             <div className="px-4 py-3">
               <p className="text-sm font-medium text-foreground">
-                {venda.cidade_venda && venda.estado_venda ? `${venda.cidade_venda}/${venda.estado_venda}` : "Endereço não disponível"}
+                {venda.cidade_venda && venda.estado_venda
+                  ? `${venda.cidade_venda}/${venda.estado_venda}`
+                  : venda.cidade_venda || venda.estado_venda || "Endereço não disponível"}
               </p>
             </div>
           </div>
+
+          {manual && (
+            <div className="bg-card rounded-xl border border-border overflow-hidden">
+              <div className="px-4 py-3 border-b border-border bg-muted/40">
+                <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Storefront size={15} className="text-muted-foreground" />
+                  Origem
+                </h2>
+              </div>
+              <div className="px-4 py-3">
+                <p className="text-sm font-medium text-foreground">Registrada no sistema</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{venda.canal_venda ?? "Canal não informado"}</p>
+              </div>
+            </div>
+          )}
 
           <div className="bg-card rounded-xl border border-border px-4 py-3">
             <p className="text-[11px] text-muted-foreground mb-1">ID interno</p>

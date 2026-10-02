@@ -11,13 +11,14 @@ type LinhaBase = {
     valor_venda_item: number;
     quantidade_venda_item: number;
     custo_venda_item: number | null;
-    codigo_anuncio_item: string;
-    id_anuncio_item: number;
-    ignorar_custo_anuncio_item: number | boolean;
-    id_anuncio: number;
-    codigo_anuncio: string;
-    titulo_anuncio: string;
-    tipo_anuncio: "classico" | "premium";
+    // Nulos em item de venda manual, que não passa por anúncio (#50).
+    codigo_anuncio_item: string | null;
+    id_anuncio_item: number | null;
+    ignorar_custo_anuncio_item: number | boolean | null;
+    id_anuncio: number | null;
+    codigo_anuncio: string | null;
+    titulo_anuncio: string | null;
+    tipo_anuncio: "classico" | "premium" | null;
     id_categoria: number | null;
     id_produto: number | null;
     nome_produto: string | null;
@@ -49,7 +50,7 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
         parametros.push(filtros.id_anuncio);
     }
     if (filtros.id_produto) {
-        condicoes.push("ai.id_produto = ?");
+        condicoes.push("coalesce(vi.id_produto, ai.id_produto) = ?");
         parametros.push(filtros.id_produto);
     }
     if (filtros.id_familia) {
@@ -57,20 +58,22 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
         parametros.push(filtros.id_familia);
     }
 
+    // Item do ML chega ao produto pelo anúncio; item de venda manual aponta direto para ele (#50).
     return (await db.query(
         `select
             v.id_venda, v.cod_venda, v.data_venda,
             vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
-            ai.codigo_anuncio_item, ai.id_produto, ai.id_anuncio_item, ai.ignorar_custo_anuncio_item,
+            ai.codigo_anuncio_item, coalesce(vi.id_produto, ai.id_produto) as id_produto, vi.id_anuncio_item,
+            ai.ignorar_custo_anuncio_item,
             a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio, a.tipo_anuncio,
             p.id_categoria,
             p.nome_produto, p.sku_produto, p.id_familia,
             f.nome_familia
          from venda v
          join venda_item vi on vi.id_venda = v.id_venda
-         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
-         join anuncio a on a.id_anuncio = ai.id_anuncio
-         left join produto p on p.id_produto = ai.id_produto
+         left join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         left join anuncio a on a.id_anuncio = ai.id_anuncio
+         left join produto p on p.id_produto = coalesce(vi.id_produto, ai.id_produto)
          left join familia f on f.id_familia = p.id_familia
          where ${condicoes.join(" and ")}
          order by v.data_venda desc`,
@@ -192,7 +195,12 @@ const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLin
                 individual: true,
             };
         case "anuncio":
-            return { chave: `anuncio-${linha.id_anuncio}`, rotulo: linha.titulo_anuncio, idAnuncio: linha.id_anuncio, individual: false };
+            // Venda manual não tem anúncio: todas entram numa linha própria, em vez de sumirem do
+            // ranking ou se misturarem com um anúncio.
+            if (linha.id_anuncio === null) {
+                return { chave: "venda-manual", rotulo: "Vendas manuais (sem anúncio)", idAnuncio: null, individual: false };
+            }
+            return { chave: `anuncio-${linha.id_anuncio}`, rotulo: linha.titulo_anuncio ?? "Anúncio sem título", idAnuncio: linha.id_anuncio, individual: false };
         case "semana": {
             // Segunda-feira da semana da venda, como chave estável para agrupar.
             const inicioSemana = new Date(data);
@@ -254,7 +262,7 @@ export const lucroPorAgrupamento = async (
         }
 
         const anuncios = anunciosDoGrupo.get(chave) ?? new Set<number>();
-        anuncios.add(linha.id_anuncio);
+        if (linha.id_anuncio !== null) anuncios.add(linha.id_anuncio);
         anunciosDoGrupo.set(chave, anuncios);
 
         if (linha.sku_produto) {
@@ -406,8 +414,11 @@ export const buscarCompraDetalhe = async (id: number | string): Promise<CompraDe
 export const custosAusentesFinanceiro = async (filtros: FiltroFinanceiro): Promise<ItemCustoAusente[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
 
+    // Só item de anúncio: o modal resolve por anúncio, e item de venda manual sempre nasce com o
+    // custo do produto (custo_produto é not null).
+    type LinhaDeAnuncio = LinhaBase & { id_anuncio: number; id_anuncio_item: number; codigo_anuncio_item: string; titulo_anuncio: string; tipo_anuncio: "classico" | "premium" };
     return linhas
-        .filter((linha) => linha.custo_venda_item === null)
+        .filter((linha): linha is LinhaDeAnuncio => linha.custo_venda_item === null && linha.id_anuncio !== null)
         .map((linha) => ({
             id_venda_item: linha.id_venda_item,
             id_venda: linha.id_venda,

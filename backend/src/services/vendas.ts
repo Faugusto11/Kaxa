@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { db } from "../utils/banco.js";
 import {
     buscarConfiguracaoMercadoLivre,
@@ -6,7 +7,7 @@ import {
 } from "../utils/mercadoLivre.js";
 import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
 import { importarAnuncioVendidoML } from "./anuncios.js";
-import { FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
+import { DadosVendaManual, FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
 
 // Estado (UF) vem como sigla de 2 letras em receiver_address.state.id (ex.: "BR-SP"); guarda só o
@@ -81,30 +82,36 @@ const upsertVenda = async (
     return { idVenda: Number(resultado.insertId), inserida: true };
 };
 
-type ItemDaBaixa = { quantidade_venda_item: number; id_produto: number | null; id_anuncio_item: number };
+type ItemDaBaixa = { quantidade_venda_item: number; id_produto: number | null; id_anuncio_item: number | null };
+
+type Conexao = Awaited<ReturnType<typeof db.getConnection>>;
 
 // Troca o guard baixa_estoque_aplicada_venda e ajusta produto/anuncio_item numa única transação.
 // Sem ela o guard era gravado antes do loop e cada UPDATE ia numa conexão avulsa do pool: uma falha
 // no meio deixava a venda marcada como processada com só parte dos itens ajustados, e nenhuma nova
 // tentativa completava o resto (#55). "sinal" é -1 na baixa e +1 na reversão.
-const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1): Promise<boolean> => {
-    const conn = await db.getConnection();
+//
+// Com "conexaoExterna" roda dentro da transação de quem chamou (edição de venda manual, que
+// devolve, troca os itens e baixa de novo num passo só) e não abre, confirma nem desfaz nada.
+const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExterna?: Conexao): Promise<boolean> => {
+    const conn = conexaoExterna ?? (await db.getConnection());
     try {
-        await conn.beginTransaction();
+        if (!conexaoExterna) await conn.beginTransaction();
 
         const resultado = await conn.query(
             "update venda set baixa_estoque_aplicada_venda = ? where id_venda = ? and baixa_estoque_aplicada_venda = ?",
             [sinal === -1, idVenda, sinal === 1],
         );
         if (Number(resultado.affectedRows) === 0) {
-            await conn.rollback();
+            if (!conexaoExterna) await conn.rollback();
             return false;
         }
 
+        // Item manual aponta direto para o produto; item do ML chega a ele pelo anúncio (#50).
         const itens = (await conn.query(
-            `select vi.quantidade_venda_item, ai.id_produto, ai.id_anuncio_item
+            `select vi.quantidade_venda_item, coalesce(vi.id_produto, ai.id_produto) as id_produto, vi.id_anuncio_item
              from venda_item vi
-             join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+             left join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
              where vi.id_venda = ?`,
             [idVenda],
         )) as ItemDaBaixa[];
@@ -118,20 +125,23 @@ const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1): Promise<bo
                 );
             }
             // Mantém a quantidade exibida no anúncio coerente até a próxima sincronização de
-            // anúncios trazer o available_quantity real do ML.
-            await conn.query(
-                "update anuncio_item set quantidade_anuncio_item = greatest(0, quantidade_anuncio_item + ?) where id_anuncio_item = ?",
-                [delta, item.id_anuncio_item],
-            );
+            // anúncios trazer o available_quantity real do ML. Venda manual não tem anúncio e não
+            // mexe em nenhum.
+            if (item.id_anuncio_item) {
+                await conn.query(
+                    "update anuncio_item set quantidade_anuncio_item = greatest(0, quantidade_anuncio_item + ?) where id_anuncio_item = ?",
+                    [delta, item.id_anuncio_item],
+                );
+            }
         }
 
-        await conn.commit();
+        if (!conexaoExterna) await conn.commit();
         return true;
     } catch (erro) {
-        await conn.rollback();
+        if (!conexaoExterna) await conn.rollback();
         throw erro;
     } finally {
-        conn.release();
+        if (!conexaoExterna) conn.release();
     }
 };
 
@@ -306,19 +316,19 @@ const SELECT_VENDA_ITENS = `
     select
         v.id_venda, v.cod_venda, v.estado_venda, v.cidade_venda, v.data_venda,
         v.valor_total_venda, v.status_venda, v.baixa_estoque_aplicada_venda,
-        v.nome_comprador_venda, v.apelido_comprador_venda,
+        v.nome_comprador_venda, v.apelido_comprador_venda, v.origem_venda, v.canal_venda,
         vi.id_venda_item, vi.id_anuncio_item, vi.quantidade_venda_item, vi.valor_venda_item, vi.custo_venda_item,
-        ai.codigo_anuncio_item, ai.id_produto,
+        ai.codigo_anuncio_item, coalesce(vi.id_produto, ai.id_produto) as id_produto,
         a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio,
         p.nome_produto, p.sku_produto
     from venda v
     join venda_item vi on vi.id_venda = v.id_venda
-    join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
-    join anuncio a on a.id_anuncio = ai.id_anuncio
-    left join produto p on p.id_produto = ai.id_produto
+    left join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+    left join anuncio a on a.id_anuncio = ai.id_anuncio
+    left join produto p on p.id_produto = coalesce(vi.id_produto, ai.id_produto)
 `;
 
-type LinhaVenda = Venda & VendaItemDetalhe & { id_anuncio: number };
+type LinhaVenda = Venda & VendaItemDetalhe;
 
 const agruparLinhasEmVendas = (linhas: LinhaVenda[]): VendaDetalhe[] => {
     const vendas = new Map<number, VendaDetalhe>();
@@ -336,6 +346,8 @@ const agruparLinhasEmVendas = (linhas: LinhaVenda[]): VendaDetalhe[] => {
                 baixa_estoque_aplicada_venda: linha.baixa_estoque_aplicada_venda,
                 nome_comprador_venda: linha.nome_comprador_venda,
                 apelido_comprador_venda: linha.apelido_comprador_venda,
+                origem_venda: linha.origem_venda,
+                canal_venda: linha.canal_venda,
                 itens: [],
             });
         }
@@ -383,8 +395,12 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
         parametros.push(filtros.id_anuncio);
     }
     if (filtros.id_produto) {
-        condicoes.push("ai.id_produto = ?");
+        condicoes.push("coalesce(vi.id_produto, ai.id_produto) = ?");
         parametros.push(filtros.id_produto);
+    }
+    if (filtros.origem) {
+        condicoes.push("v.origem_venda = ?");
+        parametros.push(filtros.origem);
     }
     if (filtros.id_familia) {
         condicoes.push("p.id_familia = ?");
@@ -392,8 +408,8 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
     }
     if (filtros.busca?.trim()) {
         const termo = `%${filtros.busca.trim()}%`;
-        condicoes.push("(v.cod_venda like ? or p.nome_produto like ? or p.sku_produto like ? or ai.codigo_anuncio_item like ? or a.titulo_anuncio like ?)");
-        parametros.push(termo, termo, termo, termo, termo);
+        condicoes.push("(v.cod_venda like ? or p.nome_produto like ? or p.sku_produto like ? or ai.codigo_anuncio_item like ? or a.titulo_anuncio like ? or v.nome_comprador_venda like ? or v.canal_venda like ?)");
+        parametros.push(termo, termo, termo, termo, termo, termo, termo);
     }
 
     return { where: condicoes.length ? `where ${condicoes.join(" and ")}` : "", parametros };
@@ -424,4 +440,251 @@ export const buscarVendaDetalhe = async (id: number | string): Promise<VendaDeta
     }
 
     return agruparLinhasEmVendas(linhas)[0];
+};
+
+// ======================= VENDA MANUAL (#50) =======================
+// Venda feita fora do ML (loja física, WhatsApp...). Usa o mesmo caminho de estoque da venda do ML
+// (ajustarEstoqueDaVenda) e o mesmo custo (custo_produto × quantidade), mas não toca em anúncio nem
+// vai ao ML. Só ela pode ser editada, cancelada ou excluída por aqui — venda do ML é só leitura.
+
+type ItemManualValidado = { id_produto: number; quantidade: number; valor: number };
+
+const LIMITE_CANAL = 60;
+
+const textoOpcional = (valor: unknown, limite: number): string | null => {
+    if (typeof valor !== "string") return null;
+    const limpo = valor.trim();
+    return limpo ? limpo.slice(0, limite) : null;
+};
+
+// "AAAA-MM-DDTHH:mm" (input datetime-local) ou "AAAA-MM-DD" → "AAAA-MM-DD HH:mm:00". Gravado como
+// texto, sem passar por Date, para a hora escolhida não ser deslocada pelo fuso do servidor.
+const normalizarDataVenda = (valor: unknown): string => {
+    const texto = typeof valor === "string" ? valor.trim() : "";
+    const partes = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(texto);
+    if (!partes || Number.isNaN(Date.parse(partes[1]))) {
+        throw { status: 400, message: "Informe a data da venda" } as ErroController;
+    }
+    return `${partes[1]} ${partes[2] ?? "12:00"}:00`;
+};
+
+const validarVendaManual = (dados: DadosVendaManual) => {
+    const dataVenda = normalizarDataVenda(dados?.data_venda);
+
+    if (!Array.isArray(dados.itens) || dados.itens.length === 0) {
+        throw { status: 400, message: "Adicione ao menos um produto à venda" } as ErroController;
+    }
+
+    const itens: ItemManualValidado[] = dados.itens.map((item) => ({
+        id_produto: Number(item?.id_produto),
+        quantidade: Number(item?.quantidade_venda_item),
+        valor: Number(item?.valor_venda_item),
+    }));
+
+    for (const item of itens) {
+        if (!Number.isInteger(item.id_produto) || item.id_produto <= 0) {
+            throw { status: 400, message: "Escolha o produto de todos os itens" } as ErroController;
+        }
+        if (!Number.isInteger(item.quantidade) || item.quantidade <= 0) {
+            throw { status: 400, message: "A quantidade de cada item deve ser um número inteiro maior que zero" } as ErroController;
+        }
+        if (!Number.isFinite(item.valor) || item.valor < 0) {
+            throw { status: 400, message: "Informe um valor unitário válido para cada item" } as ErroController;
+        }
+        item.valor = Number(item.valor.toFixed(2));
+    }
+
+    // Mesmo produto em duas linhas é engano de digitação, e o banco também não aceitaria
+    // (uk_venda_item_venda_produto): pede para somar numa linha só.
+    if (new Set(itens.map((i) => i.id_produto)).size !== itens.length) {
+        throw { status: 400, message: "O mesmo produto aparece em mais de uma linha; junte as quantidades numa só" } as ErroController;
+    }
+
+    const estado = textoOpcional(dados.estado_venda, 2)?.toUpperCase() ?? null;
+    if (estado && !/^[A-Z]{2}$/.test(estado)) {
+        throw { status: 400, message: "UF deve ter duas letras" } as ErroController;
+    }
+
+    return {
+        dataVenda,
+        itens,
+        nomeComprador: textoOpcional(dados.nome_comprador_venda, 150),
+        cidade: textoOpcional(dados.cidade_venda, 100),
+        estado,
+        canal: textoOpcional(dados.canal_venda, LIMITE_CANAL),
+        valorTotal: Number(itens.reduce((soma, i) => soma + i.valor * i.quantidade, 0).toFixed(2)),
+    };
+};
+
+// Trava os produtos da venda e confere o estoque dentro da transação — "for update" para duas
+// vendas simultâneas do último item não passarem as duas pela checagem. "devolvidoPorProduto" é o
+// que esta mesma venda já tinha baixado (edição), que volta a estar disponível para ela.
+const conferirEstoqueManual = async (
+    conn: Conexao,
+    itens: ItemManualValidado[],
+    devolvidoPorProduto: Map<number, number>,
+) => {
+    const produtos = (await conn.query(
+        `select id_produto, nome_produto, quantidade_produto, custo_produto
+         from produto where id_produto in (?) for update`,
+        [itens.map((i) => i.id_produto)],
+    )) as { id_produto: number; nome_produto: string; quantidade_produto: number; custo_produto: number | null }[];
+
+    const porId = new Map(produtos.map((p) => [Number(p.id_produto), p]));
+    const semEstoque: string[] = [];
+
+    for (const item of itens) {
+        const produto = porId.get(item.id_produto);
+        if (!produto) {
+            throw { status: 404, message: `Produto #${item.id_produto} não encontrado` } as ErroController;
+        }
+        const disponivel = Number(produto.quantidade_produto) + (devolvidoPorProduto.get(item.id_produto) ?? 0);
+        if (item.quantidade > disponivel) semEstoque.push(`${produto.nome_produto} (disponível: ${disponivel})`);
+    }
+
+    if (semEstoque.length > 0) {
+        throw { status: 409, message: `Quantidade acima do estoque: ${semEstoque.join(", ")}` } as ErroController;
+    }
+
+    return porId;
+};
+
+const inserirItensManuais = async (
+    conn: Conexao,
+    idVenda: number,
+    itens: ItemManualValidado[],
+    produtos: Map<number, { custo_produto: number | null }>,
+    custoUnitarioAnterior: Map<number, number>,
+) => {
+    for (const item of itens) {
+        // Produto que já estava na venda mantém o custo unitário da época; produto novo na venda
+        // entra com o custo atual. Recalcular tudo na edição trocaria o custo de uma venda antiga
+        // pela média ponderada de hoje.
+        const custoAtual = produtos.get(item.id_produto)?.custo_produto;
+        const unitario = custoUnitarioAnterior.get(item.id_produto) ?? (custoAtual === null || custoAtual === undefined ? null : Number(custoAtual));
+        await conn.query(
+            `insert into venda_item (id_venda, id_produto, quantidade_venda_item, valor_venda_item, custo_venda_item)
+             values (?, ?, ?, ?, ?)`,
+            [idVenda, item.id_produto, item.quantidade, item.valor, unitario === null ? null : Number((unitario * item.quantidade).toFixed(2))],
+        );
+    }
+};
+
+const emTransacao = async <T>(trabalho: (conn: Conexao) => Promise<T>): Promise<T> => {
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+        const resultado = await trabalho(conn);
+        await conn.commit();
+        return resultado;
+    } catch (erro) {
+        await conn.rollback();
+        throw erro;
+    } finally {
+        conn.release();
+    }
+};
+
+// Trava a venda e garante que é manual — venda do ML continua só leitura.
+const travarVendaManual = async (conn: Conexao, idVenda: number) => {
+    const [venda] = (await conn.query(
+        "select id_venda, origem_venda, status_venda, baixa_estoque_aplicada_venda from venda where id_venda = ? for update",
+        [idVenda],
+    )) as { id_venda: number; origem_venda: string; status_venda: string; baixa_estoque_aplicada_venda: number | boolean }[];
+
+    if (!venda) throw { status: 404, message: "Venda não encontrada" } as ErroController;
+    if (venda.origem_venda !== "manual") {
+        throw { status: 403, message: "Venda do Mercado Livre não pode ser alterada por aqui" } as ErroController;
+    }
+    return venda;
+};
+
+const gerarCodigoVendaManual = (dataVenda: string) =>
+    `MANUAL-${dataVenda.slice(0, 10).replace(/-/g, "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
+
+export const registrarVendaManual = async (dados: DadosVendaManual): Promise<VendaDetalhe> => {
+    const venda = validarVendaManual(dados);
+
+    const idVenda = await emTransacao(async (conn) => {
+        const produtos = await conferirEstoqueManual(conn, venda.itens, new Map());
+
+        const resultado = await conn.query(
+            `insert into venda (
+                cod_venda, estado_venda, cidade_venda, data_venda, valor_total_venda, status_venda,
+                nome_comprador_venda, origem_venda, canal_venda
+             ) values (?, ?, ?, ?, ?, 'pago', ?, 'manual', ?)`,
+            [gerarCodigoVendaManual(venda.dataVenda), venda.estado, venda.cidade, venda.dataVenda, venda.valorTotal, venda.nomeComprador, venda.canal],
+        );
+        const id = Number(resultado.insertId);
+
+        await inserirItensManuais(conn, id, venda.itens, produtos, new Map());
+        await ajustarEstoqueDaVenda(id, -1, conn);
+        return id;
+    });
+
+    return buscarVendaDetalhe(idVenda);
+};
+
+export const editarVendaManual = async (idVenda: number, dados: DadosVendaManual): Promise<VendaDetalhe> => {
+    const venda = validarVendaManual(dados);
+
+    await emTransacao(async (conn) => {
+        const atual = await travarVendaManual(conn, idVenda);
+        if (atual.status_venda !== "pago") {
+            throw { status: 409, message: "Venda cancelada não pode ser editada" } as ErroController;
+        }
+
+        const itensAtuais = (await conn.query(
+            "select id_produto, quantidade_venda_item, custo_venda_item from venda_item where id_venda = ?",
+            [idVenda],
+        )) as { id_produto: number; quantidade_venda_item: number; custo_venda_item: number | null }[];
+
+        const devolvido = new Map<number, number>();
+        const custoAnterior = new Map<number, number>();
+        for (const item of itensAtuais) {
+            if (atual.baixa_estoque_aplicada_venda) devolvido.set(Number(item.id_produto), item.quantidade_venda_item);
+            if (item.custo_venda_item !== null) {
+                custoAnterior.set(Number(item.id_produto), Number(item.custo_venda_item) / item.quantidade_venda_item);
+            }
+        }
+
+        const produtos = await conferirEstoqueManual(conn, venda.itens, devolvido);
+
+        // Devolve o que estava baixado, troca os itens e baixa de novo: mais simples e à prova de
+        // erro do que calcular a diferença produto a produto, e a transação torna isso atômico.
+        await ajustarEstoqueDaVenda(idVenda, 1, conn);
+        await conn.query("delete from venda_item where id_venda = ?", [idVenda]);
+        await inserirItensManuais(conn, idVenda, venda.itens, produtos, custoAnterior);
+        await conn.query(
+            `update venda set
+                estado_venda = ?, cidade_venda = ?, data_venda = ?, valor_total_venda = ?,
+                nome_comprador_venda = ?, canal_venda = ?
+             where id_venda = ?`,
+            [venda.estado, venda.cidade, venda.dataVenda, venda.valorTotal, venda.nomeComprador, venda.canal, idVenda],
+        );
+        await ajustarEstoqueDaVenda(idVenda, -1, conn);
+    });
+
+    return buscarVendaDetalhe(idVenda);
+};
+
+// Cancelar mantém a venda no histórico (fora do faturamento, como a do ML cancelada) e devolve o
+// estoque, como o estorno do #44.
+export const cancelarVendaManual = async (idVenda: number): Promise<VendaDetalhe> => {
+    await emTransacao(async (conn) => {
+        const atual = await travarVendaManual(conn, idVenda);
+        if (atual.status_venda === "cancelado") return;
+        await conn.query("update venda set status_venda = 'cancelado' where id_venda = ?", [idVenda]);
+        await ajustarEstoqueDaVenda(idVenda, 1, conn);
+    });
+    return buscarVendaDetalhe(idVenda);
+};
+
+// Excluir apaga de vez (venda registrada por engano) e devolve o estoque se ele ainda estava baixado.
+export const excluirVendaManual = async (idVenda: number): Promise<void> => {
+    await emTransacao(async (conn) => {
+        await travarVendaManual(conn, idVenda);
+        await ajustarEstoqueDaVenda(idVenda, 1, conn);
+        await conn.query("delete from venda where id_venda = ?", [idVenda]);
+    });
 };

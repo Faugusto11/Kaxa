@@ -11,12 +11,18 @@ export type Venda = {
     // público (sempre presente, mesmo quando o nome completo não vem por privacidade).
     nome_comprador_venda: string | null;
     apelido_comprador_venda: string | null;
+    origem_venda: OrigemVenda;
+    // Onde a venda manual aconteceu (loja física, WhatsApp...). Nulo nas vendas do ML.
+    canal_venda: string | null;
 };
+
+export type OrigemVenda = "mercado_livre" | "manual";
 
 export type VendaItem = {
     id_venda_item: number;
     id_venda: number;
-    id_anuncio_item: number;
+    id_anuncio_item: number | null;
+    id_produto: number | null;
     quantidade_venda_item: number;
     valor_venda_item: number;
     custo_venda_item: number | null;
@@ -26,13 +32,14 @@ export type VendaItem = {
 // anúncio e o produto, que é quem sabe o custo. custo_venda_item nulo sinaliza que o produto não
 // tinha custo_produto cadastrado no momento da venda — não deve ser escondido, e sim mostrado como
 // dado incompleto (ver #25).
+// Os campos de anúncio são nulos em item de venda manual, que não passa por anúncio (#50).
 export type VendaItemDetalhe = {
     id_venda_item: number;
-    id_anuncio_item: number;
-    codigo_anuncio_item: string;
-    id_anuncio: number;
-    codigo_anuncio: string;
-    titulo_anuncio: string;
+    id_anuncio_item: number | null;
+    codigo_anuncio_item: string | null;
+    id_anuncio: number | null;
+    codigo_anuncio: string | null;
+    titulo_anuncio: string | null;
     id_produto: number | null;
     nome_produto: string | null;
     // Código interno do produto (SKU) — só existe quando o item do anúncio está vinculado a um
@@ -55,8 +62,20 @@ export type FiltroVendas = {
     id_anuncio?: number;
     id_produto?: number;
     id_familia?: number;
-    // Busca livre por código do pedido, nome do produto, SKU interno ou código do MLB.
+    origem?: OrigemVenda;
+    // Busca livre por código do pedido, nome do produto, SKU interno, código do MLB, comprador ou canal.
     busca?: string;
+};
+
+// Corpo de POST/PUT /api/vendas (venda manual, #50). data_venda vem como "AAAA-MM-DDTHH:mm" (o
+// valor de um input datetime-local). O valor total não vem: é calculado pelos itens.
+export type DadosVendaManual = {
+    data_venda: string;
+    nome_comprador_venda?: string | null;
+    cidade_venda?: string | null;
+    estado_venda?: string | null;
+    canal_venda?: string | null;
+    itens: { id_produto: number; quantidade_venda_item: number; valor_venda_item: number }[];
 };
 
 export type ResultadoSincronizacaoVendas = {
