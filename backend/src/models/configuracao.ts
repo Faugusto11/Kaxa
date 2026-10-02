@@ -6,6 +6,14 @@ export type ConfiguracaoSistema = {
     client_secret_ml_configuracao_sistema: string | null;
     redirect_uri_ml_configuracao_sistema: string | null;
     modo_homologacao_ml_configuracao_sistema: boolean | number;
+    segredo_webhook_ml_configuracao_sistema: string | null;
+};
+
+// Para o admin cadastrar no painel do ML. O segredo vai inteiro na URL: é o próprio endereço que o
+// ML precisa conhecer, então mostrá-lo a quem já está logado não expõe nada a mais.
+export type UrlNotificacoesML = {
+    url: string;
+    protegida: boolean;
 };
 
 // Nunca devolve segredo ao frontend: só informa se ele já está cadastrado.

@@ -5,6 +5,7 @@ import {
     ConfiguracaoPublicaSistema,
     StatusMercadoLivre,
     CredenciaisMLPublicas,
+    UrlNotificacoesML,
 } from "../models/configuracao.js";
 import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
@@ -26,7 +27,8 @@ const buscarConfiguracaoExistente = async () => {
             client_id_ml_configuracao_sistema,
             client_secret_ml_configuracao_sistema,
             redirect_uri_ml_configuracao_sistema,
-            modo_homologacao_ml_configuracao_sistema
+            modo_homologacao_ml_configuracao_sistema,
+            segredo_webhook_ml_configuracao_sistema
         from configuracao_sistema
         where id_configuracao_sistema = ?`,
         [idConfiguracaoSistema],
@@ -148,6 +150,35 @@ export const salvarModoHomologacaoML = async (ativo: boolean) => {
          where id_configuracao_sistema = ?`,
         [ativo, idConfiguracaoSistema],
     );
+};
+
+const CAMINHO_NOTIFICACOES_ML = "/api/integracoes/mercado-livre/eventos";
+
+const montarUrlNotificacoesML = (segredo: string | null): UrlNotificacoesML => {
+    // FRONTEND_URL é o endereço público do sistema (o mesmo que serve de base ao redirect do OAuth),
+    // e o nginx do frontend repassa /api ao backend — então é por ele que o ML chega.
+    const base = (process.env.FRONTEND_URL || "http://127.0.0.1:5173").replace(/\/+$/, "");
+    return {
+        url: `${base}${CAMINHO_NOTIFICACOES_ML}${segredo ? `/${segredo}` : ""}`,
+        protegida: !!segredo,
+    };
+};
+
+export const obterUrlNotificacoesML = async (): Promise<UrlNotificacoesML> => {
+    const configuracao = await buscarConfiguracaoSistema();
+    return montarUrlNotificacoesML(configuracao.segredo_webhook_ml_configuracao_sistema);
+};
+
+// Gera (ou troca) o segredo do caminho de notificações (#49). A partir daqui o caminho antigo
+// deixa de ser aceito, então a URL nova precisa ir para o painel do ML na mesma hora.
+export const gerarSegredoNotificacoesML = async (): Promise<UrlNotificacoesML> => {
+    const segredo = randomBytes(24).toString("base64url");
+    await db.query(
+        `update configuracao_sistema set segredo_webhook_ml_configuracao_sistema = ?
+         where id_configuracao_sistema = ?`,
+        [segredo, idConfiguracaoSistema],
+    );
+    return montarUrlNotificacoesML(segredo);
 };
 
 export const desconectarMercadoLivre = async () => {

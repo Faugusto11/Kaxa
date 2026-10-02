@@ -184,6 +184,31 @@ export const processarNotificacaoMercadoLivre = async (
     );
 };
 
+// Toda notificação aceita grava uma linha, então a auditoria cresce sem parar (#49). 90 dias cobrem
+// qualquer investigação de venda ou estorno; o que é mais antigo já foi resolvido ou esquecido.
+const DIAS_AUDITORIA_NOTIFICACOES = 90;
+const INTERVALO_EXPURGO_MS = 24 * 60 * 60_000;
+
+const expurgarNotificacoesAntigas = async () => {
+    try {
+        const resultado = await db.query(
+            `delete from notificacao_mercado_livre
+             where recebida_em_notificacao_mercado_livre < now() - interval ? day`,
+            [DIAS_AUDITORIA_NOTIFICACOES],
+        );
+        const apagadas = Number(resultado.affectedRows ?? 0);
+        if (apagadas > 0) console.log(`Auditoria do ML: ${apagadas} notificações com mais de ${DIAS_AUDITORIA_NOTIFICACOES} dias apagadas.`);
+    } catch (erro) {
+        console.error("Falha ao expurgar notificações antigas do Mercado Livre:", erro);
+    }
+};
+
+// Roda na subida e depois uma vez por dia.
+export const iniciarExpurgoNotificacoes = () => {
+    void expurgarNotificacoesAntigas();
+    setInterval(expurgarNotificacoesAntigas, INTERVALO_EXPURGO_MS).unref();
+};
+
 export const listarNotificacoesMercadoLivre = async (limite = 50): Promise<NotificacaoMercadoLivreLog[]> => {
     const linhas = (await db.query(
         `select

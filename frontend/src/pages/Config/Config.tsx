@@ -1,4 +1,4 @@
-import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Desktop, CaretDown } from "@phosphor-icons/react";
+import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Desktop, CaretDown, BellRinging } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -42,6 +42,14 @@ const buscarConfiguracoes = async (): Promise<ConfiguracaoSistema> => {
   return res.json();
 };
 
+type UrlNotificacoesML = { url: string; protegida: boolean };
+
+const buscarUrlNotificacoesML = async (): Promise<UrlNotificacoesML> => {
+  const res = await fetch("/api/configuracoes/mercado-livre/notificacoes", { credentials: "include" });
+  if (!res.ok) throw new Error("Erro ao carregar a URL de notificações");
+  return res.json();
+};
+
 const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
   const res = await fetch("/api/configuracoes/mercado-livre/credenciais", { credentials: "include" });
   if (!res.ok) throw new Error("Erro ao carregar credenciais");
@@ -76,6 +84,10 @@ const Config = () => {
   const [mostrarClientId, setMostrarClientId] = useState(false);
   const [mostrarClientSecret, setMostrarClientSecret] = useState(false);
 
+  const [notificacoesAbertas, setNotificacoesAbertas] = useState(false);
+  const [urlNotificacoes, setUrlNotificacoes] = useState<UrlNotificacoesML | null>(null);
+  const [gerandoUrlNotificacoes, setGerandoUrlNotificacoes] = useState(false);
+
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmarSenha, setConfirmarSenha] = useState("");
@@ -94,10 +106,12 @@ const Config = () => {
     fetchingRef.current = true;
     try {
       setCarregando(true);
-      const [dados, credenciais] = await Promise.all([
+      const [dados, credenciais, notificacoes] = await Promise.all([
         buscarConfiguracoes(),
         buscarCredenciaisML(),
+        buscarUrlNotificacoesML(),
       ]);
+      setUrlNotificacoes(notificacoes);
       setStatusML(dados.mercadoLivre.status);
       setIdUsuarioML(dados.mercadoLivre.idUsuario);
       setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
@@ -188,6 +202,31 @@ const Config = () => {
       toast.error("Erro ao salvar credenciais.");
     } finally {
       setSalvandoCredenciais(false);
+    }
+  }
+
+  // Trocar o segredo derruba a URL anterior na hora: até a nova ser colada no painel do ML, as
+  // notificações dão 404 (o ML reenvia por um tempo, então colar logo não perde nada).
+  async function gerarUrlNotificacoes() {
+    const aviso = urlNotificacoes?.protegida
+      ? "A URL atual deixará de funcionar. Cole a nova no painel do Mercado Livre Developers logo em seguida. Continuar?"
+      : "A URL sem proteção deixará de funcionar. Cole a nova no painel do Mercado Livre Developers logo em seguida. Continuar?";
+    if (!window.confirm(aviso)) return;
+
+    setGerandoUrlNotificacoes(true);
+    try {
+      const res = await fetch("/api/configuracoes/mercado-livre/notificacoes", {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao gerar a URL de notificações.");
+      setUrlNotificacoes(data);
+      toast.success("Nova URL gerada. Atualize-a no painel do Mercado Livre.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao gerar a URL de notificações.");
+    } finally {
+      setGerandoUrlNotificacoes(false);
     }
   }
 
@@ -685,6 +724,71 @@ const Config = () => {
                       </button>
                     </div>
                   </form>
+                </div>
+              )}
+            </div>
+
+            {/* URL de notificações (webhooks) — o que vai no campo de callback do app no ML */}
+            <div className="border-t border-border">
+              <button
+                type="button"
+                onClick={() => setNotificacoesAbertas((v) => !v)}
+                className="w-full flex items-center justify-between gap-4 px-6 py-3.5 text-left hover:bg-muted/50 transition-colors"
+              >
+                <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <BellRinging size={15} className="text-muted-foreground" />
+                  URL de notificações
+                  {urlNotificacoes && !urlNotificacoes.protegida && (
+                    <span className="text-xs font-normal text-destructive">sem proteção</span>
+                  )}
+                </span>
+                <CaretDown
+                  size={14}
+                  className={`text-muted-foreground transition-transform ${notificacoesAbertas ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {notificacoesAbertas && (
+                <div className="px-6 pb-6 space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Endereço que o Mercado Livre chama a cada venda ou mudança de anúncio. Cadastre-o no campo de
+                    notificações do app no{" "}
+                    <span className="font-medium text-foreground">Mercado Livre Developers</span>. A versão protegida
+                    leva um trecho aleatório no caminho: quem não o conhece não alcança o sistema.
+                  </p>
+                  {urlNotificacoes && (
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 min-w-0 truncate select-all rounded-md bg-muted border border-border px-3 py-2 font-mono text-xs">
+                        <Redacted>{urlNotificacoes.url}</Redacted>
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(urlNotificacoes.url);
+                          toast.success("URL copiada.");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
+                      >
+                        <Copy className="h-4 w-4" />
+                        Copiar
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={gerarUrlNotificacoes}
+                      disabled={gerandoUrlNotificacoes || carregando}
+                      className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                                 hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {gerandoUrlNotificacoes
+                        ? "Gerando..."
+                        : urlNotificacoes?.protegida
+                          ? "Gerar nova URL"
+                          : "Gerar URL protegida"}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

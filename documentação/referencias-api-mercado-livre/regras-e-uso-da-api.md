@@ -387,8 +387,9 @@ as demais voltam como avisos e entram na mensagem de "passaria na validação".
 
 ## 7. Sincronização
 
-Não há agendador de sincronização (o único `setInterval` do backend é a limpeza do limite de
-tentativas de senha, em `utils/loginRateLimit.ts`). A reconciliação contínua é pelos webhooks (seção
+Não há agendador de sincronização (os `setInterval` do backend são só de limpeza: o limite de
+tentativas de senha, em `utils/loginRateLimit.ts`, e o expurgo diário da auditoria de
+notificações, seção 11). A reconciliação contínua é pelos webhooks (seção
 11). A sincronização em massa — `sincronizarAnunciosML()` (conta inteira, em lotes de 20) e
 `sincronizarVendasML()` — roda sozinha uma vez, logo depois de conectar a conta pelo OAuth; os
 botões "Sincronizar ML" das telas saíram em 02/09/2026. `POST /api/anuncios/:id/sincronizar`
@@ -657,6 +658,24 @@ ordem, e pode reenviar a mesma notificação; sem esse histórico não haveria c
 `exigirAutenticacao` — o ML não manda cookie de sessão, igual à `/api/anuncios/callback` do OAuth) e
 `GET /api/integracoes/mercado-livre/eventos` (autenticada). Lógica em
 `services/integracoesMercadoLivre.ts`.
+
+**Proteção do endpoint público (#49, 02/10/2026).** A rota é a única que continua acessível de fora
+quando o sistema fica restrito à rede local, então:
+
+- **Segredo no caminho.** Configurações > Conexões > "URL de notificações" gera um trecho aleatório
+  (`configuracao_sistema.segredo_webhook_ml_configuracao_sistema`) e mostra a URL completa,
+  `.../eventos/{segredo}`, para colar no painel do ML. Com segredo gerado, só esse caminho é
+  aceito; sem segredo, só `/eventos`. Caminho errado responde `404` sem gravar auditoria nem chamar
+  a API do ML. Trocar o segredo derruba a URL anterior na hora — o ML reenvia notificações que
+  falharam, então colar a nova logo em seguida não perde evento.
+- **Limite global** de 120 notificações por minuto (não por IP: o ML entrega de vários endereços, e
+  o IP que chega ao backend é o do proxy). Acima disso responde `429`, que o ML trata como falha de
+  entrega e reenvia depois.
+- **Expurgo** de `notificacao_mercado_livre` com mais de 90 dias, na subida do backend e depois uma
+  vez por dia (`iniciarExpurgoNotificacoes()`).
+- **Fica para o proxy do host** (fora do repositório): liberar para a internet só
+  `location = /api/integracoes/mercado-livre/eventos/...` com método `POST` — ver
+  `documentação/exposicao-publica-do-webhook-do-mercado-livre.md`.
 
 A URL de callback cadastrada no painel do app precisa apontar para
 `.../api/integracoes/mercado-livre/eventos` (não para `/api/anuncios/notificacoes`, caminho que

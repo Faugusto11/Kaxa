@@ -23,6 +23,9 @@ create table configuracao_sistema (
     redirect_uri_ml_configuracao_sistema varchar(255) null,
     -- Modo homologacao: criar anuncio so valida no ML (POST /items/validate) e nao publica nada.
     modo_homologacao_ml_configuracao_sistema boolean not null default false,
+    -- Trecho aleatório no caminho da URL de notificações do ML (#49). Nulo = rota sem segredo,
+    -- aceita em /eventos; preenchido = só /eventos/{segredo} chega ao processamento.
+    segredo_webhook_ml_configuracao_sistema varchar(64) null,
 
     constraint chk_configuracao_sistema_id
         check (id_configuracao_sistema = 1)

@@ -1,4 +1,6 @@
 import { Request, Response } from "express";
+import { timingSafeEqual } from "node:crypto";
+import { buscarConfiguracaoSistema } from "../services/configuracao.js";
 import { listarNotificacoesMercadoLivre, processarNotificacaoMercadoLivre } from "../services/integracoesMercadoLivre.js";
 import { NotificacaoMercadoLivre } from "../models/mercadoLivre.js";
 
@@ -28,7 +30,47 @@ const corpoEValido = (corpo: unknown): corpo is NotificacaoMercadoLivre => {
 // notificação por evento de pedido/anúncio — e o trabalho por notificação é pequeno (poucas
 // queries + 1 chamada à API do ML), então enfileirar seria complexidade sem ganho real neste
 // estágio.
+// Limite global, não por IP: o ML entrega de vários endereços, e o IP que chega aqui é o do proxy.
+// O ML manda uma notificação por evento — volume acima disto não é ele. Passar do limite responde
+// 429, que o ML trata como falha de entrega e reenvia depois, então nada legítimo se perde (#49).
+const LIMITE_NOTIFICACOES_POR_MINUTO = 120;
+let janelaAtual = 0;
+let notificacoesNaJanela = 0;
+
+const dentroDoLimite = (): boolean => {
+    const janela = Math.floor(Date.now() / 60_000);
+    if (janela !== janelaAtual) {
+        janelaAtual = janela;
+        notificacoesNaJanela = 0;
+    }
+    notificacoesNaJanela++;
+    return notificacoesNaJanela <= LIMITE_NOTIFICACOES_POR_MINUTO;
+};
+
+const segredosConferem = (recebido: string, esperado: string): boolean => {
+    const a = Buffer.from(recebido);
+    const b = Buffer.from(esperado);
+    return a.length === b.length && timingSafeEqual(a, b);
+};
+
+// Com segredo gerado em Configurações, só /eventos/{segredo} é aceito; sem segredo, só /eventos.
+// Caminho errado responde 404, sem gravar auditoria nem chamar a API do ML: quem não conhece o
+// caminho não chega ao código (#49).
+const caminhoAutorizado = async (segredoRecebido: string | undefined): Promise<boolean> => {
+    const { segredo_webhook_ml_configuracao_sistema: segredo } = await buscarConfiguracaoSistema();
+    if (!segredo) return segredoRecebido === undefined;
+    return segredoRecebido !== undefined && segredosConferem(segredoRecebido, segredo);
+};
+
 export const receberEvento = async (req: Request, res: Response) => {
+    if (!dentroDoLimite()) {
+        return res.sendStatus(429);
+    }
+
+    if (!(await caminhoAutorizado(req.params.segredo as string | undefined))) {
+        return res.sendStatus(404);
+    }
+
     if (!corpoEValido(req.body)) {
         return res.status(400).json({ error: "Corpo da notificação fora do formato esperado" });
     }
