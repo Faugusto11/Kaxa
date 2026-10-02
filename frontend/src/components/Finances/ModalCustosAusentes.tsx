@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ItemCustoAusenteModel } from "@/model/financeiroModel";
+import { chaveTarifa } from "@/lib/tarifa";
 
 // Modal de custos ausentes, em duas etapas: escolher as vendas e depois a regra que dá custo a
 // elas. Substituiu a lista com um "Ignorar" por linha — dispensar o aviso não corrigia número
@@ -42,8 +43,6 @@ type TipoRegra = "zero" | "lucro";
 const formatarPreco = (valor: number) =>
   valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const chaveTarifa = (preco: number, tipo: "classico" | "premium", idCategoria: number | null) =>
-  `${preco}|${tipo}|${idCategoria ?? ""}`;
 
 // Um produto anunciado e todas as vendas dele que estão sem custo.
 type GrupoProduto = {

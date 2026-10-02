@@ -1,4 +1,5 @@
 import { db } from "../utils/banco.js";
+import { filtrarPeriodo } from "../utils/periodo.js";
 import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, RegraCustoEstimado, ResumoFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
 import { consultarTarifasEmLote } from "./anuncios.js";
@@ -34,17 +35,7 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
     const condicoes = ["v.status_venda = 'pago'"];
     const parametros: (string | number)[] = [];
 
-    if (filtros.data_de) {
-        condicoes.push("v.data_venda >= ?");
-        parametros.push(filtros.data_de);
-    }
-    if (filtros.data_ate) {
-        // `data_venda` é datetime: comparar `<= '2026-09-03'` viraria `<= 2026-09-03 00:00:00` e
-        // deixaria de fora o dia inteiro escolhido como fim do período. O `< dia seguinte` inclui o
-        // dia todo sem envolver a coluna numa função, que anularia o índice idx_venda_data.
-        condicoes.push("v.data_venda < date_add(?, interval 1 day)");
-        parametros.push(filtros.data_ate);
-    }
+    filtrarPeriodo("v.data_venda", filtros, condicoes, parametros);
     if (filtros.id_anuncio) {
         condicoes.push("a.id_anuncio = ?");
         parametros.push(filtros.id_anuncio);
@@ -96,14 +87,7 @@ const totalComprasNoPeriodo = async (filtros: FiltroFinanceiro): Promise<{ valor
     const condicoes: string[] = [];
     const parametros: (string | number)[] = [];
 
-    if (filtros.data_de) {
-        condicoes.push("e.data_entrada_estoque >= ?");
-        parametros.push(filtros.data_de);
-    }
-    if (filtros.data_ate) {
-        condicoes.push("e.data_entrada_estoque < date_add(?, interval 1 day)");
-        parametros.push(filtros.data_ate);
-    }
+    filtrarPeriodo("e.data_entrada_estoque", filtros, condicoes, parametros);
     if (filtros.id_produto) {
         condicoes.push("ei.id_produto = ?");
         parametros.push(filtros.id_produto);
@@ -364,15 +348,7 @@ export const listarCompras = async (filtros: FiltroCompras): Promise<CompraDetal
     const condicoes: string[] = [];
     const parametros: (string | number)[] = [];
 
-    if (filtros.data_de) {
-        condicoes.push("e.data_entrada_estoque >= ?");
-        parametros.push(filtros.data_de);
-    }
-    if (filtros.data_ate) {
-        // Mesmo motivo do filtro de vendas: `data_entrada_estoque` é datetime.
-        condicoes.push("e.data_entrada_estoque < date_add(?, interval 1 day)");
-        parametros.push(filtros.data_ate);
-    }
+    filtrarPeriodo("e.data_entrada_estoque", filtros, condicoes, parametros);
     if (filtros.id_produto) {
         condicoes.push("ei.id_produto = ?");
         parametros.push(filtros.id_produto);

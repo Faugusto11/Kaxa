@@ -34,6 +34,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { chaveTarifa } from "@/lib/tarifa";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -110,8 +111,6 @@ const formatarPreco = (valor: number | null) => {
 // categoria, e uma porcentagem chumbada aqui mostraria lucro onde não há, justamente nos itens
 // baratos, onde a parcela fixa pesa mais. Sem tarifa carregada a linha mostra só o custo: um número
 // com cara de exato e errado é pior do que número nenhum.
-const chaveTarifa = (preco: number, tipo: "classico" | "premium", idCategoria: number | null) =>
-  `${preco}|${tipo}|${idCategoria ?? ""}`;
 
 // Uma ponta da faixa do anúncio: o item mais barato e o mais caro. Anúncio de preço único tem só
 // uma; família com variações de preços diferentes tem duas, e a tela mostra o intervalo.

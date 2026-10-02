@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { db } from "../utils/banco.js";
+import { filtrarPeriodo } from "../utils/periodo.js";
 import {
     baixarArquivoMercadoLivre,
     baixarEtiquetaMercadoLivre,
@@ -380,17 +381,7 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
     const condicoes: string[] = [];
     const parametros: (string | number)[] = [];
 
-    if (filtros.data_de) {
-        condicoes.push("v.data_venda >= ?");
-        parametros.push(filtros.data_de);
-    }
-    if (filtros.data_ate) {
-        // Dia seguinte em vez de "<=": data_venda é datetime, e comparar com a data pura deixaria
-        // de fora tudo que foi vendido depois da meia-noite do último dia do período — inclusive a
-        // lista de pedidos de um único dia, que voltaria vazia. Mesma regra do financeiro.
-        condicoes.push("v.data_venda < date_add(?, interval 1 day)");
-        parametros.push(filtros.data_ate);
-    }
+    filtrarPeriodo("v.data_venda", filtros, condicoes, parametros);
     if (filtros.status) {
         condicoes.push("v.status_venda = ?");
         parametros.push(filtros.status);

@@ -285,11 +285,7 @@ export const detalharAnuncio = async (req: Request, res: Response) => {
 // Aceita ?ids=1,2,3 (família) ou ?ids=1 (produto único).
 export const listarGradesAnuncio = async (req: Request, res: Response) => {
     try {
-        const ids = (req.query.ids || "")
-            .toString()
-            .split(",")
-            .map((v) => Number(v.trim()))
-            .filter((v) => Number.isInteger(v) && v > 0);
+        const ids = idsProdutosDaQuery(req);
 
         if (ids.length === 0) {
             return res.status(400).json({ error: "Informe ?ids= com o(s) id(s) do(s) produto(s)." });
