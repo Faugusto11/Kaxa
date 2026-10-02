@@ -798,7 +798,7 @@ const Config = () => {
                             ? urlNotificacoes.urlCadastradaNoApp
                               ? "O app no Mercado Livre está com outra URL de notificações. "
                               : "O app no Mercado Livre não tem URL de notificações. "
-                            : "Não foi possível conferir o app no Mercado Livre (a conta precisa estar conectada). "}
+                            : "Não foi possível conferir o app no Mercado Livre (só a conta dona do app consegue consultá-lo, e ainda não chegou nenhuma notificação nesta URL). "}
                           Cadastre esta URL no campo de notificações do app para receber as atualizações de vendas e
                           anúncios.
                         </p>

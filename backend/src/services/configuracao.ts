@@ -206,8 +206,12 @@ export const obterUrlNotificacoesML = async (): Promise<UrlNotificacoesML> => {
     try {
         aplicacao = await buscarAplicacaoMercadoLivre(await obterTokenAcessoMercadoLivre(), idAplicacao);
     } catch (erro) {
-        console.warn("Não foi possível consultar o app no Mercado Livre:", erro);
-        return { url, situacao: "nao_verificada", urlCadastradaNoApp: null, topicosFaltando: [] };
+        // Só o dono do app consegue ler GET /applications/{id} (com outra conta conectada — ex.: um
+        // usuário de teste — o ML responde 403 caller_not_user). Uma notificação já recebida no
+        // caminho protegido é prova suficiente de que o app aponta para cá.
+        console.warn("Não foi possível consultar o app no Mercado Livre:", (erro as { message?: string })?.message ?? erro);
+        const confirmada = !!configuracao.webhook_ml_confirmado_em_configuracao_sistema;
+        return { url, situacao: confirmada ? "configurada" : "nao_verificada", urlCadastradaNoApp: null, topicosFaltando: [] };
     }
 
     const urlCadastradaNoApp = aplicacao.notifications_callback_url || null;
