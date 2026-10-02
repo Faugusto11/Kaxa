@@ -54,7 +54,7 @@ const obterConfiguracaoToken = async (): Promise<DadosTokenMercadoLivre> => {
 // frontend mostra. Sem isso o usuário via "body.required_fields" e não tinha como saber o que
 // faltava.
 const descreverErroMercadoLivre = (dados: unknown): string | null => {
-  const corpo = dados as { message?: unknown; cause?: unknown } | undefined;
+  const corpo = dados as { message?: unknown; cause?: unknown; error?: unknown } | undefined;
   const causa = corpo?.cause;
 
   const motivos = (Array.isArray(causa) ? causa : causa ? [causa] : [])
@@ -69,6 +69,12 @@ const descreverErroMercadoLivre = (dados: unknown): string | null => {
   // Repetido é comum: um campo faltando gera uma entrada por variação do anúncio.
   const unicos = [...new Set(motivos)];
   if (unicos.length > 0) return unicos.join(" | ");
+
+  // Alguns recursos mandam em "message" só um código ("BODY_INVALID_FIELDS") e a frase em "error"
+  // ("The field family name is invalid"). A frase diz o que houve; o código, não.
+  if (typeof corpo?.message === "string" && /^[A-Z0-9_]+$/.test(corpo.message.trim()) && typeof corpo.error === "string" && corpo.error.trim()) {
+    return corpo.error.trim();
+  }
 
   return typeof corpo?.message === "string" && corpo.message.trim() ? corpo.message : null;
 };

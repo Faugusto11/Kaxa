@@ -2124,7 +2124,9 @@ const renomearNoMercadoLivre = async (accessToken: string, codigoMLB: string, no
         const titulo = (resposta as { title?: unknown } | null)?.title;
         return typeof titulo === "string" && titulo.trim() ? titulo : null;
     } catch (erro) {
-        if (!/family.?name/i.test((erro as ErroController)?.message ?? "")) throw erro;
+        // A resposta inteira, não só a mensagem: o ML põe "family name" no campo "error".
+        const e = erro as ErroController;
+        if (!/family.?name/i.test(`${e?.message ?? ""} ${JSON.stringify(e?.details ?? "")}`)) throw erro;
     }
 
     const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);

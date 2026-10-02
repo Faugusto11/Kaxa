@@ -74,6 +74,18 @@ export function pontuarCategoria(nome: string, caminho: string, termo: string): 
   return -1;
 }
 
+// Último recurso: quantas palavras do termo aparecem no nome (vale mais) ou no caminho. A pontuação
+// fica acima de 3 para nunca passar na frente de um casamento completo.
+export function pontuarParcial(nome: string, caminho: string, termo: string): number {
+  const doTermo = palavras(termo);
+  const doNome = palavras(nome);
+  const doCaminho = palavras(caminho);
+  const noNome = doTermo.filter((t) => doNome.some((p) => p.startsWith(t))).length;
+  const noCaminho = doTermo.filter((t) => doCaminho.some((p) => p.startsWith(t))).length;
+  if (noNome + noCaminho === 0) return -1;
+  return 10 + (doTermo.length - noNome) * 2 + (doTermo.length - noCaminho);
+}
+
 export async function buscarCategoriasPorNomeML(
   accessToken: string,
   termo: string,
@@ -82,9 +94,17 @@ export async function buscarCategoriasPorNomeML(
 
   const arvore = await obterArvoreCategorias(accessToken);
 
-  return arvore
+  let encontradas = arvore
     .map((no) => ({ no, pontuacao: pontuarCategoria(no.name, no.caminho, termo) }))
-    .filter((x) => x.pontuacao >= 0)
+    .filter((x) => x.pontuacao >= 0);
+
+  // Nada casa com todas as palavras ("carteiras femininas": "feminina" não está em nenhum nome nem
+  // caminho de carteira). Em vez de voltar vazio, mostra as que casam com mais palavras do termo.
+  if (encontradas.length === 0) encontradas = arvore
+    .map((no) => ({ no, pontuacao: pontuarParcial(no.name, no.caminho, termo) }))
+    .filter((x) => x.pontuacao >= 0);
+
+  return encontradas
     .sort((a, b) => a.pontuacao - b.pontuacao || a.no.caminho.split(" > ").length - b.no.caminho.split(" > ").length)
     .slice(0, 8)
     .map((x) => ({ category_id: x.no.id, category_name: x.no.name, domain_name: x.no.caminho }));
