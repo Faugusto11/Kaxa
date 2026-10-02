@@ -908,6 +908,21 @@ oficial só não descreve:
 Resumindo o que dá e o que não dá: renomear sim, corrigir medida sim, acrescentar tamanho sim;
 mudar o tamanho de uma linha não, apagar uma linha não, trocar o gênero não.
 
+**Reverificado ponta a ponta em 02/10/2026, numa conta de teste do ML, pelo próprio sistema:**
+categoria Calças (`MLB188065`, domínio `MLB-PANTS`) → família de teste 36/38/40 → tabela criada por
+`criarGradeDaConta()` (feminina; obrigatórias `HIP_CIRCUMFERENCE_FROM` e `GARMENT_HIP_WIDTH_FROM`,
+lista `FILTRABLE_SIZE`) → `buscarSituacaoGradeAnuncio()` a encontrou ~8 s depois → família
+publicada **sem informar linha**, e cada membro saiu com `SIZE_GRID_ROW_ID` deduzido do `SIZE`
+(36→`:1`, 38→`:2`, 40→`:3`) → preço, pausa e encerramento confirmados no ML. Na tabela, pela API:
+renomear `200`, corrigir medida de uma linha `200`, acrescentar tamanho 42 `201`, trocar o gênero
+`400 chart_attributes_edition_error` — igual ao medido em 16/09. Excluir respondeu com o aviso de
+remoção assíncrona.
+
+Reativar logo depois de publicar pode **não** ativar: o `PUT` com `status: active` responde `200`
+com o aviso *"Item pause by seller has been removed, but item remains paused due to pending
+pictures"* e o item fica `paused` com `sub_status: ["picture_download_pending"]` até o ML terminar
+de baixar as fotos — ele ativa sozinho. Não é recusa; o sistema mostra o aviso traduzido.
+
 **Como o sistema faz.** `GET /api/anuncios/grades?ids=<produtos>` responde se a categoria exige
 grade, quais filtros ela usa (com o valor lido do produto), o que falta preencher e as grades da
 conta com suas linhas — `buscarSituacaoGradeAnuncio()` em `services/anuncios.ts`. A tela de criação

@@ -895,6 +895,13 @@ export const validarAnuncioMercadoLivre = async (
 // nunca esconder do usuário o motivo real da recusa.
 const TRADUCOES_ERRO_ML: { padrao: RegExp; traduzir: (m: RegExpMatchArray) => string }[] = [
   {
+    // Aviso de um 200 ao reativar (visto em 02/10/2026): a pausa sai, mas o item segue pausado
+    // com sub_status picture_download_pending até o ML terminar de baixar as fotos.
+    padrao: /remains paused due to pending pictures/i,
+    traduzir: () =>
+      "A pausa foi removida, mas o anúncio continua pausado até o Mercado Livre terminar de processar as fotos. Ele é ativado sozinho quando elas ficarem prontas.",
+  },
+  {
     // Chave interna que o ML devolve em "message" quando o corpo não tem tudo o que a categoria
     // exige. Só cai aqui quando "cause" veio vazio — com causa, quem fala é ela, que é específica.
     padrao: /^body\.required_fields$/i,
@@ -985,7 +992,9 @@ export const extrairAvisosMercadoLivre = (resposta: unknown): AvisoMercadoLivre[
   return brutos
     .map(normalizarAviso)
     .filter((a): a is AvisoMercadoLivre => a !== null)
-    .filter(avisoRelevante);
+    .filter(avisoRelevante)
+    // Mesma tabela dos erros: aviso de um 200 também chega à tela, e em inglês ninguém o entende.
+    .map((a) => ({ ...a, mensagem: traduzirMensagemErroML(a.mensagem) ?? a.mensagem }));
 };
 
 // Qualquer aviso que mencione preço é tratado como "o preço não foi aplicado". A checagem é
