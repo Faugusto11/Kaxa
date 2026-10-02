@@ -42,7 +42,12 @@ const buscarConfiguracoes = async (): Promise<ConfiguracaoSistema> => {
   return res.json();
 };
 
-type UrlNotificacoesML = { url: string; protegida: boolean };
+type UrlNotificacoesML = {
+  url: string | null;
+  situacao: "configurada" | "divergente" | "nao_verificada";
+  urlCadastradaNoApp: string | null;
+  topicosFaltando: string[];
+};
 
 const buscarUrlNotificacoesML = async (): Promise<UrlNotificacoesML> => {
   const res = await fetch("/api/configuracoes/mercado-livre/notificacoes", { credentials: "include" });
@@ -86,7 +91,6 @@ const Config = () => {
 
   const [notificacoesAbertas, setNotificacoesAbertas] = useState(false);
   const [urlNotificacoes, setUrlNotificacoes] = useState<UrlNotificacoesML | null>(null);
-  const [gerandoUrlNotificacoes, setGerandoUrlNotificacoes] = useState(false);
 
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
@@ -112,6 +116,8 @@ const Config = () => {
         buscarUrlNotificacoesML(),
       ]);
       setUrlNotificacoes(notificacoes);
+      // Fora do ar no app do ML é algo a resolver, não um detalhe: abre já expandido.
+      if (notificacoes.url && notificacoes.situacao !== "configurada") setNotificacoesAbertas(true);
       setStatusML(dados.mercadoLivre.status);
       setIdUsuarioML(dados.mercadoLivre.idUsuario);
       setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
@@ -198,35 +204,12 @@ const Config = () => {
       toast.success("Credenciais salvas.");
       setClientSecret("");
       setClientSecretConfigurado(true);
+      // Com as credenciais salvas o backend já consegue gerar a URL de notificações.
+      buscarUrlNotificacoesML().then(setUrlNotificacoes).catch(() => {});
     } catch {
       toast.error("Erro ao salvar credenciais.");
     } finally {
       setSalvandoCredenciais(false);
-    }
-  }
-
-  // Trocar o segredo derruba a URL anterior na hora: até a nova ser colada no painel do ML, as
-  // notificações dão 404 (o ML reenvia por um tempo, então colar logo não perde nada).
-  async function gerarUrlNotificacoes() {
-    const aviso = urlNotificacoes?.protegida
-      ? "A URL atual deixará de funcionar. Cole a nova no painel do Mercado Livre Developers logo em seguida. Continuar?"
-      : "A URL sem proteção deixará de funcionar. Cole a nova no painel do Mercado Livre Developers logo em seguida. Continuar?";
-    if (!window.confirm(aviso)) return;
-
-    setGerandoUrlNotificacoes(true);
-    try {
-      const res = await fetch("/api/configuracoes/mercado-livre/notificacoes", {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao gerar a URL de notificações.");
-      setUrlNotificacoes(data);
-      toast.success("Nova URL gerada. Atualize-a no painel do Mercado Livre.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao gerar a URL de notificações.");
-    } finally {
-      setGerandoUrlNotificacoes(false);
     }
   }
 
@@ -738,8 +721,11 @@ const Config = () => {
                 <span className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <BellRinging size={15} className="text-muted-foreground" />
                   URL de notificações
-                  {urlNotificacoes && !urlNotificacoes.protegida && (
-                    <span className="text-xs font-normal text-destructive">sem proteção</span>
+                  {urlNotificacoes?.situacao === "configurada" && (
+                    <span className="text-xs font-normal text-primary">configurada</span>
+                  )}
+                  {urlNotificacoes?.url && urlNotificacoes.situacao !== "configurada" && (
+                    <span className="text-xs font-normal text-destructive">pendente</span>
                   )}
                 </span>
                 <CaretDown
@@ -751,44 +737,55 @@ const Config = () => {
               {notificacoesAbertas && (
                 <div className="px-6 pb-6 space-y-4">
                   <p className="text-sm text-muted-foreground">
-                    Endereço que o Mercado Livre chama a cada venda ou mudança de anúncio. Cadastre-o no campo de
-                    notificações do app no{" "}
-                    <span className="font-medium text-foreground">Mercado Livre Developers</span>. A versão protegida
-                    leva um trecho aleatório no caminho: quem não o conhece não alcança o sistema.
+                    Endereço que o Mercado Livre envia atualizações de vendas ou mudanças de anúncio. Deve ser
+                    cadastrado no campo de notificações do app cadastrado no{" "}
+                    <span className="font-medium text-foreground">Mercado Livre Developers</span>.
                   </p>
-                  {urlNotificacoes && (
-                    <div className="flex items-center gap-2">
-                      <code className="flex-1 min-w-0 truncate select-all rounded-md bg-muted border border-border px-3 py-2 font-mono text-xs">
-                        <Redacted>{urlNotificacoes.url}</Redacted>
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(urlNotificacoes.url);
-                          toast.success("URL copiada.");
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
-                      >
-                        <Copy className="h-4 w-4" />
-                        Copiar
-                      </button>
-                    </div>
+                  {!urlNotificacoes?.url ? (
+                    <p className="text-sm text-muted-foreground bg-muted rounded-lg px-4 py-2.5">
+                      Salve as credenciais do app acima para gerar a URL.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <code className="flex-1 min-w-0 truncate select-all rounded-md bg-muted border border-border px-3 py-2 font-mono text-xs">
+                          <Redacted>{urlNotificacoes.url}</Redacted>
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(urlNotificacoes.url!);
+                            toast.success("URL copiada.");
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
+                        >
+                          <Copy className="h-4 w-4" />
+                          Copiar
+                        </button>
+                      </div>
+                      {urlNotificacoes.situacao === "configurada" ? (
+                        <p className="text-sm text-primary bg-primary/10 rounded-lg px-4 py-2.5">
+                          O app no Mercado Livre já está configurado com esta URL.
+                        </p>
+                      ) : (
+                        <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-2.5">
+                          {urlNotificacoes.situacao === "divergente"
+                            ? urlNotificacoes.urlCadastradaNoApp
+                              ? "O app no Mercado Livre está com outra URL de notificações. "
+                              : "O app no Mercado Livre não tem URL de notificações. "
+                            : "Não foi possível conferir o app no Mercado Livre (a conta precisa estar conectada). "}
+                          Cadastre esta URL no campo de notificações do app para receber as atualizações de vendas e
+                          anúncios.
+                        </p>
+                      )}
+                      {urlNotificacoes.topicosFaltando.length > 0 && (
+                        <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-2.5">
+                          Tópicos não marcados no app: {urlNotificacoes.topicosFaltando.join(", ")}. Sem eles essas
+                          atualizações não chegam.
+                        </p>
+                      )}
+                    </>
                   )}
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={gerarUrlNotificacoes}
-                      disabled={gerandoUrlNotificacoes || carregando}
-                      className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
-                                 hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      {gerandoUrlNotificacoes
-                        ? "Gerando..."
-                        : urlNotificacoes?.protegida
-                          ? "Gerar nova URL"
-                          : "Gerar URL protegida"}
-                    </button>
-                  </div>
                 </div>
               )}
             </div>

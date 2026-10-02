@@ -61,7 +61,7 @@ em `backend/src/routes/integracoesMercadoLivre.ts`).
 | --- | --- |
 | 1. Liberar só o caminho no proxy público | **pendente** — config do host, ver trecho abaixo |
 | 2. Limite de taxa | feito na aplicação: 120/min global, acima disso `429` |
-| 3. Segredo no caminho | feito: gerado em Configurações > Conexões; caminho errado dá `404` sem tocar o banco de auditoria |
+| 3. Segredo no caminho | feito: gerado sozinho com as credenciais do app, conferido no ML pela tela de Configurações; caminho errado dá `404` sem tocar o banco de auditoria |
 | 4. Expurgo da auditoria | feito: mais de 90 dias, diário |
 
 Trecho para o proxy do host quando o resto do sistema sair da internet (o `proxy_pass` aponta para

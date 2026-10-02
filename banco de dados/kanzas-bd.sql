@@ -26,6 +26,10 @@ create table configuracao_sistema (
     -- Trecho aleatório no caminho da URL de notificações do ML (#49). Nulo = rota sem segredo,
     -- aceita em /eventos; preenchido = só /eventos/{segredo} chega ao processamento.
     segredo_webhook_ml_configuracao_sistema varchar(64) null,
+    -- Quando a URL protegida foi confirmada no app do ML (pela consulta ao app ou pela primeira
+    -- notificação recebida nela). Até lá o caminho sem segredo continua aceito, para a troca de URL
+    -- no painel do ML não perder notificação.
+    webhook_ml_confirmado_em_configuracao_sistema datetime null,
 
     constraint chk_configuracao_sistema_id
         check (id_configuracao_sistema = 1)

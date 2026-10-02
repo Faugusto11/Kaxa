@@ -662,12 +662,19 @@ ordem, e pode reenviar a mesma notificação; sem esse histórico não haveria c
 **Proteção do endpoint público (#49, 02/10/2026).** A rota é a única que continua acessível de fora
 quando o sistema fica restrito à rede local, então:
 
-- **Segredo no caminho.** Configurações > Conexões > "URL de notificações" gera um trecho aleatório
-  (`configuracao_sistema.segredo_webhook_ml_configuracao_sistema`) e mostra a URL completa,
-  `.../eventos/{segredo}`, para colar no painel do ML. Com segredo gerado, só esse caminho é
-  aceito; sem segredo, só `/eventos`. Caminho errado responde `404` sem gravar auditoria nem chamar
-  a API do ML. Trocar o segredo derruba a URL anterior na hora — o ML reenvia notificações que
-  falharam, então colar a nova logo em seguida não perde evento.
+- **Segredo no caminho.** A URL de notificações é sempre `.../eventos/{segredo}`. O segredo
+  (`configuracao_sistema.segredo_webhook_ml_configuracao_sistema`) é gerado sozinho na primeira
+  consulta depois de salvas as credenciais do app e não muda mais; Configurações > Conexões >
+  "URL de notificações" o mostra para colar no painel do ML. Caminho errado responde `404` sem
+  gravar auditoria nem chamar a API do ML.
+- **Verificação no app.** `GET /applications/{client_id}` (com o token da conta conectada; sem
+  token responde erro) devolve `notifications_callback_url` e `notifications_topics`. A tela de
+  Configurações compara a URL cadastrada com a nossa e lista os tópicos processados
+  (`orders_v2`, `items`, `items_prices`, `payments`) que não estiverem marcados.
+- **Transição.** `/eventos` sem segredo continua aceito até a URL protegida ser confirmada
+  (`webhook_ml_confirmado_em_configuracao_sistema`) — pela verificação acima ou pela primeira
+  notificação recebida no caminho protegido. Daí em diante só o caminho com segredo. Assim a troca
+  no painel do ML não perde nenhuma notificação.
 - **Limite global** de 120 notificações por minuto (não por IP: o ML entrega de vários endereços, e
   o IP que chega ao backend é o do proxy). Acima disso responde `429`, que o ML trata como falha de
   entrega e reenvia depois.

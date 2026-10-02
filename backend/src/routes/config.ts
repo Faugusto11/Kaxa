@@ -8,7 +8,6 @@ import {
     alterarSenha,
     apagarDadosML,
     buscarUrlNotificacoesML,
-    gerarUrlNotificacoesML,
 } from "../controllers/config.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
@@ -23,7 +22,5 @@ route.get("/mercado-livre/credenciais", exigirAutenticacao, listarCredenciaisML)
 route.put("/mercado-livre/credenciais", exigirAutenticacao, atualizarCredenciaisML);
 route.put("/mercado-livre/homologacao", exigirAutenticacao, atualizarModoHomologacaoML);
 route.get("/mercado-livre/notificacoes", exigirAutenticacao, buscarUrlNotificacoesML);
-// Troca o segredo do caminho de notificações: o anterior para de funcionar na hora (#49).
-route.post("/mercado-livre/notificacoes", exigirAutenticacao, gerarUrlNotificacoesML);
 
 export default route;

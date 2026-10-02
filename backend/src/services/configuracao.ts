@@ -10,6 +10,7 @@ import {
 import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
 import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
+import { buscarAplicacaoMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
 
 const idConfiguracaoSistema = 1;
 
@@ -28,7 +29,8 @@ const buscarConfiguracaoExistente = async () => {
             client_secret_ml_configuracao_sistema,
             redirect_uri_ml_configuracao_sistema,
             modo_homologacao_ml_configuracao_sistema,
-            segredo_webhook_ml_configuracao_sistema
+            segredo_webhook_ml_configuracao_sistema,
+            webhook_ml_confirmado_em_configuracao_sistema
         from configuracao_sistema
         where id_configuracao_sistema = ?`,
         [idConfiguracaoSistema],
@@ -154,31 +156,73 @@ export const salvarModoHomologacaoML = async (ativo: boolean) => {
 
 const CAMINHO_NOTIFICACOES_ML = "/api/integracoes/mercado-livre/eventos";
 
-const montarUrlNotificacoesML = (segredo: string | null): UrlNotificacoesML => {
+// Tópicos que o sistema processa (ver TOPICOS_PROCESSADOS em services/integracoesMercadoLivre.ts).
+// Os que não estiverem marcados no app nunca chegam.
+const TOPICOS_NOTIFICACOES_ML = ["orders_v2", "items", "items_prices", "payments"];
+
+const montarUrlNotificacoesML = (segredo: string) => {
     // FRONTEND_URL é o endereço público do sistema (o mesmo que serve de base ao redirect do OAuth),
     // e o nginx do frontend repassa /api ao backend — então é por ele que o ML chega.
     const base = (process.env.FRONTEND_URL || "http://127.0.0.1:5173").replace(/\/+$/, "");
-    return {
-        url: `${base}${CAMINHO_NOTIFICACOES_ML}${segredo ? `/${segredo}` : ""}`,
-        protegida: !!segredo,
-    };
+    return `${base}${CAMINHO_NOTIFICACOES_ML}/${segredo}`;
 };
 
+const normalizarUrl = (url: string) => url.trim().replace(/\/+$/, "");
+
+export const confirmarUrlNotificacoesML = async () => {
+    await db.query(
+        `update configuracao_sistema set webhook_ml_confirmado_em_configuracao_sistema = now()
+         where id_configuracao_sistema = ? and webhook_ml_confirmado_em_configuracao_sistema is null`,
+        [idConfiguracaoSistema],
+    );
+};
+
+// A URL de notificações é sempre a protegida (#49): o segredo é gerado sozinho na primeira consulta
+// depois de salvas as credenciais do app, e daí em diante não muda. Em seguida confere no ML se o
+// app aponta para ela — e, batendo, confirma, o que encerra o período em que /eventos sem segredo
+// ainda era aceito.
 export const obterUrlNotificacoesML = async (): Promise<UrlNotificacoesML> => {
     const configuracao = await buscarConfiguracaoSistema();
-    return montarUrlNotificacoesML(configuracao.segredo_webhook_ml_configuracao_sistema);
-};
+    const idAplicacao = configuracao.client_id_ml_configuracao_sistema;
 
-// Gera (ou troca) o segredo do caminho de notificações (#49). A partir daqui o caminho antigo
-// deixa de ser aceito, então a URL nova precisa ir para o painel do ML na mesma hora.
-export const gerarSegredoNotificacoesML = async (): Promise<UrlNotificacoesML> => {
-    const segredo = randomBytes(24).toString("base64url");
-    await db.query(
-        `update configuracao_sistema set segredo_webhook_ml_configuracao_sistema = ?
-         where id_configuracao_sistema = ?`,
-        [segredo, idConfiguracaoSistema],
-    );
-    return montarUrlNotificacoesML(segredo);
+    if (!idAplicacao) {
+        return { url: null, situacao: "nao_verificada", urlCadastradaNoApp: null, topicosFaltando: [] };
+    }
+
+    let segredo = configuracao.segredo_webhook_ml_configuracao_sistema;
+    if (!segredo) {
+        // "is null" no WHERE: duas telas abertas ao mesmo tempo não geram dois segredos diferentes.
+        await db.query(
+            `update configuracao_sistema set segredo_webhook_ml_configuracao_sistema = ?
+             where id_configuracao_sistema = ? and segredo_webhook_ml_configuracao_sistema is null`,
+            [randomBytes(24).toString("base64url"), idConfiguracaoSistema],
+        );
+        segredo = (await buscarConfiguracaoSistema()).segredo_webhook_ml_configuracao_sistema!;
+    }
+
+    const url = montarUrlNotificacoesML(segredo);
+
+    let aplicacao;
+    try {
+        aplicacao = await buscarAplicacaoMercadoLivre(await obterTokenAcessoMercadoLivre(), idAplicacao);
+    } catch (erro) {
+        console.warn("Não foi possível consultar o app no Mercado Livre:", erro);
+        return { url, situacao: "nao_verificada", urlCadastradaNoApp: null, topicosFaltando: [] };
+    }
+
+    const urlCadastradaNoApp = aplicacao.notifications_callback_url || null;
+    const topicos = aplicacao.notifications_topics ?? [];
+    const topicosFaltando = TOPICOS_NOTIFICACOES_ML.filter((t) => !topicos.includes(t));
+    const configurada = !!urlCadastradaNoApp && normalizarUrl(urlCadastradaNoApp) === normalizarUrl(url);
+
+    if (configurada) await confirmarUrlNotificacoesML();
+
+    return {
+        url,
+        situacao: configurada ? "configurada" : "divergente",
+        urlCadastradaNoApp,
+        topicosFaltando,
+    };
 };
 
 export const desconectarMercadoLivre = async () => {

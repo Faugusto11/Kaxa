@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { timingSafeEqual } from "node:crypto";
-import { buscarConfiguracaoSistema } from "../services/configuracao.js";
+import { buscarConfiguracaoSistema, confirmarUrlNotificacoesML } from "../services/configuracao.js";
 import { listarNotificacoesMercadoLivre, processarNotificacaoMercadoLivre } from "../services/integracoesMercadoLivre.js";
 import { NotificacaoMercadoLivre } from "../models/mercadoLivre.js";
 
@@ -53,13 +53,20 @@ const segredosConferem = (recebido: string, esperado: string): boolean => {
     return a.length === b.length && timingSafeEqual(a, b);
 };
 
-// Com segredo gerado em Configurações, só /eventos/{segredo} é aceito; sem segredo, só /eventos.
-// Caminho errado responde 404, sem gravar auditoria nem chamar a API do ML: quem não conhece o
-// caminho não chega ao código (#49).
+// /eventos/{segredo} é sempre aceito com o segredo certo, e a primeira notificação que chega por ele
+// confirma que o app do ML já aponta para a URL protegida. Até essa confirmação, /eventos sem
+// segredo também é aceito — é o endereço que o painel do ML tinha antes, e cortá-lo antes da troca
+// perderia notificação. Depois dela, só o caminho com segredo. Caminho errado responde 404, sem
+// gravar auditoria nem chamar a API do ML: quem não conhece o caminho não chega ao código (#49).
 const caminhoAutorizado = async (segredoRecebido: string | undefined): Promise<boolean> => {
-    const { segredo_webhook_ml_configuracao_sistema: segredo } = await buscarConfiguracaoSistema();
-    if (!segredo) return segredoRecebido === undefined;
-    return segredoRecebido !== undefined && segredosConferem(segredoRecebido, segredo);
+    const configuracao = await buscarConfiguracaoSistema();
+    const segredo = configuracao.segredo_webhook_ml_configuracao_sistema;
+
+    if (segredoRecebido === undefined) return !configuracao.webhook_ml_confirmado_em_configuracao_sistema;
+    if (!segredo || !segredosConferem(segredoRecebido, segredo)) return false;
+
+    if (!configuracao.webhook_ml_confirmado_em_configuracao_sistema) await confirmarUrlNotificacoesML();
+    return true;
 };
 
 export const receberEvento = async (req: Request, res: Response) => {

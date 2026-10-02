@@ -1070,6 +1070,22 @@ export const atualizarDescricaoMercadoLivre = async (
 };
 
 // Busca detalhes de múltiplos anúncios de uma vez (limite de 20 por chamada na API do ML).
+// Dados do app no ML, para conferir a URL de notificações cadastrada no painel (#49). Exige o token
+// de uma conta autorizada no app: sem ele a API recusa.
+export const buscarAplicacaoMercadoLivre = async (
+  accessToken: string,
+  idAplicacao: string,
+): Promise<{ notifications_callback_url?: string | null; notifications_topics?: string[] | null }> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/applications/${idAplicacao}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 const LIMITE_MULTIGET = 20;
 
 export const buscarAnunciosEmLoteMercadoLivre = async (

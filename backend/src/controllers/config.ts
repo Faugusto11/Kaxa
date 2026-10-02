@@ -6,7 +6,6 @@ import {
   salvarCredenciaisML,
   salvarModoHomologacaoML,
   obterUrlNotificacoesML,
-  gerarSegredoNotificacoesML,
   alterarSenhaComVerificacao,
   apagarDadosMercadoLivre,
   buscarConfiguracaoSistema,
@@ -60,14 +59,6 @@ export const atualizarModoHomologacaoML = async (req: Request, res: Response) =>
 export const buscarUrlNotificacoesML = async (req: Request, res: Response) => {
   try {
     return res.json(await obterUrlNotificacoesML());
-  } catch (error) {
-    return responderErro(res, error);
-  }
-};
-
-export const gerarUrlNotificacoesML = async (req: Request, res: Response) => {
-  try {
-    return res.json(await gerarSegredoNotificacoesML());
   } catch (error) {
     return responderErro(res, error);
   }
