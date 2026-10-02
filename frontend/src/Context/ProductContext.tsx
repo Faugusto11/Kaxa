@@ -204,12 +204,18 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     buscaTodosProdutos();
   }
 
-  function buscaTodosProdutos() {
-    setCarregandoProdutos(true);
-    fetch("/api/produtos", { credentials: "include" })
-      .then((res) => res.json())
-      .then((jsonBody) => setAllProducts(jsonBody.produtos ?? []))
-      .finally(() => setCarregandoProdutos(false));
+  async function buscaTodosProdutos() {
+    try {
+      setCarregandoProdutos(true);
+      const res = await fetch("/api/produtos", { credentials: "include" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setAllProducts(data.produtos ?? []);
+    } catch {
+      toast.error("Erro ao carregar produtos.");
+    } finally {
+      setCarregandoProdutos(false);
+    }
   }
 
   useEffect(() => {

@@ -64,7 +64,9 @@ export const buscaTodosProdutos = async (req: Request, res: Response) => {
     const rows = await conn.query("SELECT * from produto");
     res.status(200).json({ produtos: rows });
   } catch (error) {
+    // Sem resposta aqui a requisição ficava pendurada e a tela de Produtos carregava para sempre (#59).
     console.error(error);
+    res.status(StatusCode.serverError).json({ error: "Erro interno" });
   } finally {
     conn?.release();
   }

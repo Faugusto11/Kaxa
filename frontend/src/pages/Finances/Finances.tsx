@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, PlugsConnected, Receipt, Warning, X } from "@phosphor-icons/react";
@@ -141,7 +141,12 @@ export default function FaturamentoLucro() {
   const [paginaVendas, setPaginaVendas] = useState(0);
   const [vendasPorPagina, setVendasPorPagina] = useState("20");
 
+  // Troca de filtro e o "aplicado" do modal de custos disparam cargas que podem terminar fora de
+  // ordem; só a mais recente pode gravar na tela (#59).
+  const ultimaCarga = useRef(0);
+
   const carregar = useCallback(async () => {
+    const carga = ++ultimaCarga.current;
     setCarregando(true);
     try {
       const paramsBase = new URLSearchParams();
@@ -167,6 +172,7 @@ export default function FaturamentoLucro() {
       const dadosVendas = await resVendas.json();
       const dadosCompras = await resCompras.json();
       const dadosCustos = await resCustos.json();
+      if (carga !== ultimaCarga.current) return;
       if (!resResumo.ok) throw new Error(dadosResumo.error || "Erro ao carregar resumo financeiro.");
       if (!resLucro.ok) throw new Error(dadosLucro.error || "Erro ao carregar ranking de lucro.");
       if (!resVendas.ok) throw new Error(dadosVendas.error || "Erro ao carregar vendas.");
@@ -179,9 +185,10 @@ export default function FaturamentoLucro() {
       setCompras((dadosCompras.compras ?? []) as CompraDetalheModel[]);
       setItensCustoAusente((dadosCustos.itens_com_custo_ausente ?? []) as ItemCustoAusenteModel[]);
     } catch (err) {
+      if (carga !== ultimaCarga.current) return;
       toast.error(err instanceof Error ? err.message : "Erro ao carregar dados financeiros.");
     } finally {
-      setCarregando(false);
+      if (carga === ultimaCarga.current) setCarregando(false);
     }
   }, [periodo.de, periodo.ate, agrupamento, filtroStatusVenda, buscaVendas, buscaCompras]);
 
@@ -500,9 +507,9 @@ export default function FaturamentoLucro() {
               </thead>
               <tbody className="divide-y divide-border">
                 {carregando ? (
-                  <TableLoadingRow colSpan={6} texto="Carregando vendas..." />
+                  <TableLoadingRow colSpan={7} texto="Carregando vendas..." />
                 ) : vendas.length === 0 ? (
-                  <TableEmptyRow colSpan={6} icone={Receipt} titulo="Nenhuma venda encontrada" />
+                  <TableEmptyRow colSpan={7} icone={Receipt} titulo="Nenhuma venda encontrada" />
                 ) : (
                   vendasDaPagina.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">

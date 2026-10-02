@@ -491,8 +491,10 @@ const Ads = () => {
       resultado = resultado.filter((a) => a.tipo_anuncio === tipo);
     }
 
+    // A página não volta ao início aqui: esta função também roda quando a lista muda por uma ação
+    // (pausar, ativar, excluir), e isso jogava quem estava na página 3 de volta à 1 (#59). Quem
+    // reinicia a página são os controles de busca e filtro.
     setFiltrados(resultado);
-    setPaginaAtual(0);
   }
 
   function forcarSort(coluna: string, direcao: "asc" | "desc") {
@@ -531,7 +533,15 @@ const Ads = () => {
   const [paginaAtual, setPaginaAtual] = useState(0);
   const [anunciosPorPagina, setAnunciosPorPagina] = useState("20");
 
-  const offsetAd = paginaAtual * parseInt(anunciosPorPagina);
+  // Mudar busca ou filtro volta à primeira página; mudar a lista (ação num anúncio) não.
+  useEffect(() => {
+    setPaginaAtual(0);
+  }, [busca, filtroStatus, filtroTipo]);
+
+  // Limitada no render: excluir o único anúncio da última página não pode deixar uma página vazia.
+  const totalPaginasAd = Math.max(1, Math.ceil(listaExibida.length / parseInt(anunciosPorPagina)));
+  const paginaEfetivaAd = Math.min(paginaAtual, totalPaginasAd - 1);
+  const offsetAd = paginaEfetivaAd * parseInt(anunciosPorPagina);
   const limitAd = offsetAd + parseInt(anunciosPorPagina);
   const listaExibidaPaginada = listaExibida.slice(offsetAd, limitAd);
 
@@ -1139,13 +1149,13 @@ const Ads = () => {
                   <PaginationItem>
                     <PaginationPrevious text="Anterior"
                       className={`${offsetAd === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
-                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                      onClick={() => { if (paginaEfetivaAd > 0) setPaginaAtual(paginaEfetivaAd - 1); }}
                     />
                   </PaginationItem>
                   <PaginationItem>
                     <PaginationNext text="Próximo"
                       className={`${limitAd >= listaExibida.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
-                      onClick={() => { if (limitAd < listaExibida.length) setPaginaAtual((p) => p + 1); }}
+                      onClick={() => { if (limitAd < listaExibida.length) setPaginaAtual(paginaEfetivaAd + 1); }}
                     />
                   </PaginationItem>
                 </PaginationContent>
