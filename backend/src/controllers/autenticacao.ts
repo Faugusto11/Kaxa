@@ -7,6 +7,7 @@ import {
 import { ErroController } from "../models/utils.js";
 import { recuperarSenhaAdmin } from "../services/configuracao.js";
 import {
+  obterIp,
   verificarRateLimit,
   registrarFalha,
   registrarSucesso,
@@ -17,13 +18,6 @@ import {
 // nunca substitui — pegar o primeiro valor deixaria o cliente escolher seu próprio "IP" a cada
 // tentativa e zerar o lockout sozinho. O ÚLTIMO valor é sempre o que o nginx (o único hop confiável
 // entre o cliente e este processo) acabou de adicionar. Usado pelo rate limit de login e recuperação.
-const obterIp = (req: Request) => {
-  const cabecalho = req.headers["x-forwarded-for"];
-  const valor = Array.isArray(cabecalho) ? cabecalho[cabecalho.length - 1] : cabecalho;
-  const ultimo = valor?.split(",").pop()?.trim();
-  return ultimo || req.ip || "unknown";
-};
-
 const responderErro = (res: Response, error: unknown) => {
   const erro = error as ErroController;
 

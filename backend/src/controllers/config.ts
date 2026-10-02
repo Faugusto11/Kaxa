@@ -10,6 +10,7 @@ import {
   buscarConfiguracaoSistema,
 } from "../services/configuracao.js";
 import argon2 from "argon2";
+import { obterIp, registrarFalha, registrarSucesso, verificarRateLimit } from "../utils/loginRateLimit.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -68,7 +69,11 @@ export const desconectarML = async (req: Request, res: Response) => {
 // cobrada de novo aqui: a sessão já aberta prova que alguém entrou uma vez, não que quem está na
 // frente da tela agora pode apagar o histórico inteiro de vendas.
 export const apagarDadosML = async (req: Request, res: Response) => {
+  const ip = obterIp(req);
   try {
+    // Mesmo limite do login (#58): a sessão aberta não pode virar um oráculo de senha sem freio.
+    verificarRateLimit(ip);
+
     const { senha } = req.body as { senha?: string };
 
     if (!senha) {
@@ -79,8 +84,10 @@ export const apagarDadosML = async (req: Request, res: Response) => {
     const senhaValida = await argon2.verify(configuracao.admin_senha_configuracao_sistema, senha);
 
     if (!senhaValida) {
+      registrarFalha(ip);
       return res.status(401).json({ error: "Senha incorreta." });
     }
+    registrarSucesso(ip);
 
     const apagados = await apagarDadosMercadoLivre();
 
@@ -100,7 +107,10 @@ export const listarCredenciaisML = async (req: Request, res: Response) => {
 };
 
 export const alterarSenha = async (req: Request, res: Response) => {
+  const ip = obterIp(req);
   try {
+    verificarRateLimit(ip);
+
     const { senhaAtual, novaSenha } = req.body as { senhaAtual?: string; novaSenha?: string };
 
     if (!senhaAtual || !novaSenha) {
@@ -111,7 +121,14 @@ export const alterarSenha = async (req: Request, res: Response) => {
       return res.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres" });
     }
 
-    const { codigoRecuperacao } = await alterarSenhaComVerificacao(senhaAtual, novaSenha);
+    let codigoRecuperacao: string;
+    try {
+      ({ codigoRecuperacao } = await alterarSenhaComVerificacao(senhaAtual, novaSenha));
+    } catch (erro) {
+      if ((erro as ErroController)?.status === 401) registrarFalha(ip);
+      throw erro;
+    }
+    registrarSucesso(ip);
     return res.json({ message: "Senha alterada com sucesso", codigoRecuperacao });
   } catch (error) {
     return responderErro(res, error);
