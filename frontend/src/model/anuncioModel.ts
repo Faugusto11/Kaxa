@@ -244,6 +244,7 @@ export interface AnunciosContextModel {
   validarAnuncio: (dados: CriacaoAnuncioModel) => Promise<string[]>;
   // true quando o backend está em modo homologação: criar anúncio só valida no ML, sem publicar.
   modoHomologacao: boolean;
+  atualizarModoHomologacao: () => Promise<void>;
   alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<string[]>;
   excluirAnuncio: (id: number) => Promise<void>;
   enviarImagemAnuncio: (arquivo: File) => Promise<{ id: string; url: string }>;

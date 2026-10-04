@@ -13,10 +13,11 @@ import Configurar from "../../components/AdsCreate/Configurar";
 const STEPS = ["Selecionar", "Configurar", "Revisar", "Concluído"];
 
 const AdsCreate = () => {
-  const { currentStep, resetCriacao } = useAnuncioContext();
+  const { currentStep, resetCriacao, atualizarModoHomologacao } = useAnuncioContext();
   const { setDirty } = useUnsavedChanges();
 
   useEffect(() => {
+    atualizarModoHomologacao();
     return () => {
       resetCriacao();
       setDirty(false);

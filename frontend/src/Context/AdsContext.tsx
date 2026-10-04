@@ -63,6 +63,17 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         }
     }
 
+    // O modo pode ter mudado em Configurações depois que a listagem foi carregada: o cadastro
+    // relê ao abrir, para o aviso e o botão não mostrarem um estado antigo.
+    async function atualizarModoHomologacao() {
+        try {
+            const res = await fetch("/api/configuracoes/", { credentials: "include" });
+            if (res.ok) setModoHomologacao((await res.json()).modoHomologacaoML === true);
+        } catch {
+            // Mantém o último valor conhecido; a publicação em si segue o que está no backend.
+        }
+    }
+
     async function buscarDetalheAnuncio(id: number | string): Promise<AnuncioDetalheModel> {
         const res = await fetch(`/api/anuncios/${id}/detalhe`, { credentials: "include" });
         const data = await res.json();
@@ -193,6 +204,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         criarAnuncio,
         validarAnuncio,
         modoHomologacao,
+        atualizarModoHomologacao,
         alterarStatusAnuncio,
         excluirAnuncio,
         enviarImagemAnuncio,
