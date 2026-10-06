@@ -1088,6 +1088,46 @@ const atributosEmbalagemML = (produto: {
         .map(([id, valor, unidade]) => ({ id, value_name: `${Number(valor)} ${unidade}` }));
 };
 
+// GTIN (EAN) — em parte das categorias (Perfumes, MLB6284, por exemplo) o ML recusa a publicação
+// sem ele, mas a ficha marca o atributo como conditional_required, não required: a exigência é "o
+// código OU o motivo de não ter" (EMPTY_GTIN_REASON, oculto na ficha). Por isso ele nunca entra
+// como atributo de categoria — é do produto (gtin_produto) — e vai no payload como as medidas da
+// embalagem. Devolve null onde a categoria não cobra, e aí nada é enviado: atributo fora da ficha
+// também reprova.
+type RegraGtinML = { motivoSemGtin: { id: string; value_id: string } | null };
+
+const buscarRegraGtinML = async (accessToken: string, codigoCategoriaML: string): Promise<RegraGtinML | null> => {
+    const atributosML = await buscarAtributosCategoriaMercadoLivre(accessToken, codigoCategoriaML);
+    const gtin = atributosML.find((a) => a.id === "GTIN");
+    if (!gtin || !(gtin.tags?.required || gtin.tags?.conditional_required)) return null;
+
+    // "O produto não tem código cadastrado" — lido da ficha em vez de chumbar o id do valor.
+    const motivo = atributosML
+        .find((a) => a.id === "EMPTY_GTIN_REASON")
+        ?.values?.find((v) => /não tem código/i.test(v.name));
+    return { motivoSemGtin: motivo ? { id: "EMPTY_GTIN_REASON", value_id: motivo.id } : null };
+};
+
+// Dígito verificador do GTIN-8/12/13/14 (módulo 10). O ML valida o código (tag "validate"), e um
+// "SEM GTIN" ou código truncado vindo da NF-e reprovaria o anúncio — nesse caso vai o motivo.
+const gtinValido = (codigo: string): boolean => {
+    if (![8, 12, 13, 14].includes(codigo.length)) return false;
+    const digitos = [...codigo].map(Number);
+    const verificador = digitos.pop()!;
+    const soma = digitos.reverse().reduce((total, d, i) => total + d * (i % 2 === 0 ? 3 : 1), 0);
+    return (10 - (soma % 10)) % 10 === verificador;
+};
+
+const atributosGtinML = (
+    regra: RegraGtinML | null,
+    produto: { gtin_produto: string | null },
+): ({ id: string; value_name: string } | { id: string; value_id: string })[] => {
+    if (!regra) return [];
+    const codigo = (produto.gtin_produto ?? "").replace(/\D/g, "");
+    if (gtinValido(codigo)) return [{ id: "GTIN", value_name: codigo }];
+    return regra.motivoSemGtin ? [regra.motivoSemGtin] : [];
+};
+
 // Avisos que o ML devolve na validação não reprovam o anúncio (ver validarAnuncioMercadoLivre),
 // mas dizem o que ele vai mudar por conta própria — frete grátis obrigatório, atributo ignorado.
 // Sem repetição, porque na família o mesmo aviso vem uma vez por membro.
@@ -1790,6 +1830,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         }],
     );
     const gradeDoProduto = gradesPorProduto.get(produto.id_produto);
+    const regraGtin = await buscarRegraGtinML(accessToken, categoria.codigo_categoria_ml as string);
 
     const payload: Record<string, unknown> = {
         // Modelo User Products (ver documentação/referencias-api-mercado-livre): quem escreve o
@@ -1809,6 +1850,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         attributes: [
             ...mapearAtributosML(atributosProduto),
             ...atributosEmbalagemML(produto),
+            ...atributosGtinML(regraGtin, produto),
             ...atributosGradeML(gradeDoProduto),
             { id: "SELLER_SKU", value_name: produto.sku_produto },
         ],
@@ -1966,6 +2008,8 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
         })),
     );
 
+    const regraGtin = await buscarRegraGtinML(accessToken, categoria.codigo_categoria_ml as string);
+
     const ordenar = (imagens: { url_imagem: string; ordem_exibicao_imagem: number }[]) =>
         [...imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
 
@@ -1991,6 +2035,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
             attributes: [
                 ...mapearAtributosML(m.atributos),
                 ...atributosEmbalagemML(m.produto),
+                ...atributosGtinML(regraGtin, m.produto),
                 ...atributosGradeML(gradesPorProduto.get(m.produto.id_produto)),
                 { id: "SELLER_SKU", value_name: m.produto.sku_produto },
             ],
@@ -2299,6 +2344,7 @@ export const adicionarVariacoesAnuncio = async (
     const mlbIrmao = itensVivos.find((i) => isCodigoMLB(i.codigo_anuncio_item))?.codigo_anuncio_item;
     const [irmaoML] = mlbIrmao ? await buscarAnunciosEmLoteMercadoLivre(accessToken, [mlbIrmao]) : [];
     const nomeFamiliaML = irmaoML?.family_name?.trim() || detalhe.titulo_anuncio;
+    const regraGtin = await buscarRegraGtinML(accessToken, categoria.codigo_categoria_ml as string);
 
     const montarPayload = (m: typeof membros[number]): Record<string, unknown> => ({
         family_name: nomeFamiliaML,
@@ -2312,6 +2358,7 @@ export const adicionarVariacoesAnuncio = async (
         attributes: [
             ...mapearAtributosML(m.atributos),
             ...atributosEmbalagemML(m.produto),
+            ...atributosGtinML(regraGtin, m.produto),
             ...atributosGradeML(gradesPorProduto.get(m.produto.id_produto)),
             { id: "SELLER_SKU", value_name: m.produto.sku_produto },
         ],

@@ -61,6 +61,9 @@ export type AtributoCategoriaMercadoLivre = {
     // Aparece nos atributos da categoria quando ela usa guia de tamanhos (em Calças, no GENDER).
     // Junto com a presença do atributo SIZE_GRID_ID é o que diz que a categoria exige grade.
     grid_template_required?: boolean;
+    // Obrigatório "com alternativa": no GTIN, quer dizer que o anúncio leva o código ou o motivo
+    // de não ter um (EMPTY_GTIN_REASON). Não vem junto de "required".
+    conditional_required?: boolean;
   };
   values?: { id: string; name: string }[];
   // Só presentes quando value_type é "number_unit" (ex.: UNIT_VOLUME) — o valor tem que ir

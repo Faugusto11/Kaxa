@@ -199,6 +199,8 @@ export type ProdutoParaAnuncio = {
     nome_produto: string;
     quantidade_produto: number;
     sku_produto: string;
+    // Vai ao ML como atributo GTIN onde a categoria cobra (ver atributosGtinML em services/anuncios.ts).
+    gtin_produto: string | null;
     altura_embalagem_produto: number | null;
     largura_embalagem_produto: number | null;
     comprimento_embalagem_produto: number | null;
@@ -216,7 +218,7 @@ export function medidaEmbalagem(valor: number | null | undefined): number | null
 export async function buscarProdutoParaAnuncio(idProduto: number): Promise<ProdutoParaAnuncio | null> {
     const linhas = (await db.query(
         `SELECT id_produto, id_familia, id_categoria, nome_produto, quantidade_produto, sku_produto,
-                altura_embalagem_produto, largura_embalagem_produto,
+                gtin_produto, altura_embalagem_produto, largura_embalagem_produto,
                 comprimento_embalagem_produto, peso_embalagem_produto
          FROM produto WHERE id_produto = ?`,
         [idProduto],

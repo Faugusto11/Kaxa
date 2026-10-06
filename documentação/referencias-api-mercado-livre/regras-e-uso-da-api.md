@@ -225,6 +225,21 @@ Limites: valida **só a criação**. Não existe dry-run para `PUT /items/{id}` 
 status — esses exigem um MLB real. Para homologar edição/pausa sem sujar a conta de produção, o
 caminho é o usuário de teste (`POST /users/test_user`).
 
+**GTIN obrigatório sem tag `required` (06/10/2026).** Em Perfumes (`MLB6284`) a publicação reprovava
+com `The attributes [GTIN] are required for category`, mas a ficha marca o `GTIN` como
+`conditional_required` (não `required`), então ele nunca era importado como atributo da categoria. A
+exigência é "o código **ou** o motivo de não ter": `EMPTY_GTIN_REASON` (oculto na ficha, valores como
+"O produto não tem código cadastrado"). `buscarRegraGtinML()`/`atributosGtinML()` em
+`services/anuncios.ts` mandam `gtin_produto` quando o dígito verificador confere e, senão, o motivo
+— só nas categorias cuja ficha tem o GTIN obrigatório. Mesmo padrão do `SIZE_GRID_ID` (seção 13):
+exigência real que não aparece como `required`.
+
+**Usuários de teste — regras (06/10/2026):** no máximo 10 por conta; somem após 60 dias sem
+atividade (comprar, perguntar, publicar); nenhum recurso lista os criados nem recupera a senha, então
+a resposta do POST precisa ser guardada na hora. Só negociam entre si. Não existe API de comprador
+para gerar pedido: para ter venda de teste, um segundo usuário de teste compra o anúncio pelo
+checkout do site, e o pedido chega ao sistema pelo `orders_v2` como qualquer outro.
+
 **A validação roda sempre, não só em homologação (03/09/2026).** `criarAnuncioProduto` e
 `criarAnuncioFamilia` chamam `validarAnuncioMercadoLivre()` antes do `POST /items` em qualquer modo.
 São as mesmas exigências do POST — atributo fora da lista da categoria, `SIZE_GRID_ID` ausente,
