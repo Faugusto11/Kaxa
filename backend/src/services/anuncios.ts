@@ -960,7 +960,8 @@ const estoqueDisponivelProduto = async (idProduto: number, quantidadeTotal: numb
         `select coalesce(sum(ai.quantidade_anuncio_item), 0) as reservado
          from anuncio_item ai
          join anuncio a on a.id_anuncio = ai.id_anuncio
-         where ai.id_produto = ? and a.status_anuncio in ('ativo', 'pausado')`,
+         where ai.id_produto = ? and a.status_anuncio in ('ativo', 'pausado')
+           and ai.status_anuncio_item <> 'encerrado'`,
         [idProduto],
     )) as { reservado: number }[];
 
@@ -976,6 +977,7 @@ const verificarSkuDisponivel = async (idProduto: number, rotuloProduto: string) 
          from anuncio_item ai
          join anuncio a on a.id_anuncio = ai.id_anuncio
          where ai.id_produto = ? and a.status_anuncio in ('ativo', 'pausado')
+           and ai.status_anuncio_item <> 'encerrado'
          limit 1`,
         [idProduto],
     )) as unknown[];
@@ -2050,6 +2052,7 @@ export const listarProdutosDisponiveisParaVariacao = async (idAnuncio: number) =
            and not exists (
                select 1 from anuncio_item ai join anuncio a on a.id_anuncio = ai.id_anuncio
                where ai.id_produto = p.id_produto and a.status_anuncio in ('ativo', 'pausado')
+                 and ai.status_anuncio_item <> 'encerrado'
            )
          order by p.nome_produto`,
         [idFamilia],
@@ -2103,6 +2106,21 @@ export const adicionarVariacoesAnuncio = async (
     if (membros.some((m) => m.produto.id_categoria !== idCategoria)) {
         throw { status: 400, message: "Todos os produtos devem ter a mesma categoria" };
     }
+    const itensVivos = detalhe.itens.filter((i) => i.status_anuncio_item !== "encerrado");
+    const idsProdutosExistentes = itensVivos.map((i) => i.id_produto).filter((id): id is number => id != null);
+    if (idsProdutosExistentes.length > 0) {
+        const categoriasExistentes = (await db.query(
+            `select distinct id_categoria from produto where id_produto in (${idsProdutosExistentes.map(() => "?").join(",")})`,
+            idsProdutosExistentes,
+        )) as { id_categoria: number }[];
+        if (categoriasExistentes.some((c) => c.id_categoria !== idCategoria)) {
+            throw {
+                status: 400,
+                message: "O produto está em outra categoria que as variações já anunciadas. No Mercado Livre ele subiria fora da família — ajuste a categoria do produto.",
+            };
+        }
+    }
+
     const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
     validarVariacoesFamilia(atributosCategoria, membros);
 
@@ -2115,12 +2133,39 @@ export const adicionarVariacoesAnuncio = async (
         return r;
     };
 
-    // Mesma combinação (cor + tamanho) de uma variação que já existe vira anúncio duplicado no ML.
-    const assinatura = (v: Record<string, string> | null) =>
-        JSON.stringify(Object.entries(v ?? {}).filter(([k]) => /COLOR|SIZE|Cor|Tamanho/i.test(k)).map(([k, x]) => [k.toLowerCase(), String(x).toLowerCase()]).sort());
-    const existentes = new Set(detalhe.itens.filter((i) => i.status_anuncio_item !== "encerrado").map((i) => assinatura(i.atributos_anuncio_item as Record<string, string> | null)));
+    // Mesma combinação dos atributos marcados como variante na categoria (cor, tamanho, fragrância...)
+    // de uma variação que já existe vira anúncio duplicado no ML. Item com produto ligado é comparado
+    // pelos atributos do produto; sem produto (importado), pelo JSON do item, que guarda as chaves
+    // pelo código do ML (COLOR/MAIN_COLOR/SIZE) — por isso o casamento é pelo código, não pelo nome.
+    const variantes = atributosCategoria.filter((a) => a.variante_categoria_atributo);
+    const normalizar = (v: string) => v.trim().toLowerCase();
+    const valorNoJson = (json: Record<string, string>, v: typeof variantes[number]): string | undefined => {
+        const codigo = v.codigo_atributo_ml ?? "";
+        const candidatos = [v.nome_atributo, codigo, ...(/^(MAIN_)?COLOR$/.test(codigo) ? ["COLOR", "MAIN_COLOR"] : [])];
+        return candidatos.map((k) => json[k]).find((x) => x != null && String(x).trim() !== "");
+    };
+    const assinaturaProduto = (atributos: typeof membros[number]["atributos"]): string | null => {
+        const valores = variantes.map((v) => atributos.find((a) => a.id_atributo === v.id_atributo)?.valor);
+        return valores.every((x) => x != null && x.trim() !== "") ? valores.map((x) => normalizar(x!)).join("|") : null;
+    };
+    const existentes = new Set<string>();
+    for (const item of itensVivos) {
+        let chave: string | null = null;
+        if (item.id_produto != null) {
+            chave = assinaturaProduto(await buscarAtributosProdutoML(item.id_produto));
+        } else if (item.atributos_anuncio_item) {
+            const json = (typeof item.atributos_anuncio_item === "string"
+                ? JSON.parse(item.atributos_anuncio_item)
+                : item.atributos_anuncio_item) as Record<string, string>;
+            const valores = variantes.map((v) => valorNoJson(json, v));
+            chave = valores.every((x) => x != null) ? valores.map((x) => normalizar(String(x))).join("|") : null;
+        }
+        // Sem todos os valores não dá para afirmar que é igual — não bloqueia.
+        if (chave) existentes.add(chave);
+    }
     for (const m of membros) {
-        if (existentes.has(assinatura(variantesDe(m.atributos)))) {
+        const chave = assinaturaProduto(m.atributos);
+        if (chave && existentes.has(chave)) {
             throw { status: 400, message: `${m.produto.nome_produto}: já existe uma variação com a mesma combinação de atributos neste anúncio.` };
         }
         validarAtributosObrigatorios(atributosCategoria, m.atributos, m.produto.nome_produto);
@@ -2211,6 +2256,12 @@ export const adicionarVariacoesAnuncio = async (
         for (let j = 0; j < imagens.length; j++) {
             await db.query(`insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`, [resultadoItem.insertId, imagens[j].url_imagem, j]);
         }
+    }
+
+    // A variação nova sobe ativa: o anúncio-pai segue o status agregado (ativo se algum membro ativo),
+    // e os irmãos pausados continuam pausados.
+    if (detalhe.status_anuncio === "pausado") {
+        await db.query(`update anuncio set status_anuncio = 'ativo' where id_anuncio = ?`, [idAnuncio]);
     }
 
     return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
