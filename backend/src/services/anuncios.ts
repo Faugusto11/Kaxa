@@ -890,6 +890,43 @@ const validarAtributosObrigatorios = (
 //   entra no grupo.
 // - Cada combinação de valores precisa ser única. Duas variações "Azul / 40" viram dois anúncios
 //   idênticos disputando a mesma busca.
+// O ML só junta itens na mesma família (o seletor de variação da página) quando eles têm os mesmos
+// valores em todo atributo que NÃO é de variação na categoria. Visto em 06/10/2026: duas calças com
+// o mesmo family_name, uma com Modelo "Basica"/Tipo "Flare" e outra "Teste"/"Jeans", subiram com
+// family_id diferentes — sem erro nenhum, cada página mostrando só a própria variação. Barrar aqui
+// troca o silêncio do ML por uma mensagem que diz o que igualar. Vale só para atributo do ML
+// (codigo_atributo_ml) que a categoria não deixa variar (allow_variations); valor vazio conta como
+// diferente, porque um item sem Modelo também não casa com um que tem.
+const validarAtributosComunsFamilia = (
+    atributosCategoria: Awaited<ReturnType<typeof buscarCategoriaParaAnuncio>>["atributos"],
+    grupo: { nome: string; atributos: { id_atributo: number; valor: string }[] }[],
+) => {
+    if (grupo.length < 2) return;
+    const fixos = atributosCategoria.filter((a) => a.codigo_atributo_ml && !a.permite_variacao_categoria_atributo);
+    const diferencas: string[] = [];
+
+    for (const attr of fixos) {
+        const porValor = new Map<string, string[]>();
+        for (const membro of grupo) {
+            const bruto = membro.atributos.find((a) => a.id_atributo === attr.id_atributo)?.valor?.trim() ?? "";
+            const chave = bruto.toLowerCase();
+            porValor.set(chave, [...(porValor.get(chave) ?? []), `${bruto || "(vazio)"} em ${membro.nome}`]);
+        }
+        if (porValor.size > 1) {
+            diferencas.push(`${attr.nome_atributo}: ${[...porValor.values()].map((v) => v[0]).join(" × ")}`);
+        }
+    }
+
+    if (diferencas.length > 0) {
+        throw {
+            status: 400,
+            message:
+                "Para o Mercado Livre agrupar as variações num anúncio só, o que não é variação precisa ser igual em todas. " +
+                `Iguale no cadastro dos produtos: ${diferencas.join("; ")}. Sem isso cada uma sobe como anúncio separado, sem o seletor de variação.`,
+        };
+    }
+};
+
 const validarVariacoesFamilia = (
     atributosCategoria: Awaited<ReturnType<typeof buscarCategoriaParaAnuncio>>["atributos"],
     membros: { produto: { nome_produto: string }; atributos: { id_atributo: number; valor: string }[] }[],
@@ -1972,6 +2009,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
     const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
 
     validarVariacoesFamilia(atributosCategoria, membros);
+    validarAtributosComunsFamilia(atributosCategoria, membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })));
 
     for (const m of membros) {
         validarAtributosObrigatorios(atributosCategoria, m.atributos, m.produto.nome_produto);
@@ -2275,6 +2313,19 @@ export const adicionarVariacoesAnuncio = async (
 
     const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
     validarVariacoesFamilia(atributosCategoria, membros);
+
+    // Os novos são comparados também com as variações já publicadas: é com elas que o ML decide se
+    // o item entra na família. Item importado sem produto ligado fica fora (não há ficha local).
+    const irmaosPublicados = await Promise.all(
+        [...new Set(idsProdutosExistentes)].map(async (id) => ({
+            nome: (await buscarProdutoParaAnuncio(id))?.nome_produto ?? `Produto ${id}`,
+            atributos: await buscarAtributosProdutoML(id),
+        })),
+    );
+    validarAtributosComunsFamilia(atributosCategoria, [
+        ...irmaosPublicados,
+        ...membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })),
+    ]);
 
     const idsAtributosVariante = new Set(
         atributosCategoria.filter((a) => a.variante_categoria_atributo).map((a) => a.id_atributo),

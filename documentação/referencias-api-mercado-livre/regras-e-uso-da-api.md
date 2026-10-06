@@ -241,6 +241,15 @@ válido. Não há como saber antes pela ficha: `GET /api/anuncios/exigencia-gtin
 categoria cobra, e a tela de criação tem o campo "Código de barras (GTIN/EAN)" (grava em
 `produto.gtin_produto`). A recusa vem traduzida pedindo o código.
 
+**Família só agrupa com atributos fixos iguais (06/10/2026, conta de teste).** Duas calças com o
+mesmo `family_name`, mesma categoria e mesma tabela de medidas, mas `MODEL` "Basica" × "Teste" e
+`PANT_TYPE` "Flare" × "Jeans", foram publicadas **sem erro** e com `family_id` diferentes: cada
+página mostrava só a própria variação, sem seletor. Só podem diferir os atributos que a categoria
+deixa variar (`allow_variations`: em Calças, `COLOR`, `SIZE`, `FABRIC_DESIGN`, `SELLER_SKU`, `GTIN`...).
+`validarAtributosComunsFamilia()` barra isso na criação de família e ao adicionar variação
+(comparando também com as variações já publicadas). Medidas da embalagem diferiam no mesmo caso e
+não foram isoladas como causa, por isso não entram na checagem.
+
 **Tipo de anúncio (`listing_type_id`) no MLB** — `GET /sites/MLB/listing_types`, 06/10/2026:
 `gold_special` = **Clássico**, `gold_pro` = **Premium** (há ainda `gold_premium` "Diamante" e os
 legados `gold`/`silver`/`bronze`/`free`). Até essa data `normalizarTipoAnuncio()` lia `gold_special`
