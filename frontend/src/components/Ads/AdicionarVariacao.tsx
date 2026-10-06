@@ -24,14 +24,17 @@ const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
 interface Props {
   idAnuncio: string;
   precoSugerido: number;
-  imagensSugeridas: string[];
+  // Variações existentes cujas fotos podem ser copiadas (ex.: mesma cor, outro tamanho). A nova
+  // começa sem fotos: cada variação é um MLB com galeria própria, e herdar a de um irmão de outra
+  // cor publicaria a peça com a foto errada.
+  fontesFotos: { rotulo: string; imagens: string[] }[];
   onFechar: () => void;
   onAdicionado: (avisos: string[]) => void;
 }
 
 // Painel para publicar novas variações num anúncio de família: lista os produtos da família que
 // ainda não têm anúncio, pede preço, estoque e fotos de cada um e publica um MLB por variação.
-const AdicionarVariacao = ({ idAnuncio, precoSugerido, imagensSugeridas, onFechar, onAdicionado }: Props) => {
+const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, onAdicionado }: Props) => {
   const { enviarImagemAnuncio } = useAnuncioContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const [produtos, setProdutos] = useState<ProdutoDisponivel[] | null>(null);
@@ -63,7 +66,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, imagensSugeridas, onFecha
       }
       return {
         ...prev,
-        [p.id_produto]: { preco: precoSugerido, quantidade: Math.min(p.estoque_disponivel, 1), imagens: [...imagensSugeridas] },
+        [p.id_produto]: { preco: precoSugerido, quantidade: Math.min(p.estoque_disponivel, 1), imagens: [] },
       };
     });
   }
@@ -200,7 +203,24 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, imagensSugeridas, onFecha
                           </div>
                         ))}
                       </div>
-                      {imagensSugeridas.length > 0 && <p className="text-[10px] text-muted-foreground mt-1">Começam com as fotos de uma variação existente — troque pelas da peça nova.</p>}
+                      {r.imagens.length === 0 && (
+                        <p className="text-[10px] text-muted-foreground">Sem fotos — envie as desta variação ou copie de outra abaixo.</p>
+                      )}
+                      {fontesFotos.length > 0 && (
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const fonte = fontesFotos[Number(e.target.value)];
+                            if (fonte) atualizar(p.id_produto, { imagens: [...fonte.imagens] });
+                          }}
+                          className="mt-2 w-full border border-border rounded-lg px-2 py-1.5 text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value="">Copiar fotos de outra variação...</option>
+                          {fontesFotos.map((f, i) => (
+                            <option key={i} value={i}>{f.rotulo} ({f.imagens.length} foto{f.imagens.length === 1 ? "" : "s"})</option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   </div>
                 )}

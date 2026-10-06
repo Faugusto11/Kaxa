@@ -151,6 +151,31 @@ const AdsEdit = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Depois de publicar variações novas, acrescenta só elas à tela: recarregar tudo descartaria o que
+  // o usuário editou e ainda não salvou. O status do anúncio-pai vem junto porque pode ter passado de
+  // pausado a ativo — manter o antigo e salvar depois pausaria a família inteira.
+  async function incorporarNovasVariacoes() {
+    if (!id) return;
+    try {
+      const det = await buscarDetalheAnuncio(id);
+      setAnuncio(det);
+      if (det.status_anuncio !== "rascunho") setStatus(det.status_anuncio);
+      setItens((prev) => {
+        const conhecidos = new Set(prev.map((i) => i.id_anuncio_item));
+        const novos = det.itens
+          .filter((i) => !conhecidos.has(i.id_anuncio_item))
+          .map((i) => ({
+            ...i,
+            valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
+            imagens: [...i.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem),
+          }));
+        return [...prev, ...novos];
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao recarregar as variações.");
+    }
+  }
+
   function atualizarItem(idItem: number, campo: "valor_venda_anuncio_item" | "quantidade_anuncio_item", valor: number) {
     setItens((prev) => prev.map((i) => (i.id_anuncio_item === idItem ? { ...i, [campo]: valor } : i)));
   }
@@ -412,9 +437,14 @@ const AdsEdit = () => {
           <AdicionarVariacao
             idAnuncio={id!}
             precoSugerido={itens[0] ? Number(itens[0].valor_venda_anuncio_item) : 0}
-            imagensSugeridas={itens[0]?.imagens.map((i) => i.url_imagem) ?? []}
+            fontesFotos={itens
+              .filter((i) => i.imagens.length > 0)
+              .map((i) => ({
+                rotulo: badgesAtributos(i.atributos_anuncio_item).map((b) => b.valor).join(" / ") || i.nome_anuncio_item || i.codigo_anuncio_item,
+                imagens: i.imagens.map((img) => img.url_imagem),
+              }))}
             onFechar={() => setAdicionando(false)}
-            onAdicionado={(avisos) => { setAdicionando(false); mostrarAvisos(avisos); setDirty(false); carregar(); }}
+            onAdicionado={(avisos) => { setAdicionando(false); mostrarAvisos(avisos); incorporarNovasVariacoes(); }}
           />
         )}
 
