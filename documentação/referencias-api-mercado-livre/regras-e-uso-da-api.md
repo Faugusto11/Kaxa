@@ -237,9 +237,9 @@ exigência real que não aparece como `required`.
 **O motivo não basta para marca de catálogo** (medido no `/items/validate` em 06/10/2026, mesma
 categoria): com `BRAND` "Genérica" o item passa até sem GTIN e sem motivo; com `BRAND` "Natura" ele
 recusa sem GTIN **e também com `EMPTY_GTIN_REASON`** (`value_id` 17055160), e só passa com um GTIN
-válido. Não há como saber antes pela ficha: `GET /api/anuncios/exigencia-gtin` só diz à tela que a
-categoria cobra, e a tela de criação tem o campo "Código de barras (GTIN/EAN)" (grava em
-`produto.gtin_produto`). A recusa vem traduzida pedindo o código.
+válido. Não há como saber antes pela ficha. A tela de criação tem o campo opcional "Código de
+barras (GTIN/EAN)" (grava em `produto.gtin_produto`, sem validação na tela — pedido do usuário em
+06/10/2026); a recusa do ML vem traduzida pedindo o código.
 
 **Família só agrupa com atributos fixos iguais (06/10/2026, conta de teste).** Duas calças com o
 mesmo `family_name`, mesma categoria e mesma tabela de medidas, mas `MODEL` "Basica" × "Teste" e

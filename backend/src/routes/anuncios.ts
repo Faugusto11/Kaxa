@@ -22,7 +22,6 @@ import {
     listarAnuncios,
     listarAnunciosML,
     listarGradesAnuncio,
-    consultarExigenciaGtin,
     listarTabelasMedidas,
     criarTabelaMedidas,
     excluirTabelaMedidas,
@@ -71,7 +70,6 @@ route.post(
 route.get("/tarifa", exigirAutenticacao, exigirMercadoLivreConectado, consultarTarifa);
 route.post("/tarifas", exigirAutenticacao, exigirMercadoLivreConectado, consultarTarifasLote);
 route.get("/grades", exigirAutenticacao, exigirMercadoLivreConectado, listarGradesAnuncio);
-route.get("/exigencia-gtin", exigirAutenticacao, exigirMercadoLivreConectado, consultarExigenciaGtin);
 // Tela de tabelas de medidas: lista o que a conta tem no domínio e cria uma nova.
 route.get("/tabelas-medidas", exigirAutenticacao, exigirMercadoLivreConectado, listarTabelasMedidas);
 route.post("/tabelas-medidas", exigirAutenticacao, exigirMercadoLivreConectado, criarTabelaMedidas);
