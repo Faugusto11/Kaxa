@@ -9,6 +9,7 @@ import {
     buscarDominioCategoriaMercadoLivre,
     buscarFichaGradeMercadoLivre,
     buscarGradeMercadoLivrePorId,
+    acrescentarLinhaGradeMercadoLivre,
     buscarGradesMercadoLivre,
     criarGradeMercadoLivre,
     excluirGradeMercadoLivre,
@@ -1516,6 +1517,63 @@ export type CriacaoGrade = {
 
 // Cria a tabela na conta do Mercado Livre. Uma tabela por gênero: a mesma grade não atende dois
 // gêneros, e é por isso que a tela oferece copiar as linhas de uma existente em vez de "reusar".
+// Monta uma linha da tabela no formato do ML: tamanho, colunas de lista obrigatórias (FILTRABLE_SIZE)
+// e medidas com unidade. Usada ao criar a tabela e ao acrescentar um tamanho a uma existente.
+const montarLinhaGradeML = (
+    modelo: Awaited<ReturnType<typeof buscarModeloGrade>>,
+    linha: { tamanho: string; medidas: Record<string, string> },
+) => {
+    const obrigatorias = modelo.colunas_medida.filter((c) => c.obrigatorio);
+    const tamanho = linha.tamanho.trim();
+    if (!tamanho) throw { status: 400, message: "Toda linha precisa do tamanho da etiqueta" };
+
+    const faltando = obrigatorias.filter((c) => !(linha.medidas[c.codigo_atributo_ml] ?? "").trim());
+    if (faltando.length > 0) {
+        throw {
+            status: 400,
+            message: `Tamanho ${tamanho}: preencha ${faltando.map((c) => c.nome_atributo).join(", ")} — o Mercado Livre exige essa(s) medida(s) em toda linha.`,
+        };
+    }
+
+    // Equivalência de tamanho: quando o valor digitado está na lista do ML, casa sozinho; se
+    // não estiver, é preciso escolher — daí a mensagem com os valores aceitos.
+    const listas = modelo.colunas_lista.map((coluna) => {
+        const escolhido = (linha.medidas[coluna.codigo_atributo_ml] ?? "").trim();
+        const valor = escolhido || coluna.valores.find((v) => v.toLowerCase() === tamanho.toLowerCase()) || "";
+        if (!valor) {
+            throw {
+                status: 400,
+                message:
+                    `Tamanho ${tamanho}: escolha ${coluna.nome_atributo} — o Mercado Livre exige esse campo em toda linha e ` +
+                    `"${tamanho}" não está na lista dele. Valores aceitos: ${coluna.valores.join(", ")}.`,
+            };
+        }
+        if (!coluna.valores.some((v) => v.toLowerCase() === valor.toLowerCase())) {
+            throw {
+                status: 400,
+                message: `Tamanho ${tamanho}: "${valor}" não é um valor aceito em ${coluna.nome_atributo}. Aceitos: ${coluna.valores.join(", ")}.`,
+            };
+        }
+        return { id: coluna.codigo_atributo_ml, values: [{ name: valor }] };
+    });
+
+    return {
+        attributes: [
+            { id: modelo.coluna_tamanho!.codigo_atributo_ml, values: [{ name: tamanho }] },
+            ...listas,
+            // As medidas são number_unit: o ML espera "88 cm", não "88". A tela manda só o
+            // número; a unidade vem da ficha (cm quando o ML não a declara, que é o caso das
+            // medidas de roupa).
+            ...modelo.colunas_medida
+                .filter((c) => (linha.medidas[c.codigo_atributo_ml] ?? "").trim())
+                .map((c) => ({
+                    id: c.codigo_atributo_ml,
+                    values: [{ name: formatarValorAtributoML(linha.medidas[c.codigo_atributo_ml] as string, c.unidade ?? "cm") }],
+                })),
+        ],
+    };
+};
+
 export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnuncio> => {
     if (!dados.nome_grade?.trim()) throw { status: 400, message: "Dê um nome à tabela de medidas" };
     if (dados.linhas.length === 0) throw { status: 400, message: "A tabela precisa de ao menos um tamanho" };
@@ -1527,7 +1585,6 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
         throw { status: 502, message: "O Mercado Livre não informou qual é a coluna de tamanho desta tabela de medidas." };
     }
 
-    const obrigatorias = modelo.colunas_medida.filter((c) => c.obrigatorio);
     const tamanhosRepetidos = dados.linhas
         .map((l) => l.tamanho.trim().toLowerCase())
         .filter((t, i, todos) => todos.indexOf(t) !== i);
@@ -1535,56 +1592,7 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
         throw { status: 400, message: `Cada tamanho só pode aparecer uma vez na tabela: ${[...new Set(tamanhosRepetidos)].join(", ")}` };
     }
 
-    const rows = dados.linhas.map((linha) => {
-        const tamanho = linha.tamanho.trim();
-        if (!tamanho) throw { status: 400, message: "Toda linha precisa do tamanho da etiqueta" };
-
-        const faltando = obrigatorias.filter((c) => !(linha.medidas[c.codigo_atributo_ml] ?? "").trim());
-        if (faltando.length > 0) {
-            throw {
-                status: 400,
-                message: `Tamanho ${tamanho}: preencha ${faltando.map((c) => c.nome_atributo).join(", ")} — o Mercado Livre exige essa(s) medida(s) em toda linha.`,
-            };
-        }
-
-        // Equivalência de tamanho: quando o valor digitado está na lista do ML, casa sozinho; se
-        // não estiver, é preciso escolher — daí a mensagem com os valores aceitos.
-        const listas = modelo.colunas_lista.map((coluna) => {
-            const escolhido = (linha.medidas[coluna.codigo_atributo_ml] ?? "").trim();
-            const valor = escolhido || coluna.valores.find((v) => v.toLowerCase() === tamanho.toLowerCase()) || "";
-            if (!valor) {
-                throw {
-                    status: 400,
-                    message:
-                        `Tamanho ${tamanho}: escolha ${coluna.nome_atributo} — o Mercado Livre exige esse campo em toda linha e ` +
-                        `"${tamanho}" não está na lista dele. Valores aceitos: ${coluna.valores.join(", ")}.`,
-                };
-            }
-            if (!coluna.valores.some((v) => v.toLowerCase() === valor.toLowerCase())) {
-                throw {
-                    status: 400,
-                    message: `Tamanho ${tamanho}: "${valor}" não é um valor aceito em ${coluna.nome_atributo}. Aceitos: ${coluna.valores.join(", ")}.`,
-                };
-            }
-            return { id: coluna.codigo_atributo_ml, values: [{ name: valor }] };
-        });
-
-        return {
-            attributes: [
-                { id: modelo.coluna_tamanho!.codigo_atributo_ml, values: [{ name: tamanho }] },
-                ...listas,
-                // As medidas são number_unit: o ML espera "88 cm", não "88". A tela manda só o
-                // número; a unidade vem da ficha (cm quando o ML não a declara, que é o caso das
-                // medidas de roupa).
-                ...modelo.colunas_medida
-                    .filter((c) => (linha.medidas[c.codigo_atributo_ml] ?? "").trim())
-                    .map((c) => ({
-                        id: c.codigo_atributo_ml,
-                        values: [{ name: formatarValorAtributoML(linha.medidas[c.codigo_atributo_ml] as string, c.unidade ?? "cm") }],
-                    })),
-            ],
-        };
-    });
+    const rows = dados.linhas.map((linha) => montarLinhaGradeML(modelo, linha));
 
     // MIXED_MEASURE porque a tela deixa preencher medidas do corpo e da peça na mesma tabela — é o
     // que as tabelas já existentes na conta usam.
@@ -1604,6 +1612,40 @@ export const criarGradeDaConta = async (dados: CriacaoGrade): Promise<GradeAnunc
     };
 
     return normalizarGrade(await criarGradeMercadoLivre(accessToken, payload));
+};
+
+// Formulário para acrescentar um tamanho a uma tabela que já existe: as colunas vêm da ficha do
+// domínio no gênero DA TABELA (imutável no ML), não no do produto — a de "Meninas" pode medir outras
+// coisas que a de "Mulher".
+export const buscarModeloLinhaGrade = async (codigoGrade: string, idsProdutos: number[]) => {
+    const { accessToken, template } = await contextoGradeProduto(idsProdutos);
+    const grade = await buscarGradeMercadoLivrePorId(accessToken, codigoGrade);
+    const valorTemplate = template
+        ? (grade.attributes ?? []).find((a) => a.id === template.codigo_atributo_ml)?.values?.[0]?.name ?? undefined
+        : undefined;
+    const modelo = await buscarModeloGrade(idsProdutos, valorTemplate);
+    return { modelo, valor_template: valorTemplate ?? null, grade: normalizarGrade(grade) };
+};
+
+// Acrescenta UM tamanho a uma tabela da conta (POST /catalog/charts/{id}/rows). Não tem volta: a
+// API não apaga linha nem muda o tamanho dela depois (ver seção 13 da referência do ML).
+export const acrescentarLinhaGrade = async (
+    codigoGrade: string,
+    dados: { ids_produtos: number[]; tamanho: string; medidas: Record<string, string> },
+): Promise<GradeAnuncio> => {
+    const { modelo, grade } = await buscarModeloLinhaGrade(codigoGrade, dados.ids_produtos);
+    if (!modelo.coluna_tamanho) {
+        throw { status: 502, message: "O Mercado Livre não informou qual é a coluna de tamanho desta tabela de medidas." };
+    }
+    const tamanho = (dados.tamanho ?? "").trim();
+    if (grade.linhas.some((l) => (l.tamanho ?? "").trim().toLowerCase() === tamanho.toLowerCase())) {
+        throw { status: 400, message: `A tabela já tem o tamanho "${tamanho}".` };
+    }
+
+    const linha = montarLinhaGradeML(modelo, { tamanho, medidas: dados.medidas ?? {} });
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    await acrescentarLinhaGradeMercadoLivre(accessToken, codigoGrade, linha);
+    return normalizarGrade(await buscarGradeMercadoLivrePorId(accessToken, codigoGrade));
 };
 
 // Exclui a tabela na conta do ML. A tabela usada por algum anúncio não some: o ML confere o

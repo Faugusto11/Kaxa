@@ -11,7 +11,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
-import { adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ComboTarifa } from "../services/anuncios.js";
@@ -620,6 +620,36 @@ export const adicionarVariacoes = async (req: Request, res: Response) => {
 export const listarEmUso = async (_req: Request, res: Response) => {
     try {
         return res.json(await listarItensEmUso());
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Colunas para acrescentar um tamanho a uma tabela existente (no gênero da própria tabela).
+export const modeloLinhaTabelaMedidas = async (req: Request, res: Response) => {
+    try {
+        const ids = idsProdutosDaQuery(req);
+        if (ids.length === 0) return res.status(400).json({ error: "Informe ?ids= com o(s) id(s) do(s) produto(s)." });
+        return res.json(await buscarModeloLinhaGrade(String(req.params.id), ids));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Acrescenta um tamanho à tabela na conta do ML.
+export const acrescentarLinhaTabelaMedidas = async (req: Request, res: Response) => {
+    try {
+        const dados = req.body as { ids_produtos?: number[]; tamanho?: string; medidas?: Record<string, string> };
+        if (!Array.isArray(dados.ids_produtos) || dados.ids_produtos.length === 0) {
+            return res.status(400).json({ error: "Informe ids_produtos." });
+        }
+        if (!dados.tamanho?.trim()) return res.status(400).json({ error: "Informe o tamanho." });
+        const grade = await acrescentarLinhaGrade(String(req.params.id), {
+            ids_produtos: dados.ids_produtos,
+            tamanho: dados.tamanho,
+            medidas: dados.medidas ?? {},
+        });
+        return res.status(201).json(grade);
     } catch (error) {
         return responderErro(res, error);
     }

@@ -3,7 +3,8 @@ import toast from "react-hot-toast";
 import { ArrowClockwise, Plus, Trash, UploadSimple, X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import type { SituacaoGradeModel } from "@/model/anuncioModel";
+import type { GradeAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
+import AcrescentarTamanhoTabela from "@/components/Ads/AcrescentarTamanhoTabela";
 
 interface ProdutoDisponivel {
   id_produto: number;
@@ -50,6 +51,8 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
   // Situação da tabela de medidas para os produtos escolhidos (só em categoria de moda).
   const [situacaoGrade, setSituacaoGrade] = useState<SituacaoGradeModel | null>(null);
   const [gradeEscolhida, setGradeEscolhida] = useState("");
+  // Produto para o qual o modal "acrescentar tamanho" está aberto.
+  const [acrescentarPara, setAcrescentarPara] = useState<ProdutoDisponivel | null>(null);
 
   const idsSelecionados = Object.keys(selecionados).sort().join(",");
   useEffect(() => {
@@ -64,6 +67,17 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
 
   const exigeGrade = !!idsSelecionados && situacaoGrade?.exige_grade === true;
   const gradesConta = situacaoGrade?.grades ?? [];
+
+  // Tabela relida depois de acrescentar um tamanho: troca na lista e já escolhe a linha nova no produto.
+  function aplicarGradeAtualizada(nova: GradeAnuncioModel, tamanho: string, produto: ProdutoDisponivel) {
+    setSituacaoGrade((prev) => prev && {
+      ...prev,
+      grades: prev.grades.map((g) => (g.codigo_grade_ml === nova.codigo_grade_ml ? nova : g)),
+    });
+    const linha = nova.linhas.find((l) => (l.tamanho ?? "").trim().toLowerCase() === tamanho.toLowerCase());
+    if (linha) atualizar(produto.id_produto, { linha: linha.codigo_linha_grade_ml });
+    setAcrescentarPara(null);
+  }
   // A família usa uma tabela só: havendo uma nas variações existentes, é ela; senão, a escolhida aqui.
   const codigoGrade = codigoGradeAnuncio ?? (gradeEscolhida || null);
   const grade = gradesConta.find((g) => g.codigo_grade_ml === codigoGrade) ?? null;
@@ -246,10 +260,17 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                         {!linhaDeduzida(p) && (
                           <p className="text-[10px] text-amber-700">
                             {tamanhoDo(p)
-                              ? `A tabela não tem o tamanho "${tamanhoDo(p)}". Escolha a linha equivalente ou acrescente o tamanho à tabela no Mercado Livre.`
-                              : "O produto não tem Tamanho preenchido — escolha a linha à mão."}
+                              ? `A tabela não tem o tamanho "${tamanhoDo(p)}". Escolha a linha equivalente ou acrescente o tamanho.`
+                              : "O produto não tem Tamanho preenchido — escolha a linha à mão ou acrescente o tamanho."}
                           </p>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setAcrescentarPara(p)}
+                          className="self-start text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          + Acrescentar tamanho à tabela
+                        </button>
                       </div>
                     )}
                     <div>
@@ -339,6 +360,18 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
             </>
           )}
         </div>
+      )}
+
+      {acrescentarPara && grade && (
+        <AcrescentarTamanhoTabela
+          aberto
+          codigoGrade={grade.codigo_grade_ml}
+          nomeGrade={grade.nome_grade}
+          idsProdutos={[acrescentarPara.id_produto]}
+          tamanhoInicial={tamanhoDo(acrescentarPara) ?? ""}
+          onFechar={() => setAcrescentarPara(null)}
+          onAcrescentado={(nova, tamanho) => aplicarGradeAtualizada(nova, tamanho, acrescentarPara)}
+        />
       )}
 
       <div className="flex justify-end gap-2 mt-3">

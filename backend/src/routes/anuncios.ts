@@ -1,6 +1,8 @@
 import { Router, raw } from "express";
 import {
     adicionarVariacoes,
+    modeloLinhaTabelaMedidas,
+    acrescentarLinhaTabelaMedidas,
     listarEmUso,
     listarVariacoesDisponiveis,
     consultarDadosFiscais,
@@ -71,6 +73,8 @@ route.get("/grades", exigirAutenticacao, exigirMercadoLivreConectado, listarGrad
 // Tela de tabelas de medidas: lista o que a conta tem no domínio e cria uma nova.
 route.get("/tabelas-medidas", exigirAutenticacao, exigirMercadoLivreConectado, listarTabelasMedidas);
 route.post("/tabelas-medidas", exigirAutenticacao, exigirMercadoLivreConectado, criarTabelaMedidas);
+route.get("/tabelas-medidas/:id/modelo-linha", exigirAutenticacao, exigirMercadoLivreConectado, modeloLinhaTabelaMedidas);
+route.post("/tabelas-medidas/:id/linhas", exigirAutenticacao, exigirMercadoLivreConectado, acrescentarLinhaTabelaMedidas);
 route.delete("/tabelas-medidas/:id", exigirAutenticacao, exigirMercadoLivreConectado, excluirTabelaMedidas);
 route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
 // Dados fiscais dos produtos do anúncio (#61). Consultar funciona sem a conta conectada (mostra só o

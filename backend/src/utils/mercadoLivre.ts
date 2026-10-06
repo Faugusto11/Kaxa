@@ -1242,6 +1242,23 @@ export const excluirGradeMercadoLivre = async (
   }
 };
 
+// Acrescenta uma linha (um tamanho) a uma tabela existente. O corpo é a linha crua —
+// {"attributes": [...]}; {"rows": [...]} responde 400 (verificado em 16/09/2026).
+export const acrescentarLinhaGradeMercadoLivre = async (
+  accessToken: string,
+  codigoGrade: string,
+  linha: Record<string, unknown>,
+): Promise<unknown> => {
+  try {
+    const resposta = await axios.post(`${mercadoLivreApiUrl}/catalog/charts/${codigoGrade}/rows`, linha, {
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    });
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Uma grade específica, com todas as linhas. Usada na publicação para validar a linha escolhida e
 // para descobrir sozinho qual linha corresponde ao tamanho do produto.
 export const buscarGradeMercadoLivrePorId = async (
