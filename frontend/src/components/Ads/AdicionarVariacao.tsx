@@ -3,19 +3,22 @@ import toast from "react-hot-toast";
 import { ArrowClockwise, Plus, Trash, UploadSimple, X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
+import type { SituacaoGradeModel } from "@/model/anuncioModel";
 
 interface ProdutoDisponivel {
   id_produto: number;
   nome_produto: string;
   sku_produto: string;
   estoque_disponivel: number;
-  atributos: { nome_atributo: string; valor: string }[];
+  atributos: { nome_atributo: string; codigo_atributo_ml: string | null; valor: string }[];
 }
 
 interface Rascunho {
   preco: number;
   quantidade: number;
   imagens: string[];
+  // Linha da tabela de medidas escolhida à mão; vazio = a deduzida pelo tamanho do produto.
+  linha: string;
 }
 
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
@@ -28,13 +31,15 @@ interface Props {
   // começa sem fotos: cada variação é um MLB com galeria própria, e herdar a de um irmão de outra
   // cor publicaria a peça com a foto errada.
   fontesFotos: { rotulo: string; imagens: string[] }[];
+  // Tabela de medidas que as variações existentes usam (null = nenhuma, ou categoria sem tabela).
+  codigoGradeAnuncio: string | null;
   onFechar: () => void;
   onAdicionado: (avisos: string[]) => void;
 }
 
 // Painel para publicar novas variações num anúncio de família: lista os produtos da família que
 // ainda não têm anúncio, pede preço, estoque e fotos de cada um e publica um MLB por variação.
-const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, onAdicionado }: Props) => {
+const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeAnuncio, onFechar, onAdicionado }: Props) => {
   const { enviarImagemAnuncio } = useAnuncioContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const [produtos, setProdutos] = useState<ProdutoDisponivel[] | null>(null);
@@ -42,6 +47,33 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, on
   const [idUpload, setIdUpload] = useState<number | null>(null);
   const [enviando, setEnviando] = useState<number | null>(null);
   const [publicando, setPublicando] = useState(false);
+  // Situação da tabela de medidas para os produtos escolhidos (só em categoria de moda).
+  const [situacaoGrade, setSituacaoGrade] = useState<SituacaoGradeModel | null>(null);
+  const [gradeEscolhida, setGradeEscolhida] = useState("");
+
+  const idsSelecionados = Object.keys(selecionados).sort().join(",");
+  useEffect(() => {
+    if (!idsSelecionados) return;
+    let cancelado = false;
+    fetch(`/api/anuncios/grades?ids=${idsSelecionados}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelado) setSituacaoGrade(d as SituacaoGradeModel | null); })
+      .catch(() => { if (!cancelado) setSituacaoGrade(null); });
+    return () => { cancelado = true; };
+  }, [idsSelecionados]);
+
+  const exigeGrade = !!idsSelecionados && situacaoGrade?.exige_grade === true;
+  const gradesConta = situacaoGrade?.grades ?? [];
+  // A família usa uma tabela só: havendo uma nas variações existentes, é ela; senão, a escolhida aqui.
+  const codigoGrade = codigoGradeAnuncio ?? (gradeEscolhida || null);
+  const grade = gradesConta.find((g) => g.codigo_grade_ml === codigoGrade) ?? null;
+
+  const tamanhoDo = (p: ProdutoDisponivel) => p.atributos.find((a) => a.codigo_atributo_ml === "SIZE")?.valor ?? null;
+  const linhaDeduzida = (p: ProdutoDisponivel) => {
+    const t = tamanhoDo(p)?.trim().toLowerCase();
+    return t ? grade?.linhas.find((l) => (l.tamanho ?? "").trim().toLowerCase() === t)?.codigo_linha_grade_ml ?? "" : "";
+  };
+  const linhaFinal = (p: ProdutoDisponivel) => selecionados[p.id_produto]?.linha || linhaDeduzida(p);
 
   useEffect(() => {
     (async () => {
@@ -66,7 +98,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, on
       }
       return {
         ...prev,
-        [p.id_produto]: { preco: precoSugerido, quantidade: Math.min(p.estoque_disponivel, 1), imagens: [] },
+        [p.id_produto]: { preco: precoSugerido, quantidade: Math.min(p.estoque_disponivel, 1), imagens: [], linha: "" },
       };
     });
   }
@@ -104,6 +136,12 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, on
       if (!(r.quantidade > 0)) { toast.error(`${nome}: informe a quantidade.`); return; }
       if (r.imagens.length === 0) { toast.error(`${nome}: adicione ao menos uma imagem.`); return; }
     }
+    if (exigeGrade) {
+      if (!codigoGrade) { toast.error("Escolha a tabela de medidas."); return; }
+      if (!grade) { toast.error("A tabela de medidas do anúncio não serve para estes produtos (veja o aviso na seção da tabela)."); return; }
+      const semLinha = (produtos ?? []).filter((p) => selecionados[p.id_produto] && !linhaFinal(p));
+      if (semLinha.length > 0) { toast.error(`Escolha o tamanho na tabela de medidas para: ${semLinha.map((p) => p.nome_produto).join(", ")}.`); return; }
+    }
 
     setPublicando(true);
     const toastId = toast.loading("Publicando variações no Mercado Livre...");
@@ -118,7 +156,9 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, on
             valor_venda_anuncio_item: Number(selecionados[id].preco),
             quantidade_anuncio_item: Number(selecionados[id].quantidade),
             imagens: selecionados[id].imagens.map((url, ordem) => ({ url_imagem: url, ordem_exibicao_imagem: ordem })),
+            codigo_linha_grade_ml: exigeGrade ? linhaFinal(produtos!.find((p) => p.id_produto === id)!) || null : null,
           })),
+          codigo_grade_ml: exigeGrade && !codigoGradeAnuncio ? codigoGrade : null,
         }),
       });
       const data = await res.json();
@@ -186,6 +226,32 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, on
                           className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring" />
                       </div>
                     </div>
+                    {exigeGrade && grade && (
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                          Tamanho na tabela de medidas{tamanhoDo(p) ? ` (produto: ${tamanhoDo(p)})` : ""}
+                        </label>
+                        <select
+                          value={linhaFinal(p)}
+                          onChange={(e) => atualizar(p.id_produto, { linha: e.target.value })}
+                          className={`w-full border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring ${linhaFinal(p) ? "border-border" : "border-amber-400"}`}
+                        >
+                          <option value="">Escolha o tamanho...</option>
+                          {grade.linhas.map((l) => (
+                            <option key={l.codigo_linha_grade_ml} value={l.codigo_linha_grade_ml}>
+                              {l.tamanho ?? l.codigo_linha_grade_ml}{l.descricao ? ` — ${l.descricao}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                        {!linhaDeduzida(p) && (
+                          <p className="text-[10px] text-amber-700">
+                            {tamanhoDo(p)
+                              ? `A tabela não tem o tamanho "${tamanhoDo(p)}". Escolha a linha equivalente ou acrescente o tamanho à tabela no Mercado Livre.`
+                              : "O produto não tem Tamanho preenchido — escolha a linha à mão."}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="text-[10px] font-semibold text-muted-foreground uppercase">Imagens (a primeira é a capa)</label>
@@ -227,6 +293,51 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, onFechar, on
               </div>
             );
           })}
+        </div>
+      )}
+
+      {exigeGrade && (
+        <div className="mt-3 rounded-lg border border-border bg-card p-3">
+          <p className="text-xs font-bold text-foreground">Tabela de medidas</p>
+          {(situacaoGrade?.filtros_faltando.length ?? 0) > 0 ? (
+            <p className="text-[11px] text-amber-700 mt-1">
+              Preencha {situacaoGrade?.filtros_faltando.join(" e ")} no cadastro dos produtos para o Mercado Livre encontrar as tabelas.
+            </p>
+          ) : codigoGradeAnuncio ? (
+            grade ? (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                As variações deste anúncio usam <strong>{grade.nome_grade}</strong> — a nova entra na mesma tabela.
+                Tamanhos: {grade.linhas.map((l) => l.tamanho).filter(Boolean).join(", ")}.
+              </p>
+            ) : (
+              <p className="text-[11px] text-amber-700 mt-1">
+                A tabela do anúncio ({codigoGradeAnuncio}) não aparece entre as da conta para estes produtos — confira se o
+                Gênero e a Marca deles batem com os das variações existentes.
+              </p>
+            )
+          ) : (
+            <>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                As variações existentes não têm tabela registrada. Escolha a tabela para as novas:
+              </p>
+              {gradesConta.length === 0 ? (
+                <p className="text-[11px] text-amber-700 mt-1">
+                  A conta não tem tabela para estes produtos. Crie uma em Anúncios › Tabelas de medidas.
+                </p>
+              ) : (
+                <select
+                  value={gradeEscolhida}
+                  onChange={(e) => setGradeEscolhida(e.target.value)}
+                  className="mt-1 w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                >
+                  <option value="">Escolha a tabela...</option>
+                  {gradesConta.map((g) => (
+                    <option key={g.codigo_grade_ml} value={g.codigo_grade_ml}>{g.nome_grade}</option>
+                  ))}
+                </select>
+              )}
+            </>
+          )}
         </div>
       )}
 

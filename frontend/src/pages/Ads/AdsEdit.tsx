@@ -443,6 +443,7 @@ const AdsEdit = () => {
                 rotulo: badgesAtributos(i.atributos_anuncio_item).map((b) => b.valor).join(" / ") || i.nome_anuncio_item || i.codigo_anuncio_item,
                 imagens: i.imagens.map((img) => img.url_imagem),
               }))}
+            codigoGradeAnuncio={itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null}
             onFechar={() => setAdicionando(false)}
             onAdicionado={(avisos) => { setAdicionando(false); mostrarAvisos(avisos); incorporarNovasVariacoes(); }}
           />
