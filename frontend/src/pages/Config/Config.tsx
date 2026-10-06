@@ -77,6 +77,16 @@ const buscarCredenciaisML = async (): Promise<CredenciaisML> => {
   return res.json();
 };
 
+type ContaML = {
+  id: number;
+  apelido: string | null;
+  nome: string | null;
+  email: string | null;
+  perfil: string | null;
+  desde: string | null;
+  conta_teste: boolean;
+};
+
 const Config = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { theme, preferencia, setPreferencia } = useTheme();
@@ -90,6 +100,8 @@ const Config = () => {
   const [statusML, setStatusML] = useState<StatusML>("desconectado");
   const [idUsuarioML, setIdUsuarioML] = useState<number | null>(null);
   const [dataExpiracaoML, setDataExpiracaoML] = useState<string | null>(null);
+  // Quem está conectado, lido ao vivo do ML: o banco guarda só o id, que não diz nada a ninguém.
+  const [contaML, setContaML] = useState<ContaML | null>(null);
   const [conectandoML, setConectandoML] = useState(false);
   const [desconectandoML, setDesconectandoML] = useState(false);
   const [carregando, setCarregando] = useState(true);
@@ -120,6 +132,16 @@ const Config = () => {
 
   // O OAuth só pode começar com as três credenciais já gravadas no banco.
   const credenciaisMLOk = clientId.trim() !== "" && clientSecretConfigurado && redirectUri.trim() !== "";
+  // Em segundo plano: um ML lento não pode segurar a tela inteira de configurações.
+  async function carregarContaML() {
+    try {
+      const res = await fetch("/api/configuracoes/mercado-livre/conta", { credentials: "include" });
+      if (res.ok) setContaML((await res.json()) as ContaML);
+    } catch {
+      // sem os dados da conta, o card mostra só o Seller ID, como antes
+    }
+  }
+
 
   const carregarConfiguracoes = async () => {
     if (fetchingRef.current) return;
@@ -135,6 +157,8 @@ const Config = () => {
       // Fora do ar no app do ML é algo a resolver, não um detalhe: abre já expandido.
       if (notificacoes.url && notificacoes.situacao !== "configurada") setNotificacoesAbertas(true);
       setStatusML(dados.mercadoLivre.status);
+      if (dados.mercadoLivre.status === "conectado") carregarContaML();
+      else setContaML(null);
       setIdUsuarioML(dados.mercadoLivre.idUsuario);
       setDataExpiracaoML(dados.mercadoLivre.dataExpiracao);
       setModoHomologacao(dados.modoHomologacaoML === true);
@@ -555,6 +579,37 @@ const Config = () => {
                 {labelML}
               </span>
             </div>
+
+            {statusML === "conectado" && contaML && (
+              <div className="mx-6 mb-3 flex items-center gap-3 rounded-lg border border-border px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Redacted>{contaML.apelido ?? `Usuário ${contaML.id}`}</Redacted>
+                    {contaML.conta_teste && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Conta de teste</span>
+                    )}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    <Redacted>{[contaML.nome, contaML.email].filter(Boolean).join(" · ") || "—"}</Redacted>
+                  </p>
+                  {contaML.desde && (
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      No Mercado Livre desde {new Date(contaML.desde).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                    </p>
+                  )}
+                </div>
+                {contaML.perfil && (
+                  <a
+                    href={contaML.perfil}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-shrink-0 flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    Ver perfil <ArrowSquareOut size={12} />
+                  </a>
+                )}
+              </div>
+            )}
 
             {statusML === "conectado" && (idUsuarioML || dataExpiracaoML) && (
               <div className="px-6 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3">

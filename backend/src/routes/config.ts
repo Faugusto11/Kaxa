@@ -8,6 +8,7 @@ import {
     alterarSenha,
     apagarDadosML,
     buscarUrlNotificacoesML,
+    buscarContaML,
 } from "../controllers/config.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 
@@ -22,5 +23,6 @@ route.get("/mercado-livre/credenciais", exigirAutenticacao, listarCredenciaisML)
 route.put("/mercado-livre/credenciais", exigirAutenticacao, atualizarCredenciaisML);
 route.put("/mercado-livre/homologacao", exigirAutenticacao, atualizarModoHomologacaoML);
 route.get("/mercado-livre/notificacoes", exigirAutenticacao, buscarUrlNotificacoesML);
+route.get("/mercado-livre/conta", exigirAutenticacao, buscarContaML);
 
 export default route;

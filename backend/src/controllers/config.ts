@@ -9,6 +9,7 @@ import {
   alterarSenhaComVerificacao,
   apagarDadosMercadoLivre,
   buscarConfiguracaoSistema,
+  buscarContaMercadoLivreConectada,
 } from "../services/configuracao.js";
 import argon2 from "argon2";
 import { obterIp, registrarFalha, registrarSucesso, verificarRateLimit } from "../utils/loginRateLimit.js";
@@ -59,6 +60,14 @@ export const atualizarModoHomologacaoML = async (req: Request, res: Response) =>
 export const buscarUrlNotificacoesML = async (req: Request, res: Response) => {
   try {
     return res.json(await obterUrlNotificacoesML());
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const buscarContaML = async (req: Request, res: Response) => {
+  try {
+    return res.json(await buscarContaMercadoLivreConectada());
   } catch (error) {
     return responderErro(res, error);
   }

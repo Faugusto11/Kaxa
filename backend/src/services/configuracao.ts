@@ -10,7 +10,7 @@ import {
 import { ConfiguracaoMercadoLivre } from "../models/mercadoLivre.js";
 import { db } from "../utils/banco.js";
 import { criptografarTexto, descriptografarTexto } from "../utils/criptografia.js";
-import { buscarAplicacaoMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { buscarAplicacaoMercadoLivre, buscarUsuarioMercadoLivre, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
 
 const idConfiguracaoSistema = 1;
 
@@ -131,6 +131,33 @@ const houveIntegracaoMercadoLivre = async (idUsuario: number | null): Promise<bo
     )) as { tem_anuncio: number; tem_venda: number }[];
 
     return !!linhas[0]?.tem_anuncio || !!linhas[0]?.tem_venda;
+};
+
+// Quem está conectado, lido ao vivo do ML (GET /users/me) — prova na tela de Configurações de qual
+// conta o sistema está usando, já que o banco guarda só o id. Fora do GET /api/configuracoes de
+// propósito: aquele é consultado a cada tela, e este faz uma chamada ao ML.
+export const buscarContaMercadoLivreConectada = async () => {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const usuario = (await buscarUsuarioMercadoLivre(accessToken)) as {
+        id: number;
+        nickname?: string;
+        first_name?: string;
+        last_name?: string;
+        email?: string;
+        permalink?: string;
+        registration_date?: string;
+        tags?: string[];
+    };
+    const nome = [usuario.first_name, usuario.last_name].filter(Boolean).join(" ").trim();
+    return {
+        id: usuario.id,
+        apelido: usuario.nickname ?? null,
+        nome: nome || null,
+        email: usuario.email ?? null,
+        perfil: usuario.permalink ?? null,
+        desde: usuario.registration_date ?? null,
+        conta_teste: (usuario.tags ?? []).includes("test_user"),
+    };
 };
 
 export const obterConfiguracaoPublicaSistema = async (): Promise<ConfiguracaoPublicaSistema> => {
