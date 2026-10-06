@@ -100,7 +100,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
 
   return (
     <Dialog open={open} onOpenChange={fechaDialogoEdicao}>
-      <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0">
+      <DialogContent className="sm:max-w-4xl rounded-2xl p-0 overflow-hidden gap-0">
         {/* Dialog header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">

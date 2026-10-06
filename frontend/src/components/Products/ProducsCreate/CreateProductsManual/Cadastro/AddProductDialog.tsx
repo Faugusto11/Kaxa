@@ -160,7 +160,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className="max-w-xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]"
+        className="sm:max-w-4xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]"
         onPointerDownOutside={(e) => e.preventDefault()}
       >
         {/* Dialog header */}
@@ -402,7 +402,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
                   Atributos da categoria
                 </p>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                   {atributos.map((a) => (
                     <div key={a.id_atributo} className="space-y-1.5">
                       <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
