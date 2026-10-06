@@ -146,7 +146,6 @@ export const buscarContaMercadoLivreConectada = async () => {
         email?: string;
         permalink?: string;
         registration_date?: string;
-        tags?: string[];
     };
     const nome = [usuario.first_name, usuario.last_name].filter(Boolean).join(" ").trim();
     return {
@@ -156,7 +155,6 @@ export const buscarContaMercadoLivreConectada = async () => {
         email: usuario.email ?? null,
         perfil: usuario.permalink ?? null,
         desde: usuario.registration_date ?? null,
-        conta_teste: (usuario.tags ?? []).includes("test_user"),
     };
 };
 

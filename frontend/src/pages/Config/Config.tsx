@@ -84,7 +84,6 @@ type ContaML = {
   email: string | null;
   perfil: string | null;
   desde: string | null;
-  conta_teste: boolean;
 };
 
 const Config = () => {
@@ -585,9 +584,6 @@ const Config = () => {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <Redacted>{contaML.apelido ?? `Usuário ${contaML.id}`}</Redacted>
-                    {contaML.conta_teste && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Conta de teste</span>
-                    )}
                   </p>
                   <p className="text-xs text-muted-foreground truncate">
                     <Redacted>{[contaML.nome, contaML.email].filter(Boolean).join(" · ") || "—"}</Redacted>
