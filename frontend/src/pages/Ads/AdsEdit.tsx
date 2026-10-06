@@ -382,18 +382,9 @@ const AdsEdit = () => {
         </div>
       </div>
 
-      {/* Ações */}
-      <div className="flex gap-2">
-        <Button onClick={salvar} disabled={salvando} className="gap-2 flex-1">
-          <FloppyDisk size={16} />
-          {salvando ? "Salvando..." : "Salvar alterações"}
-        </Button>
-        <Button variant="outline" onClick={() => navigate("/anuncios")} disabled={salvando}>
-          Cancelar
-        </Button>
-      </div>
       </div>
 
+      <div className="space-y-5 min-w-0">
       {/* Itens / variações — cada variação é o dono da própria galeria no Mercado Livre, o anúncio
           em si não tem imagens. Variações que só diferem por tamanho (mesma cor) ficam agrupadas
           num único card com abas, pra uma família de calçado com 8 numerações não virar 8 cards. */}
@@ -687,6 +678,18 @@ const AdsEdit = () => {
           </div>
         )}
         </div>
+      </div>
+
+      {/* Ações — à direita, sob as variações */}
+      <div className="flex justify-end gap-2">
+        <Button onClick={salvar} disabled={salvando} className="gap-2">
+          <FloppyDisk size={16} />
+          {salvando ? "Salvando..." : "Salvar alterações"}
+        </Button>
+        <Button variant="outline" onClick={() => navigate("/anuncios")} disabled={salvando}>
+          Cancelar
+        </Button>
+      </div>
       </div>
       </div>
     </div>
