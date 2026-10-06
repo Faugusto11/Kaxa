@@ -8,13 +8,18 @@ import toast from "react-hot-toast";
 // componentes que não têm o hook à mão. Quem o mantém em dia é o DemoModeProvider.
 let ocultar = false;
 
+// Pedido para a apresentação do TCC: até esta data os avisos ficam ocultos mesmo com o modo
+// apresentação desligado (24 h a partir de 06/10/2026 20:20, horário de Brasília). Passada a data,
+// volta a valer só o modo apresentação — a linha pode ser apagada depois.
+const OCULTAR_AVISOS_ATE = new Date("2026-10-07T23:20:00Z").getTime();
+
 export const definirOcultarAvisosML = (valor: boolean) => {
   ocultar = valor;
 };
 
-export const avisosMLOcultos = () => ocultar;
+export const avisosMLOcultos = () => ocultar || Date.now() < OCULTAR_AVISOS_ATE;
 
 export const mostrarAvisosML = (avisos: string[], duracao = 12000) => {
-  if (ocultar) return;
+  if (avisosMLOcultos()) return;
   for (const aviso of avisos) toast(aviso, { duration: duracao });
 };
