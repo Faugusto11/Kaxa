@@ -781,7 +781,7 @@ const Configurar = () => {
     }
     const gtinInvalido = produtosAlvo.filter((p) => (gtins[p.id_produto] ?? "") && !gtinValido(gtins[p.id_produto]));
     if (gtinInvalido.length > 0) {
-      toast.error(`Código de barras inválido (confira os dígitos) em: ${gtinInvalido.map((p) => p.nome_produto).join(", ")}.`);
+      toast.error(`Código de barras inválido: ${gtinInvalido.map((p) => p.nome_produto).join(", ")}.`);
       return;
     }
     const semFiscal = produtosAlvo
@@ -910,20 +910,18 @@ const Configurar = () => {
       <Dialog open={conferenciaAberta} onOpenChange={setConferenciaAberta}>
         <DialogContent className="sm:max-w-2xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
-            <DialogTitle className="text-base font-semibold">Antes de publicar a família</DialogTitle>
+            <DialogTitle className="text-base font-semibold">Revise antes de publicar</DialogTitle>
             <DialogDescription className="text-xs">
-              Do jeito que está, o Mercado Livre não junta estes produtos num anúncio só. Dá para corrigir aqui — cada
-              ajuste já grava no cadastro do produto.
+              Estes produtos não ficarão agrupados no Mercado Livre. As alterações são salvas automaticamente.
             </DialogDescription>
           </DialogHeader>
 
           <div className="px-6 py-5 space-y-6 overflow-y-auto">
             {categoriaDivergente && (
               <section>
-                <p className="text-xs font-bold text-foreground mb-1">Produtos em outra categoria</p>
+                <p className="text-xs font-bold text-foreground mb-1">Categoria diferente</p>
                 <p className="text-xs text-muted-foreground mb-3">
-                  O anúncio é montado na categoria <strong>{nomeDaCategoria(idCategoria)}</strong>. Produto de outra categoria não
-                  pode ser publicado junto — mova-o para ela ou volte e tire-o da família.
+                  O anúncio usa <strong>{nomeDaCategoria(idCategoria)}</strong>.
                 </p>
                 <ul className="divide-y divide-border border border-border rounded-lg">
                   {produtosOutraCategoria.map((p) => (
@@ -936,7 +934,7 @@ const Configurar = () => {
                         onClick={() => moverParaCategoriaDaFamilia(p.id_produto, categoriaDoProduto(p))}
                         className="shrink-0 font-semibold text-primary hover:underline"
                       >
-                        Mover para {nomeDaCategoria(idCategoria)}
+                        Mover
                       </button>
                     </li>
                   ))}
@@ -946,12 +944,9 @@ const Configurar = () => {
 
             {diferencasFixas.length > 0 && (
               <section>
-                <p className="text-xs font-bold text-foreground mb-1">Atributos diferentes entre os produtos</p>
+                <p className="text-xs font-bold text-foreground mb-1">Atributos diferentes</p>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Só cor, tamanho e o que a categoria deixa variar podem mudar de um produto para outro. Com estes
-                  diferentes, o Mercado Livre publica cada grupo como um anúncio separado, sem o seletor de variação. No
-                  sistema continua um anúncio só, e o botão <strong>Ver no Mercado Livre</strong> da lista de anúncios
-                  mostra a página de cada variação.
+                  Iguale os valores para agrupar as variações, ou publique separado.
                 </p>
                 <div className="space-y-4">
                   {diferencasFixas.map((attr) => (
@@ -1004,12 +999,12 @@ const Configurar = () => {
             )}
 
             {!categoriaDivergente && diferencasFixas.length === 0 && (
-              <p className="text-sm text-emerald-700 font-medium">Tudo certo: os produtos vão ficar juntos no Mercado Livre.</p>
+              <p className="text-sm text-emerald-700 font-medium">Tudo certo. Os produtos ficarão agrupados.</p>
             )}
           </div>
 
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-wrap justify-between sm:justify-between gap-2">
-            <Button variant="ghost" onClick={() => setConferenciaAberta(false)}>Voltar e revisar</Button>
+            <Button variant="ghost" onClick={() => setConferenciaAberta(false)}>Cancelar</Button>
             <div className="flex gap-2">
               {diferencasFixas.length > 0 && (
                 <Button
@@ -1167,13 +1162,11 @@ const Configurar = () => {
                       }`}
                     />
                     {(gtins[prod.id_produto] ?? "") && !gtinValido(gtins[prod.id_produto]) ? (
-                      <p className="text-xs text-destructive mt-1">Código inválido: confira os dígitos (8, 12, 13 ou 14).</p>
+                      <p className="text-xs text-destructive mt-1">Código inválido.</p>
                     ) : exigeGtin && !(gtins[prod.id_produto] ?? "") ? (
-                      <p className="text-xs text-warning-foreground mt-1">
-                        Esta categoria pede o código de barras. Sem ele, o ML só aceita produto sem marca registrada no catálogo dele.
-                      </p>
+                      <p className="text-xs text-warning-foreground mt-1">Exigido nesta categoria para marcas registradas.</p>
                     ) : (
-                      <p className="text-xs text-muted-foreground mt-1">Opcional na maioria das categorias; quando informado, vai ao ML.</p>
+                      <p className="text-xs text-muted-foreground mt-1">Opcional.</p>
                     )}
                   </div>
 
@@ -1190,7 +1183,7 @@ const Configurar = () => {
                       value={skuDoProduto(prod.id_produto)}
                       className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted/50 text-muted-foreground cursor-default"
                     />
-                    <p className="text-xs text-muted-foreground mt-1">Vai como SKU do anúncio. Muda-se no cadastro do produto (é único).</p>
+                    <p className="text-xs text-muted-foreground mt-1">Editável no cadastro do produto.</p>
                   </div>
 
                   <div>

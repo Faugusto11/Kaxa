@@ -72,19 +72,19 @@ const VerNoMercadoLivre = ({
   return (
     <DropdownMenu onOpenChange={carregar}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className={classeBotao} title="Ver no Mercado Livre (escolher variação)">
+        <Button variant="outline" size="icon" className={classeBotao} title="Ver no Mercado Livre">
           <ArrowSquareOut size={15} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuLabel className="text-xs">Ver variação no Mercado Livre</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs">Escolha a variação</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {erro ? (
-          <DropdownMenuItem disabled className="text-xs text-destructive">Não foi possível carregar as variações.</DropdownMenuItem>
+          <DropdownMenuItem disabled className="text-xs text-destructive">Erro ao carregar.</DropdownMenuItem>
         ) : variacoes === null ? (
           <DropdownMenuItem disabled className="text-xs">Carregando...</DropdownMenuItem>
         ) : variacoes.length === 0 ? (
-          <DropdownMenuItem disabled className="text-xs">Nenhuma variação com link.</DropdownMenuItem>
+          <DropdownMenuItem disabled className="text-xs">Nenhuma variação publicada.</DropdownMenuItem>
         ) : (
           variacoes.map((v) => (
             <DropdownMenuItem key={v.id} asChild>

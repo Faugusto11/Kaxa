@@ -916,13 +916,13 @@ const TRADUCOES_ERRO_ML: { padrao: RegExp; traduzir: (m: RegExpMatchArray) => st
     // EMPTY_GTIN_REASON não basta para marca de catálogo — só o código real.
     padrao: /attributes \[GTIN\] are required/i,
     traduzir: () =>
-      "O Mercado Livre exige o código de barras (GTIN/EAN) deste produto nesta categoria. Preencha \"Código de barras (GTIN/EAN)\" em Dados do Produto, com o número da embalagem — para marcas do catálogo do ML ele não aceita publicar sem.",
+      "Informe o código de barras (GTIN/EAN) em Dados do Produto. O Mercado Livre o exige para esta marca.",
   },
   {
     // item.title.minimum_length — o ML já manda em português, mas sem dizer que é o título.
     padrao: /^Inclua características importantes do produto/i,
     traduzir: () =>
-      "Nome do anúncio curto demais. O Mercado Livre pede um nome descritivo: tipo do produto, marca, modelo e a característica principal (ex.: \"Perfume Natura Ilía Exposto Feminino 100 ml\").",
+      "Nome do anúncio muito curto. Inclua tipo, marca e modelo (ex.: \"Perfume Natura Ilía 100 ml\").",
   },
   {
     // "...La imagen subida, procesados los bordes blancos, tiene un tamaño de 474px x 474px"

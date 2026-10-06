@@ -920,9 +920,7 @@ const validarAtributosComunsFamilia = (
     if (diferencas.length > 0) {
         throw {
             status: 400,
-            message:
-                "Para o Mercado Livre agrupar as variações num anúncio só, o que não é variação precisa ser igual em todas. " +
-                `Iguale no cadastro dos produtos: ${diferencas.join("; ")}. Sem isso cada uma sobe como anúncio separado, sem o seletor de variação.`,
+            message: `As variações não ficarão agrupadas no Mercado Livre. Iguale nos produtos: ${diferencas.join("; ")}.`,
         };
     }
 };

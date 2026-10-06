@@ -105,8 +105,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
         <div className="px-6 py-5 space-y-4 overflow-y-auto">
           <p className="flex items-start gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
             <WarningCircle size={14} weight="fill" className="flex-shrink-0 mt-px" />
-            O Mercado Livre não deixa apagar um tamanho nem trocar o nome dele depois. As medidas dá para corrigir, mas
-            não podem repetir as de outro tamanho da tabela.
+            O tamanho não pode ser apagado nem renomeado depois.
           </p>
 
           {erroModelo ? (
