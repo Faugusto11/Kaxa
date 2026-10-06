@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import AnaliseFinanceira, { type ItemAnalise } from "./AnaliseFinanceira";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
+import { chaveAtributo, chaveCategoria, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import SelectOrigem from "@/components/Products/SelectOrigem";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
@@ -77,6 +78,9 @@ type AtributoCategoria = {
   opcoes: AtributoOpcaoModel[];
   obrigatorio_categoria_atributo: boolean | number;
   variante_categoria_atributo: boolean | number;
+  // allow_variations do ML: o que pode diferir entre variações. O resto precisa ser igual em todas
+  // para o ML agrupá-las numa página só (ver a conferência da família, mais abaixo).
+  permite_variacao_categoria_atributo?: boolean | number;
 };
 
 // Quem escreve a unidade no valor enviado ao ML é o backend (formatarValorAtributoML, em
@@ -314,6 +318,12 @@ const Configurar = () => {
   // Se a categoria cobra GTIN no ML (Perfumes, por exemplo). Só marca o campo: se o motivo "sem
   // código" basta depende da marca, e isso quem responde é a validação do ML ao avançar.
   const [exigeGtin, setExigeGtin] = useState(false);
+  // Conferência da família antes de validar no ML: categoria trocada aqui mesmo (id_produto ->
+  // id_categoria) e se o usuário aceitou publicar com atributos fixos diferentes.
+  const [categoriasTrocadas, setCategoriasTrocadas] = useState<Record<number, number>>({});
+  const [nomesCategorias, setNomesCategorias] = useState<Record<number, string>>({});
+  const [conferenciaAberta, setConferenciaAberta] = useState(false);
+  const [separadosAceitos, setSeparadosAceitos] = useState(false);
   const [custos, setCustos] = useState<Record<number, string>>(() =>
     selecaoCriacao?.tipo === "familia"
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, String(p.custo_produto ?? "")]))
@@ -415,6 +425,22 @@ const Configurar = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveProdutos]);
 
+  // Nomes das categorias, só para a conferência dizer em qual categoria cada produto está.
+  useEffect(() => {
+    if (selecaoCriacao?.tipo !== "familia") return;
+    (async () => {
+      try {
+        const res = await fetch("/api/categorias/", { credentials: "include" });
+        const data = await res.json();
+        if (res.ok) {
+          setNomesCategorias(Object.fromEntries((data.categorias ?? []).map((c: { id_categoria: number; nome_categoria: string }) => [c.id_categoria, c.nome_categoria])));
+        }
+      } catch {
+        // a conferência mostra o id no lugar do nome
+      }
+    })();
+  }, [selecaoCriacao?.tipo]);
+
   useEffect(() => {
     if (!chaveProdutos) return;
     (async () => {
@@ -502,8 +528,49 @@ const Configurar = () => {
       ? selecaoCriacao.produto.sku_produto ?? ""
       : selecaoCriacao.familia.produtos.find((p) => p.id_produto === idProduto)?.sku_produto ?? "";
 
-  const categoriaDivergente = selecaoCriacao.tipo === "familia" &&
-    selecaoCriacao.familia.produtos.some((p) => p.id_categoria !== idCategoria);
+  // ── Conferência da família ─────────────────────────────────────────────────────────────────
+  // Duas coisas fazem o ML publicar a família em pedaços, sem erro nenhum: produto em outra
+  // categoria (esse nem dá para publicar junto — o anúncio é montado com uma categoria só) e
+  // atributo fixo com valor diferente entre os produtos (Modelo "Basica" num e "Teste" no outro).
+  // Antes de ir ao ML a tela mostra as duas e deixa corrigir aqui mesmo, sem sair do fluxo.
+  const categoriaDoProduto = (p: { id_produto: number; id_categoria: number }) => categoriasTrocadas[p.id_produto] ?? p.id_categoria;
+  const produtosOutraCategoria = selecaoCriacao.tipo === "familia"
+    ? selecaoCriacao.familia.produtos.filter((p) => categoriaDoProduto(p) !== idCategoria)
+    : [];
+  const categoriaDivergente = produtosOutraCategoria.length > 0;
+  const nomeDaCategoria = (id: number | undefined) =>
+    id === idCategoria && nomeCategoria ? nomeCategoria : (id != null && nomesCategorias[id]) || `Categoria ${id ?? "?"}`;
+
+  const diferencasFixas = selecaoCriacao.tipo === "familia" && produtosAlvo.length > 1
+    ? (atributosCategoria ?? [])
+        .filter((a) => a.codigo_atributo_ml && !a.permite_variacao_categoria_atributo)
+        .filter((a) => {
+          const valores = produtosAlvo.map((p) => (valoresAtributos[p.id_produto]?.[a.id_atributo] ?? "").trim().toLowerCase());
+          return new Set(valores).size > 1;
+        })
+    : [];
+
+  function moverParaCategoriaDaFamilia(idProduto: number, idCategoriaAtual: number) {
+    if (idCategoria == null) return;
+    setCategoriasTrocadas((prev) => ({ ...prev, [idProduto]: idCategoria }));
+    agendar(
+      chaveCategoria(idProduto),
+      {
+        idProduto,
+        corpo: { id_categoria: idCategoria },
+        valor: String(idCategoria),
+        reverter: (anterior) => setCategoriasTrocadas((prev) => ({ ...prev, [idProduto]: Number(anterior) })),
+      },
+      String(idCategoriaAtual),
+    );
+  }
+
+  // Atalho da conferência: o valor de um produto vira o de todos — quase sempre a correção é essa.
+  function usarEmTodos(attr: AtributoCategoria, valor: string) {
+    for (const p of produtosAlvo) {
+      if ((valoresAtributos[p.id_produto]?.[attr.id_atributo] ?? "") !== valor) definirValorAtributo(attr, p.id_produto, valor);
+    }
+  }
 
   // Não marca `setDirty`: o campo se grava sozinho, e o aviso de alterações não salvas ficaria
   // mentindo. O que continua não salvo até "Avançar" são os dados do anúncio (título, fotos, preço).
@@ -674,7 +741,8 @@ const Configurar = () => {
         custo: numeroOuNulo(custos[p.id_produto]) ?? p.custo_produto ?? null,
       }));
 
-  async function avancar() {
+  // `aceitarSeparados` vem da conferência: o estado ainda não atualizou quando ela chama avancar.
+  async function avancar(aceitarSeparados = separadosAceitos) {
     if (!selecaoCriacao) return;
 
     // Quem digita um atributo e clica em "Avançar" no mesmo segundo ainda tem gravação no debounce.
@@ -699,16 +767,16 @@ const Configurar = () => {
         return;
       }
     }
+    if (categoriaDivergente || (diferencasFixas.length > 0 && !aceitarSeparados)) {
+      setConferenciaAberta(true);
+      return;
+    }
     if (atributosSemCodigoML.length > 0) {
       toast.error(`Sem código do ML na categoria "${nomeCategoria}": ${atributosSemCodigoML.join(", ")}. Importe os atributos do ML na categoria.`);
       return;
     }
     if (faltantes.length > 0) {
       toast.error(`Preencha os atributos obrigatórios em "Dados do Produto": ${faltantes.join(", ")}.`);
-      return;
-    }
-    if (categoriaDivergente) {
-      toast.error("Os produtos da família precisam estar na mesma categoria para anunciar juntos.");
       return;
     }
     const gtinInvalido = produtosAlvo.filter((p) => (gtins[p.id_produto] ?? "") && !gtinValido(gtins[p.id_produto]));
@@ -811,6 +879,7 @@ const Configurar = () => {
         itens,
         imagens: imagensPayload,
         codigo_grade_ml: exigeGrade ? gradeSelecionada : null,
+        permitir_variacoes_separadas: diferencasFixas.length > 0 && aceitarSeparados,
       };
     }
 
@@ -838,6 +907,138 @@ const Configurar = () => {
 
   return (
     <div onChangeCapture={() => setDirty(true)}>
+      <Dialog open={conferenciaAberta} onOpenChange={setConferenciaAberta}>
+        <DialogContent className="sm:max-w-2xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold">Antes de publicar a família</DialogTitle>
+            <DialogDescription className="text-xs">
+              Do jeito que está, o Mercado Livre não junta estes produtos num anúncio só. Dá para corrigir aqui — cada
+              ajuste já grava no cadastro do produto.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="px-6 py-5 space-y-6 overflow-y-auto">
+            {categoriaDivergente && (
+              <section>
+                <p className="text-xs font-bold text-foreground mb-1">Produtos em outra categoria</p>
+                <p className="text-xs text-muted-foreground mb-3">
+                  O anúncio é montado na categoria <strong>{nomeDaCategoria(idCategoria)}</strong>. Produto de outra categoria não
+                  pode ser publicado junto — mova-o para ela ou volte e tire-o da família.
+                </p>
+                <ul className="divide-y divide-border border border-border rounded-lg">
+                  {produtosOutraCategoria.map((p) => (
+                    <li key={p.id_produto} className="flex items-center gap-3 px-3 py-2 text-xs">
+                      <span className="flex-1 min-w-0 truncate font-medium text-foreground">{p.nome_produto}</span>
+                      <span className="text-muted-foreground truncate">{nomeDaCategoria(categoriaDoProduto(p))}</span>
+                      <RotuloSalvamento chave={chaveCategoria(p.id_produto)} />
+                      <button
+                        type="button"
+                        onClick={() => moverParaCategoriaDaFamilia(p.id_produto, categoriaDoProduto(p))}
+                        className="shrink-0 font-semibold text-primary hover:underline"
+                      >
+                        Mover para {nomeDaCategoria(idCategoria)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {diferencasFixas.length > 0 && (
+              <section>
+                <p className="text-xs font-bold text-foreground mb-1">Atributos diferentes entre os produtos</p>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Só cor, tamanho e o que a categoria deixa variar podem mudar de um produto para outro. Com estes
+                  diferentes, o Mercado Livre publica cada grupo como um anúncio separado, sem o seletor de variação. No
+                  sistema continua um anúncio só, e o botão <strong>Ver no Mercado Livre</strong> da lista de anúncios
+                  mostra a página de cada variação.
+                </p>
+                <div className="space-y-4">
+                  {diferencasFixas.map((attr) => (
+                    <div key={attr.id_atributo}>
+                      <p className="text-[11px] font-semibold text-foreground/80 mb-1.5">{attr.nome_atributo}</p>
+                      <ul className="space-y-1.5">
+                        {produtosAlvo.map((p) => {
+                          const valor = valoresAtributos[p.id_produto]?.[attr.id_atributo] ?? "";
+                          return (
+                            <li key={p.id_produto} className="flex items-center gap-2 text-xs">
+                              <span className="w-40 shrink-0 truncate text-muted-foreground" title={p.nome_produto}>{p.nome_produto}</span>
+                              <div className="flex-1 min-w-0">
+                                {attr.opcoes.length > 0 ? (
+                                  <OpcaoCombobox
+                                    opcoes={attr.opcoes}
+                                    restrito={!!attr.codigo_atributo_ml}
+                                    value={valor}
+                                    onChange={(v) => definirValorAtributo(attr, p.id_produto, v)}
+                                    placeholder="(vazio)"
+                                    inputClassName="w-full px-2.5 py-1.5 border border-border rounded-md text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                                  />
+                                ) : (
+                                  <input
+                                    type="text"
+                                    value={semUnidade(valor, attr.nome_unidade)}
+                                    onChange={(e) => definirValorAtributo(attr, p.id_produto, e.target.value)}
+                                    placeholder="(vazio)"
+                                    className="w-full px-2.5 py-1.5 border border-border rounded-md text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                                  />
+                                )}
+                              </div>
+                              <RotuloSalvamento chave={chaveAtributo(p.id_produto, attr.id_atributo)} />
+                              {valor.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={() => usarEmTodos(attr, valor)}
+                                  className="shrink-0 text-[11px] font-semibold text-primary hover:underline"
+                                >
+                                  usar em todos
+                                </button>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {!categoriaDivergente && diferencasFixas.length === 0 && (
+              <p className="text-sm text-emerald-700 font-medium">Tudo certo: os produtos vão ficar juntos no Mercado Livre.</p>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-wrap justify-between sm:justify-between gap-2">
+            <Button variant="ghost" onClick={() => setConferenciaAberta(false)}>Voltar e revisar</Button>
+            <div className="flex gap-2">
+              {diferencasFixas.length > 0 && (
+                <Button
+                  variant="outline"
+                  disabled={categoriaDivergente}
+                  title={categoriaDivergente ? "Resolva primeiro a categoria" : undefined}
+                  onClick={() => {
+                    setSeparadosAceitos(true);
+                    setConferenciaAberta(false);
+                    avancar(true);
+                  }}
+                >
+                  Publicar separados
+                </Button>
+              )}
+              <Button
+                disabled={categoriaDivergente || diferencasFixas.length > 0}
+                onClick={() => {
+                  setConferenciaAberta(false);
+                  avancar();
+                }}
+              >
+                Continuar
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Selected item bar */}
       <div className="flex items-center gap-3 bg-card border border-border shadow-sm rounded-xl px-4 py-3 mb-5">
         <div className="flex-1 min-w-0">
@@ -1450,7 +1651,7 @@ const Configurar = () => {
           <ArrowLeft data-icon="inline-start" />
           Voltar
         </Button>
-        <Button onClick={avancar} disabled={validando} className="px-6">
+        <Button onClick={() => avancar()} disabled={validando} className="px-6">
           {validando ? "Validando..." : "Próximo"}
           {validando
             ? <ArrowClockwise data-icon="inline-end" className="animate-spin" />

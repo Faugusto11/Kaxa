@@ -331,13 +331,18 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
       return res.status(400).json({ error: "id inválido" });
     }
 
-    const { atributos, custo_produto, embalagem, fiscal, gtin_produto } = req.body as {
+    const { atributos, custo_produto, embalagem, fiscal, gtin_produto, id_categoria } = req.body as {
       atributos?: { id_atributo: number; valor: string }[];
       custo_produto?: number | null;
       embalagem?: Partial<Record<CampoEmbalagem, number | null>>;
       fiscal?: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null };
       gtin_produto?: string | null;
+      id_categoria?: number;
     };
+
+    if (id_categoria !== undefined && !(Number.isInteger(Number(id_categoria)) && Number(id_categoria) > 0)) {
+      return res.status(400).json({ error: "Categoria inválida" });
+    }
 
     if (atributos !== undefined && !Array.isArray(atributos)) {
       return res.status(400).json({ error: "atributos deve ser uma lista" });
@@ -366,6 +371,7 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
           }
         : undefined,
       gtin_produto: gtin_produto === undefined ? undefined : gtin_produto === null ? null : String(gtin_produto),
+      id_categoria: id_categoria === undefined ? undefined : Number(id_categoria),
     });
 
     return res.status(200).json({ atributos: atualizados });

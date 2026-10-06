@@ -214,6 +214,9 @@ export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
     imagens?: CriacaoImagemModel[];
     codigo_linha_grade_ml?: string | null;
   }[];
+  // Confirmado na conferência da família: atributos fixos diferem e o usuário aceitou que no ML
+  // os produtos fiquem em anúncios separados.
+  permitir_variacoes_separadas?: boolean;
 }
 
 export type CriacaoAnuncioModel = CriacaoAnuncioProdutoModel | CriacaoAnuncioFamiliaModel;

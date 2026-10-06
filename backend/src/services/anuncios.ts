@@ -2009,7 +2009,9 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
     const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
 
     validarVariacoesFamilia(atributosCategoria, membros);
-    validarAtributosComunsFamilia(atributosCategoria, membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })));
+    if (!dados.permitir_variacoes_separadas) {
+        validarAtributosComunsFamilia(atributosCategoria, membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })));
+    }
 
     for (const m of membros) {
         validarAtributosObrigatorios(atributosCategoria, m.atributos, m.produto.nome_produto);

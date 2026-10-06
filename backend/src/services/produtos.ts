@@ -381,6 +381,8 @@ export async function atualizarDadosParaAnuncio(
     fiscal?: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null };
     // Código de barras: em categorias como Perfumes o ML não publica marca de catálogo sem ele.
     gtin_produto?: string | null;
+    // Trocada na conferência da família, quando um produto está em outra categoria que os irmãos.
+    id_categoria?: number;
   },
 ) {
   const existe = (await db.query(
@@ -420,6 +422,11 @@ export async function atualizarDadosParaAnuncio(
   }
   if (fiscal.origem_produto !== undefined) {
     await db.query(`UPDATE produto SET origem_produto = ? WHERE id_produto = ?`, [origemProduto(fiscal.origem_produto), idProduto]);
+  }
+  if (dados.id_categoria !== undefined) {
+    const categorias = (await db.query(`SELECT id_categoria FROM categoria WHERE id_categoria = ?`, [dados.id_categoria])) as unknown[];
+    if (categorias.length === 0) throw { status: 400, message: "Categoria não encontrada" };
+    await db.query(`UPDATE produto SET id_categoria = ? WHERE id_produto = ?`, [dados.id_categoria, idProduto]);
   }
   if (dados.gtin_produto !== undefined) {
     // Só dígitos, como o ML e a NF-e usam; o tamanho e o dígito verificador quem confere é a tela.

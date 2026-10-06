@@ -116,6 +116,9 @@ export type CriacaoAnuncioFamilia = CriacaoAnuncioBase & {
     tipo_origem_anuncio: "familia";
     id_familia: number;
     itens: CriacaoAnuncioItemFamilia[];
+    // O usuário viu na tela que atributos fixos diferem entre os produtos e escolheu publicar
+    // assim mesmo: no ML cada grupo vira uma família própria, sem seletor entre eles.
+    permitir_variacoes_separadas?: boolean;
 };
 
 export type CriacaoAnuncio = CriacaoAnuncioProduto | CriacaoAnuncioFamilia;
