@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
-import { Plus, ArrowSquareOut, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, Calculator, FunnelSimple, PlugsConnected, Stack, Trash, Warning } from "@phosphor-icons/react";
+import { Plus, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, Calculator, FunnelSimple, PlugsConnected, Stack, Trash, Warning } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
+import { mostrarAvisosML } from "@/lib/avisosML";
 import { Button } from "@/components/ui/button";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { chaveTarifa } from "@/lib/tarifa";
 import ModalDadosFiscais from "@/components/Ads/ModalDadosFiscais";
+import VerNoMercadoLivre from "@/components/Ads/VerNoMercadoLivre";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -438,7 +440,7 @@ const Ads = () => {
     try {
       const avisos = await alterarStatusAnuncio(anuncio.id_anuncio, novoStatus);
       toast.success(novoStatus === "pausado" ? "Anúncio pausado." : "Anúncio ativado.", { id: toastId });
-      for (const aviso of avisos) toast(aviso, { duration: 12000 });
+      mostrarAvisosML(avisos);
       setAnuncios((prev) =>
         prev.map((a) => (a.id_anuncio === anuncio.id_anuncio ? { ...a, status_anuncio: novoStatus } : a)),
       );
@@ -1057,17 +1059,11 @@ const Ads = () => {
                     {/* Ações */}
                     <td className="px-4 md:px-6 py-2 text-right">
                       <div className="flex justify-end items-center gap-1.5">
-                        {anuncio.permalink_anuncio ? (
-                          <a href={anuncio.permalink_anuncio} target="_blank" rel="noopener noreferrer">
-                            <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border" title="Ver no Mercado Livre">
-                              <ArrowSquareOut size={15} />
-                            </Button>
-                          </a>
-                        ) : (
-                          <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground/40 border-border/50 cursor-not-allowed" disabled title="Sem link disponível">
-                            <ArrowSquareOut size={15} />
-                          </Button>
-                        )}
+                        <VerNoMercadoLivre
+                          idAnuncio={anuncio.id_anuncio}
+                          permalink={anuncio.permalink_anuncio}
+                          totalItens={anuncio.total_itens}
+                        />
 
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild disabled={mlIndisponivel}>

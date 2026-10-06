@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { definirOcultarAvisosML } from "@/lib/avisosML";
 
 type DemoModeContextType = {
   demoMode: boolean;
@@ -13,6 +14,8 @@ const DemoModeContext = createContext<DemoModeContextType>({
 export const DemoModeProvider = ({ children }: { children: React.ReactNode }) => {
   const [demoMode, setDemoMode] = useState(false);
   const toggleDemoMode = () => setDemoMode((v) => !v);
+  // Avisos do Mercado Livre somem no modo apresentação (ver lib/avisosML).
+  useEffect(() => definirOcultarAvisosML(demoMode), [demoMode]);
   return (
     <DemoModeContext.Provider value={{ demoMode, toggleDemoMode }}>
       {children}

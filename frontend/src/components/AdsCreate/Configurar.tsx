@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { mostrarAvisosML } from "@/lib/avisosML";
 import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, ArrowLeft, ArrowRight, Package, Ruler } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
@@ -824,7 +825,7 @@ const Configurar = () => {
       toast.success("Tudo certo com o Mercado Livre.", { id: toastId });
       // Avisos não barram: são coisas que o ML muda por conta própria (frete grátis obrigatório,
       // atributo ignorado). Barrar por eles impediria de publicar um anúncio que passaria.
-      for (const aviso of avisos) toast(aviso, { duration: 10000 });
+      mostrarAvisosML(avisos, 10000);
 
       setDadosCriacao(dados);
       setCurrentStep(3);

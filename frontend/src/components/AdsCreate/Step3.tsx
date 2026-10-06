@@ -1,5 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { mostrarAvisosML } from "@/lib/avisosML";
 import { ArrowClockwise, ArrowLeft, Package } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
@@ -48,9 +49,7 @@ const Step3 = () => {
 
       // O anúncio subiu, mas a validação do ML apontou coisas que ele mudou sozinho (frete grátis
       // obrigatório, atributo ignorado). Um 201 não significa que tudo foi publicado como enviado.
-      for (const aviso of resultado.avisos ?? []) {
-        toast(aviso, { duration: 10000 });
-      }
+      mostrarAvisosML(resultado.avisos ?? [], 10000);
 
       setDirty(false);
       setCurrentStep(4);

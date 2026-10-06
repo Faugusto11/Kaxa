@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { avisosMLOcultos } from "@/lib/avisosML";
 import { Receipt } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -105,7 +106,12 @@ export default function ModalDadosFiscais({
       if (!res.ok) throw new Error(data.error || "Erro ao salvar os dados fiscais.");
       aplicarConsulta(data);
       onSalvo();
-      if (data.avisos?.length) {
+      // No modo apresentação a recusa do ML (conta sem cadastro fiscal de empresa) não aparece:
+      // o que a tela confirma é o que de fato aconteceu aqui, os dados gravados no produto.
+      if (data.avisos?.length && avisosMLOcultos()) {
+        toast.success("Dados fiscais salvos.");
+        onFechar();
+      } else if (data.avisos?.length) {
         data.avisos.forEach((a: string) => toast.error(a, { duration: 8000 }));
       } else {
         toast.success("Dados fiscais salvos e enviados ao Mercado Livre.");

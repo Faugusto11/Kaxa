@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import { mostrarAvisosML } from "@/lib/avisosML";
 import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash, WarningCircle, Plus } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
@@ -88,11 +89,7 @@ const labelTamanho = (item: AnuncioItemDetalhe, indice: number): string =>
 
 // O ML pode responder 200 e ainda assim não aplicar parte do que foi enviado (ver
 // extrairAvisosMercadoLivre no backend). Duração longa porque o usuário sai da tela em seguida.
-const mostrarAvisos = (avisos: string[]) => {
-  for (const aviso of avisos) {
-    toast(aviso, { duration: 12000 });
-  }
-};
+const mostrarAvisos = (avisos: string[]) => mostrarAvisosML(avisos);
 
 const AdsEdit = () => {
   const { id } = useParams();
