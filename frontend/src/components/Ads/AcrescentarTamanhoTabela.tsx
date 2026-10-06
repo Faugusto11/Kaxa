@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowClockwise, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, CaretDown, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { GradeAnuncioModel, ModeloGradeModel } from "@/model/anuncioModel";
@@ -27,6 +27,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
   const [tamanho, setTamanho] = useState(tamanhoInicial);
   const [medidas, setMedidas] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [mostrarOpcionais, setMostrarOpcionais] = useState(false);
 
   const chaveIds = idsProdutos.join(",");
   useEffect(() => {
@@ -66,8 +67,30 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
     }
   }
 
-  // Ordem: obrigatórias primeiro, o resto depois — é o que o ML recusa se faltar.
-  const colunasMedida = [...(modelo?.colunas_medida ?? [])].sort((a, b) => Number(b.obrigatorio) - Number(a.obrigatorio));
+  // À mostra só o que o ML recusa se faltar: o tamanho e as medidas obrigatórias. O resto (as
+  // outras medidas e as colunas de lista, que já caem no próprio tamanho quando ficam em branco)
+  // vai num bloco recolhível — a ficha do domínio traz dezenas de colunas e listá-las todas
+  // escondia os dois campos que importam.
+  const colunasObrigatorias = (modelo?.colunas_medida ?? []).filter((c) => c.obrigatorio);
+  const colunasOpcionais = (modelo?.colunas_medida ?? []).filter((c) => !c.obrigatorio);
+  const totalOpcionais = colunasOpcionais.length + (modelo?.colunas_lista.length ?? 0);
+
+  const campoMedida = (c: (typeof colunasObrigatorias)[number]) => (
+    <div key={c.codigo_atributo_ml} className="flex flex-col gap-1">
+      <label className="text-[10px] font-semibold text-muted-foreground uppercase leading-tight">
+        {c.rotulo}{c.unidade ? ` (${c.unidade})` : ""}
+        {c.obrigatorio && <span className="text-destructive"> *</span>}
+      </label>
+      <input
+        type="number"
+        min={0}
+        step="0.1"
+        value={medidas[c.codigo_atributo_ml] ?? ""}
+        onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
+        className={inputClasse}
+      />
+    </div>
+  );
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && !salvando && onFechar()}>
@@ -99,42 +122,45 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
                   </label>
                   <input value={tamanho} onChange={(e) => setTamanho(e.target.value)} className={inputClasse} placeholder="Ex.: GG, 44" />
                 </div>
-                {modelo.colunas_lista.map((c) => (
-                  <div key={c.codigo_atributo_ml} className="flex flex-col gap-1">
-                    <label className="text-[10px] font-semibold text-muted-foreground uppercase">{c.rotulo}</label>
-                    <select
-                      value={medidas[c.codigo_atributo_ml] ?? ""}
-                      onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
-                      className={inputClasse}
-                    >
-                      <option value="">Igual ao tamanho (se existir na lista)</option>
-                      {c.valores.map((v) => <option key={v} value={v}>{v}</option>)}
-                    </select>
-                  </div>
-                ))}
+                {colunasObrigatorias.map(campoMedida)}
               </div>
 
-              <div>
-                <p className="text-xs font-bold text-foreground mb-2">Medidas (cm)</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {colunasMedida.map((c) => (
-                    <div key={c.codigo_atributo_ml} className="flex flex-col gap-1">
-                      <label className="text-[10px] font-semibold text-muted-foreground uppercase leading-tight">
-                        {c.rotulo}{c.unidade ? ` (${c.unidade})` : ""}
-                        {c.obrigatorio && <span className="text-destructive"> *</span>}
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.1"
-                        value={medidas[c.codigo_atributo_ml] ?? ""}
-                        onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
-                        className={inputClasse}
-                      />
+              {totalOpcionais > 0 && (
+                <div className="border border-border rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarOpcionais((v) => !v)}
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-foreground/80 hover:bg-muted rounded-lg"
+                  >
+                    <span>Opcionais ({totalOpcionais})</span>
+                    <CaretDown size={14} className={`transition-transform ${mostrarOpcionais ? "rotate-180" : ""}`} />
+                  </button>
+                  {mostrarOpcionais && (
+                    <div className="px-3 pb-3 pt-1 space-y-3">
+                      {modelo.colunas_lista.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {modelo.colunas_lista.map((c) => (
+                            <div key={c.codigo_atributo_ml} className="flex flex-col gap-1">
+                              <label className="text-[10px] font-semibold text-muted-foreground uppercase">{c.rotulo}</label>
+                              <select
+                                value={medidas[c.codigo_atributo_ml] ?? ""}
+                                onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
+                                className={inputClasse}
+                              >
+                                <option value="">Igual ao tamanho (se existir na lista)</option>
+                                {c.valores.map((v) => <option key={v} value={v}>{v}</option>)}
+                              </select>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {colunasOpcionais.length > 0 && (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{colunasOpcionais.map(campoMedida)}</div>
+                      )}
                     </div>
-                  ))}
+                  )}
                 </div>
-              </div>
+              )}
             </>
           )}
         </div>
