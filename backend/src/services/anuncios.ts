@@ -2120,7 +2120,9 @@ export const listarProdutosDisponiveisParaVariacao = async (idAnuncio: number) =
         resultado.push({
             ...p,
             estoque_disponivel: disponivel,
-            atributos: atributos.filter((a) => a.valor).map((a) => ({ nome_atributo: a.nome_atributo, valor: a.valor })),
+            atributos: atributos
+                .filter((a) => a.valor)
+                .map((a) => ({ nome_atributo: a.nome_atributo, codigo_atributo_ml: a.codigo_atributo_ml, valor: a.valor })),
         });
     }
     return { id_familia: idFamilia, produtos: resultado };
@@ -2131,7 +2133,9 @@ export const listarProdutosDisponiveisParaVariacao = async (idAnuncio: number) =
 // a tabela de medidas é a que os irmãos já usam.
 export const adicionarVariacoesAnuncio = async (
     idAnuncio: number,
-    dados: { itens: CriacaoAnuncioFamilia["itens"] },
+    // codigo_grade_ml só vale quando nenhuma variação existente tem tabela (anúncio antigo ou
+    // importado sem ela); havendo, a família continua com a mesma tabela dos irmãos.
+    dados: { itens: CriacaoAnuncioFamilia["itens"]; codigo_grade_ml?: string | null },
 ): Promise<AnuncioComItens & { avisos: string[] }> => {
     if (!dados.itens?.length) throw { status: 400, message: "Informe ao menos um produto para adicionar" };
 
@@ -2235,7 +2239,7 @@ export const adicionarVariacoesAnuncio = async (
     await exigirDadosFiscais(membros.map((m) => m.produto.id_produto));
 
     const accessToken = await obterTokenAcessoMercadoLivre();
-    const codigoGrade = detalhe.itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null;
+    const codigoGrade = detalhe.itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? dados.codigo_grade_ml ?? null;
     const gradesPorProduto = await resolverLinhasGradeAnuncio(
         accessToken,
         categoria.codigo_categoria_ml as string,
@@ -2248,8 +2252,14 @@ export const adicionarVariacoesAnuncio = async (
         })),
     );
 
+    // O family_name que agrupa no ML é o que os irmãos têm lá, não o título local: num importado sem
+    // family_name a sincronização grava o title completo, e publicar com ele criaria outra família.
+    const mlbIrmao = itensVivos.find((i) => isCodigoMLB(i.codigo_anuncio_item))?.codigo_anuncio_item;
+    const [irmaoML] = mlbIrmao ? await buscarAnunciosEmLoteMercadoLivre(accessToken, [mlbIrmao]) : [];
+    const nomeFamiliaML = irmaoML?.family_name?.trim() || detalhe.titulo_anuncio;
+
     const montarPayload = (m: typeof membros[number]): Record<string, unknown> => ({
-        family_name: detalhe.titulo_anuncio,
+        family_name: nomeFamiliaML,
         category_id: categoria.codigo_categoria_ml,
         price: m.item.valor_venda_anuncio_item,
         currency_id: "BRL",
@@ -2317,6 +2327,14 @@ export const adicionarVariacoesAnuncio = async (
     // e os irmãos pausados continuam pausados.
     if (detalhe.status_anuncio === "pausado") {
         await db.query(`update anuncio set status_anuncio = 'ativo' where id_anuncio = ?`, [idAnuncio]);
+    }
+
+    // Se o ML recalculou o family_id ao receber o membro novo, realinha o FAM-{id} local — senão a
+    // próxima sincronização criaria um segundo anúncio para os mesmos MLBs.
+    try {
+        await reconciliarFamilyId(accessToken, idAnuncio, await buscarAnuncioDetalhe(idAnuncio));
+    } catch (erro) {
+        console.warn("Não foi possível reconciliar o family_id após adicionar variação:", erro);
     }
 
     return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
