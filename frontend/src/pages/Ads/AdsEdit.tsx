@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, UploadSimple, Star, CaretLeft, CaretRight, Trash, WarningCircle, Plus } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AnuncioDetalheModel, AnuncioItemDetalhe, ImagemAnuncioModel, StatusAnuncio } from "@/model/anuncioModel";
@@ -109,6 +110,7 @@ const AdsEdit = () => {
   const [descricao, setDescricao] = useState("");
   const [status, setStatus] = useState<StatusAnuncio>("ativo");
   const [itens, setItens] = useState<AnuncioItemDetalhe[]>([]);
+  const [adicionando, setAdicionando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<Record<string, number>>({});
 
   // Imagem sendo enviada agora: qual item é o destino (galeria própria) e se está em andamento.
@@ -263,7 +265,7 @@ const AdsEdit = () => {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-3xl">
+      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
         <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground py-24">
           <ArrowClockwise className="h-6 w-6 animate-spin" />
           <span className="text-sm">Carregando anúncio...</span>
@@ -283,7 +285,7 @@ const AdsEdit = () => {
   const grupos = agruparItens(itens);
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-3xl" onChangeCapture={() => setDirty(true)}>
+    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl" onChangeCapture={() => setDirty(true)}>
       <input
         ref={inputImagemRef}
         type="file"
@@ -314,9 +316,14 @@ const AdsEdit = () => {
         )}
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5 items-start">
+      <div className="lg:sticky lg:top-4 space-y-5">
       {/* Dados gerais */}
-      <div className="bg-card rounded-xl shadow-sm border border-border p-5 mb-6">
-        <h2 className="text-sm font-bold text-foreground mb-4">Informações gerais</h2>
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border">
+          <h2 className="text-sm font-bold text-foreground">Informações gerais</h2>
+        </div>
+        <div className="p-5">
 
         {/* O campo é o nome (family_name), não o título: o Mercado Livre monta o título somando os
             atributos de variação a este nome. Por isso continua editável mesmo com venda — o que o
@@ -372,24 +379,52 @@ const AdsEdit = () => {
           className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all resize-y"
           placeholder="Descrição do anúncio..."
         />
+        </div>
+      </div>
+
+      {/* Ações */}
+      <div className="flex gap-2">
+        <Button onClick={salvar} disabled={salvando} className="gap-2 flex-1">
+          <FloppyDisk size={16} />
+          {salvando ? "Salvando..." : "Salvar alterações"}
+        </Button>
+        <Button variant="outline" onClick={() => navigate("/anuncios")} disabled={salvando}>
+          Cancelar
+        </Button>
+      </div>
       </div>
 
       {/* Itens / variações — cada variação é o dono da própria galeria no Mercado Livre, o anúncio
           em si não tem imagens. Variações que só diferem por tamanho (mesma cor) ficam agrupadas
           num único card com abas, pra uma família de calçado com 8 numerações não virar 8 cards. */}
-      <div className="bg-card rounded-xl shadow-sm border border-border p-5 mb-6">
-        <div className="flex items-baseline justify-between mb-1">
-          <h2 className="text-sm font-bold text-foreground">
-            {ehFamilia ? "Variações" : "Anúncio"}
-          </h2>
-          {ehFamilia && (
-            <span className="text-[11px] text-muted-foreground">{itens.length} {itens.length === 1 ? "variação" : "variações"}</span>
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-foreground">
+              {ehFamilia ? "Variações" : "Anúncio"}
+              {ehFamilia && <span className="ml-2 text-[11px] font-normal text-muted-foreground">{itens.length} {itens.length === 1 ? "variação" : "variações"}</span>}
+            </h2>
+            {ehFamilia && (
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Preço, estoque, status e imagens de cada variação são independentes no Mercado Livre.
+              </p>
+            )}
+          </div>
+          {ehFamilia && !adicionando && (
+            <Button variant="outline" size="sm" className="gap-1.5 flex-shrink-0" onClick={() => setAdicionando(true)}>
+              <Plus size={14} /> Adicionar variação
+            </Button>
           )}
         </div>
-        {ehFamilia && (
-          <p className="text-[11px] text-muted-foreground mb-4">
-            Preço, estoque, status e imagens de cada variação são independentes no Mercado Livre.
-          </p>
+        <div className="p-5">
+        {ehFamilia && adicionando && (
+          <AdicionarVariacao
+            idAnuncio={id!}
+            precoSugerido={itens[0] ? Number(itens[0].valor_venda_anuncio_item) : 0}
+            imagensSugeridas={itens[0]?.imagens.map((i) => i.url_imagem) ?? []}
+            onFechar={() => setAdicionando(false)}
+            onAdicionado={(avisos) => { setAdicionando(false); mostrarAvisos(avisos); setDirty(false); carregar(); }}
+          />
         )}
 
         {itens.length === 0 ? (
@@ -651,17 +686,8 @@ const AdsEdit = () => {
             })}
           </div>
         )}
+        </div>
       </div>
-
-      {/* Ações */}
-      <div className="flex justify-end gap-2">
-        <Button onClick={salvar} disabled={salvando} className="gap-2">
-          <FloppyDisk size={16} />
-          {salvando ? "Salvando..." : "Salvar alterações"}
-        </Button>
-        <Button variant="outline" onClick={() => navigate("/anuncios")} disabled={salvando}>
-          Cancelar
-        </Button>
       </div>
     </div>
   );

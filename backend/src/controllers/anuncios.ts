@@ -11,7 +11,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
-import { alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { adicionarVariacoesAnuncio, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ComboTarifa } from "../services/anuncios.js";
@@ -585,6 +585,33 @@ export const salvarDadosFiscais = async (req: Request, res: Response) => {
         const avisos = await salvarDadosFiscaisAnuncio(id, req.body?.produtos);
         return res.json({ message: "Dados fiscais salvos", avisos, ...(await consultarDadosFiscaisAnuncio(id)) });
     } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Produtos da família que ainda podem virar variação deste anúncio.
+export const listarVariacoesDisponiveis = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return res.status(400).json({ error: "id inválido" });
+        return res.json(await listarProdutosDisponiveisParaVariacao(id));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Publica novas variações num anúncio de família existente.
+export const adicionarVariacoes = async (req: Request, res: Response) => {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id)) return res.status(400).json({ error: "id inválido" });
+
+        const anuncio = await adicionarVariacoesAnuncio(id, req.body);
+        const avisosFiscais = await enviarDadosFiscaisDoAnuncio(id);
+        return res.status(201).json({ message: "Variações adicionadas com sucesso", anuncio, avisos: [...anuncio.avisos, ...avisosFiscais] });
+    } catch (error) {
+        const erro = error as ErroController;
+        if (erro?.status === 200) return res.status(200).json({ homologacao: true, message: erro.message });
         return responderErro(res, error);
     }
 };

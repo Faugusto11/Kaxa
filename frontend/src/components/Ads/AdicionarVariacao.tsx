@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState } from "react";
+import toast from "react-hot-toast";
+import { ArrowClockwise, Plus, Trash, UploadSimple, X } from "@phosphor-icons/react";
+import { Button } from "@/components/ui/button";
+import { useAnuncioContext } from "@/Context/AdsContext";
+
+interface ProdutoDisponivel {
+  id_produto: number;
+  nome_produto: string;
+  sku_produto: string;
+  estoque_disponivel: number;
+  atributos: { nome_atributo: string; valor: string }[];
+}
+
+interface Rascunho {
+  preco: number;
+  quantidade: number;
+  imagens: string[];
+}
+
+const MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
+const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
+
+interface Props {
+  idAnuncio: string;
+  precoSugerido: number;
+  imagensSugeridas: string[];
+  onFechar: () => void;
+  onAdicionado: (avisos: string[]) => void;
+}
+
+// Painel para publicar novas variações num anúncio de família: lista os produtos da família que
+// ainda não têm anúncio, pede preço, estoque e fotos de cada um e publica um MLB por variação.
+const AdicionarVariacao = ({ idAnuncio, precoSugerido, imagensSugeridas, onFechar, onAdicionado }: Props) => {
+  const { enviarImagemAnuncio } = useAnuncioContext();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [produtos, setProdutos] = useState<ProdutoDisponivel[] | null>(null);
+  const [selecionados, setSelecionados] = useState<Record<number, Rascunho>>({});
+  const [idUpload, setIdUpload] = useState<number | null>(null);
+  const [enviando, setEnviando] = useState<number | null>(null);
+  const [publicando, setPublicando] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`/api/anuncios/${idAnuncio}/variacoes-disponiveis`, { credentials: "include" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Erro ao buscar produtos.");
+        setProdutos(data.produtos as ProdutoDisponivel[]);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erro ao buscar produtos.");
+        setProdutos([]);
+      }
+    })();
+  }, [idAnuncio]);
+
+  function alternar(p: ProdutoDisponivel) {
+    setSelecionados((prev) => {
+      if (prev[p.id_produto]) {
+        const resto = { ...prev };
+        delete resto[p.id_produto];
+        return resto;
+      }
+      return {
+        ...prev,
+        [p.id_produto]: { preco: precoSugerido, quantidade: Math.min(p.estoque_disponivel, 1), imagens: [...imagensSugeridas] },
+      };
+    });
+  }
+
+  function atualizar(id: number, parcial: Partial<Rascunho>) {
+    setSelecionados((prev) => ({ ...prev, [id]: { ...prev[id], ...parcial } }));
+  }
+
+  async function enviarImagens(arquivos: FileList | null) {
+    if (!arquivos || idUpload === null) return;
+    const id = idUpload;
+    setEnviando(id);
+    try {
+      for (const arquivo of Array.from(arquivos)) {
+        if (!TIPOS_IMAGEM.includes(arquivo.type)) { toast.error(`"${arquivo.name}": use JPG, JPEG ou PNG.`); continue; }
+        if (arquivo.size > MAX_IMAGEM_BYTES) { toast.error(`"${arquivo.name}": máximo 10MB.`); continue; }
+        const { url } = await enviarImagemAnuncio(arquivo);
+        setSelecionados((prev) => prev[id] ? { ...prev, [id]: { ...prev[id], imagens: [...prev[id].imagens, url] } } : prev);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem.");
+    } finally {
+      setEnviando(null);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function publicar() {
+    const ids = Object.keys(selecionados).map(Number);
+    if (ids.length === 0) { toast.error("Selecione ao menos um produto."); return; }
+    for (const id of ids) {
+      const r = selecionados[id];
+      const nome = produtos?.find((p) => p.id_produto === id)?.nome_produto ?? "";
+      if (!(r.preco > 0)) { toast.error(`${nome}: informe o preço.`); return; }
+      if (!(r.quantidade > 0)) { toast.error(`${nome}: informe a quantidade.`); return; }
+      if (r.imagens.length === 0) { toast.error(`${nome}: adicione ao menos uma imagem.`); return; }
+    }
+
+    setPublicando(true);
+    const toastId = toast.loading("Publicando variações no Mercado Livre...");
+    try {
+      const res = await fetch(`/api/anuncios/${idAnuncio}/variacoes`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itens: ids.map((id) => ({
+            id_produto: id,
+            valor_venda_anuncio_item: Number(selecionados[id].preco),
+            quantidade_anuncio_item: Number(selecionados[id].quantidade),
+            imagens: selecionados[id].imagens.map((url, ordem) => ({ url_imagem: url, ordem_exibicao_imagem: ordem })),
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erro ao adicionar variações.");
+      if (data.homologacao) {
+        toast.success(data.message, { id: toastId, duration: 8000 });
+        return;
+      }
+      toast.success("Variações adicionadas.", { id: toastId });
+      onAdicionado((data.avisos as string[]) ?? []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao adicionar variações.", { id: toastId });
+    } finally {
+      setPublicando(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 mb-4">
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png" multiple className="hidden" onChange={(e) => enviarImagens(e.target.files)} />
+
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <h3 className="text-sm font-bold text-foreground">Adicionar variações</h3>
+          <p className="text-[11px] text-muted-foreground">Produtos da mesma família que ainda não têm anúncio. Cada um vira uma variação publicada no Mercado Livre.</p>
+        </div>
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onFechar} disabled={publicando} title="Fechar"><X size={16} /></Button>
+      </div>
+
+      {produtos === null ? (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground py-4"><ArrowClockwise className="animate-spin" size={14} /> Buscando produtos...</div>
+      ) : produtos.length === 0 ? (
+        <p className="text-xs text-muted-foreground py-3">
+          Nenhum produto disponível. Cadastre o novo produto, vincule-o à família em "Famílias" e volte aqui.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {produtos.map((p) => {
+            const r = selecionados[p.id_produto];
+            const semEstoque = p.estoque_disponivel <= 0;
+            return (
+              <div key={p.id_produto} className={`rounded-lg border bg-card p-3 ${r ? "border-primary" : "border-border"} ${semEstoque ? "opacity-50" : ""}`}>
+                <label className="flex items-start gap-2 cursor-pointer">
+                  <input type="checkbox" className="mt-1" checked={!!r} disabled={semEstoque || publicando} onChange={() => alternar(p)} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-foreground truncate">{p.nome_produto}</span>
+                    <span className="block text-[10px] text-muted-foreground font-mono">
+                      {p.sku_produto} · estoque disponível: {p.estoque_disponivel}
+                      {p.atributos.length > 0 && ` · ${p.atributos.map((a) => `${a.nome_atributo}: ${a.valor}`).join(" · ")}`}
+                    </span>
+                  </span>
+                </label>
+
+                {r && (
+                  <div className="mt-3 space-y-3">
+                    <div className="flex gap-3">
+                      <div className="flex flex-col gap-1 flex-1">
+                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">Preço (R$)</label>
+                        <input type="number" min={0} step="0.01" value={r.preco} onChange={(e) => atualizar(p.id_produto, { preco: Number(e.target.value) })}
+                          className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring" />
+                      </div>
+                      <div className="flex flex-col gap-1 flex-1">
+                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">Estoque (máx. {p.estoque_disponivel})</label>
+                        <input type="number" min={1} max={p.estoque_disponivel} step="1" value={r.quantidade} onChange={(e) => atualizar(p.id_produto, { quantidade: Number(e.target.value) })}
+                          className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">Imagens (a primeira é a capa)</label>
+                        <Button variant="outline" size="sm" className="h-6 px-2 gap-1 text-[11px]" disabled={enviando === p.id_produto}
+                          onClick={() => { setIdUpload(p.id_produto); inputRef.current?.click(); }}>
+                          {enviando === p.id_produto ? <ArrowClockwise size={12} className="animate-spin" /> : <UploadSimple size={12} />} Adicionar
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-5 sm:grid-cols-8 gap-2">
+                        {r.imagens.map((url, i) => (
+                          <div key={url + i} className="group relative aspect-square rounded-lg overflow-hidden border border-border">
+                            <img src={url} alt="" className="h-full w-full object-cover" />
+                            <button type="button" title="Remover" onClick={() => atualizar(p.id_produto, { imagens: r.imagens.filter((_, k) => k !== i) })}
+                              className="absolute top-0.5 right-0.5 p-1 rounded bg-card/90 text-destructive opacity-0 group-hover:opacity-100"><Trash size={11} /></button>
+                          </div>
+                        ))}
+                      </div>
+                      {imagensSugeridas.length > 0 && <p className="text-[10px] text-muted-foreground mt-1">Começam com as fotos de uma variação existente — troque pelas da peça nova.</p>}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex justify-end gap-2 mt-3">
+        <Button variant="outline" onClick={onFechar} disabled={publicando}>Cancelar</Button>
+        <Button onClick={publicar} disabled={publicando || Object.keys(selecionados).length === 0} className="gap-2">
+          <Plus size={14} /> {publicando ? "Publicando..." : `Publicar ${Object.keys(selecionados).length || ""} variação(ões)`}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default AdicionarVariacao;

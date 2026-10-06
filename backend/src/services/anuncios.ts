@@ -2026,6 +2026,196 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
     return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
 };
 
+// Produtos que ainda podem virar variação de um anúncio de família: mesma família local, sem
+// anúncio ativo/pausado. A família local vem do anúncio ou, nos importados, dos produtos já ligados.
+export const listarProdutosDisponiveisParaVariacao = async (idAnuncio: number) => {
+    const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+    if (!isAnuncioFamilia(detalhe.codigo_anuncio)) return { id_familia: null, produtos: [] };
+
+    const idsItens = detalhe.itens.map((i) => i.id_produto).filter((id): id is number => id != null);
+    let idFamilia = detalhe.id_familia ?? null;
+    if (idFamilia == null && idsItens.length > 0) {
+        const linhas = (await db.query(
+            `select id_familia from produto where id_produto in (${idsItens.map(() => "?").join(",")}) and id_familia is not null limit 1`,
+            idsItens,
+        )) as { id_familia: number }[];
+        idFamilia = linhas[0]?.id_familia ?? null;
+    }
+    if (idFamilia == null) return { id_familia: null, produtos: [] };
+
+    const produtos = (await db.query(
+        `select p.id_produto, p.nome_produto, p.sku_produto, p.quantidade_produto
+         from produto p
+         where p.id_familia = ?
+           and not exists (
+               select 1 from anuncio_item ai join anuncio a on a.id_anuncio = ai.id_anuncio
+               where ai.id_produto = p.id_produto and a.status_anuncio in ('ativo', 'pausado')
+           )
+         order by p.nome_produto`,
+        [idFamilia],
+    )) as { id_produto: number; nome_produto: string; sku_produto: string; quantidade_produto: number }[];
+
+    const resultado = [];
+    for (const p of produtos) {
+        const atributos = await buscarAtributosProdutoML(p.id_produto);
+        const disponivel = await estoqueDisponivelProduto(p.id_produto, p.quantidade_produto);
+        resultado.push({
+            ...p,
+            estoque_disponivel: disponivel,
+            atributos: atributos.filter((a) => a.valor).map((a) => ({ nome_atributo: a.nome_atributo, valor: a.valor })),
+        });
+    }
+    return { id_familia: idFamilia, produtos: resultado };
+};
+
+// Publica novas variações (um MLB por produto, mesmo family_name) num anúncio de família que já
+// existe e as grava como novos anuncio_item. Mesma validação da criação, só dos membros novos;
+// a tabela de medidas é a que os irmãos já usam.
+export const adicionarVariacoesAnuncio = async (
+    idAnuncio: number,
+    dados: { itens: CriacaoAnuncioFamilia["itens"] },
+): Promise<AnuncioComItens & { avisos: string[] }> => {
+    if (!dados.itens?.length) throw { status: 400, message: "Informe ao menos um produto para adicionar" };
+
+    const detalhe = await buscarAnuncioDetalhe(idAnuncio);
+    if (!isAnuncioFamilia(detalhe.codigo_anuncio)) {
+        throw { status: 400, message: "Só anúncios de família aceitam novas variações." };
+    }
+    if (detalhe.status_anuncio === "encerrado") {
+        throw { status: 400, message: "Anúncio encerrado não aceita novas variações." };
+    }
+
+    const { produtos: elegiveis } = await listarProdutosDisponiveisParaVariacao(idAnuncio);
+    const idsElegiveis = new Set(elegiveis.map((p) => p.id_produto));
+
+    const membros = await Promise.all(
+        dados.itens.map(async (item) => {
+            if (!idsElegiveis.has(item.id_produto)) {
+                throw { status: 400, message: `Produto ${item.id_produto} não pode ser adicionado: não é da família ou já tem anúncio ativo.` };
+            }
+            const produto = await buscarProdutoParaAnuncio(item.id_produto);
+            if (!produto) throw { status: 404, message: `Produto ${item.id_produto} não encontrado` };
+            return { item, produto, atributos: await buscarAtributosProdutoML(produto.id_produto) };
+        }),
+    );
+
+    const idCategoria = membros[0].produto.id_categoria;
+    if (membros.some((m) => m.produto.id_categoria !== idCategoria)) {
+        throw { status: 400, message: "Todos os produtos devem ter a mesma categoria" };
+    }
+    const { categoria, atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
+    validarVariacoesFamilia(atributosCategoria, membros);
+
+    const idsAtributosVariante = new Set(
+        atributosCategoria.filter((a) => a.variante_categoria_atributo).map((a) => a.id_atributo),
+    );
+    const variantesDe = (atributos: typeof membros[number]["atributos"]): Record<string, string> => {
+        const r: Record<string, string> = {};
+        for (const a of atributos) if (idsAtributosVariante.has(a.id_atributo)) r[a.nome_atributo] = a.valor;
+        return r;
+    };
+
+    // Mesma combinação (cor + tamanho) de uma variação que já existe vira anúncio duplicado no ML.
+    const assinatura = (v: Record<string, string> | null) =>
+        JSON.stringify(Object.entries(v ?? {}).filter(([k]) => /COLOR|SIZE|Cor|Tamanho/i.test(k)).map(([k, x]) => [k.toLowerCase(), String(x).toLowerCase()]).sort());
+    const existentes = new Set(detalhe.itens.filter((i) => i.status_anuncio_item !== "encerrado").map((i) => assinatura(i.atributos_anuncio_item as Record<string, string> | null)));
+    for (const m of membros) {
+        if (existentes.has(assinatura(variantesDe(m.atributos)))) {
+            throw { status: 400, message: `${m.produto.nome_produto}: já existe uma variação com a mesma combinação de atributos neste anúncio.` };
+        }
+        validarAtributosObrigatorios(atributosCategoria, m.atributos, m.produto.nome_produto);
+        const disponivel = await estoqueDisponivelProduto(m.produto.id_produto, m.produto.quantidade_produto);
+        if (m.item.quantidade_anuncio_item > disponivel) {
+            throw { status: 400, message: `${m.produto.nome_produto}: quantidade anunciada (${m.item.quantidade_anuncio_item}) maior que o estoque disponível (${disponivel})` };
+        }
+        if (m.item.quantidade_anuncio_item <= 0) throw { status: 400, message: `${m.produto.nome_produto}: informe a quantidade em estoque.` };
+        if (!m.item.imagens?.length) throw { status: 400, message: `${m.produto.nome_produto}: a variação precisa de ao menos uma imagem.` };
+        await verificarSkuDisponivel(m.produto.id_produto, m.produto.nome_produto);
+    }
+    await exigirDadosFiscais(membros.map((m) => m.produto.id_produto));
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const codigoGrade = detalhe.itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null;
+    const gradesPorProduto = await resolverLinhasGradeAnuncio(
+        accessToken,
+        categoria.codigo_categoria_ml as string,
+        codigoGrade,
+        membros.map((m) => ({
+            id_produto: m.produto.id_produto,
+            rotulo: m.produto.nome_produto,
+            atributos: m.atributos,
+            codigo_linha_grade_ml: m.item.codigo_linha_grade_ml,
+        })),
+    );
+
+    const montarPayload = (m: typeof membros[number]): Record<string, unknown> => ({
+        family_name: detalhe.titulo_anuncio,
+        category_id: categoria.codigo_categoria_ml,
+        price: m.item.valor_venda_anuncio_item,
+        currency_id: "BRL",
+        available_quantity: m.item.quantidade_anuncio_item,
+        buying_mode: "buy_it_now",
+        condition: "new",
+        listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[detalhe.tipo_anuncio],
+        attributes: [
+            ...mapearAtributosML(m.atributos),
+            ...atributosEmbalagemML(m.produto),
+            ...atributosGradeML(gradesPorProduto.get(m.produto.id_produto)),
+            { id: "SELLER_SKU", value_name: m.produto.sku_produto },
+        ],
+        pictures: [...m.item.imagens!]
+            .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
+            .map((img) => ({ source: img.url_imagem })),
+    });
+
+    const avisos: AvisoMercadoLivre[] = [];
+    for (const m of membros) avisos.push(...await validarAnuncioMercadoLivre(accessToken, montarPayload(m)));
+
+    if (await obterModoHomologacaoML()) {
+        throw { status: 200, message: `Modo homologação: ${membros.length} variação(ões) passariam na validação do Mercado Livre. Nada foi publicado.` };
+    }
+
+    const publicados: { m: typeof membros[number]; id: string; permalink: string }[] = [];
+    try {
+        for (const m of membros) {
+            const criado = (await criarAnuncioMercadoLivre(accessToken, montarPayload(m))) as { id: string; permalink: string };
+            publicados.push({ m, id: criado.id, permalink: criado.permalink });
+            if (detalhe.descricao_anuncio) await atualizarDescricaoMercadoLivre(accessToken, criado.id, detalhe.descricao_anuncio);
+        }
+    } catch (erro) {
+        const original = (erro as ErroController)?.message ?? "Falha ao publicar a variação no Mercado Livre";
+        const naoEncerrados = await encerrarAnunciosPublicados(accessToken, publicados.map((p) => p.id));
+        const sufixo = naoEncerrados.length > 0
+            ? ` Atenção: não foi possível encerrar ${naoEncerrados.join(", ")} — encerre manualmente no Mercado Livre.`
+            : publicados.length > 0 ? " As variações já publicadas nesta tentativa foram encerradas." : "";
+        throw { status: (erro as ErroController)?.status ?? 502, message: `${original}${sufixo}` };
+    }
+
+    for (const p of publicados) {
+        const variante = variantesDe(p.m.atributos);
+        const grade = gradesPorProduto.get(p.m.produto.id_produto);
+        const resultadoItem = (await db.query(
+            `insert into anuncio_item (
+                id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
+                valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
+                permalink_anuncio_item, codigo_grade_ml, codigo_linha_grade_ml
+            ) values (?, ?, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?)`,
+            [
+                idAnuncio, p.m.produto.id_produto, p.id, p.m.produto.nome_produto,
+                p.m.item.valor_venda_anuncio_item, p.m.item.quantidade_anuncio_item,
+                Object.keys(variante).length > 0 ? JSON.stringify(variante) : null,
+                p.permalink, grade?.codigo_grade_ml ?? null, grade?.codigo_linha_grade_ml ?? null,
+            ],
+        )) as { insertId: number };
+        const imagens = [...p.m.item.imagens!].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem);
+        for (let j = 0; j < imagens.length; j++) {
+            await db.query(`insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`, [resultadoItem.insertId, imagens[j].url_imagem, j]);
+        }
+    }
+
+    return { ...await buscarAnuncioDetalhe(idAnuncio), avisos: avisosParaTela(avisos) };
+};
+
 // Edita um anúncio: monta o payload do ML, faz o PUT, atualiza descrição (endpoint separado)
 // e só então persiste as mudanças no banco local para manter consistência com o ML.
 // Explicação em português do único aviso do ML que tem consequência para os dados locais. O texto

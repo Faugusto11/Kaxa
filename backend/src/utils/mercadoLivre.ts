@@ -875,7 +875,8 @@ export const validarAnuncioMercadoLivre = async (
       console.warn("Validação do Mercado Livre com avisos:", JSON.stringify(dados));
       return causas
         .map(normalizarAviso)
-        .filter((a): a is AvisoMercadoLivre => a !== null);
+        .filter((a): a is AvisoMercadoLivre => a !== null)
+        .filter(avisoRelevante);
     }
 
     // Reprovação de verdade — mesmo formato de erro do POST /items.
@@ -976,7 +977,11 @@ const normalizarAviso = (bruto: unknown): AvisoMercadoLivre | null => {
 // repete o aviso a cada reativação de anúncio — o envio segue no modo que a conta tem, e não há
 // decisão a tomar. Aparece ao despausar porque o ML só reavalia o envio quando o item volta a
 // ficar ativo.
-const AVISOS_ML_IGNORADOS = [/user has not mode me1/i];
+//
+// "ME2 adoption is mandatory for the user": a conta já está no Mercado Envios 2 (o único modo que
+// tem), então a "adoção obrigatória" é só o ML descrevendo o estado atual. Os dois vêm juntos na
+// validação do cadastro (POST /items/validate, verificado nos logs do servidor em 06/10/2026).
+const AVISOS_ML_IGNORADOS = [/user has not mode me1/i, /me2 adoption is mandatory/i];
 
 const avisoRelevante = (aviso: AvisoMercadoLivre): boolean =>
   !AVISOS_ML_IGNORADOS.some((padrao) => padrao.test(`${aviso.codigo ?? ""} ${aviso.mensagem}`));

@@ -1,5 +1,7 @@
 import { Router, raw } from "express";
 import {
+    adicionarVariacoes,
+    listarVariacoesDisponiveis,
     consultarDadosFiscais,
     salvarDadosFiscais,
     consultarTarifa,
@@ -73,6 +75,8 @@ route.get("/:id/detalhe", exigirAutenticacao, detalharAnuncio);
 // lado do sistema); salvar manda ao ML na hora, então exige a conta.
 route.get("/:id/dados-fiscais", exigirAutenticacao, consultarDadosFiscais);
 route.put("/:id/dados-fiscais", exigirAutenticacao, exigirMercadoLivreConectado, salvarDadosFiscais);
+route.get("/:id/variacoes-disponiveis", exigirAutenticacao, listarVariacoesDisponiveis);
+route.post("/:id/variacoes", exigirAutenticacao, exigirMercadoLivreConectado, adicionarVariacoes);
 route.put("/:id", exigirAutenticacao, exigirMercadoLivreConectado, editar);
 route.patch("/:id/status", exigirAutenticacao, exigirMercadoLivreConectado, alterarStatus);
 route.delete("/:id", exigirAutenticacao, exigirMercadoLivreConectado, excluir);
