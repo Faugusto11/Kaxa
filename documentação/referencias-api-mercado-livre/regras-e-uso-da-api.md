@@ -148,6 +148,11 @@ Esta é a regra mais perigosa da lista, porque o caminho de falha é um **sucess
     precisa ler ensina a ignorar os que importam (preço recusado, item não atualizado). O parente
     `shipping.lost_me1_by_user`, citado na seção 6, **não** foi incluído — não foi visto em
     resposta de `PUT`, só como causa de warning do `/items/validate`.
+    **Atualização 06/10/2026:** nos logs do servidor, a validação do cadastro (`/items/validate`)
+    devolveu os dois juntos — `shipping.lost_me1_by_user` ("User has not mode me1") e
+    `shipping.me2_adoption_mandatory` ("ME2 adoption is mandatory for the user"). Ambos são ruído
+    permanente da conta; `me2 adoption is mandatory` entrou na lista e `validarAnuncioMercadoLivre`
+    passou a aplicar o filtro (antes o cadastro mostrava os avisos crus).
 
 > **Verificação pendente.** O formato exato do array de warnings não pôde ser confirmado contra a
 > API — não havia token disponível na hora da implementação. O parser foi escrito tolerante por
