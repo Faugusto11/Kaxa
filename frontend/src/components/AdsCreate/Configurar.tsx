@@ -626,9 +626,18 @@ const Configurar = () => {
       toast.error("Informe o nome do anúncio.");
       return;
     }
-    if (imagens.length === 0) {
+    // Família não tem fotos do anúncio: o ML não guarda galeria no nível da família (cada variação é
+    // um MLB com a sua), então cada variação precisa das próprias.
+    if (selecaoCriacao.tipo === "produto" && imagens.length === 0) {
       toast.error("Adicione ao menos uma imagem.");
       return;
+    }
+    if (selecaoCriacao.tipo === "familia") {
+      const semFoto = selecaoCriacao.familia.produtos.filter((p) => (imagensProduto[p.id_produto] ?? []).length === 0);
+      if (semFoto.length > 0) {
+        toast.error(`Adicione fotos para: ${semFoto.map((p) => p.nome_produto).join(", ")}.`);
+        return;
+      }
     }
     if (atributosSemCodigoML.length > 0) {
       toast.error(`Sem código do ML na categoria "${nomeCategoria}": ${atributosSemCodigoML.join(", ")}. Importe os atributos do ML na categoria.`);
@@ -668,7 +677,11 @@ const Configurar = () => {
       }
     }
 
-    const imagensPayload = imagens.map((url_imagem, i) => ({ url_imagem, ordem_exibicao_imagem: i }));
+    // Na família, a capa da revisão (e o campo imagens, que o backend exige) vem da primeira variação.
+    const imagensBase = selecaoCriacao.tipo === "familia"
+      ? imagensProduto[selecaoCriacao.familia.produtos[0]?.id_produto] ?? []
+      : imagens;
+    const imagensPayload = imagensBase.map((url_imagem, i) => ({ url_imagem, ordem_exibicao_imagem: i }));
 
     let dados: CriacaoAnuncioModel;
 
@@ -967,17 +980,39 @@ const Configurar = () => {
                     ML, com galeria própria. Sem isso, quem escolhia "Azul" via a foto da vermelha. */}
                 {selecaoCriacao.tipo === "familia" && (
                   <div>
-                    <label className="block text-xs font-bold text-foreground/80">Fotos desta variação</label>
+                    <label className="block text-xs font-bold text-foreground/80">
+                      Fotos desta variação <span className="text-destructive">*</span>
+                    </label>
                     <p className="text-xs text-muted-foreground mb-1">
-                      Opcional. Sem foto própria, esta variação usa as imagens do anúncio.
+                      JPG/PNG, até 10MB, mín. 500×500px. A primeira é a capa desta variação.
                     </p>
+                    {produtosAlvo.some((o) => o.id_produto !== prod.id_produto && (imagensProduto[o.id_produto] ?? []).length > 0) && (
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const origem = imagensProduto[Number(e.target.value)];
+                          if (origem) {
+                            setImagensProduto((prev) => ({ ...prev, [prod.id_produto]: [...origem] }));
+                            setDirty(true);
+                          }
+                        }}
+                        className="mb-2 w-full border border-border rounded-lg px-2 py-1.5 text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                      >
+                        <option value="">Copiar fotos de outra variação...</option>
+                        {produtosAlvo
+                          .filter((o) => o.id_produto !== prod.id_produto && (imagensProduto[o.id_produto] ?? []).length > 0)
+                          .map((o) => (
+                            <option key={o.id_produto} value={o.id_produto}>{o.nome_produto}</option>
+                          ))}
+                      </select>
+                    )}
                     <GaleriaImagens
                       compacta
                       imagens={imagensProduto[prod.id_produto] ?? []}
                       setImagens={setImagensDaVariacao(prod.id_produto)}
                       enviar={enviarImagemAnuncio}
                       aoAlterar={() => setDirty(true)}
-                      vazio="Usando as imagens do anúncio."
+                      vazio="Nenhuma foto. Adicione ao menos uma."
                     />
                   </div>
                 )}
@@ -1269,14 +1304,14 @@ const Configurar = () => {
             </div>
           </div>
 
-          {/* Imagens */}
+          {/* Imagens — só no produto individual; na família ficam por variação, acima. */}
+          {selecaoCriacao.tipo === "produto" && (
           <div>
             <label className="block text-xs font-bold text-foreground/80">
               Imagens <span className="text-destructive">*</span>
             </label>
             <p className="text-xs text-muted-foreground mb-1">
               JPG/PNG, até 10MB, mín. 500×500px. A primeira imagem é a capa.
-              {selecaoCriacao.tipo === "familia" && " Valem para as variações que não tiverem foto própria."}
             </p>
             <GaleriaImagens
               imagens={imagens}
@@ -1286,6 +1321,7 @@ const Configurar = () => {
               vazio="Nenhuma imagem. Adicione ao menos uma."
             />
           </div>
+          )}
 
         </div>
       </div>
