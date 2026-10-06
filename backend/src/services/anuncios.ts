@@ -171,8 +171,11 @@ const extrairIdVariacaoML = (codigoItem: string): number | null => {
     return match ? Number(match[1]) : null;
 };
 
+// No MLB, gold_special é o Clássico e gold_pro o Premium (GET /sites/MLB/listing_types, conferido
+// em 06/10/2026). Antes gold_special caía em "premium": o anúncio publicado como Clássico estava
+// certo no ML, mas a sincronização de volta (webhook items) o regravava como Premium na tela.
 const normalizarTipoAnuncio = (listingType: string): "classico" | "premium" => {
-    return listingType === "gold_special" || listingType === "gold_pro" ? "premium" : "classico";
+    return listingType === "gold_pro" || listingType === "gold_premium" ? "premium" : "classico";
 };
 
 // Converte thumbnail do ML para URL HTTPS em tamanho maior (substitui -I por -O).
@@ -707,10 +710,8 @@ export const anuncioPossuiVenda = async (detalhe: AnuncioComItens): Promise<bool
 
 // ======================= CRIAÇÃO =======================
 
-// Mapeia o tipo de anúncio local para o listing_type_id aceito pelo ML na criação. Valores
-// baseados no que normalizarTipoAnuncio já lê de volta do ML (linha acima) — não confirmados
-// contra a documentação oficial ao vivo (bloqueada por Cloudflare nesta sessão, ver
-// documentação/referencias-api-mercado-livre/). Validar com uma conta de teste antes de produção.
+// Mapeia o tipo de anúncio local para o listing_type_id aceito pelo ML na criação. Conferido em
+// 06/10/2026 contra GET /sites/MLB/listing_types e contra anúncios publicados na conta de teste.
 const TIPO_ANUNCIO_PARA_LISTING_TYPE: Record<"classico" | "premium", string> = {
     classico: "gold_special",
     premium: "gold_pro",

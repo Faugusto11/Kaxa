@@ -241,6 +241,11 @@ válido. Não há como saber antes pela ficha: `GET /api/anuncios/exigencia-gtin
 categoria cobra, e a tela de criação tem o campo "Código de barras (GTIN/EAN)" (grava em
 `produto.gtin_produto`). A recusa vem traduzida pedindo o código.
 
+**Tipo de anúncio (`listing_type_id`) no MLB** — `GET /sites/MLB/listing_types`, 06/10/2026:
+`gold_special` = **Clássico**, `gold_pro` = **Premium** (há ainda `gold_premium` "Diamante" e os
+legados `gold`/`silver`/`bronze`/`free`). Até essa data `normalizarTipoAnuncio()` lia `gold_special`
+como Premium: o anúncio ia certo ao ML, mas a sincronização de volta o gravava como Premium na tela.
+
 **Usuários de teste — regras (06/10/2026):** no máximo 10 por conta; somem após 60 dias sem
 atividade (comprar, perguntar, publicar); nenhum recurso lista os criados nem recupera a senha, então
 a resposta do POST precisa ser guardada na hora. Só negociam entre si. Não existe API de comprador
