@@ -67,16 +67,11 @@ const isCodigoMLB = (codigoItem: string): boolean => /^MLB\d+$/i.test(codigoItem
 const obterValorAtributo = (anuncio: AnuncioML, id: string): string | null =>
     anuncio.attributes?.find((a) => a.id === id)?.value_name ?? null;
 
-// Monta o nome da variação a partir de cor e tamanho. Ex.: "Cor: Azul / Tamanho: 38".
-// Sem cor/tamanho, cai no título do anúncio para não ficar vazio.
-const montarNomeVariacaoFamilia = (anuncio: AnuncioML): string => {
-    const cor = obterValorAtributo(anuncio, "COLOR") ?? obterValorAtributo(anuncio, "MAIN_COLOR");
-    const tamanho = obterValorAtributo(anuncio, "SIZE");
-    const partes: string[] = [];
-    if (cor) partes.push(`Cor: ${cor}`);
-    if (tamanho) partes.push(`Tamanho: ${tamanho}`);
-    return partes.length > 0 ? partes.join(" / ") : anuncio.title;
-};
+// Nome da variação = o title do membro no ML ("Calças Jeans Azul 44"), que é o que o comprador vê:
+// o ML o recompõe sozinho a partir do family_name + atributos de variação. Antes era montado como
+// "Cor: Azul / Tamanho: 44", que nunca acompanhava a renomeação do anúncio. Cor e tamanho continuam
+// separados em atributos_anuncio_item (montarAtributosVariacao), que é de onde a tela tira os selos.
+const montarNomeVariacaoFamilia = (anuncio: AnuncioML): string => anuncio.title;
 
 // Guia de tamanhos publicado, lido do próprio anúncio no ML (SIZE_GRID_ID no item e
 // SIZE_GRID_ROW_ID na variação). É o único caminho para anúncio importado: ele não tem produto
@@ -2571,8 +2566,9 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
 
     // Anúncio-pai de família: cada item é um MLB separado. Não existe um único MLB a editar — então
-    // preço/quantidade/status vão por PUT individual em cada membro. Descrição e galeria são por
-    // anúncio no ML (cada um com sua foto), então continuam só no banco local.
+    // preço/quantidade/status/galeria vão por PUT individual em cada membro, e a descrição também
+    // (cada MLB tem a sua). Antes a descrição ficava só no banco local, e a ressincronização que o
+    // webhook dispara segundos depois trazia de volta a descrição antiga do ML.
     if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         const novoStatusML =
@@ -2601,8 +2597,17 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         const itensAplicados: EdicaoAnuncioItem[] = [];
         const falhas: string[] = [];
 
+        const descricaoMudou = dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio;
+
         for (const item of detalhe.itens) {
             if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
+            if (descricaoMudou) {
+                try {
+                    await atualizarDescricaoMercadoLivre(accessToken, item.codigo_anuncio_item, dados.descricao_anuncio ?? "");
+                } catch (erro) {
+                    falhas.push(`${item.codigo_anuncio_item} (descrição): ${(erro as ErroController)?.message ?? "erro desconhecido"}`);
+                }
+            }
             const recebido = itensRecebidos.get(item.id_anuncio_item);
             const payloadItem: Record<string, unknown> = {};
             if (recebido) {
