@@ -1,6 +1,7 @@
 import { Router, raw } from "express";
 import {
     adicionarVariacoes,
+    listarEmUso,
     listarVariacoesDisponiveis,
     consultarDadosFiscais,
     salvarDadosFiscais,
@@ -46,6 +47,7 @@ route.get("/", exigirAutenticacao, listarAnuncios);
 route.post("/", exigirAutenticacao, exigirMercadoLivreConectado, criar);
 // Mesma checagem da criação, sem publicar: usada pela tela antes de avançar para a revisão.
 route.post("/validar", exigirAutenticacao, exigirMercadoLivreConectado, validar);
+route.get("/em-uso", exigirAutenticacao, listarEmUso);
 route.get("/vinculos-disponiveis", exigirAutenticacao, listarVinculosDisponiveis);
 
 // Integração ML

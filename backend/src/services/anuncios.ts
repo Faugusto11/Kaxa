@@ -968,23 +968,75 @@ const estoqueDisponivelProduto = async (idProduto: number, quantidadeTotal: numb
     return quantidadeTotal - Number(reservado[0]?.reservado ?? 0);
 };
 
-// SKU rastreável: um produto só pode ter um item ativo/pausado por vez, seja como anúncio único
-// (id_produto na raiz) ou como variação de família (id_produto no anuncio_item) — novo anúncio
-// para o mesmo produto exige encerrar ou editar o existente, não duplicar publicação.
-const verificarSkuDisponivel = async (idProduto: number, rotuloProduto: string) => {
-    const existentes = (await db.query(
-        `select 1
-         from anuncio_item ai
-         join anuncio a on a.id_anuncio = ai.id_anuncio
-         where ai.id_produto = ? and a.status_anuncio in ('ativo', 'pausado')
-           and ai.status_anuncio_item <> 'encerrado'
-         limit 1`,
-        [idProduto],
-    )) as unknown[];
+// Onde um produto já está anunciado (anúncio ativo ou pausado), considerando os três vínculos:
+// item do anúncio (criados aqui e variações), produto na raiz e família inteira na raiz — os dois
+// últimos são o vínculo que "Vincular" grava em anúncios importados, sem item com id_produto.
+// Variação encerrada dentro de família ativa não conta. ignorarAnuncio: ao adicionar variação, o
+// próprio anúncio de destino não é conflito.
+const SQL_ANUNCIO_DO_PRODUTO = `
+    select a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio
+    from anuncio a
+    where a.status_anuncio in ('ativo', 'pausado')
+      and a.id_anuncio <> ?
+      and (
+          a.id_produto = ?
+          or a.id_familia = (select p.id_familia from produto p where p.id_produto = ?)
+          or exists (
+              select 1 from anuncio_item ai
+              where ai.id_anuncio = a.id_anuncio and ai.id_produto = ? and ai.status_anuncio_item <> 'encerrado'
+          )
+      )
+    limit 1`;
+
+// SKU rastreável: um produto só pode estar em um anúncio ativo/pausado por vez — novo anúncio para o
+// mesmo produto exige encerrar ou desvincular o existente, ou adicioná-lo como variação dele.
+const verificarSkuDisponivel = async (idProduto: number, rotuloProduto: string, ignorarAnuncio = 0) => {
+    const existentes = (await db.query(SQL_ANUNCIO_DO_PRODUTO, [ignorarAnuncio, idProduto, idProduto, idProduto])) as {
+        codigo_anuncio: string;
+        titulo_anuncio: string;
+    }[];
 
     if (existentes.length > 0) {
-        throw { status: 400, message: `${rotuloProduto}: já existe um anúncio ativo ou pausado para este produto` };
+        const a = existentes[0];
+        throw {
+            status: 400,
+            message:
+                `${rotuloProduto}: já está no anúncio "${a.titulo_anuncio}" (${a.codigo_anuncio}), ativo ou pausado. ` +
+                "Para anunciar de novo, encerre ou desvincule esse anúncio — ou, se for da mesma família, adicione o produto como variação dele.",
+        };
     }
+};
+
+// Produtos e famílias já anunciados, para a tela de criação marcar e desabilitar.
+export const listarItensEmUso = async () => {
+    const produtos = (await db.query(
+        `select x.id_produto, a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio
+         from (
+             select ai.id_produto, ai.id_anuncio from anuncio_item ai
+             where ai.id_produto is not null and ai.status_anuncio_item <> 'encerrado'
+             union
+             select a2.id_produto, a2.id_anuncio from anuncio a2 where a2.id_produto is not null
+             union
+             select p.id_produto, a3.id_anuncio from anuncio a3 join produto p on p.id_familia = a3.id_familia
+         ) x
+         join anuncio a on a.id_anuncio = x.id_anuncio
+         where a.status_anuncio in ('ativo', 'pausado')`,
+    )) as { id_produto: number; id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string }[];
+
+    const porProduto: Record<number, { id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string }> = {};
+    for (const p of produtos) porProduto[p.id_produto] ??= { id_anuncio: p.id_anuncio, codigo_anuncio: p.codigo_anuncio, titulo_anuncio: p.titulo_anuncio };
+
+    // Família em uso: anunciada na raiz, ou com algum membro já anunciado (inclusive avulso).
+    const familias = (await db.query(
+        `select id_produto, id_familia from produto where id_familia is not null`,
+    )) as { id_produto: number; id_familia: number }[];
+    const porFamilia: Record<number, { id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string }> = {};
+    for (const f of familias) {
+        const uso = porProduto[f.id_produto];
+        if (uso) porFamilia[f.id_familia] ??= uso;
+    }
+
+    return { produtos: porProduto, familias: porFamilia };
 };
 
 // Atributos do tipo number_unit (ex.: UNIT_VOLUME) exigem o valor com a unidade junto no
@@ -2060,6 +2112,9 @@ export const listarProdutosDisponiveisParaVariacao = async (idAnuncio: number) =
 
     const resultado = [];
     for (const p of produtos) {
+        // Mesma regra da publicação: anunciado em outro lugar (inclusive por vínculo) fica de fora.
+        const emOutroAnuncio = (await db.query(SQL_ANUNCIO_DO_PRODUTO, [idAnuncio, p.id_produto, p.id_produto, p.id_produto])) as unknown[];
+        if (emOutroAnuncio.length > 0) continue;
         const atributos = await buscarAtributosProdutoML(p.id_produto);
         const disponivel = await estoqueDisponivelProduto(p.id_produto, p.quantidade_produto);
         resultado.push({
@@ -2175,7 +2230,7 @@ export const adicionarVariacoesAnuncio = async (
         }
         if (m.item.quantidade_anuncio_item <= 0) throw { status: 400, message: `${m.produto.nome_produto}: informe a quantidade em estoque.` };
         if (!m.item.imagens?.length) throw { status: 400, message: `${m.produto.nome_produto}: a variação precisa de ao menos uma imagem.` };
-        await verificarSkuDisponivel(m.produto.id_produto, m.produto.nome_produto);
+        await verificarSkuDisponivel(m.produto.id_produto, m.produto.nome_produto, idAnuncio);
     }
     await exigirDadosFiscais(membros.map((m) => m.produto.id_produto));
 

@@ -11,7 +11,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
-import { adicionarVariacoesAnuncio, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ComboTarifa } from "../services/anuncios.js";
@@ -612,6 +612,15 @@ export const adicionarVariacoes = async (req: Request, res: Response) => {
     } catch (error) {
         const erro = error as ErroController;
         if (erro?.status === 200) return res.status(200).json({ homologacao: true, message: erro.message });
+        return responderErro(res, error);
+    }
+};
+
+// Produtos e famílias que já estão em anúncio ativo/pausado (tela de criação).
+export const listarEmUso = async (_req: Request, res: Response) => {
+    try {
+        return res.json(await listarItensEmUso());
+    } catch (error) {
         return responderErro(res, error);
     }
 };

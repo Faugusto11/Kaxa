@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, ArrowRight } from "lucide-react";
 import { ArrowClockwise } from "@phosphor-icons/react";
 
@@ -20,6 +20,8 @@ import type { FamiliaDetalheModel } from "@/model/anuncioModel";
 
 type Filtro = "todos" | "individuais" | "familias";
 
+type UsoAnuncio = { id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string };
+
 const Selecionar = () => {
   const { allProducts } = useProductContext();
   const { allCategories } = useCategorieContext();
@@ -30,6 +32,16 @@ const Selecionar = () => {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [carregandoFamilia, setCarregandoFamilia] = useState<number | null>(null);
+  // O que já está em anúncio ativo/pausado. O backend recusa de qualquer forma; aqui é para o usuário
+  // ver antes de escolher e saber em qual anúncio está.
+  const [emUso, setEmUso] = useState<{ produtos: Record<number, UsoAnuncio>; familias: Record<number, UsoAnuncio> }>({ produtos: {}, familias: {} });
+
+  useEffect(() => {
+    fetch("/api/anuncios/em-uso", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setEmUso(d))
+      .catch(() => {});
+  }, []);
 
   const produtosIndividuais = allProducts.filter((p) => !p.id_familia);
 
@@ -43,6 +55,11 @@ const Selecionar = () => {
 
   function selecionarProduto(produto: ProductModel) {
     if (produto.quantidade_produto === 0) return;
+    const uso = emUso.produtos[produto.id_produto];
+    if (uso) {
+      toast.error(`Já anunciado em "${uso.titulo_anuncio}" (${uso.codigo_anuncio}). Encerre ou desvincule esse anúncio para criar outro.`);
+      return;
+    }
     if (selecaoCriacao?.tipo === "produto" && selecaoCriacao.produto.id_produto === produto.id_produto) {
       setSelecaoCriacao(null);
       return;
@@ -53,6 +70,11 @@ const Selecionar = () => {
 
   async function selecionarFamilia(familia: FamilieModel) {
     if (familia.total_estoque === 0) return;
+    const uso = emUso.familias[familia.id_familia];
+    if (uso) {
+      toast.error(`Família já anunciada em "${uso.titulo_anuncio}" (${uso.codigo_anuncio}). Para incluir produtos, use "Adicionar variação" na edição desse anúncio.`);
+      return;
+    }
     if (selecaoCriacao?.tipo === "familia" && selecaoCriacao.familia.familia.id_familia === familia.id_familia) {
       setSelecaoCriacao(null);
       return;
@@ -130,13 +152,15 @@ const Selecionar = () => {
             <div className="flex flex-col gap-2">
               {familiasFiltradas.map((f) => {
                 const isSel = selecaoCriacao?.tipo === "familia" && selecaoCriacao.familia.familia.id_familia === f.id_familia;
+                const usoFamilia = emUso.familias[f.id_familia];
                 const semEstoque = f.total_estoque === 0;
+                const bloqueada = semEstoque || !!usoFamilia;
                 const carregando = carregandoFamilia === f.id_familia;
                 return (
                   <div
                     key={`familia-${f.id_familia}`}
                     onClick={() => !carregando && selecionarFamilia(f)}
-                    className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition-all ${semEstoque ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} ${isSel
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition-all ${bloqueada ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} ${isSel
                       ? "border-primary bg-primary/5 shadow-[0_0_0_3px_rgba(0,166,62,.08)]"
                       : "border-border bg-card hover:border-border/80"
                       }`}
@@ -163,6 +187,11 @@ const Selecionar = () => {
                             Sem estoque
                           </Badge>
                         )}
+                        {usoFamilia && (
+                          <Badge variant="outline" className="text-xs font-bold bg-warning text-warning-foreground border-warning-foreground/20 rounded-full" title={usoFamilia.titulo_anuncio}>
+                            Já anunciada · {usoFamilia.codigo_anuncio}
+                          </Badge>
+                        )}
                       </div>
                     </div>
 
@@ -183,12 +212,14 @@ const Selecionar = () => {
 
               {produtosFiltrados.map((p) => {
                 const isSel = selecaoCriacao?.tipo === "produto" && selecaoCriacao.produto.id_produto === p.id_produto;
+                const usoProduto = emUso.produtos[p.id_produto];
                 const semEstoque = p.quantidade_produto === 0;
+                const bloqueado = semEstoque || !!usoProduto;
                 return (
                   <div
                     onClick={() => selecionarProduto(p)}
                     key={p.id_produto}
-                    className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition-all ${semEstoque ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} ${isSel
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border-2 transition-all ${bloqueado ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} ${isSel
                       ? "border-primary bg-primary/5 shadow-[0_0_0_3px_rgba(0,166,62,.08)]"
                       : "border-border bg-card hover:border-border/80"
                       }`}
@@ -215,6 +246,11 @@ const Selecionar = () => {
                         {semEstoque && (
                           <Badge variant="outline" className="text-xs font-bold bg-destructive/10 text-destructive border-destructive/20 rounded-full">
                             Sem estoque
+                          </Badge>
+                        )}
+                        {usoProduto && (
+                          <Badge variant="outline" className="text-xs font-bold bg-warning text-warning-foreground border-warning-foreground/20 rounded-full" title={usoProduto.titulo_anuncio}>
+                            Já anunciado · {usoProduto.codigo_anuncio}
                           </Badge>
                         )}
                       </div>
