@@ -1367,6 +1367,16 @@ const contextoGradeProduto = async (idsProdutos: number[]) => {
     };
 };
 
+// Se a categoria destes produtos cobra GTIN — só para a tela marcar o campo; quem decide se o
+// motivo "sem código" basta (depende da marca) continua sendo o validador do ML.
+export const buscarExigenciaGtinAnuncio = async (idsProdutos: number[]): Promise<{ exige_gtin: boolean }> => {
+    const produto = await buscarProdutoParaAnuncio(idsProdutos[0]);
+    if (!produto) throw { status: 404, message: `Produto ${idsProdutos[0]} não encontrado` };
+    const { categoria } = await buscarCategoriaParaAnuncio(produto.id_categoria);
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    return { exige_gtin: (await buscarRegraGtinML(accessToken, categoria.codigo_categoria_ml as string)) !== null };
+};
+
 export const buscarSituacaoGradeAnuncio = async (idsProdutos: number[]): Promise<SituacaoGradeAnuncio> => {
     const { accessToken, exigeGrade, dominio, filtros } = await contextoGradeProduto(idsProdutos);
 

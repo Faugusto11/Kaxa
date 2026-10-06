@@ -234,6 +234,13 @@ exigência é "o código **ou** o motivo de não ter": `EMPTY_GTIN_REASON` (ocul
 — só nas categorias cuja ficha tem o GTIN obrigatório. Mesmo padrão do `SIZE_GRID_ID` (seção 13):
 exigência real que não aparece como `required`.
 
+**O motivo não basta para marca de catálogo** (medido no `/items/validate` em 06/10/2026, mesma
+categoria): com `BRAND` "Genérica" o item passa até sem GTIN e sem motivo; com `BRAND` "Natura" ele
+recusa sem GTIN **e também com `EMPTY_GTIN_REASON`** (`value_id` 17055160), e só passa com um GTIN
+válido. Não há como saber antes pela ficha: `GET /api/anuncios/exigencia-gtin` só diz à tela que a
+categoria cobra, e a tela de criação tem o campo "Código de barras (GTIN/EAN)" (grava em
+`produto.gtin_produto`). A recusa vem traduzida pedindo o código.
+
 **Usuários de teste — regras (06/10/2026):** no máximo 10 por conta; somem após 60 dias sem
 atividade (comprar, perguntar, publicar); nenhum recurso lista os criados nem recupera a senha, então
 a resposta do POST precisa ser guardada na hora. Só negociam entre si. Não existe API de comprador

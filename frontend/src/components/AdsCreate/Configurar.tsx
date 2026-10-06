@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import AnaliseFinanceira, { type ItemAnalise } from "./AnaliseFinanceira";
 import { useAnuncioContext } from "@/Context/AdsContext";
-import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
+import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import SelectOrigem from "@/components/Products/SelectOrigem";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
@@ -42,6 +42,17 @@ const fiscalDoProduto = (produto: { ncm_produto?: string | null; cest_produto?: 
   cest: produto?.cest_produto ?? "",
   origem: produto?.origem_produto ?? null,
 });
+
+// Código de barras (GTIN/EAN): GTIN-8, 12, 13 ou 14 com dígito verificador (módulo 10) — a mesma
+// conta que o ML faz. O backend só manda ao ML um código que passe aqui; sem ele vai o motivo
+// "sem código", que o ML aceita para produto sem marca de catálogo e recusa para as demais.
+const gtinValido = (codigo: string): boolean => {
+  if (![8, 12, 13, 14].includes(codigo.length)) return false;
+  const digitos = [...codigo].map(Number);
+  const verificador = digitos.pop()!;
+  const soma = digitos.reverse().reduce((total, d, i) => total + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (soma % 10)) % 10 === verificador;
+};
 
 const pendenciasFiscais = (f: DadosFiscais | undefined): string[] => {
   const faltando: string[] = [];
@@ -294,6 +305,14 @@ const Configurar = () => {
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, fiscalDoProduto(p)]))
       : {},
   );
+  const [gtins, setGtins] = useState<Record<number, string>>(() =>
+    selecaoCriacao?.tipo === "familia"
+      ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, p.gtin_produto ?? ""]))
+      : {},
+  );
+  // Se a categoria cobra GTIN no ML (Perfumes, por exemplo). Só marca o campo: se o motivo "sem
+  // código" basta depende da marca, e isso quem responde é a validação do ML ao avançar.
+  const [exigeGtin, setExigeGtin] = useState(false);
   const [custos, setCustos] = useState<Record<number, string>>(() =>
     selecaoCriacao?.tipo === "familia"
       ? Object.fromEntries(selecaoCriacao.familia.produtos.map((p) => [p.id_produto, String(p.custo_produto ?? "")]))
@@ -381,6 +400,7 @@ const Configurar = () => {
           setCustos({ [idProduto]: String(custoProduto ?? "") });
           setEmbalagens({ [idProduto]: medidasDoProduto(data.produto ?? data) });
           setFiscais({ [idProduto]: fiscalDoProduto(data.produto ?? data) });
+          setGtins({ [idProduto]: (data.produto ?? data).gtin_produto ?? "" });
         }
       } catch {
         // segue sem atributos — o bloqueio de obrigatórios abaixo cobre o caso
@@ -392,6 +412,20 @@ const Configurar = () => {
   useEffect(() => {
     carregarGrades();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chaveProdutos]);
+
+  useEffect(() => {
+    if (!chaveProdutos) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/anuncios/exigencia-gtin?ids=${chaveProdutos}`, { credentials: "include" });
+        const data = await res.json();
+        setExigeGtin(res.ok && data.exige_gtin === true);
+      } catch {
+        // sem a marcação o campo continua lá; a validação do ML ao avançar diz se faltou
+        setExigeGtin(false);
+      }
+    })();
   }, [chaveProdutos]);
 
   if (!selecaoCriacao) {
@@ -461,6 +495,11 @@ const Configurar = () => {
   const faltantes = selecaoCriacao.tipo === "produto"
     ? faltantesDoProduto(produtosAlvo[0].id_produto)
     : Array.from(new Set(produtosAlvo.flatMap((p) => faltantesDoProduto(p.id_produto).map((n) => `${p.nome_produto}: ${n}`))));
+
+  const skuDoProduto = (idProduto: number): string =>
+    selecaoCriacao.tipo === "produto"
+      ? selecaoCriacao.produto.sku_produto ?? ""
+      : selecaoCriacao.familia.produtos.find((p) => p.id_produto === idProduto)?.sku_produto ?? "";
 
   const categoriaDivergente = selecaoCriacao.tipo === "familia" &&
     selecaoCriacao.familia.produtos.some((p) => p.id_categoria !== idCategoria);
@@ -573,6 +612,26 @@ const Configurar = () => {
     );
   }
 
+  // Grava só vazio ou código válido: um GTIN pela metade (ou com dígito verificador errado) no
+  // cadastro faria o anúncio ir ao ML com o motivo "sem código", como se o campo estivesse vazio.
+  function definirGtin(idProduto: number, valor: string) {
+    const anterior = gtins[idProduto] ?? "";
+    const digitos = valor.replace(/\D/g, "");
+    setGtins((prev) => ({ ...prev, [idProduto]: digitos }));
+    if (digitos && !gtinValido(digitos)) return;
+
+    agendar(
+      chaveGtin(idProduto),
+      {
+        idProduto,
+        corpo: { gtin_produto: digitos || null },
+        valor: digitos,
+        reverter: (valorAnterior) => setGtins((prev) => ({ ...prev, [idProduto]: valorAnterior })),
+      },
+      anterior,
+    );
+  }
+
   function RotuloSalvamento({ chave }: { chave: string }) {
     const estado = statusSalvamento[chave];
     if (!estado) return null;
@@ -649,6 +708,11 @@ const Configurar = () => {
     }
     if (categoriaDivergente) {
       toast.error("Os produtos da família precisam estar na mesma categoria para anunciar juntos.");
+      return;
+    }
+    const gtinInvalido = produtosAlvo.filter((p) => (gtins[p.id_produto] ?? "") && !gtinValido(gtins[p.id_produto]));
+    if (gtinInvalido.length > 0) {
+      toast.error(`Código de barras inválido (confira os dígitos) em: ${gtinInvalido.map((p) => p.nome_produto).join(", ")}.`);
       return;
     }
     const semFiscal = produtosAlvo
@@ -805,7 +869,9 @@ const Configurar = () => {
       )}
 
       {/* Dados do produto — editáveis aqui para ajustar ao ML sem sair do fluxo do anúncio. */}
-      {!carregandoCategoria && (atributosCategoria ?? []).length > 0 && (
+      {/* Aparece mesmo sem atributos de categoria: GTIN, embalagem e fiscais valem para qualquer
+          categoria do ML, e antes sumiam junto com os atributos. */}
+      {!carregandoCategoria && (
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
           <div className="px-5 py-4 border-b border-border">
             <div className="text-sm font-bold text-foreground">Dados do Produto</div>
@@ -875,6 +941,55 @@ const Configurar = () => {
                       )}
                     </div>
                   ))}
+
+                  <div>
+                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                      <span>
+                        Código de barras (GTIN/EAN)
+                        {exigeGtin ? <span className="text-destructive"> *</span> : null}
+                      </span>
+                      <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                        ML: GTIN
+                      </span>
+                      <RotuloSalvamento chave={chaveGtin(prod.id_produto)} />
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={14}
+                      value={gtins[prod.id_produto] ?? ""}
+                      onChange={(e) => definirGtin(prod.id_produto, e.target.value)}
+                      placeholder="Número abaixo do código de barras"
+                      className={`w-full px-4 py-2.5 border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${
+                        (gtins[prod.id_produto] ?? "") && !gtinValido(gtins[prod.id_produto]) ? "border-destructive/60" : "border-border"
+                      }`}
+                    />
+                    {(gtins[prod.id_produto] ?? "") && !gtinValido(gtins[prod.id_produto]) ? (
+                      <p className="text-xs text-destructive mt-1">Código inválido: confira os dígitos (8, 12, 13 ou 14).</p>
+                    ) : exigeGtin && !(gtins[prod.id_produto] ?? "") ? (
+                      <p className="text-xs text-warning-foreground mt-1">
+                        Esta categoria pede o código de barras. Sem ele, o ML só aceita produto sem marca registrada no catálogo dele.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-1">Opcional na maioria das categorias; quando informado, vai ao ML.</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                      <span>SKU</span>
+                      <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                        ML: SELLER_SKU
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={skuDoProduto(prod.id_produto)}
+                      className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted/50 text-muted-foreground cursor-default"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Vai como SKU do anúncio. Muda-se no cadastro do produto (é único).</p>
+                  </div>
 
                   <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">

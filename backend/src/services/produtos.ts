@@ -379,6 +379,8 @@ export async function atualizarDadosParaAnuncio(
     embalagem?: Partial<Record<CampoEmbalagem, number | null>>;
     // Dados fiscais exigidos para anunciar (#61), preenchidos na própria tela de criação do anúncio.
     fiscal?: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null };
+    // Código de barras: em categorias como Perfumes o ML não publica marca de catálogo sem ele.
+    gtin_produto?: string | null;
   },
 ) {
   const existe = (await db.query(
@@ -418,6 +420,11 @@ export async function atualizarDadosParaAnuncio(
   }
   if (fiscal.origem_produto !== undefined) {
     await db.query(`UPDATE produto SET origem_produto = ? WHERE id_produto = ?`, [origemProduto(fiscal.origem_produto), idProduto]);
+  }
+  if (dados.gtin_produto !== undefined) {
+    // Só dígitos, como o ML e a NF-e usam; o tamanho e o dígito verificador quem confere é a tela.
+    const gtin = String(dados.gtin_produto ?? "").replace(/\D/g, "").slice(0, 14);
+    await db.query(`UPDATE produto SET gtin_produto = ? WHERE id_produto = ?`, [gtin || null, idProduto]);
   }
 
   await validarValoresDeLista(db, dados.atributos ?? []);

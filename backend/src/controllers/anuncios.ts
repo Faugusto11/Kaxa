@@ -11,7 +11,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
-import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarExigenciaGtinAnuncio, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ComboTarifa } from "../services/anuncios.js";
@@ -293,6 +293,19 @@ export const listarGradesAnuncio = async (req: Request, res: Response) => {
         }
 
         return res.status(200).json(await buscarSituacaoGradeAnuncio(ids));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Se a categoria dos produtos cobra código de barras (GTIN). Aceita ?ids= como as grades.
+export const consultarExigenciaGtin = async (req: Request, res: Response) => {
+    try {
+        const ids = idsProdutosDaQuery(req);
+        if (ids.length === 0) {
+            return res.status(400).json({ error: "Informe ?ids= com o(s) id(s) do(s) produto(s)." });
+        }
+        return res.status(200).json(await buscarExigenciaGtinAnuncio(ids));
     } catch (error) {
         return responderErro(res, error);
     }

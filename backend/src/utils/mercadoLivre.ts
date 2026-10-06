@@ -62,7 +62,9 @@ const descreverErroMercadoLivre = (dados: unknown): string | null => {
       if (typeof item === "string") return item;
       const obj = item as { message?: unknown; code?: unknown } | null;
       const texto = [obj?.message, obj?.code].find((v) => typeof v === "string" && v.trim());
-      return typeof texto === "string" ? texto.trim() : null;
+      // Traduz causa por causa: na frase já juntada, a primeira tradução que casasse substituiria
+      // a mensagem inteira e apagaria as outras causas (GTIN + título curto vêm juntos, por exemplo).
+      return typeof texto === "string" ? traduzirMensagemErroML(texto.trim()) ?? texto.trim() : null;
     })
     .filter((texto): texto is string => !!texto);
 
@@ -908,6 +910,19 @@ const TRADUCOES_ERRO_ML: { padrao: RegExp; traduzir: (m: RegExpMatchArray) => st
     padrao: /^body\.required_fields$/i,
     traduzir: () =>
       "O Mercado Livre recusou o anúncio por campos obrigatórios faltando, mas não informou quais. Verifique os atributos obrigatórios da categoria e se o anúncio tem ao menos uma imagem.",
+  },
+  {
+    // item.attribute.missing_conditional_required (06/10/2026, Perfumes/Natura): o motivo
+    // EMPTY_GTIN_REASON não basta para marca de catálogo — só o código real.
+    padrao: /attributes \[GTIN\] are required/i,
+    traduzir: () =>
+      "O Mercado Livre exige o código de barras (GTIN/EAN) deste produto nesta categoria. Preencha \"Código de barras (GTIN/EAN)\" em Dados do Produto, com o número da embalagem — para marcas do catálogo do ML ele não aceita publicar sem.",
+  },
+  {
+    // item.title.minimum_length — o ML já manda em português, mas sem dizer que é o título.
+    padrao: /^Inclua características importantes do produto/i,
+    traduzir: () =>
+      "Nome do anúncio curto demais. O Mercado Livre pede um nome descritivo: tipo do produto, marca, modelo e a característica principal (ex.: \"Perfume Natura Ilía Exposto Feminino 100 ml\").",
   },
   {
     // "...La imagen subida, procesados los bordes blancos, tiene un tamaño de 474px x 474px"

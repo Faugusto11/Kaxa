@@ -30,6 +30,7 @@ type Corpo = {
   custo_produto?: number | null;
   embalagem?: Record<string, number | null>;
   fiscal?: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null };
+  gtin_produto?: string | null;
 };
 
 type Pendencia = {
@@ -55,6 +56,10 @@ export function chaveEmbalagem(idProduto: number, campo: string) {
 
 export function chaveFiscal(idProduto: number, campo: string) {
   return `${idProduto}:fiscal:${campo}`;
+}
+
+export function chaveGtin(idProduto: number) {
+  return `${idProduto}:gtin`;
 }
 
 export function useAutoSalvarDadosProduto(aoSalvar?: (idProduto: number) => void) {
