@@ -332,11 +332,11 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
           <p className="text-sm text-muted-foreground sm:mr-auto">
             Total: <span className="font-semibold text-foreground">{formatarPreco(total)}</span>
           </p>
-          <Button variant="outline" className="rounded-xl" disabled={salvando} onClick={() => onOpenChange(false)}>
-            Cancelar
-          </Button>
           <Button className="rounded-xl" disabled={salvando} onClick={salvar}>
             {salvando ? "Salvando..." : edicao ? "Salvar alterações" : "Registrar venda"}
+          </Button>
+          <Button variant="outline" className="rounded-xl" disabled={salvando} onClick={() => onOpenChange(false)}>
+            Cancelar
           </Button>
         </DialogFooter>
       </DialogContent>
