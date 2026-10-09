@@ -137,6 +137,10 @@ export type AnuncioListagem = {
     nome_produto: string | null;
     preco_minimo: number | null;
     preco_maximo: number | null;
+    // Preço praticado hoje, com as promoções em vigor (#51); igual ao cheio quando não há nenhuma.
+    preco_vigente_minimo: number | null;
+    preco_vigente_maximo: number | null;
+    itens_em_promocao: number;
     quantidade_total: number;
     total_itens: number;
     total_variacoes: number;

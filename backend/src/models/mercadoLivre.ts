@@ -170,3 +170,53 @@ export type GradeMercadoLivre = {
   attributes?: { id: string; name?: string; values?: { id?: string; name?: string }[] }[];
   rows?: LinhaGradeMercadoLivre[];
 };
+
+// ==================== PROMOÇÕES (/seller-promotions, #51) ====================
+//
+// Formatos lidos de forma tolerante: a documentação do ML diverge entre regiões e versões, e os
+// campos opcionais variam por tipo de promoção. Ver seção 16 de
+// documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
+
+// Uma promoção de um item, como devolvida por GET /seller-promotions/items/{id}.
+export type PromocaoItemMercadoLivre = {
+  id?: string | null;
+  ref_id?: string | null;
+  type: string;
+  sub_type?: string | null;
+  status: string;
+  name?: string | null;
+  price?: number | null;
+  original_price?: number | null;
+  min_discounted_price?: number | null;
+  max_discounted_price?: number | null;
+  suggested_discounted_price?: number | null;
+  offer_id?: string | null;
+  start_date?: string | null;
+  finish_date?: string | null;
+};
+
+// Campanha disponível para a conta: GET /seller-promotions/users/{id}.
+export type CampanhaMercadoLivre = {
+  id: string;
+  type: string;
+  sub_type?: string | null;
+  status: string;
+  name?: string | null;
+  start_date?: string | null;
+  finish_date?: string | null;
+  deadline_date?: string | null;
+};
+
+// Item de uma campanha: GET /seller-promotions/promotions/{id}/items.
+export type ItemCampanhaMercadoLivre = {
+  id: string;
+  status: string;
+  price?: number | null;
+  original_price?: number | null;
+  min_discounted_price?: number | null;
+  max_discounted_price?: number | null;
+  suggested_discounted_price?: number | null;
+  offer_id?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+};

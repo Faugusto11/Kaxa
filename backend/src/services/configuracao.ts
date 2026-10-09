@@ -183,7 +183,7 @@ const CAMINHO_NOTIFICACOES_ML = "/api/integracoes/mercado-livre/eventos";
 
 // Tópicos que o sistema processa (ver TOPICOS_PROCESSADOS em services/integracoesMercadoLivre.ts).
 // Os que não estiverem marcados no app nunca chegam.
-const TOPICOS_NOTIFICACOES_ML = ["orders_v2", "items", "items_prices", "payments"];
+const TOPICOS_NOTIFICACOES_ML = ["orders_v2", "items", "items_prices", "payments", "public_offers", "public_candidates"];
 
 const montarUrlNotificacoesML = (segredo: string) => {
     // FRONTEND_URL é o endereço público do sistema (o mesmo que serve de base ao redirect do OAuth),

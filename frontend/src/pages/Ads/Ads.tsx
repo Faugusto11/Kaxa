@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
-import { Plus, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, Calculator, FunnelSimple, PlugsConnected, Stack, Trash, Warning } from "@phosphor-icons/react";
+import { Plus, Megaphone, Link as LinkIcon, LinkBreak, MagnifyingGlass, X, PauseCircle, PlayCircle, PencilSimple, XCircle, DotsThreeVertical, ArrowUp, ArrowDown, ArrowsDownUp, Calculator, FunnelSimple, PlugsConnected, Stack, Tag, Trash, Warning } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { mostrarAvisosML } from "@/lib/avisosML";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,10 @@ type AnuncioListagem = {
   nome_produto: string | null;
   preco_minimo: number | null;
   preco_maximo: number | null;
+  // Com as promoções em vigor (#51); igual ao cheio quando não há nenhuma.
+  preco_vigente_minimo: number | null;
+  preco_vigente_maximo: number | null;
+  itens_em_promocao: number;
   quantidade_total: number;
   total_itens: number;
   total_variacoes: number;
@@ -137,11 +141,22 @@ type MargemAnuncio =
   | { tipo: "estimado"; custo: string }
   | { tipo: "com-custo"; custo: string; lucro: string | null; positivo: boolean; pontas: PontaMargem[] };
 
+// Preço que o comprador paga hoje: o promocional quando há promoção em vigor (#51). Margem e tarifa
+// são calculadas sobre ele — a tarifa do ML também incide sobre o preço com desconto.
+const precosVigentes = (anuncio: AnuncioListagem) => ({
+  minimo: anuncio.preco_vigente_minimo ?? anuncio.preco_minimo,
+  maximo: anuncio.preco_vigente_maximo ?? anuncio.preco_maximo,
+});
+
+const faixaPreco = (minimo: number | null, maximo: number | null) =>
+  maximo !== null && maximo !== minimo ? `${formatarPreco(minimo)} – ${formatarPreco(maximo)}` : formatarPreco(minimo);
+
 const calcularMargem = (
   anuncio: AnuncioListagem,
   tarifas: Record<string, number>,
 ): MargemAnuncio | null => {
-  const { custo_minimo, custo_maximo, preco_minimo, preco_maximo } = anuncio;
+  const { custo_minimo, custo_maximo } = anuncio;
+  const { minimo: preco_minimo, maximo: preco_maximo } = precosVigentes(anuncio);
   if (anuncio.custo_estimado !== null) {
     return { tipo: "estimado", custo: formatarPreco(anuncio.custo_estimado) };
   }
@@ -558,11 +573,12 @@ const Ads = () => {
 
   const combosPagina = listaExibidaPaginada
     .filter((a) => a.custo_minimo !== null && a.itens_com_custo > 0)
-    .flatMap((a) =>
-      [a.preco_minimo, a.preco_maximo === a.preco_minimo ? null : a.preco_maximo]
+    .flatMap((a) => {
+      const { minimo, maximo } = precosVigentes(a);
+      return [minimo, maximo === minimo ? null : maximo]
         .filter((p): p is number => p !== null && p > 0)
-        .map((preco) => ({ preco, tipo_anuncio: a.tipo_anuncio, id_categoria: a.id_categoria })),
-    );
+        .map((preco) => ({ preco, tipo_anuncio: a.tipo_anuncio, id_categoria: a.id_categoria }));
+    });
   const combosFaltando = combosPagina.filter(
     (c) => tarifas[chaveTarifa(c.preco, c.tipo_anuncio, c.id_categoria)] === undefined,
   );
@@ -687,6 +703,22 @@ const Ads = () => {
 
             {/* O w-full do botão é relativo ao wrapper, não à barra de filtros: sem ele o botão
                 desabilitado (que não tem o Link em volta) se esticava por toda a linha. */}
+            <div className="w-full md:w-auto">
+              {mlIndisponivel ? (
+                <Button variant="outline" className="rounded-xl py-5 w-full" disabled title={semML}>
+                  <Tag size={18} />
+                  Campanhas
+                </Button>
+              ) : (
+                <Link to="/anuncios/campanhas">
+                  <Button variant="outline" className="rounded-xl py-5 w-full">
+                    <Tag size={18} />
+                    Campanhas
+                  </Button>
+                </Link>
+              )}
+            </div>
+
             <div className="w-full md:w-auto">
               {mlIndisponivel ? (
                 <Button className="rounded-xl py-5 w-full" disabled title={semML}>
@@ -947,11 +979,24 @@ const Ads = () => {
                     {/* Preço — com custo e margem embaixo quando o anúncio tem produto vinculado */}
                     <td className="px-4 md:px-6 py-2 text-right">
                       <div className="flex flex-col items-end gap-0.5">
-                        <span className="text-[13px] md:text-sm font-bold text-foreground">
-                          {anuncio.preco_maximo !== null && anuncio.preco_maximo !== anuncio.preco_minimo
-                            ? `${formatarPreco(anuncio.preco_minimo)} – ${formatarPreco(anuncio.preco_maximo)}`
-                            : formatarPreco(anuncio.preco_minimo)}
-                        </span>
+                        {anuncio.itens_em_promocao > 0 ? (
+                          <>
+                            <span className="text-[11px] text-muted-foreground line-through">
+                              {faixaPreco(anuncio.preco_minimo, anuncio.preco_maximo)}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-[13px] md:text-sm font-bold text-foreground">
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold uppercase text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                                <Tag size={10} weight="bold" />
+                                Promoção
+                              </span>
+                              {faixaPreco(precosVigentes(anuncio).minimo, precosVigentes(anuncio).maximo)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-[13px] md:text-sm font-bold text-foreground">
+                            {faixaPreco(anuncio.preco_minimo, anuncio.preco_maximo)}
+                          </span>
+                        )}
                         {(() => {
                           const margem = calcularMargem(anuncio, tarifas);
                           if (!margem) return null;
@@ -1098,6 +1143,16 @@ const Ads = () => {
                               <PencilSimple size={14} />
                               Editar
                             </DropdownMenuItem>
+                            {anuncio.status_anuncio === "ativo" && (
+                              <DropdownMenuItem
+                                className="gap-2 cursor-pointer"
+                                disabled={mlIndisponivel}
+                                onClick={() => navigate(`/anuncios/campanhas?anuncio=${anuncio.id_anuncio}`)}
+                              >
+                                <Tag size={14} />
+                                Promoções
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuSeparator />
                             {/* A API do ML exige encerrar antes de excluir, e o backend cobra a mesma
                                 ordem: "Excluir" só aparece para quem já está encerrado. Rascunho

@@ -2,7 +2,7 @@ import axios, { AxiosError } from "axios";
 import { gunzipSync } from "node:zlib";
 import { db } from "./banco.js";
 import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
-import { AtributoCategoriaMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, GradeMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
+import { AtributoCategoriaMercadoLivre, CampanhaMercadoLivre, ItemCampanhaMercadoLivre, PromocaoItemMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, GradeMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
 const mercadoLivreApiUrl = "https://api.mercadolibre.com";
@@ -1421,4 +1421,127 @@ export type AnuncioML = {
   attributes?: { id: string; name?: string; value_name: string | null }[];
   // Galeria completa do anúncio (não só a capa). secure_url é a URL HTTPS em tamanho cheio.
   pictures?: { id?: string; url?: string; secure_url?: string }[];
+};
+
+// ======================= PROMOÇÕES (#51) =======================
+//
+// Tudo passa por /seller-promotions com app_version=v2 — sem ele o recurso responde no formato
+// antigo, por tipo de promoção. Regras e formatos na seção 16 da referência do ML.
+
+const PARAMETRO_VERSAO_PROMOCOES = { app_version: "v2" };
+
+// Todas as promoções de um item: as que ele já está (started/pending) e os convites (candidate).
+// Item sem promoção nenhuma responde 404 em algumas contas, em vez de lista vazia.
+export const buscarPromocoesItemMercadoLivre = async (
+  accessToken: string,
+  codigoItem: string,
+): Promise<PromocaoItemMercadoLivre[]> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/seller-promotions/items/${codigoItem}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: PARAMETRO_VERSAO_PROMOCOES,
+    });
+    const dados = resposta.data as PromocaoItemMercadoLivre[] | { results?: PromocaoItemMercadoLivre[] };
+    return Array.isArray(dados) ? dados : dados?.results ?? [];
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return [];
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Campanhas disponíveis para a conta (convites do ML e campanhas criadas pelo vendedor).
+export const buscarCampanhasMercadoLivre = async (
+  accessToken: string,
+  idUsuario: string | number,
+): Promise<CampanhaMercadoLivre[]> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/seller-promotions/users/${idUsuario}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: PARAMETRO_VERSAO_PROMOCOES,
+    });
+    const dados = resposta.data as CampanhaMercadoLivre[] | { results?: CampanhaMercadoLivre[] };
+    return Array.isArray(dados) ? dados : dados?.results ?? [];
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return [];
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Itens de uma campanha. Lê só a primeira página (até 50): a tela mostra a campanha, não um
+// catálogo — e o que o sistema precisa por item vem de buscarPromocoesItemMercadoLivre.
+export const buscarItensCampanhaMercadoLivre = async (
+  accessToken: string,
+  codigoCampanha: string,
+  tipo: string,
+): Promise<ItemCampanhaMercadoLivre[]> => {
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/seller-promotions/promotions/${codigoCampanha}/items`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { ...PARAMETRO_VERSAO_PROMOCOES, promotion_type: tipo, limit: 50 },
+    });
+    const dados = resposta.data as ItemCampanhaMercadoLivre[] | { results?: ItemCampanhaMercadoLivre[] };
+    return Array.isArray(dados) ? dados : dados?.results ?? [];
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return [];
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Põe o item numa promoção: desconto próprio (PRICE_DISCOUNT, com deal_price e período) ou adesão a
+// campanha (promotion_id + deal_price, ou offer_id nas campanhas de oferta pronta). O corpo é
+// montado por quem chama — cada tipo exige campos diferentes.
+export const aplicarPromocaoItemMercadoLivre = async (
+  accessToken: string,
+  codigoItem: string,
+  corpo: Record<string, unknown>,
+): Promise<unknown> => {
+  try {
+    const resposta = await axios.post(`${mercadoLivreApiUrl}/seller-promotions/items/${codigoItem}`, corpo, {
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      params: PARAMETRO_VERSAO_PROMOCOES,
+    });
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Tira o item da promoção. No desconto próprio basta o tipo; em campanha vai também o id dela
+// (e o offer_id quando a adesão foi por oferta).
+export const removerPromocaoItemMercadoLivre = async (
+  accessToken: string,
+  codigoItem: string,
+  parametros: { promotion_type: string; promotion_id?: string; offer_id?: string },
+): Promise<unknown> => {
+  try {
+    const resposta = await axios.delete(`${mercadoLivreApiUrl}/seller-promotions/items/${codigoItem}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { ...PARAMETRO_VERSAO_PROMOCOES, ...parametros },
+    });
+    return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Recurso de uma notificação de promoção (public_offers, public_candidates): o "resource" aponta
+// para a oferta ou o convite, não para o item, então é preciso buscá-lo para saber qual item mudou.
+// O path vem pronto do ML e pode estar em dois formatos (com ou sem "/marketplace") — é usado como
+// veio, só restrito a /seller-promotions para o token não ir a outro recurso.
+export const buscarRecursoPromocaoMercadoLivre = async (
+  accessToken: string,
+  recurso: string,
+): Promise<Record<string, unknown>> => {
+  if (!/^\/(marketplace\/)?seller-promotions\//.test(recurso)) {
+    throw { status: 400, message: `Recurso de promoção inesperado: ${recurso}` };
+  }
+  try {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}${recurso}`, {
+      headers: { Authorization: `Bearer ${accessToken}`, version: "v2" },
+      params: PARAMETRO_VERSAO_PROMOCOES,
+    });
+    return (resposta.data ?? {}) as Record<string, unknown>;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
 };

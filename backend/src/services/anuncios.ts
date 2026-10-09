@@ -218,6 +218,11 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             p.nome_produto,
             min(ai.valor_venda_anuncio_item) as preco_minimo,
             max(ai.valor_venda_anuncio_item) as preco_maximo,
+            -- Preço que o comprador paga hoje: o promocional quando o item está numa promoção em
+            -- vigor (#51). A margem da tela é calculada sobre ele, não sobre o preço cheio.
+            min(coalesce(promo.preco_promocional, ai.valor_venda_anuncio_item)) as preco_vigente_minimo,
+            max(coalesce(promo.preco_promocional, ai.valor_venda_anuncio_item)) as preco_vigente_maximo,
+            count(promo.preco_promocional) as itens_em_promocao,
             coalesce(sum(ai.quantidade_anuncio_item), 0) as quantidade_total,
             count(ai.id_anuncio_item) as total_itens,
             -- Conta variações: itens "-VAR-" (variação nativa do ML) e membros de família (MLBs
@@ -265,6 +270,14 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
         left join produto p on p.id_produto = a.id_produto
         left join anuncio_item ai on ai.id_anuncio = a.id_anuncio
         left join produto pr on pr.id_produto = ai.id_produto
+        -- Promoção é do MLB, e o MLB do item é o prefixo do código ("MLB...-UNICO", "-VAR-"). Se o
+        -- item estiver em duas ao mesmo tempo, vale o menor preço — é o que o ML cobra.
+        left join (
+            select codigo_item_ml, min(preco_promocao_anuncio) as preco_promocional
+            from promocao_anuncio
+            where status_promocao_anuncio = 'ativo' and preco_promocao_anuncio is not null
+            group by codigo_item_ml
+        ) promo on promo.codigo_item_ml = regexp_substr(ai.codigo_anuncio_item, '^MLB[0-9]+')
         group by a.id_anuncio
         order by a.id_anuncio desc`,
     )) as AnuncioListagem[];

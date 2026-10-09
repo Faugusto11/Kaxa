@@ -13,6 +13,7 @@ import routerFinancas from "./routes/financeiro.js";
 import routerConfiguracoes from "./routes/config.js";
 import routerAutenticacao from "./routes/autenticacao.js";
 import routerIntegracoesMercadoLivre from "./routes/integracoesMercadoLivre.js";
+import routerPromocoes from "./routes/promocoes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -68,6 +69,7 @@ const createApp = () => {
   app.use("/api/financeiro", routerFinancas);
   app.use("/api/configuracoes", routerConfiguracoes);
   app.use("/api/integracoes/mercado-livre", routerIntegracoesMercadoLivre);
+  app.use("/api/promocoes", routerPromocoes);
 
   // Status Check
   app.get("/api/status", (req, res) => {

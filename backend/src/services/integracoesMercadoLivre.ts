@@ -3,8 +3,10 @@ import {
     buscarConfiguracaoMercadoLivre,
     buscarPagamentoMercadoPago,
     buscarPedidoMercadoLivrePorId,
+    buscarRecursoPromocaoMercadoLivre,
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
+import { sincronizarPromocoesItem } from "./promocoes.js";
 import { buscarIdAnuncioPorCodigoItemML, removerAnuncioExcluidoNoML, sincronizarAnuncioIndividual } from "./anuncios.js";
 import {
     buscarVendaPorCodigo,
@@ -18,7 +20,10 @@ import { NotificacaoMercadoLivre, NotificacaoMercadoLivreLog } from "../models/m
 // Tópicos aceitos hoje (#43, #44). "shipments" é recebido e auditado, mas ainda não processado: o
 // sistema não tem nenhum campo de status de envio para atualizar — ver
 // documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
-const TOPICOS_PROCESSADOS = new Set(["orders_v2", "items", "items_prices", "payments"]);
+// "public_offers" e "public_candidates" são as promoções (#51): oferta criada ou mudou de status, e
+// item convidado para uma campanha.
+const TOPICOS_PROCESSADOS = new Set(["orders_v2", "items", "items_prices", "payments", "public_offers", "public_candidates"]);
+const TOPICOS_PROMOCAO = new Set(["public_offers", "public_candidates"]);
 
 // Só o resultado final de uma disputa devolve mercadoria ao estoque. "in_mediation" é o meio do
 // caminho — a mediação pode terminar sem estorno — e por isso é auditado sem reverter nada.
@@ -82,7 +87,42 @@ const processarItem = async (notificacao: NotificacaoMercadoLivre): Promise<stri
     }
 
     await sincronizarAnuncioIndividual(idAnuncio);
-    return `Anúncio local #${idAnuncio} ressincronizado a partir do item ${codigoItemML}.`;
+
+    // Mudança de preço é o sinal mais confiável de promoção: começar, terminar ou cair (aumentar o
+    // preço derruba o desconto) mexem no preço do item. Falhar aqui não desfaz a ressincronização.
+    let promocoes = "";
+    try {
+        const total = await sincronizarPromocoesItem(await obterTokenAcessoMercadoLivre(), codigoItemML);
+        promocoes = total > 0 ? ` ${total} promoção(ões) atualizada(s).` : "";
+    } catch (erro) {
+        console.error(`Falha ao atualizar promoções do item ${codigoItemML}:`, erro);
+        promocoes = " Promoções não atualizadas (erro na consulta).";
+    }
+    return `Anúncio local #${idAnuncio} ressincronizado a partir do item ${codigoItemML}.${promocoes}`;
+};
+
+// Oferta ou convite de promoção mudou. O recurso não diz o item: busca a oferta para achá-lo e
+// regrava as promoções dele inteiras — mais simples e mais seguro do que aplicar a diferença.
+const processarPromocao = async (notificacao: NotificacaoMercadoLivre): Promise<string> => {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+
+    // O id da oferta costuma trazer o item ("OFFER-MLB123-0001"); quando não traz, busca o recurso.
+    let codigoItemML = notificacao.resource.match(/MLB\d+/i)?.[0]?.toUpperCase() ?? null;
+    if (!codigoItemML) {
+        const recurso = await buscarRecursoPromocaoMercadoLivre(accessToken, notificacao.resource);
+        const candidato = recurso.item_id ?? recurso.id;
+        codigoItemML = typeof candidato === "string" && /^MLB\d+$/i.test(candidato) ? candidato.toUpperCase() : null;
+    }
+
+    if (!codigoItemML) {
+        throw { ignorada: true, motivo: `Promoção ${notificacao.resource} sem item identificável.` };
+    }
+    if (!(await buscarIdAnuncioPorCodigoItemML(codigoItemML))) {
+        throw { ignorada: true, motivo: `Item ${codigoItemML} ainda não foi sincronizado localmente.` };
+    }
+
+    const total = await sincronizarPromocoesItem(accessToken, codigoItemML);
+    return `Promoções do item ${codigoItemML} atualizadas (${total} em vigor ou convite).`;
 };
 
 // Estorno de um pagamento já processado como pago: devolve ao estoque o que a venda baixou (#44).
@@ -154,6 +194,9 @@ export const processarNotificacaoMercadoLivre = async (
                     : `Tópico '${notificacao.topic}' não é tratado por este sistema.`;
         } else if (notificacao.topic === "orders_v2") {
             detalhe = await processarPedido(notificacao);
+            status = "processada";
+        } else if (TOPICOS_PROMOCAO.has(notificacao.topic)) {
+            detalhe = await processarPromocao(notificacao);
             status = "processada";
         } else if (notificacao.topic === "payments") {
             detalhe = await processarPagamento(notificacao);

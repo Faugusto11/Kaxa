@@ -23,6 +23,7 @@ import Ads from "./pages/Ads/Ads";
 import AdsCreate from "./pages/Ads/AdsCreate";
 import AdsEdit from "./pages/Ads/AdsEdit";
 import SizeCharts from "./pages/Ads/SizeCharts";
+import Promotions from "./pages/Ads/Promotions";
 
 import Finances from "./pages/Finances/Finances";
 import PurchaseDetail from "./pages/Finances/PurchaseDetail";
@@ -101,6 +102,7 @@ function AuthenticatedLayout() {
                 <Route path="/anuncios/criar" element={<AdsCreate />} />
                 <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
                 <Route path="/anuncios/tabelas-medidas" element={<SizeCharts />} />
+                <Route path="/anuncios/campanhas" element={<Promotions />} />
               </Route>
 
               {/* Anúncios e Financeiro mostram o acervo trazido do ML. Só fecham para quem já

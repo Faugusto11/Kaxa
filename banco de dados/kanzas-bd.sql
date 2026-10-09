@@ -393,6 +393,48 @@ create table grade_preferida_ml (
         on update cascade
 );
 
+-- Promoções do Mercado Livre em que cada item publicado está (#51): desconto próprio
+-- (PRICE_DISCOUNT) e campanhas do ML (DEAL, LIGHTNING, SMART...), inclusive os convites ainda não
+-- aceitos (status 'candidato'). É uma cópia da API de promoções, não fonte de verdade: o ML decide
+-- quando a promoção começa, termina ou cai (aumentar o preço derruba o desconto), e o sistema só
+-- regrava o retrato do item. Existe para a listagem de anúncios saber, sem consultar o ML item a
+-- item, quais estão em promoção e calcular a margem sobre o preço promocional.
+-- A chave é o MLB, não o anuncio_item: promoção é do item do ML, e um anúncio com variações nativas
+-- tem vários anuncio_item ("MLB...-VAR-...") para o mesmo MLB.
+-- O financeiro não lê esta tabela: venda_item já guarda o valor efetivamente pago no pedido.
+create table promocao_anuncio (
+    id_promocao_anuncio int auto_increment primary key,
+    id_anuncio int not null,
+    codigo_item_ml varchar(40) not null,
+    -- Tipo como o ML devolve: PRICE_DISCOUNT, DEAL, LIGHTNING, SMART, PRICE_MATCHING...
+    tipo_promocao_anuncio varchar(40) not null,
+    -- Id da campanha no ML; vazio no desconto próprio, que não pertence a campanha nenhuma.
+    codigo_promocao_ml varchar(80) not null default '',
+    nome_promocao_anuncio varchar(255) null,
+    status_promocao_anuncio enum('candidato', 'programado', 'ativo') not null,
+    preco_original_promocao_anuncio decimal(10,2) null,
+    -- Preço promocional em vigor ou programado; null enquanto o item é só candidato.
+    preco_promocao_anuncio decimal(10,2) null,
+    -- Faixa aceita pelo ML para o convite e o preço que ele sugere (só em candidatos).
+    preco_minimo_promocao_anuncio decimal(10,2) null,
+    preco_maximo_promocao_anuncio decimal(10,2) null,
+    preco_sugerido_promocao_anuncio decimal(10,2) null,
+    -- Campanhas de oferta pronta (SMART, PRICE_MATCHING...) aderem pelo offer_id, sem preço.
+    codigo_oferta_ml varchar(80) null,
+    inicio_promocao_anuncio datetime null,
+    fim_promocao_anuncio datetime null,
+    atualizado_em_promocao_anuncio datetime not null default current_timestamp on update current_timestamp,
+
+    unique key uk_promocao_anuncio (codigo_item_ml, tipo_promocao_anuncio, codigo_promocao_ml),
+    key idx_promocao_anuncio_anuncio (id_anuncio),
+
+    constraint fk_promocao_anuncio_anuncio
+        foreign key (id_anuncio)
+        references anuncio(id_anuncio)
+        on delete cascade
+        on update cascade
+);
+
 -- Imagem pertence ao item anunciado, não ao cadastro interno do produto.
 create table imagem (
     id_imagem int auto_increment primary key,

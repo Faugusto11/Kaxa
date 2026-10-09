@@ -1062,6 +1062,67 @@ atualiza (`PUT`). Falha do ML aqui vira aviso; nunca desfaz anúncio publicado.
 
 ---
 
+## 16. Promoções e campanhas — `/seller-promotions` (#51, 09/10/2026)
+
+> **Status: implementado a partir da documentação, ainda não verificado com token.** A sonda contra a
+> conta de teste não rodou na sessão de 09/10/2026. O código lê os formatos de forma tolerante (lista
+> pura ou `{ results }`, `404` = nenhuma promoção). Ao verificar, corrigir esta seção com o que a API
+> devolver de fato.
+
+**Recurso único com `app_version=v2`.** Todos os tipos de promoção passam por `/seller-promotions`;
+sem `app_version=v2` a resposta vem no formato antigo, por tipo. Algumas páginas mais novas (Global
+Selling) usam `/marketplace/seller-promotions/...` com o cabeçalho `version: v2` — o projeto usa a
+forma com query, que é a das páginas do Brasil e da Argentina.
+
+| Para quê | Chamada |
+|---|---|
+| Campanhas da conta (convites e campanhas próprias) | `GET /seller-promotions/users/{user_id}?app_version=v2` |
+| Itens de uma campanha | `GET /seller-promotions/promotions/{id}/items?promotion_type=X&app_version=v2` |
+| Promoções de um item (em vigor e convites) | `GET /seller-promotions/items/{item_id}?app_version=v2` |
+| Desconto próprio / aderir | `POST /seller-promotions/items/{item_id}?app_version=v2` |
+| Remover desconto / sair | `DELETE /seller-promotions/items/{item_id}?promotion_type=X[&promotion_id=Y]&app_version=v2` |
+
+**Status de um item numa promoção:** `candidate` (convidado; `price` vem 0 e o que vale é
+`min_discounted_price`/`max_discounted_price`/`suggested_discounted_price`), `pending` (programado),
+`started` (em vigor), `finished`. O sistema guarda os três primeiros como `candidato`/`programado`/`ativo`.
+
+**Desconto próprio (`PRICE_DISCOUNT`):**
+- Corpo: `{ promotion_type: "PRICE_DISCOUNT", deal_price, start_date, finish_date }` (e `top_deal_price`
+  opcional, para compradores de nível alto do Mercado Pontos — não usado). Preço, não percentual.
+- Desconto entre **5% e 80%**; duração máxima de **14 dias** (páginas do Brasil). O ML compara só a
+  data, não a hora — o sistema manda `T00:00:00` no início e `T23:59:59` no fim.
+- **Aumentar o preço do item derruba o desconto.** Se o item estiver numa `DEAL` quando o desconto
+  começar, o desconto só vale depois que a `DEAL` acabar.
+- O ML pode aplicar um desconto extra por conta própria sobre o desconto do vendedor ("boost"), com
+  campos `boosted_offer`/`discount_meli_boosted_percentage` na resposta — não tratado.
+
+**Aderir a campanha:** o corpo leva `promotion_id` e `promotion_type`, mais:
+- `deal_price` nas campanhas em que o vendedor escolhe o preço (`DEAL`, `SELLER_CAMPAIGN`,
+  `MARKETPLACE_CAMPAIGN`...), dentro da faixa `min`/`max` do convite;
+- `offer_id` nas de oferta pronta (`SMART`, `PRICE_MATCHING`...), sem preço — o ML já definiu;
+- `stock` em `LIGHTNING` (oferta relâmpago) — **não implementado**; a adesão dessas vai falhar com a
+  mensagem do ML.
+
+**Notificações:** tópicos `public_offers` (oferta criada ou mudou de status) e `public_candidates`
+(item convidado). O `resource` aponta para a oferta/convite (`/seller-promotions/offers/{id}` ou
+`/seller-promotions/promotions/offer/{id}/{user_id}`), não para o item. Os dois tópicos precisam
+estar marcados no app do ML — a tela de Configurações acusa se faltarem.
+
+**No projeto:**
+- `promocao_anuncio` guarda o retrato das promoções de cada MLB (chave: MLB + tipo + campanha;
+  desconto próprio com campanha vazia). Regravado inteiro por `sincronizarPromocoesItem()` em
+  `services/promocoes.ts` — apaga e insere, para promoção que sumiu no ML sumir aqui também.
+- Quem atualiza: varredura da conta depois do OAuth e ao abrir a tela de campanhas (no máximo a cada
+  15 min, em segundo plano); notificações `public_offers`/`public_candidates`; e toda notificação
+  `items`/`items_prices`, porque início, fim e queda de promoção mexem no preço.
+- A listagem de anúncios usa o menor preço promocional ativo do MLB (`preco_vigente_*`) para mostrar o
+  selo e calcular margem e tarifa. O financeiro **não** lê esta tabela: `venda_item` já tem o valor pago.
+- Preço promocional abaixo do custo do produto responde `409` com `details.codigo = MARGEM_NEGATIVA`;
+  a tela pergunta e reenvia com `confirmar_margem_negativa: true`.
+- Campanhas são lidas ao vivo (`GET /api/promocoes`); só a primeira página (50) de itens de cada uma.
+
+---
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
@@ -1082,3 +1143,9 @@ atualiza (`PUT`). Falha do ML aqui vira aviso; nunca desfaz anúncio publicado.
 - <https://developers.mercadolivre.com.br/pt_br/gerenciar-tabela-de-medida>
 - <https://developers.mercadolivre.com.br/pt_br/validacao-tabela-de-medidas>
 - <https://developers.mercadolivre.com.br/pt_br/atributos>
+- <https://developers.mercadolivre.com.br/pt_br/desconto-individua>
+- <https://developers.mercadolivre.com.br/devcenter/gerenciar-ofertas>
+- <https://developers.mercadolibre.com.ar/en_us/manage-promotion>
+- <https://developers.mercadolibre.com.ar/en_us/seller-campaigns>
+- <https://global-selling.mercadolibre.com/devsite/price-discount>
+- <https://global-selling.mercadolibre.com/devsite/deals-gs>
