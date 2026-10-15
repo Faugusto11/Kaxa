@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import SelectOrigem from "@/components/Products/SelectOrigem";
 import { rotuloOrigem } from "@/lib/origemMercadoria";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { cn } from "@/lib/utils";
 
 // Dados fiscais dos produtos de um anúncio (#61): o Faturador do ML só emite a nota da primeira
 // venda se o SKU tiver NCM e origem cadastrados lá. Aqui se preenche o que falta, vendo ao lado o
@@ -25,8 +27,6 @@ type Edicao = { ncm: string; cest: string; origem: number | null };
 
 const digitos = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
 
-const inputClass =
-  "w-full px-3 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring";
 
 export default function ModalDadosFiscais({
   idAnuncio,
@@ -163,16 +163,16 @@ export default function ModalDadosFiscais({
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-semibold text-muted-foreground mb-1">NCM</label>
-                        <input className={`${inputClass} font-mono`} maxLength={10} placeholder="8 dígitos" value={e?.ncm ?? ""} onChange={(ev) => atualizar(item.id_produto, { ncm: ev.target.value })} />
+                        <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>NCM</label>
+                        <input className={`${CLASSE_CAMPO} font-mono`} maxLength={10} placeholder="8 dígitos" value={e?.ncm ?? ""} onChange={(ev) => atualizar(item.id_produto, { ncm: ev.target.value })} />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-muted-foreground mb-1">CEST (opcional)</label>
-                        <input className={`${inputClass} font-mono`} maxLength={9} placeholder="7 dígitos" value={e?.cest ?? ""} onChange={(ev) => atualizar(item.id_produto, { cest: ev.target.value })} />
+                        <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>CEST (opcional)</label>
+                        <input className={`${CLASSE_CAMPO} font-mono`} maxLength={9} placeholder="7 dígitos" value={e?.cest ?? ""} onChange={(ev) => atualizar(item.id_produto, { cest: ev.target.value })} />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Origem da mercadoria</label>
-                        <SelectOrigem className={inputClass} valor={e?.origem} onChange={(v) => atualizar(item.id_produto, { origem: v })} />
+                        <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>Origem da mercadoria</label>
+                        <SelectOrigem className={CLASSE_CAMPO} valor={e?.origem} onChange={(v) => atualizar(item.id_produto, { origem: v })} />
                       </div>
                     </div>
                     <p className={`text-[11px] rounded-lg px-3 py-2 ${!ml ? "bg-destructive/10 text-destructive" : diverge ? "bg-warning/20 text-warning-foreground" : "bg-muted text-muted-foreground"}`}>

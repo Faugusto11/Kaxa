@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import type { GradeAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
 import AcrescentarTamanhoTabela from "@/components/Ads/AcrescentarTamanhoTabela";
+import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { cn } from "@/lib/utils";
 
 interface ProdutoDisponivel {
   id_produto: number;
@@ -191,22 +193,24 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
   }
 
   return (
-    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 mb-4">
+    <div className="rounded-xl border-[1.5px] border-primary/40 overflow-hidden">
       <input ref={inputRef} type="file" accept="image/jpeg,image/png" multiple className="hidden" onChange={(e) => enviarImagens(e.target.files)} />
 
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border bg-primary/5">
         <div>
           <h3 className="text-sm font-bold text-foreground">Adicionar variações</h3>
-          <p className="text-[11px] text-muted-foreground">Produtos da mesma família que ainda não têm anúncio. Cada um vira uma variação publicada no Mercado Livre.</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Produtos da família que ainda não estão no anúncio.</p>
         </div>
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onFechar} disabled={publicando} title="Fechar"><X size={16} /></Button>
       </div>
+
+      <div className="p-4">
 
       {produtos === null ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground py-4"><ArrowClockwise className="animate-spin" size={14} /> Buscando produtos...</div>
       ) : produtos.length === 0 ? (
         <p className="text-xs text-muted-foreground py-3">
-          Nenhum produto disponível. Cadastre o novo produto, vincule-o à família em "Famílias" e volte aqui.
+          Nenhum produto disponível. Vincule novos produtos à família em Famílias.
         </p>
       ) : (
         <div className="space-y-2">
@@ -214,12 +218,12 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
             const r = selecionados[p.id_produto];
             const semEstoque = p.estoque_disponivel <= 0;
             return (
-              <div key={p.id_produto} className={`rounded-lg border bg-card p-3 ${r ? "border-primary" : "border-border"} ${semEstoque ? "opacity-50" : ""}`}>
+              <div key={p.id_produto} className={`rounded-lg border-[1.5px] bg-card p-3 ${r ? "border-primary" : "border-border"} ${semEstoque ? "opacity-50" : ""}`}>
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input type="checkbox" className="mt-1" checked={!!r} disabled={semEstoque || publicando} onChange={() => alternar(p)} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-foreground truncate">{p.nome_produto}</span>
-                    <span className="block text-[10px] text-muted-foreground font-mono">
+                    <span className="block text-[11px] text-muted-foreground font-mono">
                       {p.sku_produto} · estoque disponível: {p.estoque_disponivel}
                       {p.atributos.length > 0 && ` · ${p.atributos.map((a) => `${a.nome_atributo}: ${a.valor}`).join(" · ")}`}
                     </span>
@@ -230,25 +234,25 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                   <div className="mt-3 space-y-3">
                     <div className="flex gap-3">
                       <div className="flex flex-col gap-1 flex-1">
-                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">Preço (R$)</label>
+                        <label className={CLASSE_ROTULO}>Preço (R$)</label>
                         <input type="number" min={0} step="0.01" value={r.preco} onChange={(e) => atualizar(p.id_produto, { preco: Number(e.target.value) })}
-                          className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring" />
+                          className={CLASSE_CAMPO_COMPACTO} />
                       </div>
                       <div className="flex flex-col gap-1 flex-1">
-                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">Estoque (máx. {p.estoque_disponivel})</label>
+                        <label className={CLASSE_ROTULO}>Estoque (máx. {p.estoque_disponivel})</label>
                         <input type="number" min={1} max={p.estoque_disponivel} step="1" value={r.quantidade} onChange={(e) => atualizar(p.id_produto, { quantidade: Number(e.target.value) })}
-                          className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring" />
+                          className={CLASSE_CAMPO_COMPACTO} />
                       </div>
                     </div>
                     {exigeGrade && grade && (
                       <div className="flex flex-col gap-1">
-                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                        <label className={CLASSE_ROTULO}>
                           Tamanho na tabela de medidas{tamanhoDo(p) ? ` (produto: ${tamanhoDo(p)})` : ""}
                         </label>
                         <select
                           value={linhaFinal(p)}
                           onChange={(e) => atualizar(p.id_produto, { linha: e.target.value })}
-                          className={`w-full border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring ${linhaFinal(p) ? "border-border" : "border-amber-400"}`}
+                          className={cn(CLASSE_CAMPO_COMPACTO, linhaFinal(p) ? "border-border" : "border-warning-foreground/40")}
                         >
                           <option value="">Escolha o tamanho...</option>
                           {grade.linhas.map((l) => (
@@ -258,10 +262,10 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                           ))}
                         </select>
                         {!linhaDeduzida(p) && (
-                          <p className="text-[10px] text-amber-700">
+                          <p className="text-xs text-warning-foreground">
                             {tamanhoDo(p)
-                              ? `A tabela não tem o tamanho "${tamanhoDo(p)}". Escolha a linha equivalente ou acrescente o tamanho.`
-                              : "O produto não tem Tamanho preenchido — escolha a linha à mão ou acrescente o tamanho."}
+                              ? `A tabela não tem o tamanho "${tamanhoDo(p)}": escolha um ou acrescente.`
+                              : "Produto sem tamanho: escolha a linha ou acrescente."}
                           </p>
                         )}
                         <button
@@ -275,15 +279,15 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                     )}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[10px] font-semibold text-muted-foreground uppercase">Imagens (a primeira é a capa)</label>
-                        <Button variant="outline" size="sm" className="h-6 px-2 gap-1 text-[11px]" disabled={enviando === p.id_produto}
+                        <label className={CLASSE_ROTULO}>Imagens (a primeira é a capa)</label>
+                        <Button variant="outline" size="xs" className="gap-1" disabled={enviando === p.id_produto}
                           onClick={() => { setIdUpload(p.id_produto); inputRef.current?.click(); }}>
-                          {enviando === p.id_produto ? <ArrowClockwise size={12} className="animate-spin" /> : <UploadSimple size={12} />} Adicionar
+                          {enviando === p.id_produto ? <ArrowClockwise className="animate-spin" /> : <UploadSimple />} Adicionar
                         </Button>
                       </div>
                       <div className="grid grid-cols-5 sm:grid-cols-8 gap-2">
                         {r.imagens.map((url, i) => (
-                          <div key={url + i} className="group relative aspect-square rounded-lg overflow-hidden border border-border">
+                          <div key={url + i} className={`group relative aspect-square rounded-lg overflow-hidden border-[1.5px] ${i === 0 ? "border-primary" : "border-border"}`}>
                             <img src={url} alt="" className="h-full w-full object-cover" />
                             <button type="button" title="Remover" onClick={() => atualizar(p.id_produto, { imagens: r.imagens.filter((_, k) => k !== i) })}
                               className="absolute top-0.5 right-0.5 p-1 rounded bg-card/90 text-destructive opacity-0 group-hover:opacity-100"><Trash size={11} /></button>
@@ -291,7 +295,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                         ))}
                       </div>
                       {r.imagens.length === 0 && (
-                        <p className="text-[10px] text-muted-foreground">Sem fotos — envie as desta variação ou copie de outra abaixo.</p>
+                        <p className="text-xs text-muted-foreground">Envie as fotos ou copie de outra variação.</p>
                       )}
                       {fontesFotos.length > 0 && (
                         <select
@@ -300,7 +304,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                             const fonte = fontesFotos[Number(e.target.value)];
                             if (fonte) atualizar(p.id_produto, { imagens: [...fonte.imagens] });
                           }}
-                          className="mt-2 w-full border border-border rounded-lg px-2 py-1.5 text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                          className={cn(CLASSE_CAMPO_COMPACTO, "mt-2 text-xs")}
                         >
                           <option value="">Copiar fotos de outra variação...</option>
                           {fontesFotos.map((f, i) => (
@@ -318,38 +322,36 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
       )}
 
       {exigeGrade && (
-        <div className="mt-3 rounded-lg border border-border bg-card p-3">
+        <div className="mt-3 rounded-lg border-[1.5px] border-border bg-card p-3">
           <p className="text-xs font-bold text-foreground">Tabela de medidas</p>
           {(situacaoGrade?.filtros_faltando.length ?? 0) > 0 ? (
-            <p className="text-[11px] text-amber-700 mt-1">
-              Preencha {situacaoGrade?.filtros_faltando.join(" e ")} no cadastro dos produtos para o Mercado Livre encontrar as tabelas.
+            <p className="text-xs text-warning-foreground mt-1">
+              Preencha {situacaoGrade?.filtros_faltando.join(" e ")} nos produtos para achar as tabelas.
             </p>
           ) : codigoGradeAnuncio ? (
             grade ? (
-              <p className="text-[11px] text-muted-foreground mt-1">
-                As variações deste anúncio usam <strong>{grade.nome_grade}</strong> — a nova entra na mesma tabela.
-                Tamanhos: {grade.linhas.map((l) => l.tamanho).filter(Boolean).join(", ")}.
+              <p className="text-xs text-muted-foreground mt-1">
+                Mesma tabela do anúncio, <strong>{grade.nome_grade}</strong>: {grade.linhas.map((l) => l.tamanho).filter(Boolean).join(", ")}.
               </p>
             ) : (
-              <p className="text-[11px] text-amber-700 mt-1">
-                A tabela do anúncio ({codigoGradeAnuncio}) não aparece entre as da conta para estes produtos — confira se o
-                Gênero e a Marca deles batem com os das variações existentes.
+              <p className="text-xs text-warning-foreground mt-1">
+                A tabela do anúncio ({codigoGradeAnuncio}) não serve a estes produtos: confira Gênero e Marca.
               </p>
             )
           ) : (
             <>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                As variações existentes não têm tabela registrada. Escolha a tabela para as novas:
+              <p className="text-xs text-muted-foreground mt-1">
+                Escolha a tabela para as novas variações:
               </p>
               {gradesConta.length === 0 ? (
-                <p className="text-[11px] text-amber-700 mt-1">
-                  A conta não tem tabela para estes produtos. Crie uma em Anúncios › Tabelas de medidas.
+                <p className="text-xs text-warning-foreground mt-1">
+                  Nenhuma tabela serve: crie uma em Anúncios › Tabelas de medidas.
                 </p>
               ) : (
                 <select
                   value={gradeEscolhida}
                   onChange={(e) => setGradeEscolhida(e.target.value)}
-                  className="mt-1 w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                  className={cn(CLASSE_CAMPO_COMPACTO, "mt-1")}
                 >
                   <option value="">Escolha a tabela...</option>
                   {gradesConta.map((g) => (
@@ -374,11 +376,13 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
         />
       )}
 
-      <div className="flex justify-end gap-2 mt-3">
-        <Button variant="outline" onClick={onFechar} disabled={publicando}>Cancelar</Button>
+      </div>
+
+      <div className="flex justify-end gap-2 px-4 py-3 border-t border-border bg-muted">
         <Button onClick={publicar} disabled={publicando || Object.keys(selecionados).length === 0} className="gap-2">
           <Plus size={14} /> {publicando ? "Publicando..." : `Publicar ${Object.keys(selecionados).length || ""} variação(ões)`}
         </Button>
+        <Button variant="outline" onClick={onFechar} disabled={publicando}>Cancelar</Button>
       </div>
     </div>
   );

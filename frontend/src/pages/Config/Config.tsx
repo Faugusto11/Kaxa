@@ -7,6 +7,7 @@ import { useTheme } from "@/Context/ThemeContext";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import logoMercadoLivre from "@/assets/mercado-livre.png";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import TokensIntegracao from "@/components/Config/TokensIntegracao";
 
 const IconeMercadoLivre = () => (
   <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden border border-border">
@@ -334,7 +335,7 @@ const Config = () => {
   }
 
   const badgeML = {
-    conectado: "bg-primary/15 text-primary",
+    conectado: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground",
     desconectado: "bg-muted text-muted-foreground",
     erro: "bg-destructive/15 text-destructive",
   }[statusML];
@@ -867,6 +868,14 @@ const Config = () => {
               )}
             </div>
           </section>
+
+          {/* Conexões de saída: o sistema concedendo acesso a algo de fora (#46) */}
+          <div className="pt-2">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+              Acesso externo ao sistema
+            </h3>
+            <TokensIntegracao />
+          </div>
         </div>
       )}
     </div>

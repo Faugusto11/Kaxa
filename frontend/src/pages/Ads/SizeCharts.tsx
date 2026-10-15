@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Copy, Plus, Trash, Ruler } from "@phosphor-icons/react";
+import { Copy, Plus, Trash, Ruler } from "@phosphor-icons/react";
 
-import { Button } from "@/components/ui/button";
 import type { GradeAnuncioModel, ModeloGradeModel, TabelasMedidasModel } from "@/model/anuncioModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
+import { CLASSE_CAMPO, CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { cn } from "@/lib/utils";
+import { useConfirmar } from "@/Context/ConfirmacaoContext";
 
 // Tabelas de medidas (guia de tamanhos) da conta do Mercado Livre. A tabela é do **domínio** do
 // catálogo ("MLB-PANTS"), não da categoria: uma tabela de calça vale para toda categoria de calça,
@@ -22,6 +25,7 @@ type LinhaForm = { tamanho: string; medidas: Record<string, string> };
 const linhaVazia = (): LinhaForm => ({ tamanho: "", medidas: {} });
 
 const SizeCharts = () => {
+  const confirmar = useConfirmar();
   const [params] = useSearchParams();
   const ids = params.get("ids") ?? "";
 
@@ -106,7 +110,13 @@ const SizeCharts = () => {
   }
 
   async function excluir(codigoGrade: string, nomeGrade: string) {
-    if (!window.confirm(`Excluir a tabela "${nomeGrade}"? O Mercado Livre só remove se nenhum anúncio estiver usando ela.`)) return;
+    const excluirTabela = await confirmar({
+      titulo: `Excluir "${nomeGrade}"`,
+      mensagem: "O Mercado Livre só exclui se nenhum anúncio usar a tabela.",
+      rotuloConfirmar: "Excluir",
+      destrutivo: true,
+    });
+    if (!excluirTabela) return;
 
     const toastId = toast.loading("Excluindo no Mercado Livre...");
     try {
@@ -177,16 +187,12 @@ const SizeCharts = () => {
     return (
       <div className={CLASSE_PAGINA}>
         <div className="mb-4 flex items-center gap-3">
-          <Link to="/anuncios">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-              <ArrowLeft size={18} />
-            </Button>
-          </Link>
+          <BotaoVoltar rotaReserva="/anuncios" />
           <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Ruler size={20} /> Tabelas de Medidas
           </h1>
         </div>
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-6 text-sm leading-relaxed text-muted-foreground">
+        <div className="bg-card rounded-2xl border-[1.5px] border-border p-6 text-sm leading-relaxed text-muted-foreground">
           <p className="font-semibold text-foreground mb-2">Abra esta tela a partir de um anúncio de roupa.</p>
           <p>
             A tabela de medidas não é de um produto nem de uma categoria: ela é de um <strong>tipo de peça</strong> no
@@ -205,11 +211,7 @@ const SizeCharts = () => {
   return (
     <div className={CLASSE_PAGINA}>
       <div className="mb-4 flex items-center gap-3">
-        <Link to="/anuncios">
-          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-            <ArrowLeft size={18} />
-          </Button>
-        </Link>
+        <BotaoVoltar rotaReserva="/anuncios" />
         <div>
           <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Ruler size={20} /> Tabelas de Medidas
@@ -267,7 +269,7 @@ const SizeCharts = () => {
       ) : (
         <>
           {/* Existentes */}
-          <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+          <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
             <div className="px-5 py-4 border-b border-border">
               <div className="text-sm font-bold text-foreground">Tabelas que a conta já tem</div>
               <div className="text-xs text-muted-foreground mt-0.5">
@@ -314,7 +316,7 @@ const SizeCharts = () => {
           </div>
 
           {/* Nova tabela */}
-          <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+          <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
             <div className="px-5 py-4 border-b border-border">
               <div className="text-sm font-bold text-foreground">Nova tabela</div>
               <div className="text-xs text-muted-foreground mt-0.5">
@@ -326,7 +328,7 @@ const SizeCharts = () => {
             <div className="p-6 flex flex-col gap-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+                  <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>
                     Nome da tabela <span className="text-destructive">*</span>
                   </label>
                   <input
@@ -334,17 +336,17 @@ const SizeCharts = () => {
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Ex.: Tamanhos calça masculina"
-                    className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                    className={CLASSE_CAMPO}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+                  <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>
                     {nomeTemplate} <span className="text-destructive">*</span>
                   </label>
                   <select
                     value={genero}
                     onChange={(e) => { setGenero(e.target.value); carregar(e.target.value); }}
-                    className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                    className={CLASSE_CAMPO}
                   >
                     {generos.map((g) => (
                       <option key={g} value={g}>{g}</option>
@@ -359,7 +361,7 @@ const SizeCharts = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-foreground/80">
+                  <label className={CLASSE_ROTULO}>
                     Tamanhos e medidas <span className="text-destructive">*</span>
                   </label>
                   {colunasOpcionais.length > 0 && (
@@ -400,7 +402,7 @@ const SizeCharts = () => {
                               value={linha.tamanho}
                               onChange={(e) => setLinhas((prev) => prev.map((l, j) => (j === i ? { ...l, tamanho: e.target.value } : l)))}
                               placeholder="38"
-                              className="w-24 px-3 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                              className={cn(CLASSE_CAMPO_COMPACTO, "w-24")}
                             />
                           </td>
                           {colunasLista.map((c) => {
@@ -416,7 +418,7 @@ const SizeCharts = () => {
                                       prev.map((l, j) => (j === i ? { ...l, medidas: { ...l.medidas, [c.codigo_atributo_ml]: e.target.value } } : l)),
                                     )
                                   }
-                                  className="w-28 px-2 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                                  className={cn(CLASSE_CAMPO_COMPACTO, "w-28")}
                                 >
                                   <option value="">—</option>
                                   {c.valores.map((v) => (
@@ -439,7 +441,7 @@ const SizeCharts = () => {
                                     )
                                   }
                                   placeholder="0"
-                                  className="w-28 pl-3 pr-9 py-2 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                                  className={cn(CLASSE_CAMPO_COMPACTO, "w-28 pl-3 pr-9")}
                                 />
                                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
                                   {c.unidade ?? "cm"}

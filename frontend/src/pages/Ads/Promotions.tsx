@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Lightning, Plus, Tag, Trash, X } from "@phosphor-icons/react";
+import { Lightning, Plus, Tag, Trash, X } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import AderirOfertaRelampago from "@/components/Promotions/AderirOfertaRelampago";
@@ -15,6 +15,12 @@ import type {
   StatusPromocao,
 } from "@/model/promocaoModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
+import { CLASSE_CAMPO, CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { cn } from "@/lib/utils";
+import { useConfirmar } from "@/Context/ConfirmacaoContext";
+
+type Confirmar = ReturnType<typeof useConfirmar>;
 
 // Campanhas e promoções do Mercado Livre (#51): descontos próprios do vendedor e campanhas do ML
 // para as quais os anúncios foram convidados. Tudo é aplicado direto no ML; a tela só reflete o que
@@ -45,7 +51,7 @@ const STATUS_LABEL: Record<StatusPromocao, string> = {
 const STATUS_CLASS: Record<StatusPromocao, string> = {
   candidato: "bg-muted text-muted-foreground",
   programado: "bg-warning text-warning-foreground",
-  ativo: "bg-primary/15 text-primary",
+  ativo: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground",
 };
 
 const formatarPreco = (valor: number | null) =>
@@ -76,7 +82,12 @@ const Margem = ({ preco, custo }: { preco: number | null; custo: number | null }
 
 // POST/DELETE com a confirmação de margem negativa embutida: se o backend recusar por prejuízo,
 // pergunta e manda de novo com a confirmação.
-async function enviar(url: string, metodo: "POST" | "DELETE", corpo?: Record<string, unknown>): Promise<void> {
+async function enviar(
+  confirmar: Confirmar,
+  url: string,
+  metodo: "POST" | "DELETE",
+  corpo?: Record<string, unknown>,
+): Promise<void> {
   const tentar = async (confirmado: boolean) => {
     const res = await fetch(url, {
       method: metodo,
@@ -90,7 +101,8 @@ async function enviar(url: string, metodo: "POST" | "DELETE", corpo?: Record<str
 
   let { res, data } = await tentar(false);
   if (res.status === 409 && data.details?.codigo === "MARGEM_NEGATIVA") {
-    if (!window.confirm(`${data.error} Continuar mesmo assim?`)) throw new Error("Cancelado.");
+    const seguir = await confirmar({ titulo: "Vender com prejuízo?", mensagem: data.error, rotuloConfirmar: "Continuar" });
+    if (!seguir) throw new Error("Cancelado.");
     ({ res, data } = await tentar(true));
   }
   if (!res.ok) throw new Error(data.details?.message || data.error || "Erro no Mercado Livre.");
@@ -108,6 +120,7 @@ const NovoDesconto = ({
   onFechar: () => void;
   onCriado: () => void;
 }) => {
+  const confirmar = useConfirmar();
   const { allAnuncios } = useAnuncioContext();
   const ativos = allAnuncios.filter((a) => a.status_anuncio === "ativo");
 
@@ -153,7 +166,7 @@ const NovoDesconto = ({
     let criados = 0;
     for (const { item, preco } of pedidos) {
       try {
-        await enviar(`/api/promocoes/itens/${item.codigo_item_ml}/desconto`, "POST", {
+        await enviar(confirmar, `/api/promocoes/itens/${item.codigo_item_ml}/desconto`, "POST", {
           preco_promocional: preco,
           inicio,
           fim,
@@ -173,7 +186,7 @@ const NovoDesconto = ({
   }
 
   return (
-    <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+    <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
       <div className="px-5 py-4 border-b border-border flex items-center justify-between">
         <div className="text-sm font-bold text-foreground">Novo desconto</div>
         <button type="button" onClick={onFechar} className="p-1 rounded text-muted-foreground hover:bg-muted" title="Fechar">
@@ -184,11 +197,11 @@ const NovoDesconto = ({
       <div className="p-5 flex flex-col gap-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="sm:col-span-3">
-            <label className="block text-xs font-bold text-foreground/80 mb-1.5">Anúncio</label>
+            <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>Anúncio</label>
             <select
               value={idAnuncio ?? ""}
               onChange={(e) => { setIdAnuncio(e.target.value ? Number(e.target.value) : null); setPrecos({}); }}
-              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+              className={CLASSE_CAMPO}
             >
               <option value="">Escolha um anúncio ativo</option>
               {ativos.map((a) => (
@@ -197,23 +210,23 @@ const NovoDesconto = ({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold text-foreground/80 mb-1.5">Início</label>
+            <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>Início</label>
             <input
               type="date"
               value={inicio}
               min={hojeISO()}
               onChange={(e) => setInicio(e.target.value)}
-              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+              className={CLASSE_CAMPO}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-foreground/80 mb-1.5">Fim</label>
+            <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>Fim</label>
             <input
               type="date"
               value={fim}
               min={inicio}
               onChange={(e) => setFim(e.target.value)}
-              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+              className={CLASSE_CAMPO}
             />
           </div>
           <p className="text-xs text-muted-foreground self-end pb-2">Até 14 dias. Desconto de 5% a 80%.</p>
@@ -257,7 +270,7 @@ const NovoDesconto = ({
                               value={digitado}
                               onChange={(e) => setPrecos((p) => ({ ...p, [item.codigo_item_ml]: e.target.value }))}
                               placeholder="0,00"
-                              className="w-28 px-3 py-2 border border-border rounded-lg text-sm text-right bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                              className={cn(CLASSE_CAMPO_COMPACTO, "w-28 text-right")}
                             />
                           )}
                         </td>
@@ -298,6 +311,7 @@ const LinhaItemCampanha = ({
   item: ItemCampanhaModel;
   onAlterado: () => void;
 }) => {
+  const confirmar = useConfirmar();
   // Oferta relâmpago pede preço e unidades reservadas: a adesão é feita no modal próprio.
   const relampago = campanha.tipo === "LIGHTNING";
   const [modalRelampago, setModalRelampago] = useState(false);
@@ -313,7 +327,7 @@ const LinhaItemCampanha = ({
   async function aderir() {
     setEnviando(true);
     try {
-      await enviar(url, "POST", {
+      await enviar(confirmar, url, "POST", {
         tipo: campanha.tipo,
         ...(precoFixo ? {} : { preco_promocional: precoDigitado }),
       });
@@ -328,10 +342,16 @@ const LinhaItemCampanha = ({
   }
 
   async function sair() {
-    if (!window.confirm("Tirar este anúncio da campanha?")) return;
+    const sairDaCampanha = await confirmar({
+      titulo: "Sair da campanha",
+      mensagem: "O anúncio volta ao preço normal.",
+      rotuloConfirmar: "Sair",
+      destrutivo: true,
+    });
+    if (!sairDaCampanha) return;
     setEnviando(true);
     try {
-      await enviar(`${url}?tipo=${encodeURIComponent(campanha.tipo)}`, "DELETE");
+      await enviar(confirmar, `${url}?tipo=${encodeURIComponent(campanha.tipo)}`, "DELETE");
       toast.success("Anúncio retirado da campanha.");
       onAlterado();
     } catch (err) {
@@ -377,7 +397,7 @@ const LinhaItemCampanha = ({
               value={preco}
               onChange={(e) => setPreco(e.target.value)}
               placeholder="0,00"
-              className="w-28 px-3 py-1.5 border border-border rounded-lg text-sm text-right bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+              className={cn(CLASSE_CAMPO_COMPACTO, "w-28 text-right")}
             />
             {(item.preco_minimo !== null || item.preco_maximo !== null) && (
               <span className="text-[10px] text-muted-foreground">
@@ -423,6 +443,7 @@ const LinhaItemCampanha = ({
 // ---------------------------------------------------------------------------
 
 const Promotions = () => {
+  const confirmar = useConfirmar();
   const [params, setParams] = useSearchParams();
   const idAnuncioParam = params.get("anuncio") ? Number(params.get("anuncio")) : null;
 
@@ -469,10 +490,16 @@ const Promotions = () => {
   }
 
   async function removerDesconto(codigoItem: string) {
-    if (!window.confirm("Remover este desconto?")) return;
+    const remover = await confirmar({
+      titulo: "Remover desconto",
+      mensagem: "O anúncio volta ao preço normal no Mercado Livre.",
+      rotuloConfirmar: "Remover",
+      destrutivo: true,
+    });
+    if (!remover) return;
     const toastId = toast.loading("Removendo no Mercado Livre...");
     try {
-      await enviar(`/api/promocoes/itens/${codigoItem}/desconto`, "DELETE");
+      await enviar(confirmar, `/api/promocoes/itens/${codigoItem}/desconto`, "DELETE");
       toast.success("Desconto removido.", { id: toastId });
       carregar();
     } catch (err) {
@@ -486,11 +513,7 @@ const Promotions = () => {
   return (
     <div className={CLASSE_PAGINA}>
       <div className="mb-5 flex items-center gap-3">
-        <Link to="/anuncios">
-          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-            <ArrowLeft size={18} />
-          </Button>
-        </Link>
+        <BotaoVoltar rotaReserva="/anuncios" />
         <div className="flex-1">
           <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
             <Tag size={20} /> Campanhas e Promoções
@@ -513,7 +536,7 @@ const Promotions = () => {
       )}
 
       {/* Descontos próprios */}
-      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border">
           <div className="text-sm font-bold text-foreground">Descontos próprios</div>
         </div>
@@ -574,13 +597,13 @@ const Promotions = () => {
       {/* Campanhas do Mercado Livre */}
       <div className="mb-2 text-sm font-bold text-foreground">Campanhas do Mercado Livre</div>
       {carregando ? null : campanhas.length === 0 ? (
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-6 text-sm text-muted-foreground">
+        <div className="bg-card rounded-2xl border-[1.5px] border-border p-6 text-sm text-muted-foreground">
           Nenhuma campanha disponível para a sua conta.
         </div>
       ) : (
         <div className="flex flex-col gap-4">
           {campanhas.map((campanha) => (
-            <div key={`${campanha.tipo}-${campanha.codigo}`} className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+            <div key={`${campanha.tipo}-${campanha.codigo}`} className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
               <div className="px-5 py-4 border-b border-border flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-foreground">{campanha.nome || campanha.codigo}</div>

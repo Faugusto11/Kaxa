@@ -11,6 +11,7 @@ import {
     buscarContaML,
 } from "../controllers/config.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
+import { criar as criarTokenIntegracao, excluir as excluirTokenIntegracao, listar as listarTokensIntegracao, revogar as revogarTokenIntegracao } from "../controllers/tokensIntegracao.js";
 
 const route = Router();
 
@@ -24,5 +25,11 @@ route.put("/mercado-livre/credenciais", exigirAutenticacao, atualizarCredenciais
 route.put("/mercado-livre/homologacao", exigirAutenticacao, atualizarModoHomologacaoML);
 route.get("/mercado-livre/notificacoes", exigirAutenticacao, buscarUrlNotificacoesML);
 route.get("/mercado-livre/conta", exigirAutenticacao, buscarContaML);
+
+// Tokens de integração externa (#46): conexões de saída, o sistema concedendo acesso a algo de fora.
+route.get("/tokens-integracao", exigirAutenticacao, listarTokensIntegracao);
+route.post("/tokens-integracao", exigirAutenticacao, criarTokenIntegracao);
+route.patch("/tokens-integracao/:id/revogar", exigirAutenticacao, revogarTokenIntegracao);
+route.delete("/tokens-integracao/:id", exigirAutenticacao, excluirTokenIntegracao);
 
 export default route;

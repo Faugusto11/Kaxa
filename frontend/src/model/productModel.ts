@@ -38,8 +38,6 @@ export interface ProductContextModel {
   allProducts: ProductModel[],
   carregandoProdutos: boolean,
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
-  setActualProduct: React.Dispatch<React.SetStateAction<ProductModel | null>>,
-  actualProduct: ProductModel | null,
   setDialogOpen: React.Dispatch<React.SetStateAction<boolean>>,
   dialogOpen: boolean,
   setProdutosEmCadastro: React.Dispatch<React.SetStateAction<ProductModel[]>>,

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
-import { Plus, ArrowLeft, Trash, Check, X, MagnifyingGlass } from "@phosphor-icons/react";
+import { useNavigate } from "react-router-dom";
+import { Plus, Trash, Check, X, MagnifyingGlass } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -9,6 +9,8 @@ import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoInput, AtributoModel, CategoriaMLModel, UnidadeModel } from "@/model/categoriaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 /* ── tipos locais ── */
 type AtributoRow = {
@@ -567,18 +569,12 @@ const CreateCategorie = () => {
     }
   };
 
-  const inputBase =
-    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
 
   return (
     <div className="bg-background min-h-screen">
       <div className={CLASSE_PAGINA}>
         <header className="mb-8 flex items-center gap-4">
-          <Link to="/categorias">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-              <ArrowLeft size={18} />
-            </Button>
-          </Link>
+          <BotaoVoltar rotaReserva="/categorias" />
         </header>
 
         <form onSubmit={handleSubmit} className="space-y-6" onChangeCapture={() => setDirty(true)}>
@@ -590,11 +586,11 @@ const CreateCategorie = () => {
             </div>
             <div className="px-6 py-5 space-y-4">
               <div className="space-y-1.5 max-w-md">
-                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                <Label className={CLASSE_ROTULO}>
                   Nome da Categoria <span className="text-destructive">*</span>
                 </Label>
                 <input
-                  className={inputBase}
+                  className={CLASSE_CAMPO}
                   placeholder="Ex: Calçados, Cosméticos, Eletrônicos"
                   value={nomeCategoria}
                   onChange={(e) => setNomeCategoria(e.target.value)}
@@ -602,7 +598,7 @@ const CreateCategorie = () => {
                 />
               </div>
               <div className="space-y-1.5 max-w-md">
-                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                <Label className={CLASSE_ROTULO}>
                   Categoria no Mercado Livre
                 </Label>
                 <CategoriaMLCombobox
@@ -613,7 +609,7 @@ const CreateCategorie = () => {
                     setNomeCategoriaML(val.nome);
                     if (val.codigo) importarAtributosDaCategoriaML(val.codigo);
                   }}
-                  inputClassName={inputBase}
+                  inputClassName={CLASSE_CAMPO}
                 />
                 <p className="text-[11px] text-muted-foreground">
                   Vincula a uma categoria real do ML — necessário pra publicar anúncios e importar atributos (Cor, Tamanho, etc).
@@ -673,13 +669,13 @@ const CreateCategorie = () => {
                         value={{ id_atributo: row.id_atributo, nome_atributo: row.nome_atributo }}
                         atributosDisponiveis={atributosDisponiveis}
                         onChange={(val) => { setDirty(true); updateAtributoNome(row.rowId, val); }}
-                        inputClassName={inputBase}
+                        inputClassName={CLASSE_CAMPO}
                       />
                     </div>
 
                     {/* Unidade */}
                     <div className="space-y-1.5 w-full sm:w-36">
-                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                      <Label className={CLASSE_ROTULO}>
                         Unidade
                       </Label>
                       <UnidadeCombobox
@@ -691,7 +687,7 @@ const CreateCategorie = () => {
                             prev.map((a) => a.rowId === row.rowId ? { ...a, id_unidade: u.id_unidade, nome_unidade: u.nome_unidade } : a)
                           );
                         }}
-                        inputClassName={inputBase}
+                        inputClassName={CLASSE_CAMPO}
                       />
                     </div>
 

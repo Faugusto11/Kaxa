@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { MagnifyingGlass, Plus, PencilIcon, Trash, ArrowLeft, Package, X, Eye } from "@phosphor-icons/react";
+import { MagnifyingGlass, Plus, PencilIcon, Trash, Package, X, Eye } from "@phosphor-icons/react";
 import { Redacted } from "@/Context/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -34,6 +34,7 @@ import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import toast from "react-hot-toast";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 type FamiliaDetalhe = {
   id_familia: number;
@@ -101,7 +102,7 @@ const EditFamilie = () => {
 
       if (!res.ok) {
         toast.error(data.error || "Família não encontrada.");
-        navigate("/familias");
+        navigate("/familias", { replace: true });
         return;
       }
 
@@ -110,7 +111,7 @@ const EditFamilie = () => {
       setNovoNome(data.familia.nome_familia);
     } catch {
       toast.error("Erro ao carregar família.");
-      navigate("/familias");
+      navigate("/familias", { replace: true });
     } finally {
       setCarregando(false);
     }
@@ -133,7 +134,7 @@ const EditFamilie = () => {
     try {
       await deletarFamilia(Number(id));
       toast.success("Família excluída com sucesso.");
-      navigate("/familias");
+      navigate("/familias", { replace: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao excluir família.");
     } finally {
@@ -213,11 +214,7 @@ const EditFamilie = () => {
     <div className={CLASSE_PAGINA}>
       <header className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link to="/familias">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0">
-              <ArrowLeft size={18} />
-            </Button>
-          </Link>
+          <BotaoVoltar rotaReserva="/familias" />
           <div>
             <p className="text-lg font-semibold text-foreground">{familia?.nome_familia}</p>
             <p className="text-sm text-muted-foreground mt-1">

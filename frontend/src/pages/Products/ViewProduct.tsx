@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Redacted } from "@/Context/DemoModeContext";
 import {
-  ArrowLeft,
   PencilIcon,
   Package,
   Tag,
@@ -13,13 +12,12 @@ import {
   Receipt,
   ClockCounterClockwise,
   Copy,
-  Check,
-} from "@phosphor-icons/react";
+  Check } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { useProductContext } from "@/Context/ProductContext";
 import toast from "react-hot-toast";
 import { rotuloOrigem } from "@/lib/origemMercadoria";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 type AtributoDetalhe = {
   id_atributo: number;
@@ -57,7 +55,6 @@ type ProdutoDetalhe = {
 const ViewProduct = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { setActualProduct, allProducts } = useProductContext();
 
   const [produto, setProduto] = useState<ProdutoDetalhe | null>(null);
   const [atributos, setAtributos] = useState<AtributoDetalhe[]>([]);
@@ -83,7 +80,7 @@ const ViewProduct = () => {
 
       if (!res.ok) {
         toast.error(data.error || "Produto não encontrado.");
-        navigate("/produtos");
+        navigate("/produtos", { replace: true });
         return;
       }
 
@@ -92,18 +89,14 @@ const ViewProduct = () => {
       setEntradas(data.entradas ?? []);
     } catch {
       toast.error("Erro ao carregar produto.");
-      navigate("/produtos");
+      navigate("/produtos", { replace: true });
     } finally {
       setCarregando(false);
     }
   }
 
   function handleEditar() {
-    const p = allProducts.find((p) => p.id_produto === Number(id));
-    if (p) {
-      setActualProduct(p);
-      navigate("/produtos/editar");
-    }
+    navigate(`/produtos/editar/${id}`);
   }
 
   function formatarData(iso: string) {
@@ -132,11 +125,7 @@ const ViewProduct = () => {
       {/* Header */}
       <header className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link to="/produtos">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0">
-              <ArrowLeft size={18} />
-            </Button>
-          </Link>
+          <BotaoVoltar rotaReserva="/produtos" />
           <div>
             <p className="text-lg font-semibold text-foreground">{produto.nome_produto}</p>
             <p className="text-sm text-muted-foreground mt-0.5 font-mono"><Redacted>{produto.sku_produto}</Redacted></p>

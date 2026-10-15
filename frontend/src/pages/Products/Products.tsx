@@ -29,13 +29,14 @@ import { PencilIcon, Trash, FileArrowUp, X, Eye, Warning } from "@phosphor-icons
 import { Redacted } from "@/Context/DemoModeContext";
 import toast from "react-hot-toast";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
 import { Plus, MagnifyingGlass, Package } from "@phosphor-icons/react";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
 
 type DependentesExclusao = {
   familia: { id_familia: number; nome_familia: string } | null;
@@ -46,13 +47,14 @@ type DependentesExclusao = {
 const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado"];
 
 const Products = () => {
-  const { allProducts, carregandoProdutos, setActualProduct, deletarProduto, buscaTodosProdutos } = useProductContext();
+  const { allProducts, carregandoProdutos, deletarProduto, buscaTodosProdutos } = useProductContext();
   const { allCategories } = useCategorieContext();
 
-  const [currentPage, setCurrentPage] = useState(0);
+  // Busca, categoria e página na URL (#64): voltar de um produto devolve a lista como estava.
+  const [currentPage, setCurrentPage] = useParametroUrlNumero("pagina");
   const [produtosPorPagina, setProdutosPorPagina] = useState("20");
-  const [busca, setBusca] = useState("");
-  const [categoriaFiltro, setCategoriaFiltro] = useState("todos");
+  const [busca, setBusca] = useParametroUrl("busca");
+  const [categoriaFiltro, setCategoriaFiltro] = useParametroUrl("categoria", "todos");
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [produtoParaExcluir, setProdutoParaExcluir] = useState<{ id: number; nome: string } | null>(null);
@@ -96,46 +98,37 @@ const Products = () => {
     (a) => STATUS_BLOQUEIO.includes(a.status_anuncio),
   ) ?? [];
 
-  const offset = currentPage * parseInt(produtosPorPagina);
-  const limit = offset + parseInt(produtosPorPagina);
 
-  const [produtosPesquisados, setProdutosPesquisados] = useState<
-    ProductModel[]
-  >(allProducts);
+  // Os dois filtros juntos: antes cada um refazia a lista a partir de todos os produtos e
+  // desfazia o outro.
+  const produtosPesquisados = useMemo<ProductModel[]>(() => {
+    const termo = busca.toLocaleLowerCase();
+    return allProducts.filter(
+      (p) =>
+        (!termo || p.nome_produto.toLocaleLowerCase().includes(termo)) &&
+        (categoriaFiltro === "todos" || p.id_categoria === parseInt(categoriaFiltro)),
+    );
+  }, [allProducts, busca, categoriaFiltro]);
+
+  // A página da URL pode não existir mais (lista encolheu, link antigo): limita no render.
+  const porPagina = parseInt(produtosPorPagina);
+  const ultimaPagina = Math.max(0, Math.ceil(produtosPesquisados.length / porPagina) - 1);
+  const paginaVisivel = carregandoProdutos ? currentPage : Math.min(currentPage, ultimaPagina);
+  const offset = paginaVisivel * porPagina;
+  const limit = offset + porPagina;
 
   useEffect(() => {
     buscaTodosProdutos();
   }, [])
 
-  useEffect(() => {
-    getAllProducts()
-  }, [allProducts])
-
-  function getAllProducts() {
-    setProdutosPesquisados(allProducts);
-  }
-
   function handleSearchProduct(value: string) {
-    const novosProdutos = allProducts.filter((p) =>
-      p.nome_produto.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
-    );
-    setProdutosPesquisados(novosProdutos);
-
-    if (value === "") {
-      getAllProducts();
-    }
+    setBusca(value);
+    setCurrentPage(0);
   }
 
   function handleSearchProductByCategory(value: string) {
-    if (value === "todos") {
-      setProdutosPesquisados(allProducts);
-      return;
-    }
-
-    const novosProdutos = allProducts.filter(
-      (p) => p.id_categoria === parseInt(value),
-    );
-    setProdutosPesquisados(novosProdutos);
+    setCategoriaFiltro(value);
+    setCurrentPage(0);
   }
 
   return (
@@ -148,14 +141,14 @@ const Products = () => {
             </div>
             <input
               value={busca}
-              onChange={(e) => { setBusca(e.target.value); handleSearchProduct(e.target.value); }}
+              onChange={(e) => handleSearchProduct(e.target.value)}
               type="text"
               placeholder="Buscar produto..."
               className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
             {busca && (
               <button
-                onClick={() => { setBusca(""); handleSearchProduct(""); }}
+                onClick={() => handleSearchProduct("")}
                 className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
               >
                 <X size={15} />
@@ -166,7 +159,7 @@ const Products = () => {
             <div className="flex items-center gap-1.5">
               <Select
                 value={categoriaFiltro}
-                onValueChange={(value) => { setCategoriaFiltro(value); handleSearchProductByCategory(value); }}
+                onValueChange={handleSearchProductByCategory}
               >
                 <SelectTrigger className="w-full bg-background border-border">
                   <SelectValue placeholder="Todas as categorias" />
@@ -185,7 +178,7 @@ const Products = () => {
               </Select>
               {categoriaFiltro !== "todos" && (
                 <button
-                  onClick={() => { setCategoriaFiltro("todos"); handleSearchProductByCategory("todos"); }}
+                  onClick={() => handleSearchProductByCategory("todos")}
                   className="shrink-0 h-9 w-9 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Remover filtro de categoria"
                 >
@@ -289,7 +282,7 @@ const Products = () => {
                           <Eye size={15} />
                         </Button>
                       </Link>
-                      <Link onClick={() => setActualProduct(product)} to={`editar`}>
+                      <Link to={`/produtos/editar/${product.id_produto}`}>
                         <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
                           <PencilIcon size={15} />
                         </Button>
@@ -342,20 +335,20 @@ const Products = () => {
                   <PaginationPrevious text="Anterior"
                     className={`${offset === 0 && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
                     onClick={() => {
-                      if (currentPage > 0) {
-                        setCurrentPage((prev) => prev - 1);
+                      if (paginaVisivel > 0) {
+                        setCurrentPage(paginaVisivel - 1);
                       }
                     }}
                   />
                 </PaginationItem>
                 <PaginationItem>
                   <PaginationNext text="Próximo"
-                    className={`${limit >= (allProducts.length ?? 0) &&
+                    className={`${limit >= produtosPesquisados.length &&
                       "hover:none cursor-not-allowed pointer-events-none border-none"
                       } border border-ring cursor-pointer`}
                     onClick={() => {
                       if (limit < (produtosPesquisados.length ?? 0)) {
-                        setCurrentPage((prev) => prev + 1);
+                        setCurrentPage(paginaVisivel + 1);
                       }
                     }}
                   />

@@ -12,9 +12,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
+// Destino pendente de confirmação: um caminho (link clicado) ou um passo no histórico (-1, do
+// botão Voltar). O voltar não é um <a>, então não passa pelo listener de clique e precisa pedir
+// a navegação por aqui para cair no mesmo diálogo.
+type DestinoPendente = { para: string } | { delta: number };
+
 interface UnsavedChangesContextValue {
   isDirty: boolean;
   setDirty: (dirty: boolean) => void;
+  // Navega, mas antes pergunta se há alterações não salvas.
+  navegarProtegido: (destino: string | number, opcoes?: { replace?: boolean }) => void;
 }
 
 const UnsavedChangesContext = createContext<UnsavedChangesContextValue | undefined>(undefined);
@@ -40,10 +47,27 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const isDirtyRef = useRef(isDirty);
   isDirtyRef.current = isDirty;
 
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
+  const [pendente, setPendente] = useState<(DestinoPendente & { replace?: boolean }) | null>(null);
   const navigate = useNavigate();
 
   const setDirty = useCallback((dirty: boolean) => setIsDirty(dirty), []);
+
+  const irPara = useCallback(
+    (destino: DestinoPendente & { replace?: boolean }) => {
+      if ("delta" in destino) navigate(destino.delta);
+      else navigate(destino.para, { replace: destino.replace });
+    },
+    [navigate],
+  );
+
+  const navegarProtegido = useCallback(
+    (destino: string | number, opcoes?: { replace?: boolean }) => {
+      const alvo = typeof destino === "number" ? { delta: destino } : { para: destino, replace: opcoes?.replace };
+      if (isDirtyRef.current) setPendente(alvo);
+      else irPara(alvo);
+    },
+    [irPara],
+  );
 
   useEffect(() => {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -68,25 +92,27 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       if (destino === window.location.pathname + window.location.search + window.location.hash) return;
 
       e.preventDefault();
-      setPendingPath(destino);
+      setPendente({ para: destino });
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, []);
 
   function confirmarSaida() {
-    const destino = pendingPath;
-    setPendingPath(null);
+    const destino = pendente;
+    setPendente(null);
     setIsDirty(false);
-    if (destino) navigate(destino);
+    // O ref só acompanha o estado no próximo render; a tela de destino não pode herdar o "sujo".
+    isDirtyRef.current = false;
+    if (destino) irPara(destino);
   }
 
   return (
-    <UnsavedChangesContext.Provider value={{ isDirty, setDirty }}>
+    <UnsavedChangesContext.Provider value={{ isDirty, setDirty, navegarProtegido }}>
       {children}
 
-      <Dialog open={!!pendingPath} onOpenChange={(v) => { if (!v) setPendingPath(null); }}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+      <Dialog open={!!pendente} onOpenChange={(v) => { if (!v) setPendente(null); }}>
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Warning size={16} className="text-warning-foreground" />
@@ -102,7 +128,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
             <Button variant="destructive" onClick={confirmarSaida}>
               Sair sem salvar
             </Button>
-            <Button variant="outline" onClick={() => setPendingPath(null)}>
+            <Button variant="outline" onClick={() => setPendente(null)}>
               Continuar editando
             </Button>
           </DialogFooter>

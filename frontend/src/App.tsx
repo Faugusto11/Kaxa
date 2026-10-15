@@ -49,6 +49,7 @@ import {
   RotaExigeMercadoLivreComAcervo,
 } from "./components/MercadoLivreDesconectado";
 import { UnsavedChangesProvider } from "./Context/UnsavedChangesContext";
+import { ConfirmacaoProvider } from "./Context/ConfirmacaoContext";
 
 function AuthenticatedApp() {
   return (
@@ -72,6 +73,7 @@ function AuthenticatedLayout() {
 
   return (
     <UnsavedChangesProvider>
+    <ConfirmacaoProvider>
     <div className="bg-background text-foreground flex h-screen overflow-hidden">
       <Sidebar />
       <main
@@ -92,7 +94,7 @@ function AuthenticatedLayout() {
               <Route path="/produtos/view/:id" element={<ViewProduct />} />
               <Route path="/produtos/criar/manual" element={<CreateProductsManual />} />
               <Route path="/produtos/criar/xml" element={<CreateProductsXML />} />
-              <Route path="/produtos/editar" element={<EditProducts />} />
+              <Route path="/produtos/editar/:id" element={<EditProducts />} />
 
               <Route path="/categorias" element={<Categories />} />
               <Route path="/categorias/criar" element={<CreateCategorie />} />
@@ -134,6 +136,7 @@ function AuthenticatedLayout() {
         </div>
       </main>
     </div>
+    </ConfirmacaoProvider>
     </UnsavedChangesProvider>
   );
 }

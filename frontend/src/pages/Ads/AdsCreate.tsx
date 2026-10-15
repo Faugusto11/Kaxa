@@ -1,7 +1,4 @@
-import { ArrowLeft } from "@phosphor-icons/react";
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import Step3 from "../../components/AdsCreate/Step3";
 import Step4 from "../../components/AdsCreate/Step4";
@@ -10,6 +7,7 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import Selecionar from "../../components/AdsCreate/Selecionar";
 import Configurar from "../../components/AdsCreate/Configurar";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 const STEPS = ["Selecionar", "Configurar", "Revisar", "Concluído"];
 
@@ -29,11 +27,7 @@ const AdsCreate = () => {
   return (
     <div className={CLASSE_PAGINA}>
       <div className="mb-4">
-        <Link to="/anuncios">
-          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-            <ArrowLeft size={18} />
-          </Button>
-        </Link>
+        <BotaoVoltar rotaReserva="/anuncios" />
       </div>
 
       <Stepper steps={STEPS} step={currentStep} />

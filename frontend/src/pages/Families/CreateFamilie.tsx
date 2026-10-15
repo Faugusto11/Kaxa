@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Plus, ArrowLeft, Trash } from "@phosphor-icons/react";
+import { useNavigate } from "react-router-dom";
+import { Plus, Trash } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,8 @@ import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useProductContext } from "@/Context/ProductContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 const CreateFamilie = () => {
   const navigate = useNavigate();
@@ -70,22 +72,12 @@ const CreateFamilie = () => {
     );
   };
 
-  const inputBase =
-    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
 
   return (
     <div className="bg-background min-h-screen">
       <div className={CLASSE_PAGINA}>
         <header className="mb-8 flex items-center gap-4">
-          <Link to="/familias">
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-xl h-10 w-10"
-            >
-              <ArrowLeft size={18} />
-            </Button>
-          </Link>
+          <BotaoVoltar rotaReserva="/familias" />
           <div>
           </div>
         </header>
@@ -102,11 +94,11 @@ const CreateFamilie = () => {
             </div>
             <div className="px-6 py-5">
               <div className="space-y-1.5 max-w-md">
-                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                <Label className={CLASSE_ROTULO}>
                   Nome da Família <span className="text-destructive">*</span>
                 </Label>
                 <input
-                  className={inputBase}
+                  className={CLASSE_CAMPO}
                   placeholder="Ex: Roupas de Inverno"
                   value={nomeFamilia}
                   onChange={(e) => setNomeFamilia(e.target.value)}
@@ -143,7 +135,7 @@ const CreateFamilie = () => {
                   className="flex items-end gap-4 p-4 border border-border rounded-xl bg-muted/50"
                 >
                   <div className="flex-1 space-y-1.5">
-                    <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                    <Label className={CLASSE_ROTULO}>
                       Selecione o Produto {index + 1}
                     </Label>
                     <Select

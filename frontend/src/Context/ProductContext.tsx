@@ -48,7 +48,6 @@ function nfeItemToProduct(item: NFeParsedModel["itens"][number]): ProductModel {
 }
 
 export const ProductProvider = ({ children }: ProductProviderProps) => {
-  const [actualProduct, setActualProduct] = useState<ProductModel | null>(null);
   const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
   // Ver comentário equivalente em FamiliesContext: começa true para não piscar o estado vazio.
   const [carregandoProdutos, setCarregandoProdutos] = useState(true);
@@ -238,8 +237,6 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     resetFluxoNFe,
     allProducts,
     carregandoProdutos,
-    setActualProduct,
-    actualProduct,
     setAllProducts,
     setDialogOpen,
     dialogOpen,

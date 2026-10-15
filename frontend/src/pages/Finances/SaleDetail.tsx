@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, ArrowSquareOut, Calculator, FileText, MapPin, Package, PencilSimple, Prohibit, Storefront, Tag, Trash, User, Warning } from "@phosphor-icons/react";
+import { ArrowSquareOut, Calculator, FileText, MapPin, Package, PencilSimple, Prohibit, Storefront, Tag, Trash, User, Warning } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +9,7 @@ import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { useProductContext } from "@/Context/ProductContext";
 import type { DocumentosVendaModel, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 const STATUS_LABEL: Record<StatusVenda, string> = { pago: "Pago", cancelado: "Cancelado" };
 const STATUS_CLASS: Record<StatusVenda, string> = {
@@ -76,7 +77,7 @@ export default function SaleDetail() {
       buscaTodosProdutos();
       if (confirmacao === "excluir") {
         toast.success("Venda excluída e estoque devolvido.");
-        navigate("/financeiro");
+        navigate("/financeiro?aba=vendas", { replace: true });
         return;
       }
       setVenda(await res.json());
@@ -101,13 +102,13 @@ export default function SaleDetail() {
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Venda não encontrada.");
-        navigate("/financeiro");
+        navigate("/financeiro?aba=vendas", { replace: true });
         return;
       }
       setVenda(data as VendaDetalheModel);
     } catch {
       toast.error("Erro ao carregar venda.");
-      navigate("/financeiro");
+      navigate("/financeiro?aba=vendas", { replace: true });
     } finally {
       setCarregando(false);
     }
@@ -136,9 +137,7 @@ export default function SaleDetail() {
   return (
     <div className={CLASSE_PAGINA}>
       <header className="mb-6 md:mb-8 flex items-center gap-4">
-        <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0" onClick={() => navigate("/financeiro")}>
-          <ArrowLeft size={18} />
-        </Button>
+        <BotaoVoltar rotaReserva="/financeiro?aba=vendas" />
         <div className="flex items-center gap-3">
           <div>
             <p className="text-lg font-semibold text-foreground">{manual ? "Venda" : "Pedido"} {venda.cod_venda}</p>

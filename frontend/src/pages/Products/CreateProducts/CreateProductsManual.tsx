@@ -1,7 +1,4 @@
 import { useEffect } from "react";
-import { ArrowLeft } from "@phosphor-icons/react";
-import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { Stepper } from "@/components/ui/stepper";
 import { useProductContext } from "@/Context/ProductContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
@@ -9,6 +6,7 @@ import CadastroManual from "@/components/Products/ProducsCreate/CreateProductsMa
 import Confirmacao from "@/components/Products/ProducsCreate/CreateProductsManual/Confirmacao";
 import Conclusao from "@/components/Products/ProducsCreate/CreateProductsManual/Conclusao";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 const STEPS = ["Cadastrar", "Confirmar", "Concluído"];
 
@@ -27,11 +25,7 @@ const CreateProductsManual = () => {
   return (
     <div className={CLASSE_PAGINA}>
       <div className="mb-4">
-        <Link to="/produtos">
-          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-            <ArrowLeft size={18} />
-          </Button>
-        </Link>
+        <BotaoVoltar rotaReserva="/produtos" />
       </div>
 
       <Stepper steps={STEPS} step={currentStep} />

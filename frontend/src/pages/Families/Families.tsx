@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, MagnifyingGlass, PencilIcon, Trash, Tag, X, ListBullets, Package } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
@@ -23,6 +23,7 @@ import { Redacted } from "@/Context/DemoModeContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import type { FamilieModel } from "@/model/familiaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
 
 type ProdutoResumo = {
   id_produto: number;
@@ -34,12 +35,18 @@ const Families = () => {
   const navigate = useNavigate();
   const { allFamilies, carregando, deletarFamilia } = useFamiliesContext();
 
-  const [familiasPesquisadas, setFamiliasPesquisadas] =
-    useState<FamilieModel[]>(allFamilies);
-  const [busca, setBusca] = useState("");
-  const [paginaAtual, setPaginaAtual] = useState(0);
+  // Busca e página na URL (#64): voltar de um produto aberto daqui devolve a lista como estava.
+  const [busca, setBusca] = useParametroUrl("busca");
+  const [paginaUrl, setPaginaAtual] = useParametroUrlNumero("pagina");
   const [familiasPorPagina, setFamiliasPorPagina] = useState("20");
+  const familiasPesquisadas = useMemo(
+    () => allFamilies.filter((p) => p.nome_familia.toLocaleLowerCase().includes(busca.toLocaleLowerCase())),
+    [allFamilies, busca],
+  );
 
+  // A página da URL pode não existir mais (lista encolheu, link antigo): limita no render.
+  const ultimaPagina = Math.max(0, Math.ceil(familiasPesquisadas.length / parseInt(familiasPorPagina)) - 1);
+  const paginaAtual = carregando ? paginaUrl : Math.min(paginaUrl, ultimaPagina);
   const offsetFam = paginaAtual * parseInt(familiasPorPagina);
   const limitFam = offsetFam + parseInt(familiasPorPagina);
   const familiasPaginadas = familiasPesquisadas.slice(offsetFam, limitFam);
@@ -56,14 +63,6 @@ const Families = () => {
   const [carregandoProdutos, setCarregandoProdutos] = useState(false);
   const [buscaProdutos, setBuscaProdutos] = useState("");
 
-  useEffect(() => {
-    getAllFamilies();
-  }, [allFamilies]);
-
-  function getAllFamilies() {
-    setFamiliasPesquisadas(allFamilies);
-  }
-
   const confirmDelete = async () => {
     if (familyToDelete !== null) {
       try {
@@ -78,10 +77,7 @@ const Families = () => {
   };
 
   function handleSearchFamilie(value: string) {
-    const novasFamilias = allFamilies.filter((p) =>
-      p.nome_familia.toLocaleLowerCase().includes(value.toLocaleLowerCase()),
-    );
-    setFamiliasPesquisadas(novasFamilias);
+    setBusca(value);
     setPaginaAtual(0);
   }
 
@@ -135,14 +131,14 @@ const Families = () => {
             </div>
             <input
               value={busca}
-              onChange={(e) => { setBusca(e.target.value); handleSearchFamilie(e.target.value); }}
+              onChange={(e) => handleSearchFamilie(e.target.value)}
               type="text"
               placeholder="Buscar família..."
               className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
             />
             {busca && (
               <button
-                onClick={() => { setBusca(""); handleSearchFamilie(""); }}
+                onClick={() => handleSearchFamilie("")}
                 className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
               >
                 <X size={15} />
@@ -275,13 +271,13 @@ const Families = () => {
                   <PaginationItem>
                     <PaginationPrevious text="Anterior"
                       className={`${offsetFam === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
-                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                      onClick={() => { if (paginaAtual > 0) setPaginaAtual(paginaAtual - 1); }}
                     />
                   </PaginationItem>
                   <PaginationItem>
                     <PaginationNext text="Próximo"
                       className={`${limitFam >= familiasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
-                      onClick={() => { if (limitFam < familiasPesquisadas.length) setPaginaAtual((p) => p + 1); }}
+                      onClick={() => { if (limitFam < familiasPesquisadas.length) setPaginaAtual(paginaAtual + 1); }}
                     />
                   </PaginationItem>
                 </PaginationContent>

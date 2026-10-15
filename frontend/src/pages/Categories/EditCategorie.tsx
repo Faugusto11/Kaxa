@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, ArrowLeft, Trash, Check, X, MagnifyingGlass } from "@phosphor-icons/react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Plus, Trash, Check, X, MagnifyingGlass } from "@phosphor-icons/react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -10,6 +10,9 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoInput, AtributoModel, CategoriaMLModel, UnidadeModel } from "@/model/categoriaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import BotaoVoltar from "@/components/BotaoVoltar";
+import { useVoltar } from "@/lib/useVoltar";
 
 type AtributoRow = {
   rowId: number;
@@ -332,6 +335,7 @@ function CategoriaMLCombobox({ value, onChange, inputClassName }: CategoriaMLCom
 const EditCategorie = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const voltar = useVoltar("/categorias");
   const { editarCategoria } = useCategorieContext();
   const { setDirty } = useUnsavedChanges();
 
@@ -355,7 +359,7 @@ const EditCategorie = () => {
         ]);
         const [catData, attrData, unidData] = await Promise.all([catRes.json(), attrRes.json(), unidRes.json()]);
 
-        if (!catRes.ok) { toast.error(catData.error || "Categoria não encontrada."); navigate("/categorias"); return; }
+        if (!catRes.ok) { toast.error(catData.error || "Categoria não encontrada."); navigate("/categorias", { replace: true }); return; }
 
         setNomeCategoria(catData.categoria.nome_categoria);
         const codigoMl = catData.categoria.codigo_categoria_ml ?? null;
@@ -384,7 +388,7 @@ const EditCategorie = () => {
         setUnidades(unidData.unidades ?? []);
       } catch {
         toast.error("Erro ao carregar categoria.");
-        navigate("/categorias");
+        navigate("/categorias", { replace: true });
       } finally {
         setCarregando(false);
       }
@@ -521,7 +525,7 @@ const EditCategorie = () => {
       await editarCategoria(Number(id), nomeCategoria.trim(), payload, codigoCategoriaML);
       toast.success("Categoria atualizada com sucesso!");
       setDirty(false);
-      navigate("/categorias");
+      voltar({ semConfirmar: true });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao atualizar categoria.");
     } finally {
@@ -529,8 +533,6 @@ const EditCategorie = () => {
     }
   };
 
-  const inputBase =
-    "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
 
   if (carregando) {
     return (
@@ -544,11 +546,7 @@ const EditCategorie = () => {
     <div className="bg-background min-h-screen">
       <div className={CLASSE_PAGINA}>
         <header className="mb-8 flex items-center gap-4">
-          <Link to="/categorias">
-            <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-              <ArrowLeft size={18} />
-            </Button>
-          </Link>
+          <BotaoVoltar rotaReserva="/categorias" />
         </header>
 
         <form onSubmit={handleSubmit} className="space-y-6" onChangeCapture={() => setDirty(true)}>
@@ -559,13 +557,13 @@ const EditCategorie = () => {
             </div>
             <div className="px-6 py-5 space-y-4">
               <div className="space-y-1.5 max-w-md">
-                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                <Label className={CLASSE_ROTULO}>
                   Nome da Categoria <span className="text-destructive">*</span>
                 </Label>
-                <input className={inputBase} placeholder="Ex: Calçados, Cosméticos" value={nomeCategoria} onChange={(e) => setNomeCategoria(e.target.value)} required />
+                <input className={CLASSE_CAMPO} placeholder="Ex: Calçados, Cosméticos" value={nomeCategoria} onChange={(e) => setNomeCategoria(e.target.value)} required />
               </div>
               <div className="space-y-1.5 max-w-md">
-                <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                <Label className={CLASSE_ROTULO}>
                   Categoria no Mercado Livre
                 </Label>
                 <CategoriaMLCombobox
@@ -576,7 +574,7 @@ const EditCategorie = () => {
                     setNomeCategoriaML(val.nome);
                     if (val.codigo) importarAtributosDaCategoriaML(val.codigo);
                   }}
-                  inputClassName={inputBase}
+                  inputClassName={CLASSE_CAMPO}
                 />
                 <p className="text-[11px] text-muted-foreground">
                   Vincula a uma categoria real do ML — necessário pra publicar anúncios e importar atributos (Cor, Tamanho, etc).
@@ -622,11 +620,11 @@ const EditCategorie = () => {
                         value={{ id_atributo: row.id_atributo, nome_atributo: row.nome_atributo }}
                         atributosDisponiveis={atributosDisponiveis}
                         onChange={(val) => { setDirty(true); updateAtributoNome(row.rowId, val); }}
-                        inputClassName={inputBase}
+                        inputClassName={CLASSE_CAMPO}
                       />
                     </div>
                     <div className="space-y-1.5 w-full sm:w-36">
-                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Unidade</Label>
+                      <Label className={CLASSE_ROTULO}>Unidade</Label>
                       <UnidadeCombobox
                         value={row.nome_unidade}
                         unidades={unidades}
@@ -636,7 +634,7 @@ const EditCategorie = () => {
                             prev.map((a) => a.rowId === row.rowId ? { ...a, id_unidade: u.id_unidade, nome_unidade: u.nome_unidade } : a)
                           );
                         }}
-                        inputClassName={inputBase}
+                        inputClassName={CLASSE_CAMPO}
                       />
                     </div>
                     <div className="flex gap-4 pb-1.5">
@@ -698,7 +696,7 @@ const EditCategorie = () => {
               <Button type="submit" disabled={salvando} className="bg-primary text-primary-foreground hover:bg-primary/90 px-8 disabled:opacity-60">
                 {salvando ? "Salvando..." : "Salvar Alterações"}
               </Button>
-              <Button type="button" variant="outline" onClick={() => navigate("/categorias")} disabled={salvando}>
+              <Button type="button" variant="outline" onClick={() => voltar({ semConfirmar: true })} disabled={salvando}>
                 Cancelar
               </Button>
             </div>

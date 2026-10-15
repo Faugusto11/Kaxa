@@ -4,6 +4,8 @@ import { ArrowClockwise, CaretDown, WarningCircle } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { GradeAnuncioModel, ModeloGradeModel } from "@/model/anuncioModel";
+import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { cn } from "@/lib/utils";
 
 interface Props {
   aberto: boolean;
@@ -16,8 +18,6 @@ interface Props {
   onAcrescentado: (grade: GradeAnuncioModel, tamanho: string) => void;
 }
 
-const inputClasse =
-  "w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring";
 
 // Acrescenta um tamanho a uma tabela de medidas da conta. Modal sobre a edição do anúncio para não
 // perder o que está sendo editado. As colunas vêm da ficha do domínio no gênero da própria tabela.
@@ -77,7 +77,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
 
   const campoMedida = (c: (typeof colunasObrigatorias)[number]) => (
     <div key={c.codigo_atributo_ml} className="flex flex-col gap-1">
-      <label className="text-[10px] font-semibold text-muted-foreground uppercase leading-tight">
+      <label className={cn(CLASSE_ROTULO, "leading-tight")}>
         {c.rotulo}{c.unidade ? ` (${c.unidade})` : ""}
         {c.obrigatorio && <span className="text-destructive"> *</span>}
       </label>
@@ -87,7 +87,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
         step="0.1"
         value={medidas[c.codigo_atributo_ml] ?? ""}
         onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
-        className={inputClasse}
+        className={CLASSE_CAMPO_COMPACTO}
       />
     </div>
   );
@@ -103,7 +103,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
         </DialogHeader>
 
         <div className="px-6 py-5 space-y-4 overflow-y-auto">
-          <p className="flex items-start gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+          <p className="flex items-start gap-1.5 text-[11px] text-warning-foreground bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
             <WarningCircle size={14} weight="fill" className="flex-shrink-0 mt-px" />
             O tamanho não pode ser apagado nem renomeado depois.
           </p>
@@ -116,10 +116,10 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-semibold text-muted-foreground uppercase">
+                  <label className={CLASSE_ROTULO}>
                     {modelo.coluna_tamanho?.rotulo ?? "Tamanho"} <span className="text-destructive">*</span>
                   </label>
-                  <input value={tamanho} onChange={(e) => setTamanho(e.target.value)} className={inputClasse} placeholder="Ex.: GG, 44" />
+                  <input value={tamanho} onChange={(e) => setTamanho(e.target.value)} className={CLASSE_CAMPO_COMPACTO} placeholder="Ex.: GG, 44" />
                 </div>
                 {colunasObrigatorias.map(campoMedida)}
               </div>
@@ -140,11 +140,11 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {modelo.colunas_lista.map((c) => (
                             <div key={c.codigo_atributo_ml} className="flex flex-col gap-1">
-                              <label className="text-[10px] font-semibold text-muted-foreground uppercase">{c.rotulo}</label>
+                              <label className={CLASSE_ROTULO}>{c.rotulo}</label>
                               <select
                                 value={medidas[c.codigo_atributo_ml] ?? ""}
                                 onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
-                                className={inputClasse}
+                                className={CLASSE_CAMPO_COMPACTO}
                               >
                                 <option value="">Igual ao tamanho (se existir na lista)</option>
                                 {c.valores.map((v) => <option key={v} value={v}>{v}</option>)}

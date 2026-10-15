@@ -610,3 +610,29 @@ create table notificacao_mercado_livre (
     key idx_notificacao_ml_topico (topico_notificacao_mercado_livre),
     key idx_notificacao_ml_recebida (recebida_em_notificacao_mercado_livre)
 );
+
+-- Tokens de integração externa (issue #46): credencial que o sistema concede para algo de fora
+-- ler ou escrever nele (vitrine do vendedor, cliente de IA via MCP). É o sentido oposto de
+-- token_mercado_livre, que guarda o acesso que o sistema recebeu do ML.
+--
+-- O token em texto puro só existe na resposta de criação. Aqui fica o SHA-256 dele: com 256 bits
+-- aleatórios não há o que um hash lento (argon2, usado para senha) proteja a mais, e o SHA-256
+-- deixa achar a linha por índice em vez de testar o token contra todas. O prefixo é a parte
+-- pública ("mmk_3f9a2c1b"), para o admin reconhecer qual é qual na lista.
+create table token_integracao_externa (
+    id_token_integracao_externa int auto_increment primary key,
+    nome_token_integracao_externa varchar(100) not null,
+    prefixo_token_integracao_externa varchar(20) not null,
+    hash_token_integracao_externa char(64) not null,
+    -- Nível por domínio: {"produtos": "leitura", "financeiro": "nenhum", ...}. Domínio ausente
+    -- vale "nenhum".
+    escopo_token_integracao_externa json not null,
+    data_criacao_token_integracao_externa datetime not null default current_timestamp,
+    -- Nula: sem validade, vale até ser revogado.
+    data_expiracao_token_integracao_externa datetime null,
+    data_revogacao_token_integracao_externa datetime null,
+    data_ultimo_uso_token_integracao_externa datetime null,
+
+    unique key uk_token_integracao_externa_hash (hash_token_integracao_externa),
+    unique key uk_token_integracao_externa_prefixo (prefixo_token_integracao_externa)
+);

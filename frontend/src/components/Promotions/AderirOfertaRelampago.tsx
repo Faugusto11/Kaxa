@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { CampanhaModel, ItemCampanhaModel } from "@/model/promocaoModel";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 
 // Adesão a uma oferta relâmpago (LIGHTNING). Diferente das outras campanhas, o ML exige, além do
 // preço, quantas unidades ficam reservadas para a oferta, dentro da faixa do convite. A oferta
@@ -22,8 +23,6 @@ const formatarPreco = (valor: number | null) =>
 
 const lerNumero = (texto: string) => (texto.trim() ? Number(texto.replace(",", ".")) : null);
 
-const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
 
 // Teto da reserva: o menor entre o máximo do convite e o que o anúncio tem disponível.
 const tetoReserva = (item: ItemCampanhaModel) => {
@@ -135,7 +134,7 @@ const AderirOfertaRelampago = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Preço da oferta
               </Label>
               <input
@@ -144,7 +143,7 @@ const AderirOfertaRelampago = ({
                 value={preco}
                 onChange={(e) => setPreco(e.target.value)}
                 placeholder="0,00"
-                className={`${inputBase} ${precoForaDaFaixa ? "border-destructive" : ""}`}
+                className={`${CLASSE_CAMPO} ${precoForaDaFaixa ? "border-destructive" : ""}`}
               />
               {(item.preco_minimo !== null || item.preco_maximo !== null) && (
                 <p className={`text-[11px] ${precoForaDaFaixa ? "text-destructive" : "text-muted-foreground"}`}>
@@ -153,7 +152,7 @@ const AderirOfertaRelampago = ({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Unidades reservadas
               </Label>
               <input
@@ -164,7 +163,7 @@ const AderirOfertaRelampago = ({
                 step={1}
                 value={estoque}
                 onChange={(e) => setEstoque(e.target.value)}
-                className={`${inputBase} ${estoqueForaDaFaixa ? "border-destructive" : ""}`}
+                className={`${CLASSE_CAMPO} ${estoqueForaDaFaixa ? "border-destructive" : ""}`}
               />
               {faixaEstoque && (
                 <p className={`text-[11px] ${estoqueForaDaFaixa ? "text-destructive" : "text-muted-foreground"}`}>

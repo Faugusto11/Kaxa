@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Package } from "@phosphor-icons/react";
+import { Package } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,9 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoModel } from "@/model/categoriaModel";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { CLASSE_CAMPO_COMPACTO, SEM_SPINNER, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import BotaoVoltar from "@/components/BotaoVoltar";
+import { useVoltar } from "@/lib/useVoltar";
 
 // Campo de medida em branco é "não medido" (null), não zero: zero passaria por qualquer checagem de
 // preenchimento e o Mercado Livre recusaria uma embalagem de 0 cm.
@@ -31,17 +34,21 @@ function numeroOuNulo(texto: string): number | null {
   return Number.isFinite(numero) && numero > 0 ? numero : null;
 }
 
-const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
-const noSpinner =
-  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 const EditProducts = () => {
-  const { actualProduct, editarProduto } = useProductContext();
+  // O produto vem do id na rota (#64): antes vinha só do contexto, e um F5 ou uma volta pelo
+  // histórico abria a tela vazia e mandava para a listagem.
+  const { id } = useParams();
+  const { allProducts, carregandoProdutos, editarProduto } = useProductContext();
+  const actualProduct = allProducts.find((p) => p.id_produto === Number(id)) ?? null;
+  // Preenche o formulário uma vez por produto. A lista do contexto é recarregada por outras telas
+  // e não pode apagar o que já foi digitado.
+  const idCarregado = useRef<number | null>(null);
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
   const { setDirty } = useUnsavedChanges();
   const navigate = useNavigate();
+  const voltar = useVoltar("/produtos");
 
   const [nome, setNome] = useState("");
   const [sku, setSku] = useState("");
@@ -60,10 +67,14 @@ const EditProducts = () => {
   const [categoriaInicial, setCategoriaInicial] = useState("");
 
   useEffect(() => {
+    if (carregandoProdutos) return;
     if (!actualProduct) {
-      navigate("/produtos");
+      toast.error("Produto não encontrado.");
+      navigate("/produtos", { replace: true });
       return;
     }
+    if (idCarregado.current === actualProduct.id_produto) return;
+    idCarregado.current = actualProduct.id_produto;
     setNome(actualProduct.nome_produto);
     setSku(actualProduct.sku_produto);
     setQuantidade(actualProduct.quantidade_produto);
@@ -100,7 +111,7 @@ const EditProducts = () => {
         setValoresAtributos(vals);
       })
       .catch(() => setAtributosObrigatorios([]));
-  }, [actualProduct]);
+  }, [actualProduct, carregandoProdutos]);
 
   useEffect(() => {
     if (!categoria || categoria === categoriaInicial) return;
@@ -161,7 +172,7 @@ const EditProducts = () => {
       });
       toast.success("Produto atualizado com sucesso!");
       setDirty(false);
-      navigate("/produtos");
+      voltar({ semConfirmar: true });
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao salvar produto.");
     } finally {
@@ -176,11 +187,7 @@ const EditProducts = () => {
     >
       {/* Back button */}
       <div className="mb-4">
-        <Link to="/produtos">
-          <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
-            <ArrowLeft size={18} />
-          </Button>
-        </Link>
+        <BotaoVoltar rotaReserva="/produtos" />
       </div>
 
       {/* Card */}
@@ -203,11 +210,11 @@ const EditProducts = () => {
           {/* Nome + SKU */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Nome do Produto <span className="text-destructive">*</span>
               </Label>
               <input
-                className={inputBase}
+                className={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: Camiseta Básica Branca"
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
@@ -215,11 +222,11 @@ const EditProducts = () => {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 SKU <span className="text-destructive">*</span>
               </Label>
               <input
-                className={inputBase}
+                className={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: CAM-BRN-M"
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
@@ -231,11 +238,11 @@ const EditProducts = () => {
           {/* Quantidade + Custo */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Quantidade <span className="text-destructive">*</span>
               </Label>
               <input
-                className={`${inputBase} ${noSpinner} text-right`}
+                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
                 type="number"
                 min={0}
                 step={1}
@@ -244,7 +251,7 @@ const EditProducts = () => {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Custo Unitário <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
@@ -252,7 +259,7 @@ const EditProducts = () => {
                   R$
                 </span>
                 <input
-                  className={`${inputBase} ${noSpinner} pl-8 text-right`}
+                  className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} pl-8 text-right`}
                   type="number"
                   min={0}
                   step={0.01}
@@ -273,7 +280,7 @@ const EditProducts = () => {
                 </Badge>
               </Label>
               <input
-                className={`${inputBase} font-mono`}
+                className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000000000000"
                 maxLength={14}
                 value={gtin}
@@ -288,7 +295,7 @@ const EditProducts = () => {
                 </Badge>
               </Label>
               <input
-                className={`${inputBase} font-mono`}
+                className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000.00.00"
                 maxLength={8}
                 value={ncm}
@@ -303,7 +310,7 @@ const EditProducts = () => {
                 </Badge>
               </Label>
               <input
-                className={`${inputBase} font-mono`}
+                className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="00.000.00"
                 maxLength={7}
                 value={cest}
@@ -321,7 +328,7 @@ const EditProducts = () => {
                 opcional
               </Badge>
             </Label>
-            <SelectOrigem className={inputBase} valor={origem} onChange={setOrigem} />
+            <SelectOrigem className={CLASSE_CAMPO_COMPACTO} valor={origem} onChange={setOrigem} />
           </div>
 
           {/* Embalagem — medida do produto físico, exigida pelo Mercado Livre em parte das
@@ -346,7 +353,7 @@ const EditProducts = () => {
                     </Badge>
                   </Label>
                   <input
-                    className={inputBase}
+                    className={CLASSE_CAMPO_COMPACTO}
                     inputMode="decimal"
                     placeholder="0"
                     value={embalagem[campo]}
@@ -382,7 +389,7 @@ const EditProducts = () => {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Categoria <span className="text-destructive">*</span>
               </Label>
               <Select value={categoria} onValueChange={(v) => { setDirty(true); setCategoria(v); }}>
@@ -411,7 +418,7 @@ const EditProducts = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {atributosObrigatorios.map((a) => (
                   <div key={a.id_atributo} className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                    <Label className={CLASSE_ROTULO}>
                       {a.nome_atributo}
                       {a.nome_unidade && (
                         <span className="ml-1 normal-case font-normal text-muted-foreground">
@@ -429,11 +436,11 @@ const EditProducts = () => {
                           setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v }))
                         }
                         placeholder={a.codigo_atributo_ml ? "Escolha um valor da lista" : `Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
-                        inputClassName={inputBase}
+                        inputClassName={CLASSE_CAMPO_COMPACTO}
                       />
                     ) : (
                       <input
-                        className={inputBase}
+                        className={CLASSE_CAMPO_COMPACTO}
                         placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
                         value={valoresAtributos[a.id_atributo] ?? ""}
                         onChange={(e) =>
@@ -453,11 +460,9 @@ const EditProducts = () => {
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-between gap-2">
-          <Link to="/produtos">
-            <Button variant="ghost" className="text-muted-foreground hover:text-foreground">
-              Cancelar
-            </Button>
-          </Link>
+          <Button variant="ghost" onClick={() => voltar({ semConfirmar: true })} className="text-muted-foreground hover:text-foreground">
+            Cancelar
+          </Button>
           <Button
             onClick={handleSalvar}
             disabled={salvando}

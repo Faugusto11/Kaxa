@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Check, Copy, Package, Truck } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
+import { Check, Copy, Package, Truck } from "@phosphor-icons/react";
 import type { CompraDetalheModel } from "@/model/financeiroModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import BotaoVoltar from "@/components/BotaoVoltar";
 
 const ORIGEM_LABEL: Record<"NFE" | "MANUAL", string> = { NFE: "NF-e", MANUAL: "Cadastro manual" };
 
@@ -34,13 +34,13 @@ export default function PurchaseDetail() {
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Compra não encontrada.");
-        navigate("/financeiro");
+        navigate("/financeiro?aba=compras", { replace: true });
         return;
       }
       setCompra(data as CompraDetalheModel);
     } catch {
       toast.error("Erro ao carregar compra.");
-      navigate("/financeiro");
+      navigate("/financeiro?aba=compras", { replace: true });
     } finally {
       setCarregando(false);
     }
@@ -69,9 +69,7 @@ export default function PurchaseDetail() {
   return (
     <div className={CLASSE_PAGINA}>
       <header className="mb-6 md:mb-8 flex items-center gap-4">
-        <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0" onClick={() => navigate("/financeiro")}>
-          <ArrowLeft size={18} />
-        </Button>
+        <BotaoVoltar rotaReserva="/financeiro?aba=compras" />
         <div>
           <p className="text-lg font-semibold text-foreground">{compra.fornecedor_entrada_estoque}</p>
           <p className="text-sm text-muted-foreground mt-0.5">Compra registrada em {formatarData(compra.data_entrada_estoque)}</p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, PlugsConnected, Plus, Receipt, Warning, X } from "@phosphor-icons/react";
@@ -16,6 +16,7 @@ import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { OrigemVenda, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
 
 type Aba = "geral" | "compras" | "vendas";
 
@@ -120,7 +121,11 @@ export default function FaturamentoLucro() {
   // existe conta de onde as vendas viriam, e é isso que a tela precisa dizer.
   const { conectado: mlConectado } = useMercadoLivre();
 
-  const [aba, setAba] = useState<Aba>("geral");
+  // Aba, filtros, busca e página ficam na URL (#64): o voltar do detalhe de uma venda devolve a
+  // aba Vendas como estava, em vez da Visão geral.
+  const [abaUrl, setAbaUrl] = useParametroUrl("aba", "geral");
+  const aba: Aba = ABAS.some((a) => a.chave === abaUrl) ? (abaUrl as Aba) : "geral";
+  const setAba = setAbaUrl;
 
   const [resumo, setResumo] = useState<ResumoFinanceiroModel | null>(null);
   const [ranking, setRanking] = useState<LinhaRankingLucroModel[]>([]);
@@ -130,19 +135,32 @@ export default function FaturamentoLucro() {
 
   const [carregando, setCarregando] = useState(true);
   const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("anuncio");
-  const [periodo, setPeriodo] = useState<PeriodoModel>(PERIODO_PADRAO);
-  const [filtroStatusVenda, setFiltroStatusVenda] = useState<StatusVenda | "">("");
-  const [filtroOrigemVenda, setFiltroOrigemVenda] = useState<OrigemVenda | "">("");
+  const [presetPeriodo, setPresetPeriodo] = useParametroUrl("periodo", PERIODO_PADRAO.preset);
+  const [periodoDe, setPeriodoDe] = useParametroUrl("de", PERIODO_PADRAO.de);
+  const [periodoAte, setPeriodoAte] = useParametroUrl("ate", PERIODO_PADRAO.ate);
+  const periodo = useMemo<PeriodoModel>(
+    () => ({ preset: presetPeriodo as PeriodoModel["preset"], de: periodoDe, ate: periodoAte }),
+    [presetPeriodo, periodoDe, periodoAte],
+  );
+  const setPeriodo = (novo: PeriodoModel) => {
+    setPresetPeriodo(novo.preset);
+    setPeriodoDe(novo.de);
+    setPeriodoAte(novo.ate);
+  };
+  const [filtroStatusVendaUrl, setFiltroStatusVenda] = useParametroUrl("status");
+  const filtroStatusVenda = filtroStatusVendaUrl as StatusVenda | "";
+  const [filtroOrigemVendaUrl, setFiltroOrigemVenda] = useParametroUrl("origem");
+  const filtroOrigemVenda = filtroOrigemVendaUrl as OrigemVenda | "";
   const [registrandoVenda, setRegistrandoVenda] = useState(false);
-  const [buscaVendas, setBuscaVendas] = useState("");
-  const [buscaCompras, setBuscaCompras] = useState("");
+  const [buscaVendas, setBuscaVendas] = useParametroUrl("busca_vendas");
+  const [buscaCompras, setBuscaCompras] = useParametroUrl("busca_compras");
 
   const [vendaNoModal, setVendaNoModal] = useState<VendaDetalheModel | null>(null);
   const [compraNoModal, setCompraNoModal] = useState<CompraDetalheModel | null>(null);
   const [modalCustoAusenteAberto, setModalCustoAusenteAberto] = useState(false);
-  const [paginaCompras, setPaginaCompras] = useState(0);
+  const [paginaCompras, setPaginaCompras] = useParametroUrlNumero("pagina_compras");
   const [comprasPorPagina, setComprasPorPagina] = useState("20");
-  const [paginaVendas, setPaginaVendas] = useState(0);
+  const [paginaVendas, setPaginaVendas] = useParametroUrlNumero("pagina_vendas");
   const [vendasPorPagina, setVendasPorPagina] = useState("20");
 
   // Troca de filtro e o "aplicado" do modal de custos disparam cargas que podem terminar fora de

@@ -27,6 +27,7 @@ import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 import type { AtributoModel } from "@/model/categoriaModel";
+import { CLASSE_CAMPO_COMPACTO, SEM_SPINNER, CLASSE_ROTULO } from "@/components/ui/form-styles";
 
 interface ProductDialogProps {
   open: boolean;
@@ -42,10 +43,6 @@ function numeroOuNulo(texto: string): number | null {
   return Number.isFinite(numero) && numero > 0 ? numero : null;
 }
 
-const inputBase =
-  "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border";
-const noSpinner =
-  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const { setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
@@ -180,11 +177,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 1: Nome + SKU */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Nome do Produto <span className="text-destructive">*</span>
               </Label>
               <input
-                className={inputBase}
+                className={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: Camiseta Básica Branca"
                 onChange={(e) => setNome(e.target.value)}
                 value={nome}
@@ -192,12 +189,12 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 SKU <span className="text-destructive">*</span>
               </Label>
               <SkuSearchInput
                 maxLength={80}
-                inputClassName={inputBase}
+                inputClassName={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: CAM-BRN-M"
                 onChange={setSKU}
                 value={SKU}
@@ -207,11 +204,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           {/* Row 2: Qtd + Custo */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Quantidade <span className="text-destructive">*</span>
               </Label>
               <input
-                className={`${inputBase} ${noSpinner} text-right`}
+                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
                 type="number"
                 placeholder="1"
                 min={0}
@@ -225,7 +222,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+              <Label className={CLASSE_ROTULO}>
                 Custo Unitário <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
@@ -233,7 +230,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   R$
                 </span>
                 <input
-                  className={`${inputBase} ${noSpinner} pl-8 text-right`}
+                  className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} pl-8 text-right`}
                   type="number"
                   placeholder="0.00"
                   min={0.1}
@@ -257,7 +254,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 </Badge>
               </Label>
               <input
-                className={`${inputBase} font-mono`}
+                className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000000000000"
                 maxLength={14}
                 onChange={(e) => setGTIN(e.target.value)}
@@ -275,7 +272,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 </Badge>
               </Label>
               <input
-                className={`${inputBase} font-mono`}
+                className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000.00.00"
                 maxLength={8}
                 onChange={(e) => setNCM(e.target.value)}
@@ -293,7 +290,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 </Badge>
               </Label>
               <input
-                className={`${inputBase} font-mono`}
+                className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="00.000.00"
                 maxLength={7}
                 onChange={(e) => setCEST(e.target.value)}
@@ -310,7 +307,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 opcional
               </Badge>
             </Label>
-            <SelectOrigem className={inputBase} valor={origem} onChange={setOrigem} />
+            <SelectOrigem className={CLASSE_CAMPO_COMPACTO} valor={origem} onChange={setOrigem} />
           </div>
 
           {/* Row 3.5: Embalagem — o pacote pronto para envio (caixa, saco ou envelope), pedido pelo
@@ -333,7 +330,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   </Badge>
                 </Label>
                 <input
-                  className={inputBase}
+                  className={CLASSE_CAMPO_COMPACTO}
                   inputMode="decimal"
                   placeholder="0"
                   value={embalagem[campo]}
@@ -405,7 +402,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                   {atributos.map((a) => (
                     <div key={a.id_atributo} className="space-y-1.5">
-                      <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                      <Label className={CLASSE_ROTULO}>
                         {a.nome_atributo}
                         {a.nome_unidade && (
                           <span className="ml-1 normal-case font-normal text-muted-foreground">
@@ -427,11 +424,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                           value={valoresAtributos[a.id_atributo] ?? ""}
                           onChange={(v) => setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v }))}
                           placeholder={a.codigo_atributo_ml ? "Escolha um valor da lista" : `Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
-                          inputClassName={inputBase}
+                          inputClassName={CLASSE_CAMPO_COMPACTO}
                         />
                       ) : (
                         <input
-                          className={inputBase}
+                          className={CLASSE_CAMPO_COMPACTO}
                           placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
                           value={valoresAtributos[a.id_atributo] ?? ""}
                           onChange={(e) =>

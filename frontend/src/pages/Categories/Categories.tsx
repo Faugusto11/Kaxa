@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { Plus, MagnifyingGlass, Tag, PencilIcon, Trash, Warning, Package, ListBullets, X, CloudArrowDown } from "@phosphor-icons/react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -32,16 +32,24 @@ import type { AtributoModel, CategoriaModel, DependentesModel } from "@/model/ca
 import toast from "react-hot-toast";
 import { Redacted } from "@/Context/DemoModeContext";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
 
 const Categories = () => {
   const navigate = useNavigate();
   const { allCategories, carregando, deletarCategoria, buscarDependentes } = useCategorieContext();
 
-  const [categoriasPesquisadas, setCategoriasPesquisadas] = useState<CategoriaModel[]>(allCategories);
-  const [busca, setBusca] = useState("");
-  const [paginaAtual, setPaginaAtual] = useState(0);
+  // Busca e página na URL (#64): voltar da edição devolve a lista como estava.
+  const [busca, setBusca] = useParametroUrl("busca");
+  const [paginaUrl, setPaginaAtual] = useParametroUrlNumero("pagina");
   const [categoriasPorPagina, setCategoriasPorPagina] = useState("20");
+  const categoriasPesquisadas = useMemo(() => {
+    const lower = busca.toLocaleLowerCase();
+    return busca === "" ? allCategories : allCategories.filter((c) => c.nome_categoria.toLocaleLowerCase().includes(lower));
+  }, [allCategories, busca]);
 
+  // A página da URL pode não existir mais (lista encolheu, link antigo): limita no render.
+  const ultimaPagina = Math.max(0, Math.ceil(categoriasPesquisadas.length / parseInt(categoriasPorPagina)) - 1);
+  const paginaAtual = carregando ? paginaUrl : Math.min(paginaUrl, ultimaPagina);
   const offsetCat = paginaAtual * parseInt(categoriasPorPagina);
   const limitCat = offsetCat + parseInt(categoriasPorPagina);
   const categoriasPaginadas = categoriasPesquisadas.slice(offsetCat, limitCat);
@@ -126,16 +134,8 @@ const Categories = () => {
     }
   }
 
-  useEffect(() => {
-    setCategoriasPesquisadas(allCategories);
-    setPaginaAtual(0);
-  }, [allCategories]);
-
   function handleSearchCategorie(value: string) {
-    const lower = value.toLocaleLowerCase();
-    setCategoriasPesquisadas(
-      value === "" ? allCategories : allCategories.filter((c) => c.nome_categoria.toLocaleLowerCase().includes(lower)),
-    );
+    setBusca(value);
     setPaginaAtual(0);
   }
 
@@ -221,14 +221,14 @@ const Categories = () => {
               </div>
               <input
                 value={busca}
-                onChange={(e) => { setBusca(e.target.value); handleSearchCategorie(e.target.value); }}
+                onChange={(e) => handleSearchCategorie(e.target.value)}
                 type="text"
                 placeholder="Buscar por nome..."
                 className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
               {busca && (
                 <button
-                  onClick={() => { setBusca(""); handleSearchCategorie(""); }}
+                  onClick={() => handleSearchCategorie("")}
                   className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X size={15} />
@@ -342,13 +342,13 @@ const Categories = () => {
                   <PaginationItem>
                     <PaginationPrevious text="Anterior"
                       className={`${offsetCat === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
-                      onClick={() => { if (paginaAtual > 0) setPaginaAtual((p) => p - 1); }}
+                      onClick={() => { if (paginaAtual > 0) setPaginaAtual(paginaAtual - 1); }}
                     />
                   </PaginationItem>
                   <PaginationItem>
                     <PaginationNext text="Próximo"
                       className={`${limitCat >= categoriasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
-                      onClick={() => { if (limitCat < categoriasPesquisadas.length) setPaginaAtual((p) => p + 1); }}
+                      onClick={() => { if (limitCat < categoriasPesquisadas.length) setPaginaAtual(paginaAtual + 1); }}
                     />
                   </PaginationItem>
                 </PaginationContent>
