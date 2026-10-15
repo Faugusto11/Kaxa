@@ -94,7 +94,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && !salvando && onFechar()}>
-      <DialogContent className="sm:max-w-2xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <DialogTitle className="text-base font-semibold">Acrescentar tamanho à tabela</DialogTitle>
           <DialogDescription className="text-xs">

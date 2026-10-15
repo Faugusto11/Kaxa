@@ -399,71 +399,74 @@ const EditFamilie = () => {
 
       {/* Modal — excluir família */}
       <Dialog open={deleteFamiliaOpen} onOpenChange={setDeleteFamiliaOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-foreground">Excluir família</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <p className="text-muted-foreground">
-              Tem certeza que deseja excluir <strong>{familia?.nome_familia}</strong>? Os produtos vinculados não serão excluídos, apenas desvinculados.
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Trash size={16} className="text-destructive" />
+              Excluir família
+            </DialogTitle>
+            <p className="text-sm text-muted-foreground truncate mt-1" title={familia?.nome_familia}>
+              {familia?.nome_familia}
             </p>
+          </DialogHeader>
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            Os produtos vinculados não são excluídos, só desvinculados.
           </div>
-          <DialogFooter className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDeleteFamiliaOpen(false)}>Cancelar</Button>
-            <Button
-              variant="destructive"
-              disabled={deletandoFamilia}
-              onClick={confirmarExcluirFamilia}
-            >
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button variant="destructive" disabled={deletandoFamilia} onClick={confirmarExcluirFamilia}>
               {deletandoFamilia ? "Excluindo..." : "Excluir"}
             </Button>
+            <Button variant="outline" onClick={() => setDeleteFamiliaOpen(false)}>Cancelar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Modal — desvincular produto */}
       <Dialog open={desvincularOpen} onOpenChange={setDesvincularOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-foreground">Remover produto</DialogTitle>
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <X size={16} className="text-destructive" />
+              Remover produto
+            </DialogTitle>
           </DialogHeader>
-          <div className="py-4">
-            <p className="text-muted-foreground">
-              Deseja remover este produto da família? O produto não será excluído do sistema.
-            </p>
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            O produto sai da família, mas continua cadastrado.
           </div>
-          <DialogFooter className="flex gap-2 justify-end">
-            <Button variant="outline" onClick={() => setDesvincularOpen(false)}>Cancelar</Button>
-            <Button
-              variant="destructive"
-              disabled={desvinculando}
-              onClick={confirmarDesvincular}
-            >
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button variant="destructive" disabled={desvinculando} onClick={confirmarDesvincular}>
               {desvinculando ? "Removendo..." : "Remover"}
             </Button>
+            <Button variant="outline" onClick={() => setDesvincularOpen(false)}>Cancelar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Modal — renomear família */}
       <Dialog open={editarNomeOpen} onOpenChange={setEditarNomeOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-foreground">Renomear família</DialogTitle>
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <PencilIcon size={16} className="text-primary" />
+              Renomear família
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={salvarNome}>
-            <div className="py-4">
-              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <div className="px-6 py-5 space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
                 Novo nome
               </Label>
               <input
-                className="mt-1.5 w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+                className="w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-border"
                 value={novoNome}
                 onChange={(e) => { setNovoNome(e.target.value); setDirty(true); }}
                 required
               />
             </div>
-            <DialogFooter className="flex gap-2 justify-end">
+            <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+              <Button type="submit" disabled={salvandoNome}>
+                {salvandoNome ? "Salvando..." : "Salvar"}
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -475,9 +478,6 @@ const EditFamilie = () => {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={salvandoNome} className="bg-primary text-primary-foreground hover:bg-primary/90">
-                {salvandoNome ? "Salvando..." : "Salvar"}
-              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -485,39 +485,43 @@ const EditFamilie = () => {
 
       {/* Modal — adicionar produto */}
       <Dialog open={adicionarOpen} onOpenChange={setAdicionarOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-foreground">Adicionar produto</DialogTitle>
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Plus size={16} className="text-primary" />
+              Adicionar produto
+            </DialogTitle>
           </DialogHeader>
-          <div className="py-4">
-            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+          <div className="px-6 py-5 space-y-1.5">
+            <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
               Selecionar produto
             </Label>
-            <div className="mt-1.5">
-              <Select
-                value={produtoParaAdicionar}
-                onValueChange={(v) => { setProdutoParaAdicionar(v); setDirty(true); }}
-              >
-                <SelectTrigger className="w-full bg-card">
-                  <SelectValue placeholder="Escolha um produto..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {produtosDisponiveis.length === 0 ? (
-                      <SelectItem value="__none" disabled>Nenhum produto disponível</SelectItem>
-                    ) : (
-                      produtosDisponiveis.map((p) => (
-                        <SelectItem key={p.id_produto} value={String(p.id_produto)}>
-                          {p.nome_produto}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+            <Select
+              value={produtoParaAdicionar}
+              onValueChange={(v) => { setProdutoParaAdicionar(v); setDirty(true); }}
+            >
+              <SelectTrigger className="w-full bg-card">
+                <SelectValue placeholder="Escolha um produto..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {produtosDisponiveis.length === 0 ? (
+                    <SelectItem value="__none" disabled>Nenhum produto disponível</SelectItem>
+                  ) : (
+                    produtosDisponiveis.map((p) => (
+                      <SelectItem key={p.id_produto} value={String(p.id_produto)}>
+                        {p.nome_produto}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
-          <DialogFooter className="flex gap-2 justify-end">
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button disabled={!produtoParaAdicionar || adicionando} onClick={confirmarAdicionar}>
+              {adicionando ? "Adicionando..." : "Adicionar"}
+            </Button>
             <Button
               variant="outline"
               onClick={() => {
@@ -527,13 +531,6 @@ const EditFamilie = () => {
               }}
             >
               Cancelar
-            </Button>
-            <Button
-              disabled={!produtoParaAdicionar || adicionando}
-              onClick={confirmarAdicionar}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {adicionando ? "Adicionando..." : "Adicionar"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -360,7 +360,7 @@ const Categories = () => {
 
       {/* Modal de atributos da categoria */}
       <Dialog open={atributosOpen} onOpenChange={setAtributosOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <ListBullets size={18} className="text-primary" />
@@ -425,7 +425,7 @@ const Categories = () => {
 
       {/* Modal de exclusão com dependentes */}
       <Dialog open={deleteOpen} onOpenChange={(v) => { if (!deletando) setDeleteOpen(v); }}>
-        <DialogContent className="max-w-2xl rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Trash size={18} className="text-destructive" />

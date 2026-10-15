@@ -177,27 +177,34 @@ export default function SaleDetail() {
       )}
 
       <Dialog open={!!confirmacao} onOpenChange={(v) => { if (!v && !executando) setConfirmacao(null); }}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>{confirmacao === "cancelar" ? "Cancelar esta venda?" : "Excluir esta venda?"}</DialogTitle>
-            <p className="text-sm text-muted-foreground">
-              {confirmacao === "cancelar"
-                ? "A venda continua no histórico como cancelada, sai do faturamento e o estoque dos produtos é devolvido."
-                : venda.status_venda === "pago"
-                  ? "A venda é apagada de vez e o estoque dos produtos é devolvido. Use para registros feitos por engano."
-                  : "A venda cancelada é apagada de vez do histórico."}
-            </p>
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              {confirmacao === "cancelar" ? (
+                <Prohibit size={16} className="text-destructive" />
+              ) : (
+                <Trash size={16} className="text-destructive" />
+              )}
+              {confirmacao === "cancelar" ? "Cancelar esta venda?" : "Excluir esta venda?"}
+            </DialogTitle>
           </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" className="rounded-xl" disabled={executando} onClick={() => setConfirmacao(null)}>
-              Voltar
-            </Button>
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            {confirmacao === "cancelar"
+              ? "A venda continua no histórico como cancelada, sai do faturamento e o estoque dos produtos é devolvido."
+              : venda.status_venda === "pago"
+                ? "A venda é apagada de vez e o estoque dos produtos é devolvido. Use para registros feitos por engano."
+                : "A venda cancelada é apagada de vez do histórico."}
+          </div>
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
             <Button
-              className={`rounded-xl ${confirmacao === "excluir" ? "bg-destructive text-white hover:bg-destructive/90" : ""}`}
+              variant={confirmacao === "excluir" ? "destructive" : "default"}
               disabled={executando}
               onClick={executarConfirmacao}
             >
               {executando ? "Aguarde..." : confirmacao === "cancelar" ? "Cancelar venda" : "Excluir venda"}
+            </Button>
+            <Button variant="outline" disabled={executando} onClick={() => setConfirmacao(null)}>
+              Voltar
             </Button>
           </DialogFooter>
         </DialogContent>

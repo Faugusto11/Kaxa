@@ -126,7 +126,7 @@ export default function ModalDadosFiscais({
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !salvando) onFechar(); }}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
+      <DialogContent tamanho="medio" className="max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
         <DialogHeader className="px-6 pt-6 pb-4 pr-14 border-b border-border min-w-0">
           <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <Receipt size={16} className="text-primary" />
@@ -187,12 +187,12 @@ export default function ModalDadosFiscais({
           )}
         </div>
 
-        <DialogFooter className="px-6 py-4 border-t border-border gap-2">
-          <Button variant="outline" className="rounded-xl" disabled={salvando} onClick={onFechar}>
-            Fechar
-          </Button>
-          <Button className="rounded-xl" disabled={salvando || !itens || itens.length === 0} onClick={salvar}>
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+          <Button disabled={salvando || !itens || itens.length === 0} onClick={salvar}>
             {salvando ? "Salvando..." : "Salvar e enviar ao ML"}
+          </Button>
+          <Button variant="outline" disabled={salvando} onClick={onFechar}>
+            Fechar
           </Button>
         </DialogFooter>
       </DialogContent>

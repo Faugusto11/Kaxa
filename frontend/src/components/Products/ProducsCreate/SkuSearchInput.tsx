@@ -76,7 +76,7 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground">
               Buscar produto cadastrado

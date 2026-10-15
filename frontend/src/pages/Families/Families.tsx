@@ -293,7 +293,7 @@ const Families = () => {
 
       {/* Modal — lista rápida de produtos da família */}
       <Dialog open={produtosOpen} onOpenChange={setProdutosOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <ListBullets size={18} className="text-primary" />
@@ -370,7 +370,7 @@ const Families = () => {
       </Dialog>
 
       <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Trash size={16} className="text-destructive" />

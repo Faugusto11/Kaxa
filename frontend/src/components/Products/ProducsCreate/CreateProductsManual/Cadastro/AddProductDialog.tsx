@@ -160,7 +160,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className="sm:max-w-4xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]"
+        tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]"
         onPointerDownOutside={(e) => e.preventDefault()}
       >
         {/* Dialog header */}

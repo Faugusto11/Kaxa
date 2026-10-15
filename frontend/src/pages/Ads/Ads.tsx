@@ -240,7 +240,7 @@ const ModalVincularFamilia = ({ anuncio, vinculos, onConfirm, onClose }: ModalVi
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !salvando) onClose(); }}>
-      <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+      <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border min-w-0">
           <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <LinkIcon size={16} className="text-primary" />
@@ -1253,7 +1253,7 @@ const Ads = () => {
 
       {/* Confirmar encerramento */}
       <Dialog open={!!encerrarAlvo} onOpenChange={(v) => { if (!v && !encerrando) setEncerrarAlvo(null); }}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <XCircle size={16} className="text-destructive" />
@@ -1291,7 +1291,7 @@ const Ads = () => {
 
       {/* Confirmar exclusão definitiva (apaga no ML e aqui) */}
       <Dialog open={!!excluirAlvo} onOpenChange={(v) => { if (!v && !excluindo) setExcluirAlvo(null); }}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Trash size={16} className="text-destructive" />

@@ -78,7 +78,7 @@ const ModalPedidosDoGrupo = ({ aberto, onOpenChange, titulo, filtro }: Props) =>
 
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden gap-0">
+      <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <DialogTitle className="text-base font-semibold text-foreground break-words">{titulo}</DialogTitle>
           <p className="text-xs text-muted-foreground">

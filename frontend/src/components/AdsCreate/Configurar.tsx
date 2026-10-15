@@ -874,7 +874,7 @@ const Configurar = () => {
   return (
     <div onChangeCapture={() => setDirty(true)}>
       <Dialog open={conferenciaAberta} onOpenChange={setConferenciaAberta}>
-        <DialogContent className="sm:max-w-2xl rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]">
+        <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold">Revise antes de publicar</DialogTitle>
             <DialogDescription className="text-xs">

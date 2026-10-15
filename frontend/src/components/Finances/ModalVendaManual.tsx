@@ -213,10 +213,9 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!salvando) onOpenChange(v); }}>
-      {/* sm:max-w-3xl, não max-w-*: o DialogContent base traz sm:max-w-md, que venceria. */}
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
-        <DialogHeader className="px-7 pt-6 pb-5 pr-14 border-b border-border">
-          <DialogTitle className="text-lg font-semibold text-foreground">
+      <DialogContent tamanho="grande" className="max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
+        <DialogHeader className="px-6 pt-6 pb-4 pr-14 border-b border-border">
+          <DialogTitle className="text-base font-semibold text-foreground">
             {edicao ? `Editar venda ${venda!.cod_venda}` : "Registrar venda"}
           </DialogTitle>
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -224,7 +223,7 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
           </p>
         </DialogHeader>
 
-        <div className="px-7 py-5 flex flex-col gap-5 flex-1 min-h-0 overflow-y-auto">
+        <div className="px-6 py-5 flex flex-col gap-5 flex-1 min-h-0 overflow-y-auto">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Data e hora</label>
@@ -328,7 +327,7 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
           </div>
         </div>
 
-        <DialogFooter className="px-7 py-4 border-t border-border gap-2 sm:items-center">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted gap-2 sm:items-center">
           <p className="text-sm text-muted-foreground sm:mr-auto">
             Total: <span className="font-semibold text-foreground">{formatarPreco(total)}</span>
           </p>

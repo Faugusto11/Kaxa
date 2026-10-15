@@ -62,7 +62,7 @@ const DialogoApagarDados = ({
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!apagando) onOpenChange(v); }}>
-      <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+      <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <Trash size={17} className="text-destructive" />
@@ -112,17 +112,16 @@ const DialogoApagarDados = ({
           </div>
         </div>
 
-        <DialogFooter className="px-6 pb-6 gap-2">
-          <Button variant="outline" className="rounded-xl" disabled={apagando} onClick={() => onOpenChange(false)}>
-            Cancelar
-          </Button>
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
           <Button
             variant="destructive"
-            className="rounded-xl"
             disabled={apagando || senha.trim() === ""}
             onClick={apagar}
           >
             {apagando ? "Apagando..." : "Apagar tudo"}
+          </Button>
+          <Button variant="outline" disabled={apagando} onClick={() => onOpenChange(false)}>
+            Cancelar
           </Button>
         </DialogFooter>
       </DialogContent>

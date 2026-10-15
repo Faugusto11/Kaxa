@@ -110,7 +110,7 @@ const AderirOfertaRelampago = ({
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!v && !enviando) onFechar(); }}>
-      <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+      <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <Lightning size={18} className="text-primary" weight="fill" />

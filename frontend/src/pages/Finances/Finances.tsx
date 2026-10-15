@@ -608,7 +608,7 @@ export default function FaturamentoLucro() {
       )}
 
       <Dialog open={!!compraNoModal} onOpenChange={(v) => { if (!v) setCompraNoModal(null); }}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           {compraNoModal && (
             <>
               <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
@@ -679,7 +679,7 @@ export default function FaturamentoLucro() {
       )}
 
       <Dialog open={!!vendaNoModal} onOpenChange={(v) => { if (!v) setVendaNoModal(null); }}>
-        <DialogContent className="max-w-md rounded-2xl p-0 overflow-hidden gap-0">
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           {vendaNoModal && (
             <>
               <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">

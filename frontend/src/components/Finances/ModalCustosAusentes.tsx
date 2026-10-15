@@ -252,10 +252,9 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!aplicando) onOpenChange(v); }}>
-      {/* sm:max-w-3xl, não max-w-*: o DialogContent base traz sm:max-w-md, que venceria. */}
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
-        <DialogHeader className="px-7 pt-6 pb-5 pr-14 border-b border-border">
-          <DialogTitle className="text-lg font-semibold text-foreground">
+      <DialogContent tamanho="grande" className="max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
+        <DialogHeader className="px-6 pt-6 pb-4 pr-14 border-b border-border">
+          <DialogTitle className="text-base font-semibold text-foreground">
             {etapa === "selecao" ? "Vendas sem custo cadastrado" : "Como calcular o custo"}
           </DialogTitle>
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -276,7 +275,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
         {etapa === "selecao" ? (
           <>
-            <div className="px-7 pt-5 pb-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="px-6 pt-5 pb-3 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
@@ -369,7 +368,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
             </div>
           </>
         ) : (
-          <div className="px-7 py-5 flex flex-col gap-5 flex-1 min-h-0 overflow-y-auto">
+          <div className="px-6 py-5 flex flex-col gap-5 flex-1 min-h-0 overflow-y-auto">
             <div className="grid gap-3 sm:grid-cols-2">
               <label
                 className={`flex items-start gap-3 rounded-xl border-[1.5px] p-4 cursor-pointer transition-colors ${
@@ -467,7 +466,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
         )}
 
         {/* Ação principal à esquerda do grupo, saída à direita — o grupo todo alinhado à direita. */}
-        <DialogFooter className="px-7 py-4 border-t border-border gap-2 sm:items-center">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted gap-2 sm:items-center">
           <p className="hidden sm:block text-xs text-muted-foreground sm:mr-auto">
             {selecionados.size > 0
               ? `${gruposSelecionados.length} produto(s) · ${itensSelecionados.length} venda(s) selecionada(s)`

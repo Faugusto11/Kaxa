@@ -152,7 +152,7 @@ export function OnboardingML() {
     <Dialog open={aberto} onOpenChange={(v) => { if (!v) dispensar(); }}>
       <DialogContent
         showCloseButton={false}
-        className="sm:max-w-lg p-0 overflow-hidden gap-0"
+        tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0"
       >
         {/* Barra de progresso */}
         <div className="flex h-1.5 bg-muted">
