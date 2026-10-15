@@ -1100,8 +1100,27 @@ forma com query, que é a das páginas do Brasil e da Argentina.
 - `deal_price` nas campanhas em que o vendedor escolhe o preço (`DEAL`, `SELLER_CAMPAIGN`,
   `MARKETPLACE_CAMPAIGN`...), dentro da faixa `min`/`max` do convite;
 - `offer_id` nas de oferta pronta (`SMART`, `PRICE_MATCHING`...), sem preço — o ML já definiu;
-- `stock` em `LIGHTNING` (oferta relâmpago) — **não implementado**; a adesão dessas vai falhar com a
-  mensagem do ML.
+- `deal_price` **e** `stock` em `LIGHTNING` (oferta relâmpago) — implementado em 15/10/2026, ver abaixo.
+
+**Oferta relâmpago (`LIGHTNING`):**
+- Na adesão vão `promotion_id`, `promotion_type: "LIGHTNING"`, `deal_price` e `stock`, que é a
+  quantidade de unidades que o vendedor **reserva** para a oferta. Quando a reserva esgota, a oferta
+  acaba sozinha no item.
+- A faixa aceita de `stock` vem em `GET /seller-promotions/promotions/{id}/items?promotion_type=LIGHTNING`,
+  no campo `stock` de cada item (`{ min, max }`), junto da faixa de preço
+  (`min_discounted_price`/`max_discounted_price`). O recurso do item (`/seller-promotions/items/{id}`)
+  não garante esse campo, por isso `aderirCampanha()` relê o item na listagem da campanha na hora de
+  aderir (`buscarItemNaCampanhaMercadoLivre`, que percorre as páginas de 50). Depois da adesão,
+  `stock` pode vir como número, que é a quantidade reservada; `lerEstoquePromocao()` aceita os dois formatos.
+- Além da faixa do ML, o sistema limita a reserva à quantidade anunciada do item
+  (`anuncio_item.quantidade_anuncio_item`), porque não dá para reservar o que não está à venda.
+- Editar uma oferta relâmpago, segundo a documentação, exige sair e aderir de novo. O sistema não
+  oferece edição: o caminho é "Sair" e "Aderir".
+- O desconto máximo de `LIGHTNING` e das outras promoções configuráveis pelo vendedor passou de 70%
+  para 80% (página da Argentina).
+- **Ainda não verificado com token.** A conta de teste não recebe convites; os formatos acima vêm da
+  documentação (`ofertas-relampago`, `lightning-deal`). Conferir na conta da Modamym no primeiro
+  convite real e corrigir esta seção se divergir.
 
 **Notificações:** tópicos `public_offers` (oferta criada ou mudou de status) e `public_candidates`
 (item convidado). O `resource` aponta para a oferta/convite (`/seller-promotions/offers/{id}` ou
@@ -1149,3 +1168,6 @@ estar marcados no app do ML — a tela de Configurações acusa se faltarem.
 - <https://developers.mercadolibre.com.ar/en_us/seller-campaigns>
 - <https://global-selling.mercadolibre.com/devsite/price-discount>
 - <https://global-selling.mercadolibre.com/devsite/deals-gs>
+- <https://developers.mercadolivre.com.br/pt_br/ofertas-relampago>
+- <https://developers.mercadolibre.com.ar/en_us/lightning-deal>
+- <https://global-selling.mercadolibre.com/devsite/en_us/seller-campaign/lightning-deal-gs>

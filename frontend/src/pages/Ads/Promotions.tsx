@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowLeft, Plus, Tag, Trash, X } from "@phosphor-icons/react";
+import { ArrowLeft, Lightning, Plus, Tag, Trash, X } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
+import AderirOfertaRelampago from "@/components/Promotions/AderirOfertaRelampago";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import type {
@@ -296,8 +297,11 @@ const LinhaItemCampanha = ({
   item: ItemCampanhaModel;
   onAlterado: () => void;
 }) => {
+  // Oferta relâmpago pede preço e unidades reservadas: a adesão é feita no modal próprio.
+  const relampago = campanha.tipo === "LIGHTNING";
+  const [modalRelampago, setModalRelampago] = useState(false);
   // Campanha de oferta pronta: o preço vem do ML, não há o que digitar.
-  const precoFixo = !!item.codigo_oferta && item.preco_minimo === null && item.preco_maximo === null;
+  const precoFixo = !relampago && !!item.codigo_oferta && item.preco_minimo === null && item.preco_maximo === null;
   const [preco, setPreco] = useState(item.preco_sugerido !== null ? item.preco_sugerido.toFixed(2).replace(".", ",") : "");
   const [enviando, setEnviando] = useState(false);
 
@@ -352,7 +356,16 @@ const LinhaItemCampanha = ({
       <td className="px-4 py-2 text-right">{formatarPreco(item.preco_original)}</td>
       <td className="px-4 py-2 text-right">
         {item.status !== "candidato" ? (
-          <span className="font-semibold">{formatarPreco(item.preco_promocional)}</span>
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="font-semibold">{formatarPreco(item.preco_promocional)}</span>
+            {relampago && item.estoque_reservado !== null && (
+              <span className="text-[10px] text-muted-foreground">{item.estoque_reservado} un. reservadas</span>
+            )}
+          </div>
+        ) : relampago ? (
+          <span className="text-xs text-muted-foreground">
+            {formatarPreco(item.preco_minimo)} a {formatarPreco(item.preco_maximo)}
+          </span>
         ) : precoFixo ? (
           <span className="font-semibold">{formatarPreco(item.preco_sugerido)}</span>
         ) : (
@@ -377,7 +390,22 @@ const LinhaItemCampanha = ({
         <Margem preco={precoParaMargem} custo={item.custo} />
       </td>
       <td className="px-4 py-2 text-right">
-        {!item.id_anuncio ? null : item.status === "candidato" ? (
+        {!item.id_anuncio ? null : item.status === "candidato" && relampago ? (
+          <>
+            <Button size="sm" className="rounded-lg" onClick={() => setModalRelampago(true)}>
+              <Lightning size={14} weight="fill" /> Aderir
+            </Button>
+            {modalRelampago && (
+              <AderirOfertaRelampago
+                campanha={campanha}
+                item={item}
+                aberto={modalRelampago}
+                onFechar={() => setModalRelampago(false)}
+                onAderido={() => { setModalRelampago(false); onAlterado(); }}
+              />
+            )}
+          </>
+        ) : item.status === "candidato" ? (
           <Button size="sm" className="rounded-lg" disabled={enviando || (!precoFixo && precoDigitado === null)} onClick={aderir}>
             Aderir
           </Button>

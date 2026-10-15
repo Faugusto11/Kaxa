@@ -33,6 +33,11 @@ export interface ItemCampanhaModel {
   preco_sugerido: number | null;
   codigo_oferta: string | null;
   custo: number | null;
+  // Oferta relâmpago: faixa de unidades a reservar (convite) ou quantas foram reservadas.
+  estoque_minimo: number | null;
+  estoque_maximo: number | null;
+  estoque_reservado: number | null;
+  quantidade_anunciada: number | null;
 }
 
 export interface CampanhaModel {

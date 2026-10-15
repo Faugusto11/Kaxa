@@ -35,6 +35,13 @@ export type ItemCampanhaPromocao = {
     preco_sugerido: number | null;
     codigo_oferta: string | null;
     custo: number | null;
+    // Oferta relâmpago: faixa de unidades que o ML aceita reservar (convite) ou quantas foram
+    // reservadas (depois da adesão). Null nos outros tipos.
+    estoque_minimo: number | null;
+    estoque_maximo: number | null;
+    estoque_reservado: number | null;
+    // Quantidade anunciada do item no sistema: teto da reserva, já que o ML não reserva o que não há.
+    quantidade_anunciada: number | null;
 };
 
 export type CampanhaPromocao = {
@@ -70,5 +77,7 @@ export type AdesaoCampanha = {
     tipo: string;
     // Ausente nas campanhas de oferta pronta, em que o preço vem do próprio convite.
     preco_promocional?: number;
+    // Só em oferta relâmpago: unidades reservadas para a oferta, dentro da faixa do convite.
+    estoque?: number;
     confirmar_margem_negativa?: boolean;
 };

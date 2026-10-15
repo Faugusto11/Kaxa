@@ -1487,8 +1487,38 @@ export const buscarItensCampanhaMercadoLivre = async (
   }
 };
 
+// Um item específico dentro de uma campanha, percorrendo as páginas (50 por vez) até achá-lo. Usado
+// na adesão à oferta relâmpago, cuja faixa de unidades a reservar só vem na listagem da campanha.
+// Para em 20 páginas: campanha com mais de mil convidados não é o caso de uma loja deste porte.
+export const buscarItemNaCampanhaMercadoLivre = async (
+  accessToken: string,
+  codigoCampanha: string,
+  tipo: string,
+  codigoItem: string,
+): Promise<ItemCampanhaMercadoLivre | null> => {
+  const limite = 50;
+  try {
+    for (let pagina = 0; pagina < 20; pagina++) {
+      const resposta = await axios.get(`${mercadoLivreApiUrl}/seller-promotions/promotions/${codigoCampanha}/items`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { ...PARAMETRO_VERSAO_PROMOCOES, promotion_type: tipo, limit: limite, offset: pagina * limite },
+      });
+      const dados = resposta.data as ItemCampanhaMercadoLivre[] | { results?: ItemCampanhaMercadoLivre[] };
+      const itens = Array.isArray(dados) ? dados : dados?.results ?? [];
+      const achado = itens.find((i) => i.id === codigoItem);
+      if (achado) return achado;
+      if (itens.length < limite) return null;
+    }
+    return null;
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return null;
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Põe o item numa promoção: desconto próprio (PRICE_DISCOUNT, com deal_price e período) ou adesão a
-// campanha (promotion_id + deal_price, ou offer_id nas campanhas de oferta pronta). O corpo é
+// campanha (promotion_id + deal_price, ou offer_id nas campanhas de oferta pronta; oferta relâmpago
+// leva também stock, as unidades reservadas). O corpo é
 // montado por quem chama — cada tipo exige campos diferentes.
 export const aplicarPromocaoItemMercadoLivre = async (
   accessToken: string,

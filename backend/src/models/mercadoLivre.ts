@@ -193,7 +193,12 @@ export type PromocaoItemMercadoLivre = {
   offer_id?: string | null;
   start_date?: string | null;
   finish_date?: string | null;
+  // Só em oferta relâmpago (LIGHTNING). No convite é a faixa de unidades que o ML aceita reservar
+  // ({ min, max }); depois da adesão pode vir só o número reservado. Ver seção 16 da referência.
+  stock?: EstoquePromocaoMercadoLivre;
 };
+
+export type EstoquePromocaoMercadoLivre = number | { min?: number | null; max?: number | null } | null;
 
 // Campanha disponível para a conta: GET /seller-promotions/users/{id}.
 export type CampanhaMercadoLivre = {
@@ -219,4 +224,5 @@ export type ItemCampanhaMercadoLivre = {
   offer_id?: string | null;
   start_date?: string | null;
   end_date?: string | null;
+  stock?: EstoquePromocaoMercadoLivre;
 };

@@ -3,13 +3,14 @@ import {
     aplicarPromocaoItemMercadoLivre,
     buscarCampanhasMercadoLivre,
     buscarConfiguracaoMercadoLivre,
+    buscarItemNaCampanhaMercadoLivre,
     buscarItensCampanhaMercadoLivre,
     buscarPromocoesItemMercadoLivre,
     obterTokenAcessoMercadoLivre,
     removerPromocaoItemMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { buscarIdAnuncioPorCodigoItemML } from "./anuncios.js";
-import { PromocaoItemMercadoLivre } from "../models/mercadoLivre.js";
+import { EstoquePromocaoMercadoLivre, PromocaoItemMercadoLivre } from "../models/mercadoLivre.js";
 import {
     AdesaoCampanha,
     CampanhaPromocao,
@@ -25,6 +26,7 @@ import {
 // sem ir ao ML quem está em promoção. Regras da API na seção 16 da referência do ML.
 
 const TIPO_DESCONTO_PROPRIO = "PRICE_DISCOUNT";
+const TIPO_OFERTA_RELAMPAGO = "LIGHTNING";
 
 // Do ML para o enum local. "finished" e afins não entram: promoção encerrada não muda preço nem
 // margem, e o histórico de venda já fica em venda_item.
@@ -47,6 +49,19 @@ const paraData = (valor: string | null | undefined): Date | null => {
 
 const precoOuNulo = (valor: number | null | undefined): number | null =>
     typeof valor === "number" && valor > 0 ? valor : null;
+
+const inteiroOuNulo = (valor: unknown): number | null =>
+    typeof valor === "number" && Number.isFinite(valor) && valor >= 0 ? Math.floor(valor) : null;
+
+// O "stock" da oferta relâmpago chega em dois formatos: a faixa { min, max } no convite e, depois
+// da adesão, às vezes só o número reservado. Lido dos dois jeitos para não depender de qual veio.
+const lerEstoquePromocao = (estoque: EstoquePromocaoMercadoLivre | undefined) => {
+    if (typeof estoque === "number") return { minimo: null, maximo: null, reservado: inteiroOuNulo(estoque) };
+    if (estoque && typeof estoque === "object") {
+        return { minimo: inteiroOuNulo(estoque.min), maximo: inteiroOuNulo(estoque.max), reservado: null };
+    }
+    return { minimo: null, maximo: null, reservado: null };
+};
 
 // ======================= SINCRONIZAÇÃO =======================
 
@@ -181,7 +196,13 @@ const agendarVarreduraSeAntiga = () => {
 
 // Dados locais de cada MLB: o anúncio a que pertence, o preço cheio e o maior custo entre os
 // produtos vinculados — o pior caso, que é o que decide se a promoção dá prejuízo.
-type DadosItemLocal = { id_anuncio: number; titulo_anuncio: string; preco: number | null; custo: number | null };
+type DadosItemLocal = {
+    id_anuncio: number;
+    titulo_anuncio: string;
+    preco: number | null;
+    custo: number | null;
+    quantidade: number | null;
+};
 
 const buscarDadosItensLocais = async (codigos: string[]): Promise<Map<string, DadosItemLocal>> => {
     const mapa = new Map<string, DadosItemLocal>();
@@ -193,7 +214,8 @@ const buscarDadosItensLocais = async (codigos: string[]): Promise<Map<string, Da
             a.id_anuncio,
             a.titulo_anuncio,
             max(ai.valor_venda_anuncio_item) as preco,
-            max(nullif(p.custo_produto, 0)) as custo
+            max(nullif(p.custo_produto, 0)) as custo,
+            sum(ai.quantidade_anuncio_item) as quantidade
          from anuncio_item ai
          join anuncio a on a.id_anuncio = ai.id_anuncio
          left join produto p on p.id_produto = ai.id_produto
@@ -208,6 +230,7 @@ const buscarDadosItensLocais = async (codigos: string[]): Promise<Map<string, Da
             titulo_anuncio: l.titulo_anuncio,
             preco: l.preco !== null ? Number(l.preco) : null,
             custo: l.custo !== null ? Number(l.custo) : null,
+            quantidade: l.quantidade !== null ? Number(l.quantidade) : null,
         });
     }
     return mapa;
@@ -300,6 +323,7 @@ export const listarCampanhasEPromocoes = async (): Promise<{
             .filter((i) => STATUS_ML[i.status])
             .map((i): ItemCampanhaPromocao => {
                 const local = locais.get(i.id);
+                const estoque = lerEstoquePromocao(i.stock);
                 return {
                     codigo_item_ml: i.id,
                     id_anuncio: local?.id_anuncio ?? null,
@@ -312,6 +336,10 @@ export const listarCampanhasEPromocoes = async (): Promise<{
                     preco_sugerido: precoOuNulo(i.suggested_discounted_price),
                     codigo_oferta: i.offer_id ?? null,
                     custo: local?.custo ?? null,
+                    estoque_minimo: estoque.minimo,
+                    estoque_maximo: estoque.maximo,
+                    estoque_reservado: estoque.reservado,
+                    quantidade_anunciada: local?.quantidade ?? null,
                 };
             }),
     }));
@@ -404,9 +432,39 @@ export const removerDescontoProprio = async (codigoItemML: string): Promise<void
     await sincronizarPromocoesItem(accessToken, codigoItemML);
 };
 
+// Oferta relâmpago: além do preço, o vendedor reserva unidades para ela, dentro da faixa que o ML
+// devolve no convite; a oferta acaba sozinha quando a reserva esgota. A faixa só vem na listagem da
+// campanha (o recurso do item não a traz sempre), então é relida ali, na hora, como o convite.
+const validarEstoqueRelampago = async (
+    accessToken: string,
+    codigoItemML: string,
+    codigoCampanha: string,
+    estoqueInformado: unknown,
+    quantidadeAnunciada: number | null,
+): Promise<number> => {
+    const estoque = Number(estoqueInformado);
+    if (!Number.isInteger(estoque) || estoque < 1) {
+        throw { status: 400, message: "Informe quantas unidades reservar para a oferta." };
+    }
+
+    const itemCampanha = await buscarItemNaCampanhaMercadoLivre(accessToken, codigoCampanha, TIPO_OFERTA_RELAMPAGO, codigoItemML);
+    const faixa = lerEstoquePromocao(itemCampanha?.stock);
+    if (faixa.minimo !== null && estoque < faixa.minimo) {
+        throw { status: 400, message: `Reserve no mínimo ${faixa.minimo} unidades nesta oferta.` };
+    }
+    if (faixa.maximo !== null && estoque > faixa.maximo) {
+        throw { status: 400, message: `Reserve no máximo ${faixa.maximo} unidades nesta oferta.` };
+    }
+    if (quantidadeAnunciada !== null && estoque > quantidadeAnunciada) {
+        throw { status: 400, message: `O anúncio tem só ${quantidadeAnunciada} unidades disponíveis.` };
+    }
+    return estoque;
+};
+
 // Aderir a uma campanha para a qual o item foi convidado. Duas formas, conforme a campanha:
 // com oferta pronta (o convite traz offer_id e o preço já vem definido pelo ML) ou com preço
-// escolhido pelo vendedor dentro da faixa que o convite traz.
+// escolhido pelo vendedor dentro da faixa que o convite traz. Oferta relâmpago é sempre a
+// segunda, com as unidades reservadas a mais.
 export const aderirCampanha = async (codigoItemML: string, dados: AdesaoCampanha): Promise<void> => {
     const local = await exigirItemLocal(codigoItemML);
     if (!dados.codigo_campanha || !dados.tipo) throw { status: 400, message: "Campanha não informada." };
@@ -422,9 +480,16 @@ export const aderirCampanha = async (codigoItemML: string, dados: AdesaoCampanha
     if (convite.status !== "candidato") throw { status: 409, message: "Este anúncio já participa da campanha." };
 
     const corpo: Record<string, unknown> = { promotion_id: dados.codigo_campanha, promotion_type: dados.tipo };
+    const relampago = dados.tipo === TIPO_OFERTA_RELAMPAGO;
     let precoFinal: number | null;
 
-    if (convite.codigo_oferta && dados.preco_promocional === undefined) {
+    if (relampago) {
+        corpo.stock = await validarEstoqueRelampago(
+            accessToken, codigoItemML, dados.codigo_campanha, dados.estoque, local.quantidade,
+        );
+    }
+
+    if (!relampago && convite.codigo_oferta && dados.preco_promocional === undefined) {
         corpo.offer_id = convite.codigo_oferta;
         precoFinal = convite.preco_sugerido ?? convite.preco_maximo ?? null;
     } else {
