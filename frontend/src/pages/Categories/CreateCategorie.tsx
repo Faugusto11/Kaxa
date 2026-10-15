@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoInput, AtributoModel, CategoriaMLModel, UnidadeModel } from "@/model/categoriaModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 /* ── tipos locais ── */
 type AtributoRow = {
@@ -571,7 +572,7 @@ const CreateCategorie = () => {
 
   return (
     <div className="bg-background min-h-screen">
-      <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <header className="mb-8 flex items-center gap-4">
           <Link to="/categorias">
             <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

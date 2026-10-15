@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import toast from "react-hot-toast";
 import { rotuloOrigem } from "@/lib/origemMercadoria";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 type AtributoDetalhe = {
   id_atributo: number;
@@ -115,7 +116,7 @@ const ViewProduct = () => {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
           Carregando produto...
         </div>
@@ -126,7 +127,7 @@ const ViewProduct = () => {
   if (!produto) return null;
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
 
       {/* Header */}
       <header className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

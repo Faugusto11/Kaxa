@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoInput, AtributoModel, CategoriaMLModel, UnidadeModel } from "@/model/categoriaModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
+import { cn } from "@/lib/utils";
 
 type AtributoRow = {
   rowId: number;
@@ -532,7 +534,7 @@ const EditCategorie = () => {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl flex items-center justify-center h-40">
+      <div className={cn(CLASSE_PAGINA, "flex items-center justify-center h-40")}>
         <div className="h-7 w-7 animate-spin rounded-full border-4 border-primary border-t-transparent" />
       </div>
     );
@@ -540,7 +542,7 @@ const EditCategorie = () => {
 
   return (
     <div className="bg-background min-h-screen">
-      <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <header className="mb-8 flex items-center gap-4">
           <Link to="/categorias">
             <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

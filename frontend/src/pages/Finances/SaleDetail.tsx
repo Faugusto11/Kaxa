@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { useProductContext } from "@/Context/ProductContext";
 import type { DocumentosVendaModel, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const STATUS_LABEL: Record<StatusVenda, string> = { pago: "Pago", cancelado: "Cancelado" };
 const STATUS_CLASS: Record<StatusVenda, string> = {
@@ -114,7 +115,7 @@ export default function SaleDetail() {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
           Carregando venda...
         </div>
@@ -133,7 +134,7 @@ export default function SaleDetail() {
   const erroDocumentos = consultaAtual?.erro ?? null;
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <header className="mb-6 md:mb-8 flex items-center gap-4">
         <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0" onClick={() => navigate("/financeiro")}>
           <ArrowLeft size={18} />

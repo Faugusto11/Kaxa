@@ -8,6 +8,7 @@ import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AnuncioDetalheModel, AnuncioItemDetalhe, ImagemAnuncioModel, StatusAnuncio } from "@/model/anuncioModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024; // 10MB (limite do ML)
 const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
@@ -287,7 +288,7 @@ const AdsEdit = () => {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground py-24">
           <ArrowClockwise className="h-6 w-6 animate-spin" />
           <span className="text-sm">Carregando anúncio...</span>
@@ -307,7 +308,7 @@ const AdsEdit = () => {
   const grupos = agruparItens(itens);
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl" onChangeCapture={() => setDirty(true)}>
+    <div className={CLASSE_PAGINA} onChangeCapture={() => setDirty(true)}>
       <input
         ref={inputImagemRef}
         type="file"

@@ -7,6 +7,8 @@ import {
   SquaresFour,
 } from "@phosphor-icons/react";
 import { OnboardingML } from "@/components/OnboardingML";
+import { CLASSE_PAGINA } from "@/lib/layout";
+import { cn } from "@/lib/utils";
 
 const cards = [
   {
@@ -43,7 +45,7 @@ const cards = [
 
 function Home() {
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 flex flex-col w-full mx-auto max-w-7xl">
+    <div className={cn(CLASSE_PAGINA, "flex flex-col")}>
       <OnboardingML />
 
       <div className="flex flex-wrap justify-center gap-4">

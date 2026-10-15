@@ -8,6 +8,7 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import CadastroManual from "@/components/Products/ProducsCreate/CreateProductsManual/Cadastro/CadastroManual";
 import Confirmacao from "@/components/Products/ProducsCreate/CreateProductsManual/Confirmacao";
 import Conclusao from "@/components/Products/ProducsCreate/CreateProductsManual/Conclusao";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const STEPS = ["Cadastrar", "Confirmar", "Concluído"];
 
@@ -24,7 +25,7 @@ const CreateProductsManual = () => {
   }, [setDirty]);
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <div className="mb-4">
         <Link to="/produtos">
           <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

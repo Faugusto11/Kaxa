@@ -9,6 +9,7 @@ import CadastroXML from "@/components/Products/ProducsCreate/CreateProductsNF/Ca
 import EditarNF from "@/components/Products/ProducsCreate/CreateProductsNF/EditarNF";
 import ConfirmacaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConfirmacaoNF";
 import ConclusaoNF from "@/components/Products/ProducsCreate/CreateProductsNF/ConclusaoNF";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const STEPS = ["Enviar NF-e", "Revisar Itens", "Confirmar", "Concluído"];
 
@@ -25,7 +26,7 @@ const CreateProductsXML = () => {
   }, [setDirty]);
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <div className="mb-4">
         <Link to="/produtos">
           <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

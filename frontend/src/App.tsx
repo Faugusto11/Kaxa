@@ -81,7 +81,9 @@ function AuthenticatedLayout() {
       >
         <Header />
         <AvisoMercadoLivreDesconectado />
-        <div className="flex-1 overflow-y-auto pb-14 md:pb-0">
+        {/* scrollbar-gutter: espaço da barra de rolagem sempre reservado, para a largura útil não
+            mudar entre uma tela curta (sem barra) e uma longa (com barra). */}
+        <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] pb-14 md:pb-0">
           <Routes>
             <Route element={<ProtectedRoute session={true} />}>
               <Route path="/" element={<Home />} />

@@ -35,6 +35,7 @@ import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
 import { Plus, MagnifyingGlass, Package } from "@phosphor-icons/react";
 import { useCategorieContext } from "@/Context/CategoriesContext";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 type DependentesExclusao = {
   familia: { id_familia: number; nome_familia: string } | null;
@@ -138,7 +139,7 @@ const Products = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
 <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col md:flex-row gap-y-4 gap-x-4 justify-between items-center">
           <div className="relative w-full md:max-w-md">

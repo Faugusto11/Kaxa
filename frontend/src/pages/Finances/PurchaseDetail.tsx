@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { ArrowLeft, Check, Copy, Package, Truck } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import type { CompraDetalheModel } from "@/model/financeiroModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const ORIGEM_LABEL: Record<"NFE" | "MANUAL", string> = { NFE: "NF-e", MANUAL: "Cadastro manual" };
 
@@ -53,7 +54,7 @@ export default function PurchaseDetail() {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
           Carregando compra...
         </div>
@@ -66,7 +67,7 @@ export default function PurchaseDetail() {
   const totalUnidades = compra.itens.reduce((s, i) => s + i.quantidade_entrada_estoque_item, 0);
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <header className="mb-6 md:mb-8 flex items-center gap-4">
         <Button variant="outline" size="icon" className="rounded-xl h-10 w-10 flex-shrink-0" onClick={() => navigate("/financeiro")}>
           <ArrowLeft size={18} />

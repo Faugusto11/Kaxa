@@ -14,6 +14,7 @@ import type {
   ItemCampanhaModel,
   StatusPromocao,
 } from "@/model/promocaoModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 // Campanhas e promoções do Mercado Livre (#51): descontos próprios do vendedor e campanhas do ML
 // para as quais os anúncios foram convidados. Tudo é aplicado direto no ML; a tela só reflete o que
@@ -483,7 +484,7 @@ const Promotions = () => {
   const descontos = dados?.descontos ?? [];
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-5xl">
+    <div className={CLASSE_PAGINA}>
       <div className="mb-5 flex items-center gap-3">
         <Link to="/anuncios">
           <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

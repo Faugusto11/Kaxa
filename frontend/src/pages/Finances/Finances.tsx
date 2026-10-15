@@ -15,6 +15,7 @@ import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { OrigemVenda, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 type Aba = "geral" | "compras" | "vendas";
 
@@ -223,7 +224,7 @@ export default function FaturamentoLucro() {
   };
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1">
           {ABAS.map((tab) => (

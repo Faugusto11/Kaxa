@@ -22,6 +22,7 @@ import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import { Redacted } from "@/Context/DemoModeContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import type { FamilieModel } from "@/model/familiaModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 type ProdutoResumo = {
   id_produto: number;
@@ -124,7 +125,7 @@ const Families = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
 
       <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">

@@ -20,6 +20,7 @@ import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoModel } from "@/model/categoriaModel";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 // Campo de medida em branco é "não medido" (null), não zero: zero passaria por qualquer checagem de
 // preenchimento e o Mercado Livre recusaria uma embalagem de 0 cm.
@@ -170,7 +171,7 @@ const EditProducts = () => {
 
   return (
     <div
-      className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-4xl"
+      className={CLASSE_PAGINA}
       onChangeCapture={() => setDirty(true)}
     >
       {/* Back button */}

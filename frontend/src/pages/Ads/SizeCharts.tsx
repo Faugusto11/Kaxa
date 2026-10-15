@@ -5,6 +5,7 @@ import { ArrowLeft, Copy, Plus, Trash, Ruler } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import type { GradeAnuncioModel, ModeloGradeModel, TabelasMedidasModel } from "@/model/anuncioModel";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 // Tabelas de medidas (guia de tamanhos) da conta do Mercado Livre. A tabela é do **domínio** do
 // catálogo ("MLB-PANTS"), não da categoria: uma tabela de calça vale para toda categoria de calça,
@@ -174,7 +175,7 @@ const SizeCharts = () => {
 
   if (!ids) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-3xl">
+      <div className={CLASSE_PAGINA}>
         <div className="mb-4 flex items-center gap-3">
           <Link to="/anuncios">
             <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">
@@ -202,7 +203,7 @@ const SizeCharts = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-5xl">
+    <div className={CLASSE_PAGINA}>
       <div className="mb-4 flex items-center gap-3">
         <Link to="/anuncios">
           <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

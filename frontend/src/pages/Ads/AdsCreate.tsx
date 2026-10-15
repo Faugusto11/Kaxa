@@ -9,6 +9,7 @@ import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import Selecionar from "../../components/AdsCreate/Selecionar";
 import Configurar from "../../components/AdsCreate/Configurar";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const STEPS = ["Selecionar", "Configurar", "Revisar", "Concluído"];
 
@@ -26,7 +27,7 @@ const AdsCreate = () => {
   }, []);
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <div className="mb-4">
         <Link to="/anuncios">
           <Button variant="outline" size="icon" className="rounded-xl h-10 w-10">

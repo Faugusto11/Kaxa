@@ -15,6 +15,7 @@ import {
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useProductContext } from "@/Context/ProductContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const CreateFamilie = () => {
   const navigate = useNavigate();
@@ -74,7 +75,7 @@ const CreateFamilie = () => {
 
   return (
     <div className="bg-background min-h-screen">
-      <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <header className="mb-8 flex items-center gap-4">
           <Link to="/familias">
             <Button

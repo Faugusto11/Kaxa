@@ -38,6 +38,7 @@ import {
 import { chaveTarifa } from "@/lib/tarifa";
 import ModalDadosFiscais from "@/components/Ads/ModalDadosFiscais";
 import VerNoMercadoLivre from "@/components/Ads/VerNoMercadoLivre";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -627,7 +628,7 @@ const Ads = () => {
   ).length;
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
 
       {/* Stats */}
       {!carregando && anuncios.length > 0 && (

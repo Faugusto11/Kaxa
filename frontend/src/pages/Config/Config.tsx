@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { useTheme } from "@/Context/ThemeContext";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import logoMercadoLivre from "@/assets/mercado-livre.png";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const IconeMercadoLivre = () => (
   <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden border border-border">
@@ -346,7 +347,7 @@ const Config = () => {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
           Carregando configurações...
         </div>
@@ -355,7 +356,7 @@ const Config = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 mb-6">
         {ABAS.map((tab) => (
           <button

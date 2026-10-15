@@ -33,6 +33,7 @@ import { useProductContext } from "@/Context/ProductContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import toast from "react-hot-toast";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 type FamiliaDetalhe = {
   id_familia: number;
@@ -200,7 +201,7 @@ const EditFamilie = () => {
 
   if (carregando) {
     return (
-      <div className="px-4 py-6 md:p-8 flex-1 w-full mx-auto max-w-7xl">
+      <div className={CLASSE_PAGINA}>
         <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
           Carregando família...
         </div>
@@ -209,7 +210,7 @@ const EditFamilie = () => {
   }
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
       <header className="mb-6 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link to="/familias">

@@ -31,6 +31,7 @@ import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { AtributoModel, CategoriaModel, DependentesModel } from "@/model/categoriaModel";
 import toast from "react-hot-toast";
 import { Redacted } from "@/Context/DemoModeContext";
+import { CLASSE_PAGINA } from "@/lib/layout";
 
 const Categories = () => {
   const navigate = useNavigate();
@@ -209,7 +210,7 @@ const Categories = () => {
   );
 
   return (
-    <div className="px-4 py-6 md:p-8 pb-24 md:pb-8 flex-1 w-full mx-auto max-w-7xl">
+    <div className={CLASSE_PAGINA}>
 
       <div className="bg-card rounded-xl shadow-sm border border-border p-4 mb-6">
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">
