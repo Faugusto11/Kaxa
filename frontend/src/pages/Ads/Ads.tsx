@@ -876,6 +876,7 @@ const Ads = () => {
                         <div className="h-21 w-21 rounded-xl bg-background border border-border flex-shrink-0 overflow-hidden p-1">
                           {anuncio.thumbnail ? (
                             <img
+                              decoding="async"
                               src={anuncio.thumbnail}
                               alt={anuncio.titulo_anuncio}
                               className="h-full w-full object-contain rounded-lg"

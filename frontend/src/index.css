@@ -248,3 +248,24 @@ html {
     background-color: var(--color-input);
     }
 }
+
+/* Modo leve (lib/modoLeve.ts): ligado sozinho em aparelho fraco, com "reduzir movimento" do sistema
+   ou economia de dados. Corta o que custa a cada quadro: transições, animações e o desfoque de fundo
+   dos modais (um dos efeitos mais caros para GPU fraca). O spinner continua girando, porque é aviso
+   de carregamento, não enfeite. Os !important vencem também as transições escritas em style={}. */
+html[data-modo-leve] *,
+html[data-modo-leve] *::before,
+html[data-modo-leve] *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+}
+
+html[data-modo-leve] *:not(.animate-spin),
+html[data-modo-leve] *::before,
+html[data-modo-leve] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+}

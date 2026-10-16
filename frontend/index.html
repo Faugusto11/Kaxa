@@ -14,6 +14,25 @@
 
 <body>
   <div id="root"></div>
+  <!-- Navegador antigo demais (Kindle, Internet Explorer, celular sem atualização): o sistema não
+       roda nele e a tela ficaria em branco. Este script é escrito em JavaScript antigo de propósito,
+       para funcionar justamente onde o resto não funciona. Testa o que o build exige: módulos,
+       JavaScript recente (findLast) e as cores oklch do Tailwind v4. -->
+  <script>
+    (function () {
+      var css = window.CSS && CSS.supports;
+      var suportado =
+        "noModule" in document.createElement("script") &&
+        typeof Array.prototype.findLast === "function" &&
+        css && CSS.supports("color", "oklch(0 0 0)");
+      if (suportado) return;
+      document.getElementById("root").innerHTML =
+        '<div style="max-width:28em;margin:4em auto;padding:0 1em;font-family:sans-serif;color:#222;line-height:1.5">' +
+        "<h1 style=\"font-size:1.4em\">Navegador não suportado</h1>" +
+        "<p>Este sistema precisa de um navegador atualizado. Abra pelo Chrome, Edge, Firefox ou Safari em versão recente.</p>" +
+        "</div>";
+    })();
+  </script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
@@ -7,33 +8,7 @@ import Header from "./components/Header";
 import Login from "./pages/Login/Login";
 import RecoverPassword from "./pages/Login/RecoverPassword";
 import EditPassword from "./pages/Login/EditPassword";
-import Home from "./pages/Home/Home";
 
-import Products from "./pages/Products/Products";
-import EditProducts from "./pages/Products/EditProducts";
-import ViewProduct from "./pages/Products/ViewProduct";
-import CreateProductsManual from "./pages/Products/CreateProducts/CreateProductsManual";
-import CreateProductsXML from "./pages/Products/CreateProducts/CreateProductsXML";
-
-import Categories from "./pages/Categories/Categories";
-import CreateCategorie from "./pages/Categories/CreateCategorie";
-import EditCategorie from "./pages/Categories/EditCategorie";
-
-import Ads from "./pages/Ads/Ads";
-import AdsCreate from "./pages/Ads/AdsCreate";
-import AdsEdit from "./pages/Ads/AdsEdit";
-import SizeCharts from "./pages/Ads/SizeCharts";
-import Promotions from "./pages/Ads/Promotions";
-
-import Finances from "./pages/Finances/Finances";
-import PurchaseDetail from "./pages/Finances/PurchaseDetail";
-import SaleDetail from "./pages/Finances/SaleDetail";
-
-import Families from "./pages/Families/Families";
-import CreateFamilie from "./pages/Families/CreateFamilie";
-import EditFamilie from "./pages/Families/EditFamilie";
-
-import Config from "./pages/Config/Config";
 import { useAuthContext } from "./Context/AuthContext";
 import { SidebarProvider, useSidebar } from "./Context/SidebarContext";
 import { DemoModeProvider } from "./Context/DemoModeContext";
@@ -50,6 +25,39 @@ import {
 } from "./components/MercadoLivreDesconectado";
 import { UnsavedChangesProvider } from "./Context/UnsavedChangesContext";
 import { ConfirmacaoProvider } from "./Context/ConfirmacaoContext";
+
+// Cada tela vira um arquivo à parte, baixado só quando é aberta: quem só usa Vendas não baixa o
+// código de Anúncios, e o primeiro carregamento (login) fica leve em aparelho fraco. Login e troca
+// de senha ficam no pacote principal, porque são a primeira tela de quem chega.
+const Home = lazy(() => import("./pages/Home/Home"));
+const Products = lazy(() => import("./pages/Products/Products"));
+const EditProducts = lazy(() => import("./pages/Products/EditProducts"));
+const ViewProduct = lazy(() => import("./pages/Products/ViewProduct"));
+const CreateProductsManual = lazy(() => import("./pages/Products/CreateProducts/CreateProductsManual"));
+const CreateProductsXML = lazy(() => import("./pages/Products/CreateProducts/CreateProductsXML"));
+const Categories = lazy(() => import("./pages/Categories/Categories"));
+const CreateCategorie = lazy(() => import("./pages/Categories/CreateCategorie"));
+const EditCategorie = lazy(() => import("./pages/Categories/EditCategorie"));
+const Ads = lazy(() => import("./pages/Ads/Ads"));
+const AdsCreate = lazy(() => import("./pages/Ads/AdsCreate"));
+const AdsEdit = lazy(() => import("./pages/Ads/AdsEdit"));
+const SizeCharts = lazy(() => import("./pages/Ads/SizeCharts"));
+const Promotions = lazy(() => import("./pages/Ads/Promotions"));
+const Finances = lazy(() => import("./pages/Finances/Finances"));
+const PurchaseDetail = lazy(() => import("./pages/Finances/PurchaseDetail"));
+const SaleDetail = lazy(() => import("./pages/Finances/SaleDetail"));
+const Families = lazy(() => import("./pages/Families/Families"));
+const CreateFamilie = lazy(() => import("./pages/Families/CreateFamilie"));
+const EditFamilie = lazy(() => import("./pages/Families/EditFamilie"));
+const Config = lazy(() => import("./pages/Config/Config"));
+
+function CarregandoTela() {
+  return (
+    <div className="flex justify-center py-24">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+    </div>
+  );
+}
 
 function AuthenticatedApp() {
   return (
@@ -86,6 +94,7 @@ function AuthenticatedLayout() {
         {/* scrollbar-gutter: espaço da barra de rolagem sempre reservado, para a largura útil não
             mudar entre uma tela curta (sem barra) e uma longa (com barra). */}
         <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] pb-14 md:pb-0">
+          <Suspense fallback={<CarregandoTela />}>
           <Routes>
             <Route element={<ProtectedRoute session={true} />}>
               <Route path="/" element={<Home />} />
@@ -133,6 +142,7 @@ function AuthenticatedLayout() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </div>
       </main>
     </div>
