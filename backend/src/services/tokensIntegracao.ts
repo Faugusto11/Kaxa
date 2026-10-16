@@ -3,6 +3,7 @@ import { db } from "../utils/banco.js";
 import { ErroController } from "../models/utils.js";
 import {
     DOMINIOS_INTEGRACAO,
+    DOMINIOS_SOMENTE_LEITURA,
     NIVEIS_ACESSO_INTEGRACAO,
     DadosCriacaoTokenIntegracao,
     DominioIntegracao,
@@ -84,6 +85,9 @@ const validarEscopo = (escopo: unknown): EscopoTokenIntegracao => {
         const nivel = entrada[dominio] ?? "nenhum";
         if (!NIVEIS_ACESSO_INTEGRACAO.includes(nivel as NivelAcessoIntegracao)) {
             throw erro(400, `Acesso inválido em ${dominio}: use nenhum, leitura ou escrita.`);
+        }
+        if (nivel === "escrita" && DOMINIOS_SOMENTE_LEITURA.includes(dominio)) {
+            throw erro(400, `${dominio} aceita só leitura.`);
         }
         resultado[dominio] = nivel as NivelAcessoIntegracao;
     }

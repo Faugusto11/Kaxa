@@ -1,19 +1,30 @@
 // Tokens de integração externa (#46): credencial para algo de fora (vitrine, cliente de IA via MCP)
 // acessar o sistema, separada da sessão do admin.
 
-// Domínios que um token pode alcançar. A granularidade é por domínio, não por rota: o admin decide
-// "a vitrine lê anúncios", não lista endpoints.
+// Áreas que um token pode alcançar. A granularidade é por área, não por rota: o admin decide
+// "a vitrine lê estoque mas não vê custo", não lista endpoints. Os grupos (Catálogo, Anúncios...)
+// são só apresentação e moram na tela; aqui a lista é plana.
 export const DOMINIOS_INTEGRACAO = [
     "produtos",
+    "estoque",
+    "custos",
     "categorias",
     "familias",
     "anuncios",
     "promocoes",
+    "tabelas_medidas",
     "vendas",
+    "documentos_venda",
     "financeiro",
+    "compras",
 ] as const;
 
 export type DominioIntegracao = (typeof DOMINIOS_INTEGRACAO)[number];
+
+// Áreas que não aceitam "escrita". Nota/etiqueta só se baixam; no financeiro a única escrita é
+// aplicar custo estimado às vendas sem custo, correção que cabe ao admin na tela; compras entram
+// pela NF-e na tela de produtos.
+export const DOMINIOS_SOMENTE_LEITURA: readonly DominioIntegracao[] = ["documentos_venda", "financeiro", "compras"];
 
 // "escrita" inclui leitura.
 export const NIVEIS_ACESSO_INTEGRACAO = ["nenhum", "leitura", "escrita"] as const;

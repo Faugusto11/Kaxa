@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Copy, Key, Plus, Prohibit, ShieldCheck, Trash, Warning } from "@phosphor-icons/react";
+import { CaretRight, Copy, Key, Plus, Prohibit, ShieldCheck, Trash, Warning } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,17 +9,64 @@ import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 // Tokens de integração externa (#46): o sistema concedendo acesso a algo de fora (vitrine, cliente
 // de IA via MCP). É o sentido oposto do card do Mercado Livre, por isso fica numa seção à parte.
 
-const DOMINIOS = [
-  { chave: "produtos", label: "Produtos" },
-  { chave: "categorias", label: "Categorias" },
-  { chave: "familias", label: "Famílias" },
-  { chave: "anuncios", label: "Anúncios" },
-  { chave: "promocoes", label: "Campanhas" },
-  { chave: "vendas", label: "Vendas" },
-  { chave: "financeiro", label: "Financeiro" },
-] as const;
+// Áreas agrupadas como no painel de apps do Mercado Livre: o grupo define tudo de uma vez e abre
+// para ajustar item a item. As chaves espelham DOMINIOS_INTEGRACAO do backend; os grupos são só da
+// tela. Só leitura: nota/etiqueta só se baixam, e financeiro/compras são registro do admin.
+type Dominio =
+  | "produtos"
+  | "estoque"
+  | "custos"
+  | "categorias"
+  | "familias"
+  | "anuncios"
+  | "promocoes"
+  | "tabelas_medidas"
+  | "vendas"
+  | "documentos_venda"
+  | "financeiro"
+  | "compras";
 
-type Dominio = (typeof DOMINIOS)[number]["chave"];
+type Item = { chave: Dominio; label: string; descricao: string; somenteLeitura: boolean };
+type Grupo = { chave: string; label: string; itens: Item[] };
+
+const GRUPOS: Grupo[] = [
+  {
+    chave: "catalogo",
+    label: "Catálogo",
+    itens: [
+      { chave: "produtos", label: "Produtos", descricao: "Nome, SKU, descrição e fotos", somenteLeitura: false },
+      { chave: "estoque", label: "Estoque", descricao: "Quantidade disponível", somenteLeitura: false },
+      { chave: "custos", label: "Custos", descricao: "Custo de compra dos produtos", somenteLeitura: false },
+      { chave: "categorias", label: "Categorias", descricao: "Categorias e atributos", somenteLeitura: false },
+      { chave: "familias", label: "Famílias", descricao: "Variações agrupadas", somenteLeitura: false },
+    ],
+  },
+  {
+    chave: "anuncios",
+    label: "Anúncios",
+    itens: [
+      { chave: "anuncios", label: "Anúncios", descricao: "Dados, preço e status no Mercado Livre", somenteLeitura: false },
+      { chave: "promocoes", label: "Campanhas", descricao: "Descontos e promoções", somenteLeitura: false },
+      { chave: "tabelas_medidas", label: "Tabelas de medidas", descricao: "Guias de tamanho", somenteLeitura: false },
+    ],
+  },
+  {
+    chave: "vendas",
+    label: "Vendas",
+    itens: [
+      { chave: "vendas", label: "Vendas", descricao: "Pedidos do Mercado Livre e vendas manuais", somenteLeitura: false },
+      { chave: "documentos_venda", label: "Nota fiscal e etiqueta", descricao: "Download dos documentos", somenteLeitura: true },
+    ],
+  },
+  {
+    chave: "financeiro",
+    label: "Financeiro",
+    itens: [
+      { chave: "financeiro", label: "Faturamento e lucro", descricao: "Resumo, lucro e custos das vendas", somenteLeitura: true },
+      { chave: "compras", label: "Compras", descricao: "Entradas de estoque por nota", somenteLeitura: true },
+    ],
+  },
+];
 type Nivel = "nenhum" | "leitura" | "escrita";
 type Escopo = Record<Dominio, Nivel>;
 
@@ -36,9 +83,9 @@ type TokenIntegracao = {
 };
 
 const NIVEIS: { chave: Nivel; label: string }[] = [
-  { chave: "nenhum", label: "Nenhum" },
+  { chave: "nenhum", label: "Sem acesso" },
   { chave: "leitura", label: "Leitura" },
-  { chave: "escrita", label: "Escrita" },
+  { chave: "escrita", label: "Leitura e escrita" },
 ];
 
 const VALIDADES = [
@@ -48,7 +95,9 @@ const VALIDADES = [
   { valor: "", label: "Sem validade" },
 ];
 
-const ESCOPO_INICIAL = Object.fromEntries(DOMINIOS.map((d) => [d.chave, "nenhum"])) as Escopo;
+const ITENS = GRUPOS.flatMap((g) => g.itens);
+
+const ESCOPO_INICIAL = Object.fromEntries(ITENS.map((d) => [d.chave, "nenhum"])) as Escopo;
 
 const BADGE_SITUACAO = {
   ativo: { classe: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground", label: "Ativo" },
@@ -58,12 +107,54 @@ const BADGE_SITUACAO = {
 
 const formatarData = (data: string | null) => (data ? new Date(data).toLocaleDateString("pt-BR") : null);
 
+const LABEL_NIVEL: Record<Nivel, string> = { nenhum: "sem acesso", leitura: "leitura", escrita: "leitura e escrita" };
+
+const nivelPermitido = (item: Item, nivel: Nivel): Nivel => (item.somenteLeitura && nivel === "escrita" ? "leitura" : nivel);
+
+// Nível que, aplicado ao grupo inteiro (respeitando os itens só de leitura), dá o estado atual.
+// null = itens com níveis diferentes.
+const nivelDoGrupo = (grupo: Grupo, escopo: Escopo): Nivel | null =>
+  NIVEIS.find((nivel) => grupo.itens.every((item) => escopo[item.chave] === nivelPermitido(item, nivel.chave)))
+    ?.chave ?? null;
+
+// Grupo uniforme vira uma linha só ("Catálogo: leitura"); grupo misto lista os itens com acesso.
 const resumoEscopo = (escopo: Escopo) => {
-  const partes = DOMINIOS.filter((d) => escopo[d.chave] !== "nenhum").map(
-    (d) => `${d.label}${escopo[d.chave] === "escrita" ? " (escrita)" : ""}`,
-  );
-  return partes.length > 0 ? partes.join(", ") : "Sem acesso";
+  const partes = GRUPOS.flatMap((grupo) => {
+    const nivel = nivelDoGrupo(grupo, escopo);
+    if (nivel === "nenhum") return [];
+    if (nivel) return [`${grupo.label}: ${LABEL_NIVEL[nivel]}`];
+    const itens = grupo.itens
+      .filter((item) => escopo[item.chave] !== "nenhum")
+      .map((item) => `${item.label} (${LABEL_NIVEL[escopo[item.chave]]})`);
+    return [`${grupo.label}: ${itens.join(", ")}`];
+  });
+  return partes.length > 0 ? partes.join(" · ") : "Sem acesso";
 };
+
+const SeletorNivel = ({
+  valor,
+  onChange,
+  somenteLeitura = false,
+}: {
+  valor: Nivel | null;
+  onChange: (nivel: Nivel) => void;
+  somenteLeitura?: boolean;
+}) => (
+  <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-0.5 shrink-0">
+    {NIVEIS.filter((nivel) => !somenteLeitura || nivel.chave !== "escrita").map((nivel) => (
+      <button
+        key={nivel.chave}
+        type="button"
+        onClick={() => onChange(nivel.chave)}
+        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+          valor === nivel.chave ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        {nivel.label}
+      </button>
+    ))}
+  </div>
+);
 
 const lerErro = async (res: Response, padrao: string) => {
   try {
@@ -82,6 +173,7 @@ const TokensIntegracao = () => {
   const [nome, setNome] = useState("");
   const [validade, setValidade] = useState("90");
   const [escopo, setEscopo] = useState<Escopo>(ESCOPO_INICIAL);
+  const [gruposAbertos, setGruposAbertos] = useState<string[]>([]);
   const [criando, setCriando] = useState(false);
   // Texto puro do token recém-criado. Só existe aqui, até o modal fechar.
   const [tokenGerado, setTokenGerado] = useState<string | null>(null);
@@ -109,6 +201,7 @@ const TokensIntegracao = () => {
     setNome("");
     setValidade("90");
     setEscopo(ESCOPO_INICIAL);
+    setGruposAbertos([]);
     setTokenGerado(null);
     setCriarAberto(true);
   };
@@ -182,7 +275,7 @@ const TokensIntegracao = () => {
           <div>
             <h2 className="text-base font-bold text-foreground">Tokens de integração</h2>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Acesso para sistemas externos, como a vitrine ou um assistente de IA.
+              Chaves de acesso à API para outros sistemas.
             </p>
           </div>
         </div>
@@ -331,30 +424,67 @@ const TokensIntegracao = () => {
 
                 <div className="space-y-2">
                   <Label className={CLASSE_ROTULO}>Acesso</Label>
-                  <div className="rounded-xl border border-border divide-y divide-border">
-                    {DOMINIOS.map((dominio) => (
-                      <div key={dominio.chave} className="flex items-center justify-between gap-4 px-4 py-2.5">
-                        <span className="text-sm font-medium text-foreground">{dominio.label}</span>
-                        <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-0.5">
-                          {NIVEIS.map((nivel) => (
+                  <div className="rounded-xl border border-border divide-y divide-border overflow-hidden">
+                    {GRUPOS.map((grupo) => {
+                      const nivel = nivelDoGrupo(grupo, escopo);
+                      const aberto = gruposAbertos.includes(grupo.chave);
+                      const somenteLeitura = grupo.itens.every((item) => item.somenteLeitura);
+                      return (
+                        <div key={grupo.chave}>
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 px-4 py-3">
                             <button
-                              key={nivel.chave}
                               type="button"
-                              onClick={() => setEscopo((atual) => ({ ...atual, [dominio.chave]: nivel.chave }))}
-                              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                                escopo[dominio.chave] === nivel.chave
-                                  ? "bg-card text-foreground shadow-sm"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
+                              onClick={() =>
+                                setGruposAbertos((atual) =>
+                                  atual.includes(grupo.chave) ? atual.filter((g) => g !== grupo.chave) : [...atual, grupo.chave],
+                                )
+                              }
+                              aria-expanded={aberto}
+                              className="flex items-center gap-2 text-left cursor-pointer min-w-0"
                             >
-                              {nivel.label}
+                              <CaretRight
+                                size={14}
+                                weight="bold"
+                                className={`text-muted-foreground shrink-0 transition-transform ${aberto ? "rotate-90" : ""}`}
+                              />
+                              <span className="text-sm font-semibold text-foreground">{grupo.label}</span>
+                              {nivel === null && <span className="text-xs text-muted-foreground">Personalizado</span>}
                             </button>
-                          ))}
+                            <SeletorNivel
+                              somenteLeitura={somenteLeitura}
+                              valor={nivel}
+                              onChange={(novo) =>
+                                setEscopo((atual) => ({
+                                  ...atual,
+                                  ...Object.fromEntries(grupo.itens.map((item) => [item.chave, nivelPermitido(item, novo)])),
+                                }))
+                              }
+                            />
+                          </div>
+                          {aberto && (
+                            <div className="bg-muted/40 border-t border-border divide-y divide-border">
+                              {grupo.itens.map((item) => (
+                                <div
+                                  key={item.chave}
+                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pl-10 pr-4 py-2.5"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-foreground">{item.label}</p>
+                                    <p className="text-xs text-muted-foreground">{item.descricao}</p>
+                                  </div>
+                                  <SeletorNivel
+                                    somenteLeitura={item.somenteLeitura}
+                                    valor={escopo[item.chave]}
+                                    onChange={(novo) => setEscopo((atual) => ({ ...atual, [item.chave]: novo }))}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                  <p className="text-xs text-muted-foreground">Escrita inclui leitura.</p>
                 </div>
               </div>
 
