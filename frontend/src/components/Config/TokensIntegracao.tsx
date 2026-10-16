@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 
 // Tokens de integração externa (#46): o sistema concedendo acesso a algo de fora (vitrine, cliente
 // de IA via MCP). É o sentido oposto do card do Mercado Livre, por isso fica numa seção à parte.
@@ -100,7 +101,7 @@ const ITENS = GRUPOS.flatMap((g) => g.itens);
 const ESCOPO_INICIAL = Object.fromEntries(ITENS.map((d) => [d.chave, "nenhum"])) as Escopo;
 
 const BADGE_SITUACAO = {
-  ativo: { classe: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground", label: "Ativo" },
+  ativo: { classe: "bg-primary-soft text-primary-soft-foreground", label: "Ativo" },
   expirado: { classe: "bg-warning text-warning-foreground", label: "Expirado" },
   revogado: { classe: "bg-muted text-muted-foreground", label: "Revogado" },
 };
@@ -140,20 +141,15 @@ const SeletorNivel = ({
   onChange: (nivel: Nivel) => void;
   somenteLeitura?: boolean;
 }) => (
-  <div className="inline-flex items-center gap-1 rounded-lg bg-muted p-0.5 shrink-0">
-    {NIVEIS.filter((nivel) => !somenteLeitura || nivel.chave !== "escrita").map((nivel) => (
-      <button
-        key={nivel.chave}
-        type="button"
-        onClick={() => onChange(nivel.chave)}
-        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-          valor === nivel.chave ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-        }`}
-      >
-        {nivel.label}
-      </button>
-    ))}
-  </div>
+  <SeletorSegmentado
+    tamanho="pequeno"
+    valor={valor}
+    onChange={onChange}
+    opcoes={NIVEIS.filter((nivel) => !somenteLeitura || nivel.chave !== "escrita").map((nivel) => ({
+      valor: nivel.chave,
+      rotulo: nivel.label,
+    }))}
+  />
 );
 
 const lerErro = async (res: Response, padrao: string) => {

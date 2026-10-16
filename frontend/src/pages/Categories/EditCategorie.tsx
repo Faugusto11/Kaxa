@@ -663,11 +663,11 @@ const EditCategorie = () => {
 
                   {/* Opções predefinidas */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
-                    <span className="text-[11px] font-semibold text-foreground/40 uppercase tracking-wide shrink-0 mr-0.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide shrink-0 mr-0.5">
                       Opções:
                     </span>
                     {row.opcoes.map((op) => (
-                      <span key={op.rowId} className="inline-flex items-center gap-1 bg-primary/10 text-primary text-xs font-medium px-2 py-0.5 rounded-full">
+                      <span key={op.rowId} className="inline-flex items-center gap-1 bg-primary-soft text-primary-soft-foreground text-xs font-medium px-2 py-0.5 rounded-full">
                         {op.valor}
                         <button type="button" onClick={() => removeOpcao(row.rowId, op.rowId)} className="hover:text-primary/60 transition-colors">
                           <X size={10} />
@@ -681,7 +681,7 @@ const EditCategorie = () => {
                         value={opcaoInputs[row.rowId] ?? ""}
                         onChange={(e) => setOpcaoInputs((prev) => ({ ...prev, [row.rowId]: e.target.value }))}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOpcao(row.rowId); } }}
-                        className="text-xs border-b border-border bg-transparent outline-none w-28 py-0.5 text-foreground placeholder:text-muted-foreground/60"
+                        className="text-xs border-b border-border bg-transparent outline-none w-28 py-0.5 text-foreground placeholder:text-muted-foreground"
                       />
                       <button type="button" onClick={() => addOpcao(row.rowId)} className="text-primary hover:text-primary/70 transition-colors">
                         <Plus size={13} />

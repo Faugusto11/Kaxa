@@ -89,7 +89,7 @@ const STATUS_LABEL: Record<StatusAnuncio, string> = {
 
 const STATUS_CLASS: Record<StatusAnuncio, string> = {
   rascunho: "bg-muted text-muted-foreground",
-  ativo: "bg-primary/15 text-primary",
+  ativo: "bg-primary-soft text-primary-soft-foreground",
   pausado: "bg-warning text-warning-foreground",
   encerrado: "bg-muted text-muted-foreground",
 };
@@ -1025,7 +1025,7 @@ const Ads = () => {
                             return (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/70 border-b border-dotted border-muted-foreground/40 cursor-default">
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground border-b border-dotted border-muted-foreground/60 cursor-default">
                                     <Warning size={11} />
                                     sem custo
                                   </span>

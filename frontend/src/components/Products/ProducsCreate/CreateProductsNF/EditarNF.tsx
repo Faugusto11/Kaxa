@@ -122,7 +122,7 @@ function EditarNF() {
             <div className="text-base font-bold text-foreground">Informações da Nota</div>
             <div className="text-sm text-muted-foreground mt-0.5">Chave: <Redacted>{notaNFe?.codigo_nfe}</Redacted></div>
           </div>
-          <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary rounded-full px-2.5 py-1 text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 bg-primary-soft text-primary-soft-foreground rounded-full px-2.5 py-1 text-xs font-bold">
             <Check size={12} /> Nota Válida
           </span>
         </div>
@@ -232,7 +232,7 @@ function EditarNF() {
                             title={attrStatus === "ok" ? "Atributos preenchidos" : "Preencher atributos obrigatórios"}
                             className={`shrink-0 h-8 w-8 rounded-md flex items-center justify-center border transition-colors ${
                               attrStatus === "ok"
-                                ? "border-primary/30 bg-primary/10 text-primary"
+                                ? "border-primary/30 bg-primary-soft text-primary-soft-foreground"
                                 : "border-border bg-muted text-muted-foreground"
                             }`}
                           >

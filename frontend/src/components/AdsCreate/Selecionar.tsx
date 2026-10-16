@@ -133,15 +133,15 @@ const Selecionar = () => {
               type="single"
               value={filtro}
               onValueChange={(v) => v && setFiltro(v as Filtro)}
-              className="bg-muted rounded-lg p-1 flex-shrink-0 h-auto"
+              className="bg-muted border border-border rounded-lg p-1 flex-shrink-0 h-auto"
             >
-              <ToggleGroupItem value="todos" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-card data-[state=on]:shadow-sm data-[state=on]:text-foreground text-muted-foreground">
+              <ToggleGroupItem value="todos" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-primary data-[state=on]:text-primary-foreground text-muted-foreground hover:text-foreground">
                 Todos
               </ToggleGroupItem>
-              <ToggleGroupItem value="individuais" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-card data-[state=on]:shadow-sm data-[state=on]:text-foreground text-muted-foreground">
+              <ToggleGroupItem value="individuais" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-primary data-[state=on]:text-primary-foreground text-muted-foreground hover:text-foreground">
                 Individuais
               </ToggleGroupItem>
-              <ToggleGroupItem value="familias" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-card data-[state=on]:shadow-sm data-[state=on]:text-foreground text-muted-foreground">
+              <ToggleGroupItem value="familias" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-primary data-[state=on]:text-primary-foreground text-muted-foreground hover:text-foreground">
                 Famílias
               </ToggleGroupItem>
             </ToggleGroup>

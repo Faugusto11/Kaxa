@@ -51,7 +51,7 @@ const STATUS_LABEL: Record<StatusPromocao, string> = {
 const STATUS_CLASS: Record<StatusPromocao, string> = {
   candidato: "bg-muted text-muted-foreground",
   programado: "bg-warning text-warning-foreground",
-  ativo: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground",
+  ativo: "bg-primary-soft text-primary-soft-foreground",
 };
 
 const formatarPreco = (valor: number | null) =>

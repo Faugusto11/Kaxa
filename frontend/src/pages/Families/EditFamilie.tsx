@@ -318,7 +318,7 @@ const EditFamilie = () => {
                     <span className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${
                       product.quantidade_produto === 0
                         ? "bg-destructive/10 text-destructive"
-                        : "bg-primary/10 text-primary"
+                        : "bg-primary-soft text-primary-soft-foreground"
                     }`}>
                       {product.quantidade_produto}
                     </span>

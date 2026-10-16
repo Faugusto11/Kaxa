@@ -16,6 +16,7 @@ import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
 import type { OrigemVenda, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
 
 type Aba = "geral" | "compras" | "vendas";
@@ -32,7 +33,7 @@ const STATUS_VENDA_LABEL: Record<StatusVenda, string> = {
 };
 
 const STATUS_VENDA_CLASS: Record<StatusVenda, string> = {
-  pago: "bg-primary/15 text-primary",
+  pago: "bg-primary-soft text-primary-soft-foreground",
   cancelado: "bg-destructive/15 text-destructive",
 };
 
@@ -244,21 +245,12 @@ export default function FaturamentoLucro() {
   return (
     <div className={CLASSE_PAGINA}>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1">
-          {ABAS.map((tab) => (
-            <button
-              key={tab.chave}
-              onClick={() => setAba(tab.chave)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-                aba === tab.chave
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <SeletorSegmentado
+          tamanho="grande"
+          valor={aba}
+          onChange={setAba}
+          opcoes={ABAS.map((tab) => ({ valor: tab.chave, rotulo: tab.label }))}
+        />
         <FiltroPeriodo periodo={periodo} onChange={alterarPeriodo} />
       </div>
 
@@ -732,7 +724,7 @@ export default function FaturamentoLucro() {
                         </p>
                       </div>
                       {!item.id_produto && (
-                        <p className="text-[10px] text-muted-foreground/70 mt-0.5">Sem vínculo com produto do sistema</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">Sem vínculo com produto do sistema</p>
                       )}
                       {item.id_anuncio !== null && (
                         <Link

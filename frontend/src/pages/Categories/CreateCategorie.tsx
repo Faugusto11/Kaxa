@@ -736,13 +736,13 @@ const CreateCategorie = () => {
 
                   {/* Opções predefinidas */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
-                    <span className="text-[11px] font-semibold text-foreground/40 uppercase tracking-wide shrink-0 mr-0.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide shrink-0 mr-0.5">
                       Opções:
                     </span>
                     {row.opcoes.map((op) => (
                       <span
                         key={op.rowId}
-                        className="inline-flex items-center gap-1 bg-primary/10 text-primary text-xs font-medium px-2 py-0.5 rounded-full"
+                        className="inline-flex items-center gap-1 bg-primary-soft text-primary-soft-foreground text-xs font-medium px-2 py-0.5 rounded-full"
                       >
                         {op.valor}
                         <button
@@ -765,7 +765,7 @@ const CreateCategorie = () => {
                         onKeyDown={(e) => {
                           if (e.key === "Enter") { e.preventDefault(); addOpcao(row.rowId); }
                         }}
-                        className="text-xs border-b border-border bg-transparent outline-none w-28 py-0.5 text-foreground placeholder:text-muted-foreground/60"
+                        className="text-xs border-b border-border bg-transparent outline-none w-28 py-0.5 text-foreground placeholder:text-muted-foreground"
                       />
                       <button
                         type="button"

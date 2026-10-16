@@ -61,7 +61,7 @@ const Header = () => {
           title={demoMode ? "Desativar modo apresentação" : "Ativar modo apresentação"}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors duration-150 ${
             demoMode
-              ? "bg-primary/15 text-primary hover:bg-primary/25"
+              ? "bg-primary-soft text-primary-soft-foreground"
               : "text-muted-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
           }`}
         >

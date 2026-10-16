@@ -19,7 +19,7 @@ export const STATUS_ITEM_OPCOES: { value: "ativo" | "pausado"; label: string }[]
 
 // Cores de token, as mesmas da tela de campanhas: acompanham o tema claro/escuro.
 export const STATUS_ITEM_CLASSE: Record<StatusItem, string> = {
-  ativo: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground",
+  ativo: "bg-primary-soft text-primary-soft-foreground",
   pausado: "bg-warning text-warning-foreground",
   encerrado: "bg-muted text-muted-foreground",
 };

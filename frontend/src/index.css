@@ -78,6 +78,9 @@ html {
     --font-sans: 'Inter Variable', sans-serif;
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
+    --color-primary-soft: var(--primary-soft);
+    --color-primary-soft-foreground: var(--primary-soft-foreground);
+    --color-borda-campo: var(--borda-campo);
     --color-info: var(--info);
     --color-info-foreground: var(--info-foreground);
     --color-sidebar-ring: var(--sidebar-ring);
@@ -145,19 +148,22 @@ html {
     --primary: oklch(0.527 0.154 150.069);
     --primary-foreground: oklch(0.982 0.018 155.826);
 
-    /* Secondary e muted alinhados ao tom quente */
-    --secondary: oklch(0.978 0.0015 80);
+    /* Secondary e muted alinhados ao tom quente. Contraste (#66): muted um pouco mais escuro para
+       se separar do branco, e muted-foreground com 5,2:1 sobre o muted (mínimo de texto: 4,5). */
+    --secondary: oklch(0.96 0.003 80);
     --secondary-foreground: oklch(0.21 0.015 150);
-    --muted: oklch(0.975 0.002 80);
-    --muted-foreground: oklch(0.56 0.015 150);
+    --muted: oklch(0.955 0.003 80);
+    --muted-foreground: oklch(0.50 0.015 150);
 
     --accent: oklch(0.527 0.154 150.069);
     --accent-foreground: oklch(0.982 0.018 155.826);
     --destructive: oklch(0.577 0.245 27.325);
 
-    /* Borders quentes para combinar com card */
-    --border: oklch(0.926 0.004 80);
+    /* Borders quentes para combinar com card. A borda de divisória fica discreta; a de campo de
+       formulário (borda-campo) tem 3:1 contra o fundo, o mínimo para identificar o componente. */
+    --border: oklch(0.88 0.004 80);
     --input: oklch(0.926 0.004 80);
+    --borda-campo: oklch(0.65 0.004 80);
     --ring: oklch(0.527 0.154 150.069);
 
     --chart-1: oklch(0.845 0.143 164.978);
@@ -173,6 +179,10 @@ html {
     --warning-foreground: oklch(0.42 0.13 65);
     --info: oklch(0.93 0.04 290);
     --info-foreground: oklch(0.38 0.14 285);
+    /* Verde suave: selos de estado positivo (Ativo, Pago, Conectado) e item ativo da sidebar: verde claro com texto verde escuro, 6,8:1.
+       O par antigo bg-primary/15 + text-primary dava 4,0:1. */
+    --primary-soft: oklch(0.94 0.05 150);
+    --primary-soft-foreground: oklch(0.42 0.12 150);
 
     /* Header: entre branco (fundo) e sidebar */
     --header: oklch(0.991 0.001 80);
@@ -198,22 +208,26 @@ html {
     --card-foreground: oklch(0.987 0.002 197.1);
     --popover: oklch(0.218 0.008 223.9);
     --popover-foreground: oklch(0.987 0.002 197.1);
-    --primary: oklch(0.448 0.119 151.328);
+    /* Verde mais claro que antes (0.448): 4,2:1 contra o fundo, antes 2,8:1. Texto branco nele: 4,5:1. */
+    --primary: oklch(0.54 0.14 151);
     --primary-foreground: oklch(0.982 0.018 155.826);
     --secondary: oklch(0.274 0.006 286.033);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.275 0.011 216.9);
     --muted-foreground: oklch(0.723 0.014 214.4);
-    --accent: oklch(0.448 0.119 151.328);
+    --accent: oklch(0.54 0.14 151);
     --accent-foreground: oklch(0.982 0.018 155.826);
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
+    --border: oklch(1 0 0 / 15%);
     --input: oklch(1 0 0 / 15%);
+    --borda-campo: oklch(1 0 0 / 36%);
     --ring: oklch(0.56 0.021 213.5);
     --warning: oklch(0.3 0.06 75);
     --warning-foreground: oklch(0.88 0.1 85);
     --info: oklch(0.28 0.05 285);
     --info-foreground: oklch(0.80 0.1 290);
+    --primary-soft: oklch(0.30 0.06 150);
+    --primary-soft-foreground: oklch(0.86 0.12 150);
     --chart-1: oklch(0.845 0.143 164.978);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.596 0.145 163.225);

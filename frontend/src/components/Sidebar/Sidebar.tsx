@@ -41,7 +41,7 @@ const DirectItem = ({
        transition-colors duration-150 overflow-hidden
        ${
          isActive
-           ? "bg-primary/15 text-primary"
+           ? "bg-primary-soft text-primary-soft-foreground"
            : "text-sidebar-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
        }`
     }
@@ -105,9 +105,9 @@ const DesktopDropdown = ({
         transition-colors duration-150 cursor-pointer
         ${
           isActive && !isOpen
-            ? "bg-primary/15 text-primary"
+            ? "bg-primary-soft text-primary-soft-foreground"
             : isOpen
-            ? "text-primary"
+            ? "text-primary-soft-foreground"
             : "text-sidebar-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07]"
         }`}
     >
@@ -155,7 +155,7 @@ const SubItem = ({
     end
     className={({ isActive }) =>
       `flex items-center h-[44px] rounded-lg no-underline transition-colors overflow-hidden whitespace-nowrap
-       ${isActive ? "bg-primary/18 text-primary" : "text-muted-foreground dark:text-primary/60 hover:bg-primary/10 hover:text-primary dark:hover:text-primary"}`
+       ${isActive ? "bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"}`
     }
   >
     <span className="w-[60px] pl-[12px] flex items-center shrink-0">{icon}</span>

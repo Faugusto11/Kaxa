@@ -8,6 +8,7 @@ import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import logoMercadoLivre from "@/assets/mercado-livre.png";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import TokensIntegracao from "@/components/Config/TokensIntegracao";
+import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 
 const IconeMercadoLivre = () => (
   <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden border border-border">
@@ -335,7 +336,7 @@ const Config = () => {
   }
 
   const badgeML = {
-    conectado: "bg-primary/15 text-primary dark:bg-primary/40 dark:text-primary-foreground",
+    conectado: "bg-primary-soft text-primary-soft-foreground",
     desconectado: "bg-muted text-muted-foreground",
     erro: "bg-destructive/15 text-destructive",
   }[statusML];
@@ -358,21 +359,13 @@ const Config = () => {
 
   return (
     <div className={CLASSE_PAGINA}>
-      <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 mb-6">
-        {ABAS.map((tab) => (
-          <button
-            key={tab.chave}
-            onClick={() => setAba(tab.chave)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-              aba === tab.chave
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <SeletorSegmentado
+        tamanho="grande"
+        className="mb-6"
+        valor={aba}
+        onChange={setAba}
+        opcoes={ABAS.map((tab) => ({ valor: tab.chave, rotulo: tab.label }))}
+      />
 
       {aba === "geral" && (
         <div className="space-y-6">
@@ -387,38 +380,15 @@ const Config = () => {
                 <p className="text-sm font-medium text-foreground">Tema</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Escolha entre o tema claro, o escuro ou o do sistema.</p>
               </div>
-              <div className="inline-flex items-center gap-1 rounded-xl bg-muted p-1 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setPreferencia("light")}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    preferencia === "light" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Sun size={14} />
-                  Claro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreferencia("dark")}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    preferencia === "dark" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Moon size={14} />
-                  Escuro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreferencia("system")}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    preferencia === "system" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Desktop size={14} />
-                  Sistema
-                </button>
-              </div>
+              <SeletorSegmentado
+                valor={preferencia}
+                onChange={setPreferencia}
+                opcoes={[
+                  { valor: "light", rotulo: "Claro", icone: <Sun size={14} /> },
+                  { valor: "dark", rotulo: "Escuro", icone: <Moon size={14} /> },
+                  { valor: "system", rotulo: "Sistema", icone: <Desktop size={14} /> },
+                ]}
+              />
             </div>
           </section>
 
@@ -442,7 +412,7 @@ const Config = () => {
                 aria-checked={modoHomologacao}
                 disabled={salvandoHomologacao || carregando}
                 onClick={() => alternarModoHomologacao(!modoHomologacao)}
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-modamym-green" : "bg-muted-foreground/30"}`}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-modamym-green" : "bg-borda-campo"}`}
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${modoHomologacao ? "translate-x-6" : "translate-x-1"}`}
@@ -464,7 +434,7 @@ const Config = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
-                  <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
                     <input
                       type={mostrarSenhaAtual ? "text" : "password"}
                       value={senhaAtual}
@@ -481,7 +451,7 @@ const Config = () => {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
-                  <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
                     <input
                       type={mostrarNovaSenha ? "text" : "password"}
                       value={novaSenha}
@@ -498,8 +468,8 @@ const Config = () => {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
-                  <div className={`flex items-center bg-muted border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
-                    confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-border"
+                  <div className={`flex items-center bg-background border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
+                    confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-borda-campo"
                   }`}>
                     <input
                       type="password"
@@ -704,7 +674,7 @@ const Config = () => {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                           Client ID
                         </label>
-                        <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                        <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
                           <input
                             type={mostrarClientId ? "text" : "password"}
                             value={clientId}
@@ -729,7 +699,7 @@ const Config = () => {
                             <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
                           )}
                         </label>
-                        <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                        <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
                           <input
                             type={mostrarClientSecret ? "text" : "password"}
                             value={clientSecret}

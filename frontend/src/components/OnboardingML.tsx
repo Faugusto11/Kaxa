@@ -270,7 +270,7 @@ export function OnboardingML() {
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                     Client ID
                   </label>
-                  <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
                     <input
                       type={mostrarClientId ? "text" : "password"}
                       value={clientId}
@@ -295,7 +295,7 @@ export function OnboardingML() {
                       <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
                     )}
                   </label>
-                  <div className="flex items-center bg-muted border border-border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
                     <input
                       type={mostrarClientSecret ? "text" : "password"}
                       value={clientSecret}

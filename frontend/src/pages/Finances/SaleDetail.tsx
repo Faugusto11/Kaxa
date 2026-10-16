@@ -13,7 +13,7 @@ import BotaoVoltar from "@/components/BotaoVoltar";
 
 const STATUS_LABEL: Record<StatusVenda, string> = { pago: "Pago", cancelado: "Cancelado" };
 const STATUS_CLASS: Record<StatusVenda, string> = {
-  pago: "bg-primary/15 text-primary",
+  pago: "bg-primary-soft text-primary-soft-foreground",
   cancelado: "bg-destructive/15 text-destructive",
 };
 
@@ -267,7 +267,7 @@ export default function SaleDetail() {
                           </Link>
                         )}
                         {!item.id_produto && (
-                          <p className="text-[10px] text-muted-foreground/70 mt-0.5">Sem vínculo com produto do sistema</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Sem vínculo com produto do sistema</p>
                         )}
                         {item.custo_venda_item === null && (
                           <p className="text-[11px] text-warning-foreground mt-0.5 flex items-center gap-1">

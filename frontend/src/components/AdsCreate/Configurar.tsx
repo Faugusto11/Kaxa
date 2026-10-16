@@ -932,7 +932,7 @@ const Configurar = () => {
                                     value={valor}
                                     onChange={(v) => definirValorAtributo(attr, p.id_produto, v)}
                                     placeholder="(vazio)"
-                                    inputClassName="w-full px-2.5 py-1.5 border border-border rounded-md text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                                    inputClassName="w-full px-2.5 py-1.5 border border-borda-campo rounded-md text-xs bg-background focus:outline-none focus:ring-1 focus:ring-ring"
                                   />
                                 ) : (
                                   <input
@@ -1077,7 +1077,7 @@ const Configurar = () => {
                           value={valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? ""}
                           onChange={(valor) => definirValorAtributo(attr, prod.id_produto, valor)}
                           placeholder={attr.codigo_atributo_ml ? "Escolha um valor da lista" : "Escolha ou digite um valor"}
-                          inputClassName="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                          inputClassName="w-full px-4 py-2.5 border border-borda-campo rounded-lg text-sm bg-background focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                         />
                       ) : (
                         <div className="relative">

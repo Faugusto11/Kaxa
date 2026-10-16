@@ -1,6 +1,7 @@
 import { ArrowSquareOut, Megaphone, WarningCircle } from "@phosphor-icons/react";
 import { Label } from "@/components/ui/label";
 import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import type { AnuncioItemDetalhe } from "@/model/anuncioModel";
 import GaleriaVariacao from "./GaleriaVariacao";
 import {
@@ -155,24 +156,18 @@ const CartaoVariacao = ({
                   Encerrado
                 </span>
               ) : (
-                <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
-                  {STATUS_ITEM_OPCOES.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={opt.value === "ativo" && semEstoque}
-                      title={opt.value === "ativo" && semEstoque ? "Informe o estoque para ativar." : undefined}
-                      onClick={() => onAtualizarStatus(item.id_anuncio_item, opt.value)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
-                        item.status_anuncio_item === opt.value
-                          ? STATUS_ITEM_CLASSE[opt.value]
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <SeletorSegmentado
+                  tamanho="pequeno"
+                  valor={item.status_anuncio_item === "ativo" || item.status_anuncio_item === "pausado" ? item.status_anuncio_item : null}
+                  onChange={(status) => onAtualizarStatus(item.id_anuncio_item, status)}
+                  classeAtiva={(status) => STATUS_ITEM_CLASSE[status]}
+                  opcoes={STATUS_ITEM_OPCOES.map((opt) => ({
+                    valor: opt.value,
+                    rotulo: opt.label,
+                    desabilitado: opt.value === "ativo" && semEstoque,
+                    dica: opt.value === "ativo" && semEstoque ? "Informe o estoque para ativar." : undefined,
+                  }))}
+                />
               )}
             </div>
           )}

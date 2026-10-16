@@ -326,7 +326,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                     <li key={grupo.id_anuncio_item}>
                       <label
                         className={`flex items-start gap-3.5 rounded-xl px-3 py-3 cursor-pointer transition-colors ${
-                          selecionados.has(grupo.id_anuncio_item) ? "bg-primary/5" : "hover:bg-muted/60"
+                          selecionados.has(grupo.id_anuncio_item) ? "bg-primary-soft" : "hover:bg-muted/60"
                         }`}
                       >
                         <input
