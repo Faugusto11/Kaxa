@@ -155,11 +155,11 @@ const SubItem = ({
     end
     className={({ isActive }) =>
       `flex items-center h-[44px] rounded-lg no-underline transition-colors overflow-hidden whitespace-nowrap
-       ${isActive ? "bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:bg-primary-soft hover:text-primary-soft-foreground"}`
+       ${isActive ? "bg-primary-soft text-primary-soft-foreground font-semibold" : "text-primary-soft-foreground font-medium hover:bg-primary-soft"}`
     }
   >
     <span className="w-[60px] pl-[12px] flex items-center shrink-0">{icon}</span>
-    <span className="text-[14px] font-medium">{children}</span>
+    <span className="text-[14px]">{children}</span>
   </NavLink>
 );
 
@@ -249,7 +249,7 @@ const MobileSubItem = ({
     className={({ isActive }) =>
       `block pl-[54px] pr-4 py-[10px] text-[15px] rounded-lg
        no-underline transition-colors whitespace-nowrap
-       ${isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"}`
+       ${isActive ? "bg-primary-soft text-primary-soft-foreground font-semibold" : "text-primary-soft-foreground hover:bg-primary-soft"}`
     }
   >
     {children}
