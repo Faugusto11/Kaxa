@@ -42,7 +42,7 @@ const AdsEdit = () => {
   const [itens, setItens] = useState<AnuncioItemDetalhe[]>([]);
   const [adicionando, setAdicionando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<Record<string, number>>({});
-  // Cartões recolhidos por chave de grupo. Sem entrada, o grupo começa recolhido só se estiver todo encerrado.
+  // Cartões recolhidos por chave de grupo. Sem entrada, o grupo começa recolhido.
   const [colapsados, setColapsados] = useState<Record<string, boolean>>({});
 
   // Imagem sendo enviada agora: qual item é o destino (galeria própria) e se está em andamento.
@@ -238,8 +238,7 @@ const AdsEdit = () => {
   // Anúncio de um item só dispensa o cartão de variação. Um MLB legado com várias variações (sem FAM-)
   // continua com os cartões, senão as demais sumiriam da tela.
   const itemUnico = !ehFamilia && itens.length === 1 ? itens[0] : null;
-  const estaColapsado = (chave: string, grupoItens: AnuncioItemDetalhe[]) =>
-    colapsados[chave] ?? grupoItens.every((i) => i.status_anuncio_item === "encerrado");
+  const estaColapsado = (chave: string) => colapsados[chave] ?? true;
 
   return (
     <div className={CLASSE_PAGINA} onChangeCapture={() => setDirty(true)}>
@@ -355,8 +354,8 @@ const AdsEdit = () => {
                       setAbaAtiva((prev) => ({ ...prev, [chave]: idItem }));
                       setColapsados((prev) => ({ ...prev, [chave]: false }));
                     }}
-                    colapsado={estaColapsado(chave, grupoItens)}
-                    onAlternar={() => setColapsados((prev) => ({ ...prev, [chave]: !estaColapsado(chave, grupoItens) }))}
+                    colapsado={estaColapsado(chave)}
+                    onAlternar={() => setColapsados((prev) => ({ ...prev, [chave]: !estaColapsado(chave) }))}
                     ehFamilia={ehFamilia}
                     onAtualizarItem={atualizarItem}
                     onAtualizarStatus={atualizarStatusItem}
