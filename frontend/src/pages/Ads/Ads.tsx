@@ -930,9 +930,15 @@ const Ads = () => {
                     <td className="px-4 md:px-6 py-2 hidden md:table-cell">
                       {anuncio.nome_familia ? (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs text-info-foreground bg-info px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_familia}>
+                          {/* Selo é link para a família na listagem delas — o vínculo diz qual família
+                              criou o anúncio, e ir até ela é o primeiro passo de investigação. */}
+                          <Link
+                            to={`/familias/editar/${anuncio.id_familia}`}
+                            title={`Abrir família ${anuncio.nome_familia}`}
+                            className="text-xs text-info-foreground bg-info px-2 py-0.5 rounded font-medium truncate max-w-[100px] hover:brightness-95 transition-[filter]"
+                          >
                             {anuncio.nome_familia}
-                          </span>
+                          </Link>
                           {anuncio.tipo_origem_anuncio === "importado" && (
                             <button
                               onClick={() => abrirModal(anuncio)}
@@ -946,9 +952,15 @@ const Ads = () => {
                         </div>
                       ) : anuncio.nome_produto ? (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs text-primary/80 bg-primary/10 px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_produto}>
+                          {/* Selo é link para a ficha do produto — o mesmo destino de /produtos/view.
+                              Válido para anúncio criado do produto local e para importado vinculado. */}
+                          <Link
+                            to={`/produtos/view/${anuncio.id_produto}`}
+                            title={`Abrir produto ${anuncio.nome_produto}`}
+                            className="text-xs text-primary/80 bg-primary/10 px-2 py-0.5 rounded font-medium truncate max-w-[100px] hover:brightness-95 transition-[filter]"
+                          >
                             {anuncio.nome_produto}
-                          </span>
+                          </Link>
                           {anuncio.tipo_origem_anuncio === "importado" && (
                             <button
                               onClick={() => abrirModal(anuncio)}
