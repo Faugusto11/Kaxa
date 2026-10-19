@@ -22,6 +22,13 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
         .filter((r) => r.n > 0)
     : [];
 
+  // Estoque que ainda pode vender: encerrado não é exposto pelo Mercado Livre, então sai da soma.
+  // O zerado existe na soma (o anúncio fica visível, só não vende), mas o número de itens assim
+  // vira o alerta — é o caso que a tela de gravação bloqueia em "ativo com estoque 0".
+  const itensVendaveis = itens.filter((i) => i.status_anuncio_item !== "encerrado");
+  const estoqueVendavel = itensVendaveis.reduce((s, i) => s + i.quantidade_anuncio_item, 0);
+  const itensZerados = itensVendaveis.filter((i) => i.quantidade_anuncio_item === 0).length;
+
   return (
     <section className="space-y-4">
       <h2 className="text-sm font-bold text-foreground">Informações gerais</h2>
@@ -76,6 +83,19 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
               ))}
             </select>
           )}
+
+          {/* Leitura rápida de estoque na coluna do status — preenche o espaço vaixo e evita ter
+              de somar na cabeça ou abrir cada variação. */}
+          <p className="text-xs text-muted-foreground flex items-center flex-wrap gap-1.5">
+            <span>
+              <span className="font-semibold text-foreground">{estoqueVendavel}</span> un. à venda
+            </span>
+            {itensZerados > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning text-warning-foreground">
+                {itensZerados} sem estoque
+              </span>
+            )}
+          </p>
         </div>
       </div>
 
