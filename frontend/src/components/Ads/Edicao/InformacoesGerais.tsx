@@ -55,16 +55,13 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
             Status
           </Label>
           {ehFamilia ? (
-            <>
-              <div className="flex flex-wrap items-center gap-1.5 min-h-9">
-                {resumoStatusItens.map(({ s, n }) => (
-                  <span key={s} className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_ITEM_CLASSE[s]}`}>
-                    {n} {rotuloStatus(s).toLowerCase()}
-                  </span>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">Cada variação tem o seu, em Variações.</p>
-            </>
+            <div className="flex flex-wrap items-center gap-1.5 min-h-9">
+              {resumoStatusItens.map(({ s, n }) => (
+                <span key={s} className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_ITEM_CLASSE[s]}`}>
+                  {n} {rotuloStatus(s).toLowerCase()}
+                </span>
+              ))}
+            </div>
           ) : (
             <select
               id="status-anuncio"
