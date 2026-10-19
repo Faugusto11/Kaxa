@@ -57,12 +57,15 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
           </p>
         </div>
 
-        <div className="space-y-1.5">
+        {/* Coluna de status centrada horizontalmente no vão à direita do Nome (Opção 4): o select
+            deixa de esticar até a borda e abraça o conteúdo; o que sobra fica igual dos dois lados.
+            Os badges guardam as classes originais finos (px-2 py-0.5, text-[11px]) — só a posição muda. */}
+        <div className="flex flex-col items-center gap-1.5 text-center">
           <Label htmlFor="status-anuncio" className={CLASSE_ROTULO}>
             Status
           </Label>
           {ehFamilia ? (
-            <div className="flex flex-wrap items-center gap-1.5 min-h-9">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 min-h-9">
               {resumoStatusItens.map(({ s, n }) => (
                 <span key={s} className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_ITEM_CLASSE[s]}`}>
                   {n} {rotuloStatus(s).toLowerCase()}
@@ -74,7 +77,7 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
               id="status-anuncio"
               value={status}
               onChange={(e) => onStatus(e.target.value as StatusAnuncio)}
-              className={CLASSE_CAMPO}
+              className={`${CLASSE_CAMPO.replace("w-full", "w-auto")} min-w-[9.5rem]`}
             >
               {STATUS_OPCOES.map((s) => (
                 <option key={s.value} value={s.value}>
@@ -84,9 +87,9 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
             </select>
           )}
 
-          {/* Leitura rápida de estoque na coluna do status — preenche o espaço vaixo e evita ter
-              de somar na cabeça ou abrir cada variação. */}
-          <p className="text-xs text-muted-foreground flex items-center flex-wrap gap-1.5">
+          {/* Leitura rápida de estoque na coluna do status — evita somar na cabeça ou abrir cada
+              variação. Centrada para acompanhar o bloco inteiro. */}
+          <p className="text-xs text-muted-foreground flex items-center justify-center flex-wrap gap-1.5">
             <span>
               <span className="font-semibold text-foreground">{estoqueVendavel}</span> un. à venda
             </span>
