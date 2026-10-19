@@ -14,7 +14,7 @@ type Props = {
   onStatus: (valor: StatusAnuncio) => void;
 };
 
-// Cartão de nome, status e descrição do anúncio.
+// Seção de nome, status e descrição, dentro do card único da edição de anúncio.
 const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDescricao, status, onStatus }: Props) => {
   const resumoStatusItens = ehFamilia
     ? (["ativo", "pausado", "encerrado"] as const)
@@ -23,19 +23,14 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
     : [];
 
   return (
-    <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
-      <div className="px-6 py-4 border-b border-border">
-        <div className="text-base font-bold text-foreground">Informações gerais</div>
-        <div className="text-sm text-muted-foreground mt-0.5">
-          {ehFamilia ? "Valem para todas as variações." : "Nome, status e descrição do anúncio."}
-        </div>
-      </div>
+    <section className="space-y-4">
+      <h2 className="text-sm font-bold text-foreground">Informações gerais</h2>
 
-      <div className="px-6 py-5 space-y-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* O campo é o nome (family_name), não o título: o Mercado Livre monta o título somando os
             atributos de variação a este nome. Por isso continua editável mesmo com venda — o que o
             ML congela após a primeira venda é o título derivado, não o nome. */}
-        <div className="space-y-1.5">
+        <div className="md:col-span-2 space-y-1.5">
           <Label htmlFor="nome-anuncio" className={CLASSE_ROTULO}>
             Nome <span className="text-destructive">*</span>
           </Label>
@@ -47,8 +42,11 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
             maxLength={60}
             className={CLASSE_CAMPO}
           />
-          <p className="text-xs text-muted-foreground">
-            {titulo.length}/60 · Sem cor nem tamanho, que o Mercado Livre acrescenta.
+          <p className="text-xs text-muted-foreground flex items-center justify-between gap-3">
+            <span>{titulo.length}/60</span>
+            <span className="text-right">
+              {ehFamilia ? "Sem cor nem tamanho, que o Mercado Livre acrescenta." : "O Mercado Livre monta o título a partir dele."}
+            </span>
           </p>
         </div>
 
@@ -58,7 +56,7 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
           </Label>
           {ehFamilia ? (
             <>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 min-h-9">
                 {resumoStatusItens.map(({ s, n }) => (
                   <span key={s} className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_ITEM_CLASSE[s]}`}>
                     {n} {rotuloStatus(s).toLowerCase()}
@@ -82,22 +80,22 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
             </select>
           )}
         </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="descricao-anuncio" className={CLASSE_ROTULO}>
-            Descrição
-          </Label>
-          <textarea
-            id="descricao-anuncio"
-            value={descricao}
-            onChange={(e) => onDescricao(e.target.value)}
-            rows={6}
-            className={`${CLASSE_CAMPO} resize-y`}
-            placeholder="Descrição do anúncio..."
-          />
-        </div>
       </div>
-    </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="descricao-anuncio" className={CLASSE_ROTULO}>
+          Descrição
+        </Label>
+        <textarea
+          id="descricao-anuncio"
+          value={descricao}
+          onChange={(e) => onDescricao(e.target.value)}
+          rows={5}
+          className={`${CLASSE_CAMPO} resize-y`}
+          placeholder="Descrição do anúncio..."
+        />
+      </div>
+    </section>
   );
 };
 

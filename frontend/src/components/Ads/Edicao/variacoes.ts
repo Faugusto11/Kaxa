@@ -81,3 +81,14 @@ export const agruparItens = (itens: AnuncioItemDetalhe[]): [string, AnuncioItemD
 
 export const labelTamanho = (item: AnuncioItemDetalhe, indice: number): string =>
   item.atributos_anuncio_item?.SIZE ?? item.nome_anuncio_item ?? `Var. ${indice + 1}`;
+
+const formatarPreco = (valor: number) => Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// Linha à direita do cabeçalho do cartão, visível mesmo recolhido.
+export const resumoGrupo = (grupoItens: AnuncioItemDetalhe[]): string => {
+  const abertos = grupoItens.filter((i) => i.status_anuncio_item !== "encerrado");
+  if (abertos.length === 0) return "Encerrado";
+  const menor = Math.min(...abertos.map((i) => Number(i.valor_venda_anuncio_item)));
+  if (grupoItens.length === 1) return formatarPreco(menor);
+  return `${grupoItens.length} tamanhos · a partir de ${formatarPreco(menor)}`;
+};

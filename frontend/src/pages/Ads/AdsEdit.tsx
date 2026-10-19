@@ -10,6 +10,7 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AnuncioDetalheModel, AnuncioItemDetalhe, ImagemAnuncioModel, StatusAnuncio } from "@/model/anuncioModel";
 import InformacoesGerais from "@/components/Ads/Edicao/InformacoesGerais";
 import CartaoVariacao from "@/components/Ads/Edicao/CartaoVariacao";
+import SecaoIndividual from "@/components/Ads/Edicao/SecaoIndividual";
 import { agruparItens, badgesAtributos } from "@/components/Ads/Edicao/variacoes";
 import { useVoltar } from "@/lib/useVoltar";
 import { CLASSE_PAGINA } from "@/lib/layout";
@@ -41,6 +42,8 @@ const AdsEdit = () => {
   const [itens, setItens] = useState<AnuncioItemDetalhe[]>([]);
   const [adicionando, setAdicionando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<Record<string, number>>({});
+  // Cartões recolhidos por chave de grupo. Sem entrada, o grupo começa recolhido só se estiver todo encerrado.
+  const [colapsados, setColapsados] = useState<Record<string, boolean>>({});
 
   // Imagem sendo enviada agora: qual item é o destino (galeria própria) e se está em andamento.
   const [idItemUpload, setIdItemUpload] = useState<number | null>(null);
@@ -232,6 +235,11 @@ const AdsEdit = () => {
 
   const ehFamilia = anuncio.codigo_anuncio.startsWith("FAM-");
   const grupos = agruparItens(itens);
+  // Anúncio de um item só dispensa o cartão de variação. Um MLB legado com várias variações (sem FAM-)
+  // continua com os cartões, senão as demais sumiriam da tela.
+  const itemUnico = !ehFamilia && itens.length === 1 ? itens[0] : null;
+  const estaColapsado = (chave: string, grupoItens: AnuncioItemDetalhe[]) =>
+    colapsados[chave] ?? grupoItens.every((i) => i.status_anuncio_item === "encerrado");
 
   return (
     <div className={CLASSE_PAGINA} onChangeCapture={() => setDirty(true)}>
@@ -249,7 +257,11 @@ const AdsEdit = () => {
           <BotaoVoltar rotaReserva="/anuncios" />
           <div className="min-w-0">
             <p className="text-lg font-semibold text-foreground truncate">{anuncio.titulo_anuncio}</p>
-            <p className="text-sm text-muted-foreground font-mono mt-0.5">{anuncio.codigo_anuncio}</p>
+            <p className="text-sm text-muted-foreground mt-0.5 truncate">
+              <span className="font-mono">{anuncio.codigo_anuncio}</span>
+              <span className="mx-1.5">·</span>
+              {itemUnico ? "Anúncio único" : `${itens.length} ${itens.length === 1 ? "variação" : "variações"}`}
+            </p>
           </div>
         </div>
         {anuncio.permalink_anuncio && (
@@ -262,8 +274,20 @@ const AdsEdit = () => {
         )}
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-6 items-start">
-        <div className="lg:sticky lg:top-4">
+      <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
+        <div className="px-6 py-4 border-b border-border flex items-center gap-2.5">
+          <div className="rounded-lg bg-primary/10 p-1.5">
+            <Megaphone className="size-4 text-primary" />
+          </div>
+          <div>
+            <div className="text-base font-bold text-foreground">Editar anúncio</div>
+            <div className="text-sm text-muted-foreground mt-0.5">
+              {itemUnico ? "Nome, status, descrição, preço, estoque e imagens." : "Nome e descrição valem para todas as variações."}
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 py-5 space-y-6">
           <InformacoesGerais
             ehFamilia={ehFamilia}
             itens={itens}
@@ -274,83 +298,88 @@ const AdsEdit = () => {
             status={status}
             onStatus={setStatus}
           />
-        </div>
 
-        {/* Cada variação é dona da própria galeria no Mercado Livre; o anúncio em si não tem
-            imagens. As que só diferem por tamanho (mesma cor) ficam num cartão só, com abas. */}
-        <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden min-w-0">
-          <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-3">
-            <div>
-              <div className="text-base font-bold text-foreground">
-                {ehFamilia ? "Variações" : "Preço, estoque e imagens"}
-                {ehFamilia && (
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    {itens.length} {itens.length === 1 ? "variação" : "variações"}
-                  </span>
+          <div className="border-t border-border" />
+
+          {itemUnico ? (
+            <SecaoIndividual
+              item={itemUnico}
+              onAtualizarItem={atualizarItem}
+              enviandoImagem={enviandoImagemItem === itemUnico.id_anuncio_item}
+              onAdicionarImagem={() => { setIdItemUpload(itemUnico.id_anuncio_item); inputImagemRef.current?.click(); }}
+              onRemoverImagem={(i) => removerImagemItem(itemUnico.id_anuncio_item, i)}
+              onMoverImagem={(i, d) => moverImagemItem(itemUnico.id_anuncio_item, i, d)}
+              onDefinirCapa={(i) => definirCapaItem(itemUnico.id_anuncio_item, i)}
+            />
+          ) : (
+            /* Cada variação é dona da própria galeria no Mercado Livre; o anúncio em si não tem
+               imagens. As que só diferem por tamanho (mesma cor) ficam num cartão só, com abas. */
+            <section className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-bold text-foreground">Variações</h2>
+                {ehFamilia && !adicionando && (
+                  <Button variant="outline" className="gap-1.5 flex-shrink-0" onClick={() => setAdicionando(true)}>
+                    <Plus size={16} /> Adicionar variação
+                  </Button>
                 )}
               </div>
-              <div className="text-sm text-muted-foreground mt-0.5">
-                {ehFamilia ? "Preço, estoque, status e imagens de cada variação." : "O que o comprador vê no Mercado Livre."}
-              </div>
-            </div>
-            {ehFamilia && !adicionando && (
-              <Button variant="outline" className="gap-1.5 flex-shrink-0" onClick={() => setAdicionando(true)}>
-                <Plus size={16} /> Adicionar variação
-              </Button>
-            )}
-          </div>
 
-          <div className="px-6 py-5 space-y-4">
-            {ehFamilia && adicionando && (
-              <AdicionarVariacao
-                idAnuncio={id!}
-                precoSugerido={itens[0] ? Number(itens[0].valor_venda_anuncio_item) : 0}
-                fontesFotos={itens
-                  .filter((i) => i.imagens.length > 0)
-                  .map((i) => ({
-                    rotulo: badgesAtributos(i.atributos_anuncio_item).map((b) => b.valor).join(" / ") || i.nome_anuncio_item || i.codigo_anuncio_item,
-                    imagens: i.imagens.map((img) => img.url_imagem),
-                  }))}
-                codigoGradeAnuncio={itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null}
-                onFechar={() => setAdicionando(false)}
-                onAdicionado={(avisos) => { setAdicionando(false); mostrarAvisos(avisos); incorporarNovasVariacoes(); }}
-              />
-            )}
-
-            {itens.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 text-muted-foreground py-8">
-                <Megaphone className="h-5 w-5" />
-                <span className="text-sm">Nenhum item neste anúncio.</span>
-              </div>
-            ) : (
-              grupos.map(([chave, grupoItens]) => (
-                <CartaoVariacao
-                  key={chave}
-                  grupoItens={grupoItens}
-                  idAtivo={abaAtiva[chave] ?? grupoItens[0].id_anuncio_item}
-                  onTrocarAba={(idItem) => setAbaAtiva((prev) => ({ ...prev, [chave]: idItem }))}
-                  ehFamilia={ehFamilia}
-                  onAtualizarItem={atualizarItem}
-                  onAtualizarStatus={atualizarStatusItem}
-                  idItemEnviandoImagem={enviandoImagemItem}
-                  onAdicionarImagem={(idItem) => { setIdItemUpload(idItem); inputImagemRef.current?.click(); }}
-                  onRemoverImagem={removerImagemItem}
-                  onMoverImagem={moverImagemItem}
-                  onDefinirCapa={definirCapaItem}
+              {ehFamilia && adicionando && (
+                <AdicionarVariacao
+                  idAnuncio={id!}
+                  precoSugerido={itens[0] ? Number(itens[0].valor_venda_anuncio_item) : 0}
+                  fontesFotos={itens
+                    .filter((i) => i.imagens.length > 0)
+                    .map((i) => ({
+                      rotulo: badgesAtributos(i.atributos_anuncio_item).map((b) => b.valor).join(" / ") || i.nome_anuncio_item || i.codigo_anuncio_item,
+                      imagens: i.imagens.map((img) => img.url_imagem),
+                    }))}
+                  codigoGradeAnuncio={itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null}
+                  onFechar={() => setAdicionando(false)}
+                  onAdicionado={(avisos) => { setAdicionando(false); mostrarAvisos(avisos); incorporarNovasVariacoes(); }}
                 />
-              ))
-            )}
-          </div>
+              )}
 
-          <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
-            <Button onClick={salvar} disabled={salvando} className="gap-2 px-6">
-              <FloppyDisk size={16} />
-              {salvando ? "Salvando..." : "Salvar alterações"}
-            </Button>
-            <Button variant="outline" onClick={() => voltar({ semConfirmar: true })} disabled={salvando}>
-              Cancelar
-            </Button>
-          </div>
+              {itens.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 text-muted-foreground py-8">
+                  <Megaphone className="h-5 w-5" />
+                  <span className="text-sm">Nenhum item neste anúncio.</span>
+                </div>
+              ) : (
+                grupos.map(([chave, grupoItens]) => (
+                  <CartaoVariacao
+                    key={chave}
+                    grupoItens={grupoItens}
+                    idAtivo={abaAtiva[chave] ?? grupoItens[0].id_anuncio_item}
+                    onTrocarAba={(idItem) => {
+                      setAbaAtiva((prev) => ({ ...prev, [chave]: idItem }));
+                      setColapsados((prev) => ({ ...prev, [chave]: false }));
+                    }}
+                    colapsado={estaColapsado(chave, grupoItens)}
+                    onAlternar={() => setColapsados((prev) => ({ ...prev, [chave]: !estaColapsado(chave, grupoItens) }))}
+                    ehFamilia={ehFamilia}
+                    onAtualizarItem={atualizarItem}
+                    onAtualizarStatus={atualizarStatusItem}
+                    idItemEnviandoImagem={enviandoImagemItem}
+                    onAdicionarImagem={(idItem) => { setIdItemUpload(idItem); inputImagemRef.current?.click(); }}
+                    onRemoverImagem={removerImagemItem}
+                    onMoverImagem={moverImagemItem}
+                    onDefinirCapa={definirCapaItem}
+                  />
+                ))
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
+          <Button onClick={salvar} disabled={salvando} className="gap-2 px-6">
+            <FloppyDisk size={16} />
+            {salvando ? "Salvando..." : "Salvar alterações"}
+          </Button>
+          <Button variant="outline" onClick={() => voltar({ semConfirmar: true })} disabled={salvando}>
+            Cancelar
+          </Button>
         </div>
       </div>
     </div>

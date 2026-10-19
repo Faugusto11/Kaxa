@@ -1,4 +1,4 @@
-import { ArrowSquareOut, Megaphone, WarningCircle } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretDown, Megaphone, WarningCircle } from "@phosphor-icons/react";
 import { Label } from "@/components/ui/label";
 import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
@@ -10,6 +10,7 @@ import {
   STATUS_ITEM_OPCOES,
   badgesAtributos,
   labelTamanho,
+  resumoGrupo,
   rotuloStatus,
   valorCor,
 } from "./variacoes";
@@ -21,6 +22,9 @@ type Props = {
   grupoItens: AnuncioItemDetalhe[];
   idAtivo: number;
   onTrocarAba: (idItem: number) => void;
+  // Acordeão: o estado mora na tela, para não se perder quando os grupos se reorganizam.
+  colapsado: boolean;
+  onAlternar: () => void;
   ehFamilia: boolean;
   onAtualizarItem: (idItem: number, campo: CampoItem, valor: number) => void;
   onAtualizarStatus: (idItem: number, status: "ativo" | "pausado") => void;
@@ -38,6 +42,8 @@ const CartaoVariacao = ({
   grupoItens,
   idAtivo,
   onTrocarAba,
+  colapsado,
+  onAlternar,
   ehFamilia,
   onAtualizarItem,
   onAtualizarStatus,
@@ -54,14 +60,36 @@ const CartaoVariacao = ({
   const badges = badgesAtributos(item.atributos_anuncio_item);
   const semEstoque = Number(item.quantidade_anuncio_item) === 0;
   const encerrado = item.status_anuncio_item === "encerrado";
-  const temCabecalho = !!(corLabel || generoLabel || temAbas);
+  // Sem cor (item legado ou de produto único), o que identifica o cartão são os atributos ou o nome.
+  const semCor = !temAbas && !corLabel;
 
   return (
     <div className="rounded-xl border-[1.5px] border-border overflow-hidden">
-      {temCabecalho && (
-        <div className="bg-muted/50 border-b border-border px-4 py-2.5 space-y-2">
-          {(corLabel || generoLabel) && (
-            <div className="flex flex-wrap gap-1">
+      <div className={`bg-muted/50 px-4 py-2.5 space-y-2 ${colapsado ? "" : "border-b border-border"}`}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onAlternar}
+              title={colapsado ? "Expandir" : "Recolher"}
+              aria-expanded={!colapsado}
+              className="p-1 -ml-1 rounded text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+            >
+              <CaretDown size={14} className={`transition-transform ${colapsado ? "-rotate-90" : ""}`} />
+            </button>
+            <div className="flex flex-wrap gap-1 min-w-0">
+              {semCor && badges.length > 0 ? (
+                badges.map((b) => (
+                  <span key={b.chave} className={etiqueta}>
+                    <span className="text-muted-foreground mr-1">{b.label}:</span>
+                    {b.valor}
+                  </span>
+                ))
+              ) : semCor ? (
+                <span className="text-sm font-semibold text-foreground truncate" title={item.nome_anuncio_item ?? ""}>
+                  {item.nome_anuncio_item || "Item único"}
+                </span>
+              ) : null}
               {corLabel && (
                 <span className={etiqueta}>
                   <span className="text-muted-foreground mr-1">Cor:</span>
@@ -75,156 +103,139 @@ const CartaoVariacao = ({
                 </span>
               )}
             </div>
+          </div>
+          <span className="text-xs text-muted-foreground truncate max-w-64 flex-shrink-0">{resumoGrupo(grupoItens)}</span>
+        </div>
+
+        {temAbas && (
+          <div className="flex flex-wrap gap-1">
+            {grupoItens.map((it, i) => (
+              <button
+                key={it.id_anuncio_item}
+                type="button"
+                onClick={() => onTrocarAba(it.id_anuncio_item)}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
+                  it.id_anuncio_item === item.id_anuncio_item
+                    ? "bg-primary-soft text-primary-soft-foreground border-transparent"
+                    : "bg-card text-muted-foreground border-border hover:text-foreground"
+                }`}
+                title={`Status: ${rotuloStatus(it.status_anuncio_item)}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT_CLASSE[it.status_anuncio_item]}`} />
+                {labelTamanho(it, i)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {!colapsado && (
+        <div className={`p-4 space-y-4 transition-colors ${encerrado ? "bg-muted/40" : ""}`}>
+          <div className="flex items-start gap-3">
+            <div className="h-14 w-14 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
+              {item.imagens[0] ? (
+                <img src={item.imagens[0].url_imagem} alt="" className="h-full w-full object-cover" loading="lazy" />
+              ) : (
+                <div className="h-full w-full flex items-center justify-center">
+                  <Megaphone className="h-4 w-4 text-muted-foreground" />
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0">
+              {item.permalink_anuncio_item ? (
+                <a
+                  href={item.permalink_anuncio_item}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Ver anúncio no Mercado Livre"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground font-mono truncate hover:text-primary hover:underline"
+                >
+                  {item.codigo_anuncio_item}
+                  <ArrowSquareOut size={11} className="flex-shrink-0" />
+                </a>
+              ) : (
+                <p className="text-xs text-muted-foreground font-mono truncate">{item.codigo_anuncio_item}</p>
+              )}
+            </div>
+
+            {ehFamilia && (
+              <div className="flex-shrink-0">
+                {encerrado ? (
+                  <span className={`inline-flex items-center px-2 py-1 rounded-md text-[11px] font-semibold ${STATUS_ITEM_CLASSE.encerrado}`}>
+                    Encerrado
+                  </span>
+                ) : (
+                  <SeletorSegmentado
+                    tamanho="pequeno"
+                    valor={item.status_anuncio_item === "ativo" || item.status_anuncio_item === "pausado" ? item.status_anuncio_item : null}
+                    onChange={(status) => onAtualizarStatus(item.id_anuncio_item, status)}
+                    classeAtiva={(status) => STATUS_ITEM_CLASSE[status]}
+                    opcoes={STATUS_ITEM_OPCOES.map((opt) => ({
+                      valor: opt.value,
+                      rotulo: opt.label,
+                      desabilitado: opt.value === "ativo" && semEstoque,
+                      dica: opt.value === "ativo" && semEstoque ? "Informe o estoque para ativar." : undefined,
+                    }))}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor={`preco-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
+                Preço (R$)
+              </Label>
+              <input
+                id={`preco-${item.id_anuncio_item}`}
+                type="number"
+                min={0}
+                step="0.01"
+                disabled={encerrado}
+                value={item.valor_venda_anuncio_item}
+                onChange={(e) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
+                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`estoque-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
+                Estoque
+              </Label>
+              <input
+                id={`estoque-${item.id_anuncio_item}`}
+                type="number"
+                min={0}
+                step="1"
+                disabled={encerrado}
+                value={item.quantidade_anuncio_item}
+                onChange={(e) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
+                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
+              />
+            </div>
+          </div>
+
+          {semEstoque && !encerrado && (
+            <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-warning border border-warning-foreground/25 text-warning-foreground text-xs">
+              <WarningCircle size={14} weight="fill" className="flex-shrink-0" />
+              {item.status_anuncio_item === "ativo" ? "Sem estoque: o Mercado Livre pausa a variação." : "Sem estoque."}
+            </div>
           )}
 
-          {temAbas && (
-            <div className="flex flex-wrap gap-1">
-              {grupoItens.map((it, i) => (
-                <button
-                  key={it.id_anuncio_item}
-                  type="button"
-                  onClick={() => onTrocarAba(it.id_anuncio_item)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
-                    it.id_anuncio_item === item.id_anuncio_item
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-card text-muted-foreground border-border hover:text-foreground"
-                  }`}
-                  title={`Status: ${rotuloStatus(it.status_anuncio_item)}`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      it.id_anuncio_item === item.id_anuncio_item && it.status_anuncio_item === "ativo"
-                        ? "bg-primary-foreground"
-                        : STATUS_DOT_CLASSE[it.status_anuncio_item]
-                    }`}
-                  />
-                  {labelTamanho(it, i)}
-                </button>
-              ))}
-            </div>
+          {!encerrado && (
+            <GaleriaVariacao
+              imagens={item.imagens}
+              rotulo={temAbas ? labelTamanho(item, grupoItens.indexOf(item)) : undefined}
+              enviando={idItemEnviandoImagem === item.id_anuncio_item}
+              onAdicionar={() => onAdicionarImagem(item.id_anuncio_item)}
+              onRemover={(i) => onRemoverImagem(item.id_anuncio_item, i)}
+              onMover={(i, d) => onMoverImagem(item.id_anuncio_item, i, d)}
+              onDefinirCapa={(i) => onDefinirCapa(item.id_anuncio_item, i)}
+            />
           )}
         </div>
       )}
-
-      <div className={`p-4 space-y-4 transition-colors ${encerrado ? "bg-muted/40 opacity-70" : ""}`}>
-        <div className="flex items-start gap-3">
-          <div className="h-14 w-14 rounded-lg bg-muted border border-border flex-shrink-0 overflow-hidden">
-            {item.imagens[0] ? (
-              <img src={item.imagens[0].url_imagem} alt="" className="h-full w-full object-cover" loading="lazy" />
-            ) : (
-              <div className="h-full w-full flex items-center justify-center">
-                <Megaphone className="h-4 w-4 text-muted-foreground" />
-              </div>
-            )}
-          </div>
-
-          <div className="flex-1 min-w-0">
-            {!temAbas && !corLabel && badges.length > 0 ? (
-              <div className="flex flex-wrap gap-1 mb-1">
-                {badges.map((b) => (
-                  <span key={b.chave} className={etiqueta}>
-                    <span className="text-muted-foreground mr-1">{b.label}:</span>
-                    {b.valor}
-                  </span>
-                ))}
-              </div>
-            ) : !temAbas && !corLabel ? (
-              <p className="text-sm font-semibold text-foreground truncate" title={item.nome_anuncio_item ?? ""}>
-                {item.nome_anuncio_item || "Item único"}
-              </p>
-            ) : null}
-            {item.permalink_anuncio_item ? (
-              <a
-                href={item.permalink_anuncio_item}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Ver anúncio no Mercado Livre"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground font-mono truncate hover:text-primary hover:underline"
-              >
-                {item.codigo_anuncio_item}
-                <ArrowSquareOut size={11} className="flex-shrink-0" />
-              </a>
-            ) : (
-              <p className="text-xs text-muted-foreground font-mono truncate">{item.codigo_anuncio_item}</p>
-            )}
-          </div>
-
-          {ehFamilia && (
-            <div className="flex-shrink-0">
-              {encerrado ? (
-                <span className={`inline-flex items-center px-2 py-1 rounded-md text-[11px] font-semibold ${STATUS_ITEM_CLASSE.encerrado}`}>
-                  Encerrado
-                </span>
-              ) : (
-                <SeletorSegmentado
-                  tamanho="pequeno"
-                  valor={item.status_anuncio_item === "ativo" || item.status_anuncio_item === "pausado" ? item.status_anuncio_item : null}
-                  onChange={(status) => onAtualizarStatus(item.id_anuncio_item, status)}
-                  classeAtiva={(status) => STATUS_ITEM_CLASSE[status]}
-                  opcoes={STATUS_ITEM_OPCOES.map((opt) => ({
-                    valor: opt.value,
-                    rotulo: opt.label,
-                    desabilitado: opt.value === "ativo" && semEstoque,
-                    dica: opt.value === "ativo" && semEstoque ? "Informe o estoque para ativar." : undefined,
-                  }))}
-                />
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor={`preco-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
-              Preço (R$)
-            </Label>
-            <input
-              id={`preco-${item.id_anuncio_item}`}
-              type="number"
-              min={0}
-              step="0.01"
-              disabled={encerrado}
-              value={item.valor_venda_anuncio_item}
-              onChange={(e) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
-              className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`estoque-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
-              Estoque
-            </Label>
-            <input
-              id={`estoque-${item.id_anuncio_item}`}
-              type="number"
-              min={0}
-              step="1"
-              disabled={encerrado}
-              value={item.quantidade_anuncio_item}
-              onChange={(e) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
-              className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
-            />
-          </div>
-        </div>
-
-        {semEstoque && !encerrado && (
-          <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-warning border border-warning-foreground/25 text-warning-foreground text-xs">
-            <WarningCircle size={14} weight="fill" className="flex-shrink-0" />
-            {item.status_anuncio_item === "ativo" ? "Sem estoque: o Mercado Livre pausa a variação." : "Sem estoque."}
-          </div>
-        )}
-
-        {!encerrado && (
-          <GaleriaVariacao
-            imagens={item.imagens}
-            rotulo={temAbas ? labelTamanho(item, grupoItens.indexOf(item)) : undefined}
-            enviando={idItemEnviandoImagem === item.id_anuncio_item}
-            onAdicionar={() => onAdicionarImagem(item.id_anuncio_item)}
-            onRemover={(i) => onRemoverImagem(item.id_anuncio_item, i)}
-            onMover={(i, d) => onMoverImagem(item.id_anuncio_item, i, d)}
-            onDefinirCapa={(i) => onDefinirCapa(item.id_anuncio_item, i)}
-          />
-        )}
-      </div>
     </div>
   );
 };
