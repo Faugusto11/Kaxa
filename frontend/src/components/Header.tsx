@@ -44,7 +44,7 @@ const Header = () => {
     <header className="flex sticky top-0 z-30 h-17.5 w-full bg-header/90 backdrop-blur-sm border-b border-black/[0.06] dark:border-white/[0.06] items-center px-3 shrink-0 relative">
       <button
         onClick={handleToggle}
-        className="hidden md:flex items-center justify-center w-9 h-9 rounded-lg text-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07] transition-colors duration-150 shrink-0"
+        className="hidden md:flex items-center justify-center w-9 h-9 rounded-xl text-foreground hover:bg-black/[0.07] dark:hover:bg-white/[0.07] transition-colors duration-150 shrink-0"
         aria-label={isPinned ? "Recolher menu" : "Fixar menu"}
       >
         <SidebarSimple size={20} weight={isPinned ? "fill" : "regular"} />

@@ -105,7 +105,7 @@ function Login() {
         <button
           onClick={toggleDemoMode}
           title={demoMode ? "Desativar modo apresentação" : "Ativar modo apresentação"}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
             demoMode
               ? "border-primary/40 bg-primary-soft text-primary-soft-foreground"
               : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"

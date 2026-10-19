@@ -77,7 +77,7 @@ const FiltroPeriodo = ({ periodo, onChange }: { periodo: PeriodoModel; onChange:
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2.5 border border-border rounded-lg bg-background text-sm text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
+      <PopoverTrigger className="inline-flex items-center gap-2 px-3 py-2.5 border border-border rounded-xl bg-background text-sm text-foreground hover:bg-muted/60 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring">
         <CalendarBlank size={16} className="text-muted-foreground shrink-0" />
         <span className="whitespace-nowrap">{rotuloDoPeriodo(periodo)}</span>
         <CaretDown size={12} className="text-muted-foreground shrink-0" />

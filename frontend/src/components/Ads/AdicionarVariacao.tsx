@@ -201,7 +201,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
           <h3 className="text-sm font-bold text-foreground">Adicionar variações</h3>
           <p className="text-xs text-muted-foreground mt-0.5">Produtos da família que ainda não estão no anúncio.</p>
         </div>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onFechar} disabled={publicando} title="Fechar"><X size={16} /></Button>
+        <Button variant="ghost" size="icon-sm" onClick={onFechar} disabled={publicando} title="Fechar"><X size={16} /></Button>
       </div>
 
       <div className="p-4">

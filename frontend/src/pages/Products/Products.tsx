@@ -179,7 +179,7 @@ const Products = () => {
               {categoriaFiltro !== "todos" && (
                 <button
                   onClick={() => handleSearchProductByCategory("todos")}
-                  className="shrink-0 h-9 w-9 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="shrink-0 h-9 w-9 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Remover filtro de categoria"
                 >
                   <X size={15} />
@@ -187,13 +187,13 @@ const Products = () => {
               )}
             </div>
             <Link to={"/produtos/criar/xml"}>
-              <Button variant="outline" className="rounded-xl py-5">
+              <Button variant="outline" className="py-5">
                 <FileArrowUp size={18} />
                 Importar NF-e
               </Button>
             </Link>
             <Link to={"/produtos/criar/manual"}>
-              <Button className="rounded-xl py-5">
+              <Button className="py-5">
                 <Plus size={18} />
                 Novo Produto
               </Button>
@@ -278,19 +278,19 @@ const Products = () => {
                   <td className="px-4 md:px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
                       <Link to={`/produtos/view/${product.id_produto}`}>
-                        <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
+                        <Button variant="outline" size="icon-sm" className="text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
                           <Eye size={15} />
                         </Button>
                       </Link>
                       <Link to={`/produtos/editar/${product.id_produto}`}>
-                        <Button variant="outline" size="icon" className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
+                        <Button variant="outline" size="icon-sm" className="text-primary hover:text-primary hover:bg-primary/10 border-primary/30">
                           <PencilIcon size={15} />
                         </Button>
                       </Link>
                       <Button
                         variant="outline"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+                        size="icon-sm"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
                         onClick={() => abrirModalExclusao(product)}
                       >
                         <Trash size={15} />

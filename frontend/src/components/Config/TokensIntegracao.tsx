@@ -275,7 +275,7 @@ const TokensIntegracao = () => {
             </p>
           </div>
         </div>
-        <Button onClick={abrirCriacao} className="flex-shrink-0 gap-1.5 rounded-xl">
+        <Button onClick={abrirCriacao} className="flex-shrink-0 gap-1.5">
           <Plus size={16} />
           Novo token
         </Button>

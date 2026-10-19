@@ -287,10 +287,10 @@ const NovoDesconto = ({
         )}
 
         <div className="flex justify-end gap-2">
-          <Button onClick={salvar} disabled={salvando || !itens || itens.length === 0} className="rounded-xl">
+          <Button onClick={salvar} disabled={salvando || !itens || itens.length === 0}>
             {salvando ? "Criando..." : "Criar desconto"}
           </Button>
-          <Button variant="outline" onClick={onFechar} className="rounded-xl">
+          <Button variant="outline" onClick={onFechar}>
             Cancelar
           </Button>
         </div>
@@ -413,7 +413,7 @@ const LinhaItemCampanha = ({
       <td className="px-4 py-2 text-right">
         {!item.id_anuncio ? null : item.status === "candidato" && relampago ? (
           <>
-            <Button size="sm" className="rounded-lg" onClick={() => setModalRelampago(true)}>
+            <Button size="sm" onClick={() => setModalRelampago(true)}>
               <Lightning size={14} weight="fill" /> Aderir
             </Button>
             {modalRelampago && (
@@ -427,11 +427,11 @@ const LinhaItemCampanha = ({
             )}
           </>
         ) : item.status === "candidato" ? (
-          <Button size="sm" className="rounded-lg" disabled={enviando || (!precoFixo && precoDigitado === null)} onClick={aderir}>
+          <Button size="sm" disabled={enviando || (!precoFixo && precoDigitado === null)} onClick={aderir}>
             Aderir
           </Button>
         ) : (
-          <Button size="sm" variant="outline" className="rounded-lg" disabled={enviando} onClick={sair}>
+          <Button size="sm" variant="outline" disabled={enviando} onClick={sair}>
             Sair
           </Button>
         )}
@@ -521,7 +521,7 @@ const Promotions = () => {
           <p className="text-xs text-muted-foreground">Descontos e campanhas dos seus anúncios no Mercado Livre.</p>
         </div>
         {!novoDesconto && (
-          <Button className="rounded-xl" onClick={() => setNovoDesconto(true)}>
+          <Button onClick={() => setNovoDesconto(true)}>
             <Plus size={16} /> Novo desconto
           </Button>
         )}

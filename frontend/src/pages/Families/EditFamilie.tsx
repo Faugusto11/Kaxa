@@ -266,7 +266,7 @@ const EditFamilie = () => {
             )}
           </div>
           <Button
-            className="w-full lg:w-auto rounded-xl py-5"
+            className="w-full lg:w-auto py-5"
             onClick={() => setAdicionarOpen(true)}
           >
             <Plus size={18} className="mr-2" />
@@ -333,16 +333,16 @@ const EditFamilie = () => {
                       <Link to={`/produtos/view/${product.id_produto}`}>
                         <Button
                           variant="outline"
-                          size="icon"
-                          className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
+                          size="icon-sm"
+                          className="text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
                         >
                           <Eye size={15} />
                         </Button>
                       </Link>
                       <Button
                         variant="outline"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+                        size="icon-sm"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
                         onClick={() => {
                           setProdutoParaDesvincular(product.id_produto);
                           setDesvincularOpen(true);

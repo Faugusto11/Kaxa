@@ -156,14 +156,14 @@ export const AvisoMercadoLivreDesconectado = () => {
           <Button
             size="sm"
             variant="ghost"
-            className="rounded-lg text-muted-foreground hover:text-destructive"
+            className="text-muted-foreground hover:text-destructive"
             onClick={() => setDialogoAberto(true)}
           >
             <Trash size={15} />
             Apagar dados
           </Button>
           <Link to="/configuracoes?aba=conexoes">
-            <Button size="sm" variant="outline" className="rounded-lg">
+            <Button size="sm" variant="outline">
               <PlugsConnected size={15} />
               Reconectar
             </Button>
@@ -196,7 +196,7 @@ export const BloqueioMercadoLivre = () => (
       </p>
     </div>
     <Link to="/configuracoes?aba=conexoes">
-      <Button className="rounded-xl">
+      <Button>
         <PlugsConnected size={17} />
         Ir para Configurações
       </Button>

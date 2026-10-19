@@ -239,7 +239,7 @@ const Categories = () => {
 
           <div className="flex w-full lg:w-auto gap-3 items-center">
             <Link to="/categorias/criar" className="flex-1 lg:flex-none">
-              <Button className="w-full rounded-xl py-5">
+              <Button className="w-full py-5">
                 <Plus size={18} className="mr-2" />
                 Nova Categoria
               </Button>
@@ -300,16 +300,16 @@ const Categories = () => {
                     <div className="flex justify-end gap-2">
                       <Button
                         variant="outline"
-                        size="icon"
-                        className="h-8 w-8 text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
+                        size="icon-sm"
+                        className="text-primary hover:text-primary hover:bg-primary/10 border-primary/30"
                         onClick={() => navigate(`/categorias/editar/${category.id_categoria}`)}
                       >
                         <PencilIcon size={15} />
                       </Button>
                       <Button
                         variant="outline"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
+                        size="icon-sm"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20"
                         onClick={() => abrirDeleteModal(category)}
                       >
                         <Trash size={15} />

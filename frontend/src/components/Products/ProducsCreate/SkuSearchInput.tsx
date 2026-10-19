@@ -69,7 +69,7 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
           type="button"
           onClick={abrirBusca}
           title="Buscar produto já cadastrado por nome ou EAN"
-          className="shrink-0 h-8 w-8 rounded-md flex items-center justify-center border-[1.5px] border-border text-muted-foreground hover:text-foreground hover:border-ring/60 transition-colors"
+          className="shrink-0 h-8 w-8 rounded-xl flex items-center justify-center border-[1.5px] border-border text-muted-foreground hover:text-foreground hover:border-ring/60 transition-colors"
         >
           <MagnifyingGlass size={14} />
         </button>

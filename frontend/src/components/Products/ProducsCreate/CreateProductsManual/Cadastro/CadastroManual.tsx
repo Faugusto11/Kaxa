@@ -79,9 +79,9 @@ function CadastroManual() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  size="icon"
+                  size="icon-sm"
                   onClick={() => setDialogOpen(true)}
-                  className="size-8 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
                 >
                   <Plus />
                 </Button>

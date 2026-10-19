@@ -475,20 +475,18 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
           {etapa === "selecao" ? (
             <>
               <Button
-                className="rounded-xl"
                 disabled={selecionados.size === 0}
                 onClick={() => setEtapa("regra")}
               >
                 Próximo ({selecionados.size})
               </Button>
-              <Button variant="outline" className="rounded-xl" onClick={() => onOpenChange(false)}>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
             </>
           ) : (
             <>
               <Button
-                className="rounded-xl"
                 disabled={aplicando || !percentualValido || itensSelecionados.length === 0}
                 onClick={aplicar}
               >
@@ -496,7 +494,6 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
               </Button>
               <Button
                 variant="outline"
-                className="rounded-xl"
                 disabled={aplicando}
                 onClick={() => setEtapa("selecao")}
               >

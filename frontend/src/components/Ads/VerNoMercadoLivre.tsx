@@ -31,17 +31,17 @@ const VerNoMercadoLivre = ({
   const [variacoes, setVariacoes] = useState<Variacao[] | null>(null);
   const [erro, setErro] = useState(false);
 
-  const classeBotao = "h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border";
+  const classeBotao = "text-muted-foreground hover:text-foreground hover:bg-muted border-border";
 
   if (totalItens <= 1) {
     return permalink ? (
       <a href={permalink} target="_blank" rel="noopener noreferrer">
-        <Button variant="outline" size="icon" className={classeBotao} title="Ver no Mercado Livre">
+        <Button variant="outline" size="icon-sm" className={classeBotao} title="Ver no Mercado Livre">
           <ArrowSquareOut size={15} />
         </Button>
       </a>
     ) : (
-      <Button variant="outline" size="icon" className="h-8 w-8 text-muted-foreground/40 border-border/50 cursor-not-allowed" disabled title="Sem link disponível">
+      <Button variant="outline" size="icon-sm" className="text-muted-foreground/40 border-border/50 cursor-not-allowed" disabled title="Sem link disponível">
         <ArrowSquareOut size={15} />
       </Button>
     );
@@ -72,7 +72,7 @@ const VerNoMercadoLivre = ({
   return (
     <DropdownMenu onOpenChange={carregar}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className={classeBotao} title="Ver no Mercado Livre">
+        <Button variant="outline" size="icon-sm" className={classeBotao} title="Ver no Mercado Livre">
           <ArrowSquareOut size={15} />
         </Button>
       </DropdownMenuTrigger>

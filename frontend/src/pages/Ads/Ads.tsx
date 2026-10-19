@@ -706,13 +706,13 @@ const Ads = () => {
                 desabilitado (que não tem o Link em volta) se esticava por toda a linha. */}
             <div className="w-full md:w-auto">
               {mlIndisponivel ? (
-                <Button variant="outline" className="rounded-xl py-5 w-full" disabled title={semML}>
+                <Button variant="outline" className="py-5 w-full" disabled title={semML}>
                   <Tag size={18} />
                   Campanhas
                 </Button>
               ) : (
                 <Link to="/anuncios/campanhas">
-                  <Button variant="outline" className="rounded-xl py-5 w-full">
+                  <Button variant="outline" className="py-5 w-full">
                     <Tag size={18} />
                     Campanhas
                   </Button>
@@ -722,13 +722,13 @@ const Ads = () => {
 
             <div className="w-full md:w-auto">
               {mlIndisponivel ? (
-                <Button className="rounded-xl py-5 w-full" disabled title={semML}>
+                <Button className="py-5 w-full" disabled title={semML}>
                   <Plus size={18} />
                   Novo Anúncio
                 </Button>
               ) : (
                 <Link to="/anuncios/criar">
-                  <Button className="rounded-xl py-5 w-full">
+                  <Button className="py-5 w-full">
                     <Plus size={18} />
                     Novo Anúncio
                   </Button>
@@ -853,7 +853,7 @@ const Ads = () => {
                   ) : undefined}
                   acao={anuncios.length === 0 && mlIndisponivel ? (
                     <Link to="/configuracoes?aba=conexoes">
-                      <Button className="rounded-xl">
+                      <Button>
                         <PlugsConnected size={17} />
                         Ir para Configurações
                       </Button>
@@ -1116,10 +1116,10 @@ const Ads = () => {
                           <DropdownMenuTrigger asChild disabled={mlIndisponivel}>
                             <Button
                               variant="outline"
-                              size="icon"
+                              size="icon-sm"
                               disabled={mlIndisponivel}
                               title={mlIndisponivel ? semML : undefined}
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted border-border disabled:opacity-40"
+                              className="text-muted-foreground hover:text-foreground hover:bg-muted border-border disabled:opacity-40"
                             >
                               <DotsThreeVertical size={15} />
                             </Button>

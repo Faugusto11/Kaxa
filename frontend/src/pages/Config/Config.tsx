@@ -506,7 +506,7 @@ const Config = () => {
                         navigator.clipboard.writeText(codigoRecuperacao);
                         toast.success("Código copiado.");
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors"
                     >
                       <Copy className="h-4 w-4" />
                       Copiar
@@ -519,7 +519,7 @@ const Config = () => {
                 <button
                   type="submit"
                   disabled={salvandoSenha || (!!confirmarSenha && novaSenha !== confirmarSenha)}
-                  className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                  className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl text-sm font-semibold
                              hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {salvandoSenha ? "Salvando..." : "Alterar senha"}
@@ -619,7 +619,7 @@ const Config = () => {
                     onClick={conectarML}
                     disabled={conectandoML || !credenciaisMLOk}
                     title={!credenciaisMLOk ? "Configure e salve o Client ID, o Client Secret e a Redirect URI primeiro" : undefined}
-                    className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                    className="flex items-center gap-2 bg-primary text-primary-foreground px-5 py-2.5 rounded-xl text-sm font-semibold
                                hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Link size={16} />
@@ -635,7 +635,7 @@ const Config = () => {
                 <button
                   onClick={desconectarML}
                   disabled={desconectandoML}
-                  className="flex items-center gap-2 bg-card text-destructive border border-destructive/30 px-5 py-2.5 rounded-lg text-sm font-semibold
+                  className="flex items-center gap-2 bg-card text-destructive border border-destructive/30 px-5 py-2.5 rounded-xl text-sm font-semibold
                              hover:bg-destructive/10 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   <LinkBreak size={16} />
@@ -739,7 +739,7 @@ const Config = () => {
                       <button
                         type="submit"
                         disabled={salvandoCredenciais}
-                        className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm font-semibold
+                        className="bg-primary text-primary-foreground px-5 py-2.5 rounded-xl text-sm font-semibold
                                    hover:bg-primary/90 transition-all shadow-sm active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {salvandoCredenciais ? "Salvando..." : "Salvar credenciais"}
@@ -796,7 +796,7 @@ const Config = () => {
                             navigator.clipboard.writeText(urlNotificacoes.url!);
                             toast.success("URL copiada.");
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
                         >
                           <Copy className="h-4 w-4" />
                           Copiar
@@ -805,7 +805,7 @@ const Config = () => {
                           href={URL_DEVCENTER_ML}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-medium hover:bg-muted transition-colors flex-shrink-0"
                         >
                           <ArrowSquareOut className="h-4 w-4" />
                           Abrir app no ML

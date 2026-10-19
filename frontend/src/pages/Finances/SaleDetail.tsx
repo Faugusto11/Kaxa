@@ -152,17 +152,17 @@ export default function SaleDetail() {
           <div className="ml-auto flex flex-wrap gap-2">
             {venda.status_venda === "pago" && (
               <>
-                <Button variant="outline" className="rounded-xl" onClick={() => setEditando(true)}>
+                <Button variant="outline" onClick={() => setEditando(true)}>
                   <PencilSimple size={15} /> Editar
                 </Button>
-                <Button variant="outline" className="rounded-xl" onClick={() => setConfirmacao("cancelar")}>
+                <Button variant="outline" onClick={() => setConfirmacao("cancelar")}>
                   <Prohibit size={15} /> Cancelar venda
                 </Button>
               </>
             )}
             <Button
               variant="outline"
-              className="rounded-xl text-destructive border-destructive/30 hover:bg-destructive/10"
+              className="text-destructive border-destructive/30 hover:bg-destructive/10"
               onClick={() => setConfirmacao("excluir")}
             >
               <Trash size={15} /> Excluir

@@ -158,7 +158,7 @@ function EditarNF() {
           </div>
           <button
             onClick={restaurarItensNFe}
-            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-border bg-card rounded-[9px] text-sm font-semibold text-muted-foreground hover:border-foreground hover:text-foreground"
+            className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-border bg-card rounded-xl text-sm font-semibold text-muted-foreground hover:border-foreground hover:text-foreground"
           >
             <ArrowCounterClockwise size={14} /> Restaurar Original
           </button>
@@ -230,7 +230,7 @@ function EditarNF() {
                           <button
                             onClick={() => abrirAtributosModal(idx)}
                             title={attrStatus === "ok" ? "Atributos preenchidos" : "Preencher atributos obrigatórios"}
-                            className={`shrink-0 h-8 w-8 rounded-md flex items-center justify-center border transition-colors ${
+                            className={`shrink-0 h-8 w-8 rounded-xl flex items-center justify-center border transition-colors ${
                               attrStatus === "ok"
                                 ? "border-primary/30 bg-primary-soft text-primary-soft-foreground"
                                 : "border-border bg-muted text-muted-foreground"

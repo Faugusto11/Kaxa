@@ -304,7 +304,7 @@ const TabelaDesempenho = ({
             mesma linha mesmo quando o cabeçalho quebra — só a busca ganha uma linha própria. */}
         <div className="flex items-center gap-2 shrink-0">
           <Popover>
-            <PopoverTrigger className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2 border border-border rounded-lg bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none @2xl:justify-start">
+            <PopoverTrigger className="inline-flex flex-1 items-center justify-center gap-2 px-3 py-2 border border-border rounded-xl bg-muted text-sm text-foreground hover:bg-muted/70 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring @2xl:flex-none @2xl:justify-start">
               <Columns size={16} className="text-muted-foreground shrink-0" />
               Colunas
             </PopoverTrigger>

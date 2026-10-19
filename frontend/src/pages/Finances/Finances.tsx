@@ -273,7 +273,7 @@ export default function FaturamentoLucro() {
               </div>
               {mlConectado === false && (
                 <Link to="/configuracoes?aba=conexoes">
-                  <Button className="rounded-xl">
+                  <Button>
                     <PlugsConnected size={17} />
                     Ir para Configurações
                   </Button>
@@ -531,7 +531,7 @@ export default function FaturamentoLucro() {
                 </button>
               )}
             </div>
-            <Button className="rounded-lg" onClick={() => setRegistrandoVenda(true)}>
+            <Button onClick={() => setRegistrandoVenda(true)}>
               <Plus size={15} /> Registrar venda
             </Button>
             </div>
