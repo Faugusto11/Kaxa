@@ -922,50 +922,54 @@ const Ads = () => {
                       </div>
                     </td>
 
-                    {/* Família / Produto vinculado */}
+                    {/* Família / Produto vinculado — o selo do vínculo vale para qualquer anúncio que o
+                        tenha: anúncio criado localmente já nasce vinculado (a origem 'produto'/'familia'
+                        exige id_produto/id_familia no banco) e o "—" é só para quem não tem nenhum. O
+                        botão de alterar/vincular fica restrito aos importados, porque lá o vínculo é
+                        manual e pode mudar; no local ele define a natureza do anúncio. */}
                     <td className="px-4 md:px-6 py-2 hidden md:table-cell">
-                      {anuncio.tipo_origem_anuncio === "importado" ? (
+                      {anuncio.nome_familia ? (
                         <div className="flex items-center gap-1.5">
-                          {anuncio.nome_familia ? (
-                            <>
-                              <span className="text-xs text-info-foreground bg-info px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_familia}>
-                                {anuncio.nome_familia}
-                              </span>
-                              <button
-                                onClick={() => abrirModal(anuncio)}
-                                disabled={mlIndisponivel}
-                                title={mlIndisponivel ? semML : "Alterar vínculo"}
-                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                              >
-                                <LinkIcon className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          ) : anuncio.nome_produto ? (
-                            <>
-                              <span className="text-xs text-primary/80 bg-primary/10 px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_produto}>
-                                {anuncio.nome_produto}
-                              </span>
-                              <button
-                                onClick={() => abrirModal(anuncio)}
-                                disabled={mlIndisponivel}
-                                title={mlIndisponivel ? semML : "Alterar vínculo"}
-                                className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                              >
-                                <LinkIcon className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          ) : (
+                          <span className="text-xs text-info-foreground bg-info px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_familia}>
+                            {anuncio.nome_familia}
+                          </span>
+                          {anuncio.tipo_origem_anuncio === "importado" && (
                             <button
                               onClick={() => abrirModal(anuncio)}
                               disabled={mlIndisponivel}
-                              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
-                              title={mlIndisponivel ? semML : "Vincular a família ou produto"}
+                              title={mlIndisponivel ? semML : "Alterar vínculo"}
+                              className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
                             >
-                              <LinkBreak className="h-3 w-3" />
-                              <span>Vincular</span>
+                              <LinkIcon className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
+                      ) : anuncio.nome_produto ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs text-primary/80 bg-primary/10 px-2 py-0.5 rounded font-medium truncate max-w-[100px]" title={anuncio.nome_produto}>
+                            {anuncio.nome_produto}
+                          </span>
+                          {anuncio.tipo_origem_anuncio === "importado" && (
+                            <button
+                              onClick={() => abrirModal(anuncio)}
+                              disabled={mlIndisponivel}
+                              title={mlIndisponivel ? semML : "Alterar vínculo"}
+                              className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                            >
+                              <LinkIcon className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ) : anuncio.tipo_origem_anuncio === "importado" ? (
+                        <button
+                          onClick={() => abrirModal(anuncio)}
+                          disabled={mlIndisponivel}
+                          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                          title={mlIndisponivel ? semML : "Vincular a família ou produto"}
+                        >
+                          <LinkBreak className="h-3 w-3" />
+                          <span>Vincular</span>
+                        </button>
                       ) : (
                         <span className="text-[12px] text-muted-foreground">—</span>
                       )}
