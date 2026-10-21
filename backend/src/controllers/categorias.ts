@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { db } from "../utils/banco.js";
 import { buscarAtributosCategoriaMercadoLivre, buscarCategoriaMercadoLivrePorId, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
-import { buscarCategoriasPorNomeML } from "../utils/arvoreCategoriasML.js";
+import { buscarCategoriasPorNomeML, caminhoCategoriaML } from "../utils/arvoreCategoriasML.js";
 import { AtributoCategoriaMercadoLivre } from "../models/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
 
@@ -34,15 +34,22 @@ export const buscaTodasCategorias = async (req: Request, res: Response) => {
   let conn;
   try {
     conn = await db.getConnection();
-    const rows = await conn.query(
+    const rows = (await conn.query(
       `SELECT c.id_categoria, c.codigo_categoria_ml, c.nome_categoria,
               COUNT(ca.id_atributo) as total_atributos
        FROM categoria c
        LEFT JOIN categoria_atributo ca ON ca.id_categoria = c.id_categoria
        GROUP BY c.id_categoria
        ORDER BY c.nome_categoria ASC`,
-    );
-    res.status(200).json({ categorias: rows });
+    )) as { id_categoria: number; codigo_categoria_ml: string | null; nome_categoria: string; total_atributos: number }[];
+    // Caminho lido direto da árvore em memória — sem chamada ao ML. Antes de ela carregar sai
+    // null e a listagem segue mostrando só o código, como hoje.
+    res.status(200).json({
+      categorias: rows.map((row) => ({
+        ...row,
+        caminho_categoria_ml: row.codigo_categoria_ml ? caminhoCategoriaML(row.codigo_categoria_ml) : null,
+      })),
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Erro interno" });
@@ -61,7 +68,11 @@ export const buscarCategoriasML = async (req: Request, res: Response) => {
     const idCategoriaMl = (req.query.id || "").toString().trim();
     if (idCategoriaMl) {
       const categoria = await buscarCategoriaMercadoLivrePorId(accessToken, idCategoriaMl);
-      return res.status(200).json({ resultado: { category_id: categoria.id, category_name: categoria.name } });
+      // Caminho vem da árvore em memória; antes de ela carregar, o path_from_root da resposta
+      // própria do ML cobre a vaga (mesmo formato " > ", a categoria é o último item).
+      const caminho = caminhoCategoriaML(categoria.id)
+        ?? (categoria.path_from_root?.length ? categoria.path_from_root.map((p) => p.name).join(" > ") : null);
+      return res.status(200).json({ resultado: { category_id: categoria.id, category_name: categoria.name, caminho } });
     }
 
     const termo = (req.query.q || "").toString().trim();
@@ -106,7 +117,12 @@ export const buscarAtributosCategoriaML = async (req: Request, res: Response) =>
       // sobem soltos, sem virar família.
       permite_variacao: !!a.tags?.allow_variations,
       variante: false,
-      opcoes: a.value_type === "list" ? (a.values ?? []).map((v) => v.name) : [],
+      // Não só "list": atributos de texto livre também trazem valores pré-definidos do ML (ex.:
+      // COLOR é "string" com 51 cores padrão na MLB188065), e são exatamente esses valores que
+      // fazem o ML publicar a cor com id padrão — de que depende o seletor de variação (picker)
+      // da User Products Page. O tipo "list" permanece lista FECHADA (validarValoresDeLista);
+      // pros demais são apenas sugestões.
+      opcoes: (a.values ?? []).map((v) => v.name),
       // number_unit (ex.: UNIT_VOLUME) exige unidade — usa a unidade padrão do ML (ex.: "mL") em
       // vez de deixar o cadastro sem unidade nenhuma e divergindo do que o ML aceita.
       unidade_ml: a.value_type === "number_unit" ? a.default_unit ?? null : null,
@@ -260,14 +276,21 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
         [id, idAtributo, obrigatorio, permiteVariacao, i + 1],
       );
 
-      if (attrML.value_type === "list" && attrML.values?.length) {
+      // Opções vêm de qualquer atributo que as tenha — não só "list". A cor é o caso principal:
+      // COLOR é "string" no ML e mesmo assim traz as cores padrão do catálogo; publicar com um
+      // desses valores mantém o value_id no UP, sem o qual o seletor de variação da UPP não
+      // renderiza a amostra da cor. Para "list" a lista é fechada (validarValoresDeLista) e
+      // reimportada contra o ML; para os outros, opçôes são só sugestão e nada é apagado.
+      if (attrML.values?.length) {
         for (const valor of attrML.values) {
           await conn.query(
             `INSERT IGNORE INTO atributo_opcao (id_atributo, valor_atributo_opcao) VALUES (?, ?)`,
             [idAtributo, valor.name],
           );
         }
+      }
 
+      if (attrML.value_type === "list" && attrML.values?.length) {
         // A lista de um atributo do ML é fechada no cadastro (validarValoresDeLista em
         // services/produtos.ts), então ela precisa ser um espelho fiel da categoria: reimportar
         // também tira o que o ML não aceita mais — inclusive valores promovidos por engano antes
