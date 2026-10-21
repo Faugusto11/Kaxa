@@ -2856,6 +2856,10 @@ type VariacaoDoItem = {
     id_produto: number;
     nomeProduto: string;
     valores: { id_atributo: number; nome_atributo: string; codigo_atributo_ml: string; valor: string }[];
+    // So o que mudou, no formato do payload do ML. O resto nao vai: reenviar um valor que o
+    // anuncio ja tem faz o ML revalidar ele, e um valor livre que o ML aceitou na publicacao
+    // ("Vermelha" na cor) e recusado nessa hora ("nao e um valor aceito pelo Mercado Livre").
+    alterados: { id_atributo: number; codigo_atributo_ml: string; valor: string }[];
     // O que veio da tela e diferente do que estava no cadastro do produto.
     mudou: boolean;
     tamanhoMudou: boolean;
@@ -2918,14 +2922,21 @@ const prepararVariacoes = async (
         const tamanhoAntes = base.find((b) => b.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor;
         const tamanhoDepois = valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor;
         const recebidos = recebidas.get(item.id_anuncio_item)?.atributos_variacao ?? [];
-        const mudou = recebidos.some((r) => base.find((b) => b.id_atributo === r.id_atributo)?.valor !== r.valor);
+        const alterados = recebidos
+            .map((r) => {
+                const atual = valores.find((v) => v.id_atributo === r.id_atributo);
+                if (!atual || atual.valor === r.valor) return null;
+                return { id_atributo: r.id_atributo, codigo_atributo_ml: atual.codigo_atributo_ml, valor: r.valor };
+            })
+            .filter((a): a is { id_atributo: number; codigo_atributo_ml: string; valor: string } => a !== null);
 
         resultado.set(item.id_anuncio_item, {
             id_anuncio_item: item.id_anuncio_item,
             id_produto: item.id_produto,
             nomeProduto: nome,
             valores,
-            mudou,
+            alterados,
+            mudou: alterados.length > 0,
             tamanhoMudou: !!tamanhoDepois && tamanhoDepois !== tamanhoAntes,
             linhaGrade: null,
         });
@@ -2966,13 +2977,14 @@ const prepararVariacoes = async (
 // local, que e de onde a listagem tira cor e tamanho.
 const aplicarVariacaoNoLocal = async (item: AnuncioItem, variacao: VariacaoDoItem, resposta: unknown) => {
     await atualizarDadosParaAnuncio(variacao.id_produto, {
-        atributos: variacao.valores.map((v) => ({ id_atributo: v.id_atributo, valor: v.valor })),
+        atributos: variacao.alterados.map((v) => ({ id_atributo: v.id_atributo, valor: v.valor })),
     });
 
     const ficha = (resposta as { attributes?: { id: string; value_name: string | null }[]; title?: string } | null) ?? null;
     const atributos = ficha?.attributes?.length
         ? montarAtributosVariacao(ficha as AnuncioML)
         : montarAtributosVariacaoDeValores(variacao.valores.map((v) => ({ codigo_atributo_ml: v.codigo_atributo_ml, valor: v.valor })));
+
 
     await db.query(
         `update anuncio_item
@@ -3134,7 +3146,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             if (variacaoDoItem?.mudou) {
                 payloadItem.attributes = juntarAtributos(
                     (payloadItem.attributes ?? []) as AtributoPayloadML[],
-                    variacaoDoItem.valores.map((v) => ({ id: v.codigo_atributo_ml, value_name: v.valor })),
+                    variacaoDoItem.alterados.map((v) => ({ id: v.codigo_atributo_ml, value_name: v.valor })),
                     variacaoDoItem.linhaGrade ? [{ id: "SIZE_GRID_ROW_ID", value_name: variacaoDoItem.linhaGrade }] : [],
                 );
             }
@@ -3277,7 +3289,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             if (variacaoItem?.mudou) {
                 payload.attributes = juntarAtributos(
                     (payload.attributes ?? []) as AtributoPayloadML[],
-                    variacaoItem.valores.map((v) => ({ id: v.codigo_atributo_ml, value_name: v.valor })),
+                    variacaoItem.alterados.map((v) => ({ id: v.codigo_atributo_ml, value_name: v.valor })),
                     variacaoItem.linhaGrade ? [{ id: "SIZE_GRID_ROW_ID", value_name: variacaoItem.linhaGrade }] : [],
                 );
             }
