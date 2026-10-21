@@ -41,6 +41,13 @@ codificadas aqui — é o que faz `anuncioPossuiVenda()` em `backend/src/service
 **Sempre editável (item ativo):** `available_quantity`, `price`, `video`, `pictures`,
 `description`, `shipping`.
 
+**Atributos que são de cada variação (`variation_attribute`).** O `GTIN` e as medidas da
+embalagem (`SELLER_PACKAGE_*`) são da variação, não do anúncio: cada MLB tem o seu. Editar o de um
+membro não pode mexer no do outro — no ML e no cadastro do produto. O `SIZE_GRID_ROW_ID` também é
+da variação (a linha da tabela de medidas, uma por tamanho). Já `SIZE_GRID_ID` (a tabela) é do
+anúncio inteiro, e `MAIN_COLOR`, `FILTRABLE_SIZE`, `PACKAGE_*` e `SELLER_SKU` são geridos pelo ML
+(`read_only` / `hidden`).
+
 **`attributes` (21/10/2026, testado na conta real).** O `PUT /items/{id}` aceita a ficha do
 anúncio: trocou-se o `MAIN_MATERIAL` de um item User Product e o ML aplicou a mudança, mantendo o
 item **na mesma família** (`family_id` inalterado) e o título como estava. O que se envia é o
@@ -516,6 +523,34 @@ bloqueio à venda continua valendo, isso sim, para `title`, `condition` e `buyin
 O limite do `family_name` é o `max_title_length` do domínio — 60 em MLB-PANTS, verificado em
 `GET /categories/{id}`. `GET /user-products/{user_product_id}` devolve o User Product com `name`
 (título composto), `family_name`, `domain_id` e atributos; `GET /families/{id}` não existe.
+
+### Trocar atributo de variação depois de publicado (21/10/2026, conta de teste)
+
+O `PUT /items/{id}` troca atributo de variação (cor, tamanho) de um anúncio publicado — o mesmo
+caminho do `family_name`. Testes na conta de teste, no item `MLB5440611285` do anúncio #459
+(família `6352005783006928`, tabela de medidas `9442735`):
+
+| Teste | Payload | Resposta |
+| --- | --- | --- |
+| A — cor | `{ "attributes": [{ "id": "COLOR", "value_name": "Preto" }] }` | **200**. O título virou "Calças Legais Preto 44" e o `family_id` continuou o mesmo |
+| B — tamanho | `{ "attributes": [{ "id": "SIZE", "value_name": "42" }, { "id": "SIZE_GRID_ROW_ID", "value_name": "9442735:2" }] }` | **200**. Título "Calças Legais Preto 42", mesmo `family_id` |
+| C — tamanho sem linha | `{ "attributes": [{ "id": "SIZE", "value_name": "46" }] }` | **400** `invalid.fashion_grid.size.values` — "Attribute [SIZE] is not valid" |
+
+Ou seja: **tamanho só vai junto com a linha da tabela de medidas** (`SIZE_GRID_ROW_ID`), senão o ML
+recusa. A cor não precisa de nada além do valor. O `MAIN_COLOR` não existe nesses itens (é
+derivado pelo ML e não aparece no `GET /items/{id}`).
+
+**Só envie o que mudou.** Reenviar um atributo que o item já tem faz o ML revalidar o valor, e
+um valor livre que ele aceitou na publicação é recusado nessa hora: o item da Vermelha 42 (cor
+"Vermelha", que não é um dos 51 valores da lista fechada do ML) foi recusado com "Vermelha" não é
+um valor aceito pelo Mercado Livre no atributo "Cor" quando a troca de tamanho mandou a cor junto.
+No mesmo teste, o ML **aplicou a parte válida da troca mesmo recusando o pedido** — o item ficou
+com o tamanho novo e a equivalência antiga, e o pedido seguinte foi recusado com "Attribute [SIZE]
+is not valid" até o ML assentar. Depois que o ML recusa, confira o `GET /items/{id}` antes de
+tentar de novo.
+
+**O `family_id` não muda** com a troca de cor ou tamanho: o item continua na mesma família, com o
+título recomposto pelo ML (`family_name` + atributos de variação). O `user_product_id` também.
 
 ### Um `400` do `/items/validate` nem sempre é reprovação
 

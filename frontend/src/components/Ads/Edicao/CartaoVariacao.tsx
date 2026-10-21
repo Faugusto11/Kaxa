@@ -248,10 +248,10 @@ const CartaoVariacao = ({
                     <Label htmlFor={`variacao-${attr.id_atributo}-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
                       {attr.nome_atributo}
                     </Label>
-                    {attr.codigo_atributo_ml === "SIZE" && linhasGrade.length > 0 ? (
+                    {attr.codigo_atributo_ml === "SIZE" && (linhasGrade.length > 0 || !!item.codigo_grade_ml) ? (
                       <select
                         id={`variacao-${attr.id_atributo}-${item.id_anuncio_item}`}
-                        disabled={encerrado}
+                        disabled={encerrado || (!!item.codigo_grade_ml && linhasGrade.length === 0)}
                         value={linhaAtual}
                         onChange={(e) => {
                           const linha = e.target.value;
@@ -284,6 +284,10 @@ const CartaoVariacao = ({
                   </div>
                 ))}
               </div>
+
+              {item.codigo_grade_ml && linhasGrade.length === 0 && (
+                <p className="text-xs text-muted-foreground">Não foi possível ler a tabela de medidas.</p>
+              )}
 
               <CamposDoProduto
                 prod={{ id_produto: item.id_produto, nome_produto: "" }}
