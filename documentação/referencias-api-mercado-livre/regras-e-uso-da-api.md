@@ -406,16 +406,28 @@ a checagem tem de ser feita antes de publicar. É o que `validarVariacoesFamilia
 Família com mais de um membro e nenhum atributo de variação também é recusada: sem ele não há o que
 diferencie um irmão do outro.
 
-**O grupo sobrevive ao delete (21/10/2026).** O `family_id` é do grupo da conta: apagar os itens
-(`deleted: "true"`) não apaga a família. Republicar produtos com o mesmo `family_name` e os mesmos
-atributos agrupa os novos MLBs **na mesma família** — inclusive a de um anúncio já excluído daqui
-e arquivado pela regra das vendas (seção 2.1). Por isso `criarAnuncioFamilia()` reutiliza o pai
-existente pelo código `FAM-{family_id}` (revive `arquivado_anuncio = false` e atualiza título/vínculo)
-em vez de inserir outro, que estouraria `uk_anuncio_codigo`; e limpa os membros antigos — os sem
-venda saem de vez (com galeria), e os com venda ficam sem galeria, para as imagens antigas não
-voltarem como imagem do anúncio renovado. As vendas antigas continuam amarradas
-aos seus `anuncio_item` dentro do mesmo grupo. A sincronização já era segura: `upsertAnuncio()`
-reutiliza o pai pelo código.
+**O grupo sobrevive ao delete, e o anúncio novo é pai novo (21/10/2026).** O `family_id` é do grupo
+da conta: apagar os itens (`deleted: "true"`) não apaga a família nem os User Products. Republicar
+produtos com o mesmo `family_name` e os mesmos atributos reencaixa os novos MLBs **na mesma
+família** — inclusive a de um anúncio já excluído daqui e arquivado pela regra das vendas (seção
+2.1). O anúncio recreado, porém, é LEGITIMAMENTE outro anúncio: não é revivido o pai arquivado.
+Quando a exclusão com venda arquiva o pai, o `codigo_anuncio` do arquivado recebe o sufixo
+`-HIST-{id_anuncio}` (tombstone), soltando o código `FAM-{family_id}` para um pai novo nascer sem
+estourar `uk_anuncio_codigo`; se algum pai arquivado ainda segurar o código,
+`criarAnuncioFamilia()` renomeia na hora e insere o pai novo. Pai **vivo** com o mesmo código é o
+mesmo grupo do ML no ar — aí os membros novos entram nele (único caso de reutilização). As vendas
+antigas ficam no pai arquivado, amarradas aos seus `anuncio_item`.
+
+**O ML ignora as fotos do POST quando reencaixa o item num User Product antigo (21/10/2026).**
+Aparentemente `POST /items` com `pictures` só cria galeria em User Product NOVO; reutilizando um UP
+que já existiu (item apagado depois), a galeria fica a do produto antigo e o anúncio recreado nasce
+com as imagens do anterior — testado e confirmado (`GET /user-products/{id}` listou só a foto
+antiga; `PUT /user-products/...` e `DELETE /user-products/...` nem existem nesse fluxo, ambos 404).
+O conserto (e o que a doc oficial garante): **`PUT /items/{id}` com `pictures` repassa ao User
+Product de forma assíncrona** — a galeria é dele, não do item. `criarAnuncioFamilia()` e
+`criarAnuncioProduto()` então reenviam as fotos por `PUT /items` logo depois de publicar
+(`atualizarAnuncioMercadoLivre`), idempotente em UP novo. Falha não derruba a criação: vira aviso
+e a ressincronização conta o estado real do ML.
 
 ### Cada variação tem a própria galeria
 

@@ -1911,10 +1911,12 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         ],
     };
 
+    let fotosDoPayload: { source: string }[] = [];
     if (dados.imagens.length > 0) {
-        payload.pictures = [...dados.imagens]
+        fotosDoPayload = [...dados.imagens]
             .sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem)
             .map((img) => ({ source: img.url_imagem }));
+        payload.pictures = fotosDoPayload;
     }
 
     // Validação antes de publicar, sempre — não só em homologação. O POST /items/validate cobra as
@@ -1933,6 +1935,21 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
     }
 
     const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as { id: string; permalink: string; title?: string };
+
+    // Reenvia as fotos logo na sequência: no User Products o ML pode reencaixar o item num User
+    // Product antigo (mesma chave de atributos, mesmo de anúncio excluído) e ignorar as fotos do
+    // POST — a galeria é do User Product, e só o PUT /items com pictures repassa para ele. Ver o
+    // comentário longo em criarAnuncioFamilia.
+    if (fotosDoPayload.length > 0) {
+        try {
+            await atualizarAnuncioMercadoLivre(accessToken, criado.id, { pictures: fotosDoPayload });
+        } catch (erroAviso) {
+            avisos.push({
+                codigo: null,
+                mensagem: `As fotos de ${criado.id} podem demorar a aparecer no ML: ${(erroAviso as ErroController)?.message ?? "erro desconhecido"}`,
+            });
+        }
+    }
 
     // O título exibido é o que o ML compôs, não o que foi digitado — guardar o digitado deixaria a
     // tela mostrando um título que não é o do anúncio, e a primeira sincronização o sobrescreveria.
@@ -2143,6 +2160,28 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
             if (dados.descricao_anuncio) {
                 await atualizarDescricaoMercadoLivre(accessToken, criado.id, dados.descricao_anuncio);
             }
+
+            // No User Products o ML reencaixa o item publicado num User Product JÁ EXISTENTE quando a
+            // família e a chave de atributos batem com um produto antigo (mesmo de anúncio excluído) —
+            // e nesse reaproveitamento as fotos do POST são ignoradas: a galeria fica a do produto
+            // antigo, que é o que fez o recadastro nascer com a imagem do anúncio apagado. A doc do
+            // ML garante que `PUT /items` com `pictures` repassa ao User Product (a galeria é dele),
+            // então reenvia logo depois da publicação. Em UP recém-criado o PUT é idempotente
+            // (mesmas fotos). Falha aqui não derruba a criação — vira aviso, e a ressincronização
+            // depois conta o estado real do ML.
+            const imagensPublicadas = imagensDoMembro(m);
+            if (imagensPublicadas.length > 0) {
+                try {
+                    await atualizarAnuncioMercadoLivre(accessToken, criado.id, {
+                        pictures: imagensPublicadas.map((img) => ({ source: img.url_imagem })),
+                    });
+                } catch (erroAviso) {
+                    avisos.push({
+                        codigo: null,
+                        mensagem: `As fotos de ${criado.id} podem demorar a aparecer no ML: ${(erroAviso as ErroController)?.message ?? "erro desconhecido"}`,
+                    });
+                }
+            }
         }
     } catch (erro) {
         // Publicação parcial: o que já subiu fica à venda sem controle nenhum aqui. Encerra antes de
@@ -2167,24 +2206,33 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
 
     const codigoAnuncio = `${PREFIXO_FAMILIA}${familyId ?? publicados[0].id}`;
 
-    // O family_id pertence ao grupo do ML, e a conta RETEM o grupo mesmo depois de os itens serem
-    // excluídos: republicar os mesmos produtos (mesmo family_name/atributos) agrupa os novos MLBs
-    // na família antiga, inclusive uma arquivada pela exclusão com venda. Recriar o pai estouraria
-    // uk_anuncio_codigo; o certo é revivê-lo — os membros novos entram nele e as vendas antigas
-    // continuam amarradas aos seus anuncio_item, tudo sob o mesmo grupo do ML. Criador de família
-    // manda no pai: tipo de anúncio e vínculo valem os novos, e o arquivado volta a ser anúncio.
+    // O family_id pertence ao grupo do ML, e a conta RETEM o grupo e os User Products (com as
+    // galerias deles) mesmo depois de os itens serem excluídos: republicar produtos com os mesmos
+    // atributos reencaixa os novos MLBs nos User Products antigos, herança é do lado do ML. Local,
+    // porém, novo anúncio é pai NOVO: quem estiver arquivado não é revivido — ganha o sufixo de
+    // histórico na exclusão e, se ainda segurar o código, solta aqui embaixo. Pai vivo com o mesmo
+    // código é o mesmo grupo do ML em andamento, então os membros novos entram nele.
     const existentes = (await db.query(
-        `select id_anuncio from anuncio where codigo_anuncio = ?`,
+        `select id_anuncio, arquivado_anuncio from anuncio where codigo_anuncio = ?`,
         [codigoAnuncio],
-    )) as { id_anuncio: number }[];
+    )) as { id_anuncio: number; arquivado_anuncio: boolean }[];
+
+    if (existentes[0]?.arquivado_anuncio) {
+        await db.query(
+            `update anuncio set codigo_anuncio = concat(codigo_anuncio, '-HIST-', id_anuncio) where id_anuncio = ?`,
+            [existentes[0].id_anuncio],
+        );
+    }
+
+    const paiVivo = existentes[0] && !existentes[0].arquivado_anuncio ? existentes[0] : null;
 
     let idAnuncio: number;
-    if (existentes.length > 0) {
-        idAnuncio = existentes[0].id_anuncio;
+    if (paiVivo) {
+        idAnuncio = paiVivo.id_anuncio;
         await db.query(
             `update anuncio set
                 tipo_origem_anuncio = 'familia', id_familia = ?, titulo_anuncio = ?, tipo_anuncio = ?,
-                status_anuncio = 'ativo', permalink_anuncio = ?, descricao_anuncio = ?, arquivado_anuncio = false
+                status_anuncio = 'ativo', permalink_anuncio = ?, descricao_anuncio = ?
              where id_anuncio = ?`,
             [
                 dados.id_familia, nomeFamilia, dados.tipo_anuncio,
@@ -2236,28 +2284,6 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
                 `insert into imagem (id_anuncio_item, url_imagem, ordem_exibicao_imagem) values (?, ?, ?)`,
                 [resultadoItem.insertId, imagensMembro[j].url_imagem, j],
             );
-        }
-    }
-
-    // Membros antigos do grupo revivido: os MLBs novos são outros, então o pai viraria mistura de
-    // duas gerações — e a listagem escolhe miniatura/galeria pelo item mais antigo, que é exatamente
-    // o excluído. O ML já não tem esses itens; quem não tem venda sai daqui (e leva a galeria junto,
-    // papel que caberia ao webhook). Quem TEM venda fica — venda_item aponta para eles — mas sem
-    // galeria, para as imagens antigas não voltarem como imagem do anúncio renovado.
-    if (existentes.length > 0) {
-        const novos = new Set(publicados.map((p) => p.id));
-        const antigos = (await db.query(
-            `select id_anuncio_item from anuncio_item
-             where id_anuncio = ? and codigo_anuncio_item not in (${publicados.map(() => "?").join(",")})`,
-            [idAnuncio, ...novos],
-        )) as { id_anuncio_item: number }[];
-
-        for (const item of antigos) {
-            if ((await contarVendasDoItem(item.id_anuncio_item)) > 0) {
-                await db.query(`delete from imagem where id_anuncio_item = ?`, [item.id_anuncio_item]);
-            } else {
-                await db.query(`delete from anuncio_item where id_anuncio_item = ?`, [item.id_anuncio_item]);
-            }
         }
     }
 
@@ -3133,7 +3159,15 @@ export const excluirAnuncio = async (
 
     const vendas = await contarVendasDoAnuncio(idAnuncio);
     if (vendas > 0) {
-        await db.query(`update anuncio set arquivado_anuncio = true where id_anuncio = ?`, [idAnuncio]);
+        // Tombstone: o arquivado perde o código FAM-{family_id} (ganha sufixo de histórico) para o
+        // código voltar a ficar livre — novo anúncio é pai novo, nunca o arquivado revivido.
+        await db.query(
+            `update anuncio set
+                arquivado_anuncio = true,
+                codigo_anuncio = if(codigo_anuncio like 'FAM-%', concat(codigo_anuncio, '-HIST-', id_anuncio), codigo_anuncio)
+             where id_anuncio = ?`,
+            [idAnuncio],
+        );
         return { arquivadoLocal: true, vendas };
     }
 
@@ -3189,7 +3223,15 @@ export const removerAnuncioExcluidoNoML = async (
     }
 
     if ((await contarVendasDoAnuncio(idAnuncio)) > 0) {
-        await db.query(`update anuncio set arquivado_anuncio = true where id_anuncio = ?`, [idAnuncio]);
+        // Tombstone: igual ao excluirAnuncio — arquivado solta o código FAM-{family_id} para o
+        // grupo poder nascer de novo como anúncio novo.
+        await db.query(
+            `update anuncio set
+                arquivado_anuncio = true,
+                codigo_anuncio = if(codigo_anuncio like 'FAM-%', concat(codigo_anuncio, '-HIST-', id_anuncio), codigo_anuncio)
+             where id_anuncio = ?`,
+            [idAnuncio],
+        );
         return true;
     }
     await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);
