@@ -279,11 +279,14 @@ export const detalharAnuncio = async (req: Request, res: Response) => {
 
         const anuncio = await buscarAnuncioDetalhe(id);
 
-        // Info de venda + famílias User Product do grupo em um único multiget (mesma resposta para
-        // os dois; por isso anuncioPossuiVenda aceita os anúncios já buscados).
+        // Info de venda + famílias User Product do grupo + a ficha que o ML tem de cada anúncio, em
+        // um único multiget (mesma resposta para os três; por isso anuncioPossuiVenda aceita os
+        // anúncios já buscados).
         const codigosMLB = isAnuncioFamilia(anuncio.codigo_anuncio)
             ? anuncio.itens.filter((i) => isCodigoMLB(i.codigo_anuncio_item)).map((i) => i.codigo_anuncio_item)
-            : [];
+            : isCodigoMLB(anuncio.codigo_anuncio)
+                ? [anuncio.codigo_anuncio]
+                : [];
 
         if (codigosMLB.length > 0) {
             try {
@@ -293,8 +296,25 @@ export const detalharAnuncio = async (req: Request, res: Response) => {
                 // membros de um mesmo grupo local podem estar em famílias User Product diferentes,
                 // cada uma com página própria de variação. Vale o aviso na tela.
                 const familiasSeparadas = contarFamiliasUserProduct(anunciosML) > 1;
+                // A ficha que o ML tem de cada anúncio. Para o anúncio importado — sem produto
+                // vinculado — é a única ficha que a tela tem para mostrar.
+                const atributosPorCodigo = new Map(
+                    anunciosML.map((a) => [
+                        a.id,
+                        (a.attributes ?? []).map((at) => ({ id: at.id, nome: at.name ?? at.id, valor: at.value_name ?? "" })),
+                    ]),
+                );
+                const itensComFicha = anuncio.itens.map((item) => ({
+                    ...item,
+                    // Variacao nativa (fila do MLB) nao tem codigo proprio no multiget: usa a ficha
+                    // do anuncio.
+                    atributos_ml:
+                        atributosPorCodigo.get(item.codigo_anuncio_item) ??
+                        atributosPorCodigo.get(anuncio.codigo_anuncio) ??
+                        [],
+                }));
 
-                return res.json({ ...anuncio, possui_venda_anuncio: possuiVenda, familias_separadas_ml: familiasSeparadas });
+                return res.json({ ...anuncio, itens: itensComFicha, possui_venda_anuncio: possuiVenda, familias_separadas_ml: familiasSeparadas });
             } catch (erro) {
                 // Falha do ML não derruba a tela: devolve o detalhe local sem os complementos.
                 console.error("Detalhar anúncio: multiget no Mercado Livre falhou:", (erro as { details?: unknown })?.details ?? erro);

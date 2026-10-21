@@ -2685,6 +2685,77 @@ const MENSAGEM_NOME_RECUSADO =
 // família recusar, tenta o caminho antigo do PUT /items. Devolve o title novo quando o ML já o
 // informa, ou null (recalculado depois, de forma assíncrona). Lança erro claro se os dois
 // caminhos recusarem — antes de qualquer outra alteração da edição.
+// ======================= ATRIBUTOS NA EDIÇÃO =======================
+//
+// A ficha do anúncio no ML pode ser corrigida depois de publicado: o PUT /items aceita
+// "attributes" (testado no ML em 21/10/2026 — o atributo MAIN_MATERIAL mudou, o item continuou na
+// mesma família e os outros atributos não foram apagados). É o que falta na tela de edição: até
+// aqui só dava para mexer em nome, descrição, status, preço, estoque e imagens.
+//
+// Os atributos que vão ao ML são os do cadastro do produto — a mesma montagem da publicação:
+// atributos do produto, medidas da embalagem e GTIN. O que não entra é a variação (cor, tamanho),
+// que o ML compõe no título de cada anúncio, nem a tabela de medidas, que é escolhida por variante.
+
+// Atributos do cadastro de um produto no formato do payload do ML, mais os valores por atributo e
+// os dados do produto — o que a conferência da família precisa para comparar os membros.
+// cacheGtin: a regra de GTIN vem da ficha da categoria no ML; numa família com vários produtos da
+// mesma categoria, a busca é feita uma vez só.
+const atributosProdutoParaEdicao = async (
+    accessToken: string,
+    idProduto: number,
+    cacheGtin?: Map<string, RegraGtinML | null>,
+): Promise<{
+    payload: ({ id: string; value_name: string } | { id: string; value_id: string })[];
+    valores: { id_atributo: number; valor: string }[];
+    nome: string;
+    idCategoria: number;
+}> => {
+    const produto = await buscarProdutoParaAnuncio(idProduto);
+    if (!produto) return { payload: [], valores: [], nome: "", idCategoria: 0 };
+
+    const atributos = await buscarAtributosProdutoML(idProduto);
+
+    // O GTIN só entra quando a categoria do ML cobra; a regra vem da ficha da categoria, e uma
+    // categoria sem código do ML no cadastro local não tem regra nenhuma — segue sem GTIN.
+    let gtin: ({ id: string; value_name: string } | { id: string; value_id: string })[] = [];
+    try {
+        const { categoria } = await buscarCategoriaParaAnuncio(produto.id_categoria);
+        if (categoria.codigo_categoria_ml) {
+            const chave = categoria.codigo_categoria_ml;
+            if (!cacheGtin) cacheGtin = new Map();
+            if (!cacheGtin.has(chave)) {
+                cacheGtin.set(chave, await buscarRegraGtinML(accessToken, chave));
+            }
+            gtin = atributosGtinML(cacheGtin.get(chave) ?? null, produto);
+        }
+    } catch {
+        // Categoria sem código do ML: nada a mandar de GTIN.
+    }
+
+    return {
+        payload: [...mapearAtributosML(atributos), ...atributosEmbalagemML(produto), ...gtin],
+        valores: atributos.map((a) => ({ id_atributo: a.id_atributo, valor: a.valor })),
+        nome: produto.nome_produto,
+        idCategoria: produto.id_categoria,
+    };
+};
+
+// Só o que mudou vai no PUT: reenviar a ficha inteira a cada edição esbarraria em atributo que o
+// ML não aceita no PUT (read_only) e sobrescreveria valor que o ML ajustou sozinho. O GTIN com
+// motivo ("o produto não tem código") entra sempre — o ML resolve pelo value_id, e comparar pelo
+// nome do valor não diria nada.
+const atributosAlterados = (
+    desejados: ({ id: string; value_name: string } | { id: string; value_id: string })[],
+    atuais: { id: string; value_name: string | null }[] | undefined,
+): ({ id: string; value_name: string } | { id: string; value_id: string })[] => {
+    const porId = new Map((atuais ?? []).map((a) => [a.id, (a.value_name ?? "").trim().toLowerCase()]));
+
+    return desejados.filter((d) => {
+        if (!("value_name" in d)) return true;
+        return porId.get(d.id) !== d.value_name.trim().toLowerCase();
+    });
+};
+
 const renomearNoMercadoLivre = async (accessToken: string, codigoMLB: string, novoNome: string): Promise<string | null> => {
     const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);
     if (item?.family_id != null) {
@@ -2750,11 +2821,15 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         const codigosMLB = detalhe.itens
             .filter((i) => isCodigoMLB(i.codigo_anuncio_item))
             .map((i) => i.codigo_anuncio_item);
+        // Uma só ida ao ML: o multiget traz o family_id (a página certa de cada família) e os
+        // atributos atuais de cada membro (para mandar só o que mudou na ficha).
+        const membrosML = codigosMLB.length > 0 ? await buscarAnunciosEmLoteMercadoLivre(accessToken, codigosMLB) : [];
+        const porCodigo = new Map(membrosML.map((m) => [m.id, m]));
+
         if (novoNome !== undefined && codigosMLB.length > 0) {
-            const membros = await buscarAnunciosEmLoteMercadoLivre(accessToken, codigosMLB);
             const familyIds = [
                 ...new Set(
-                    membros
+                    membrosML
                         .map((m) => (m.family_id == null ? null : String(m.family_id)))
                         .filter((f): f is string => f !== null),
                 ),
@@ -2772,6 +2847,30 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                     } as ErroController;
                 }
             }
+        }
+
+        // Ficha do anúncio: os atributos do cadastro de cada produto vão ao ML quando mudam. Cada
+        // membro tem o seu produto, e por isso a sua própria ficha.
+        const atributosPorItem = new Map<number, ({ id: string; value_name: string } | { id: string; value_id: string })[]>();
+        const dadosDosProdutos: { nome: string; atributos: { id_atributo: number; valor: string }[] }[] = [];
+        const cacheGtin = new Map<string, RegraGtinML | null>();
+        let idCategoria = 0;
+        for (const item of detalhe.itens) {
+            if (!isCodigoMLB(item.codigo_anuncio_item) || !item.id_produto) continue;
+            const { payload, valores, nome, idCategoria: idCat } = await atributosProdutoParaEdicao(accessToken, item.id_produto, cacheGtin);
+            if (idCategoria === 0) idCategoria = idCat;
+            dadosDosProdutos.push({ nome, atributos: valores });
+
+            const alterados = atributosAlterados(payload, porCodigo.get(item.codigo_anuncio_item)?.attributes);
+            if (alterados.length > 0) atributosPorItem.set(item.id_anuncio_item, alterados);
+        }
+
+        // Atributo fixo diferente entre os produtos é o que separa a família no ML (o #453 virou
+        // dois anúncios). Valida antes de mandar: melhor recusar a edição do que deixar o grupo
+        // quebrado no site do ML.
+        if (atributosPorItem.size > 0 && dadosDosProdutos.length > 1 && idCategoria > 0) {
+            const { atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
+            validarAtributosComunsFamilia(atributosCategoria, dadosDosProdutos);
         }
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
@@ -2809,6 +2908,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             if (galeriaMudou(recebido?.imagens, item.imagens)) {
                 payloadItem.pictures = montarPicturesML(recebido!.imagens!);
             }
+            // Ficha do anúncio: o que mudou no cadastro do produto vai junto, só o que mudou.
+            const atributosDoItem = atributosPorItem.get(item.id_anuncio_item);
+            if (atributosDoItem && atributosDoItem.length > 0) {
+                payloadItem.attributes = atributosDoItem;
+            }
             if (Object.keys(payloadItem).length === 0) continue;
 
             try {
@@ -2821,7 +2925,9 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             }
         }
 
-        if (nomeEnviado) await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
+        // Recalcula o código do pai quando o ML troca a família do grupo: muda o nome do anúncio
+        // ou a ficha de um membro, e o ML pode reagrupar o item em outra família.
+        if (nomeEnviado || atributosPorItem.size > 0) await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
 
         const anuncioFamilia = await persistirEdicaoLocal(
             idAnuncio,
@@ -2912,6 +3018,15 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
     if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
+
+        // Ficha do anúncio (item único): os atributos do cadastro do produto vão ao ML quando mudam.
+        const itemUnicoAnuncio = detalhe.itens[0];
+        if (itemUnicoAnuncio?.id_produto) {
+            const [itemML] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoML]);
+            const { payload: desejados } = await atributosProdutoParaEdicao(accessToken, itemUnicoAnuncio.id_produto);
+            const alterados = atributosAlterados(desejados, itemML?.attributes);
+            if (alterados.length > 0) payload.attributes = alterados;
+        }
 
         if (novoNome !== undefined) {
             const tituloML = await renomearNoMercadoLivre(accessToken, codigoML, novoNome);

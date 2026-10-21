@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { mostrarAvisosML } from "@/lib/avisosML";
-import { ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Plus, WarningCircle } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Plus, Receipt, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
@@ -11,6 +11,9 @@ import type { AnuncioDetalheModel, AnuncioItemDetalhe, ImagemAnuncioModel, Statu
 import InformacoesGerais from "@/components/Ads/Edicao/InformacoesGerais";
 import CartaoVariacao from "@/components/Ads/Edicao/CartaoVariacao";
 import SecaoIndividual from "@/components/Ads/Edicao/SecaoIndividual";
+import ModalDadosFiscais from "@/components/Ads/ModalDadosFiscais";
+import CartaoDadosProduto, { CAMPOS_EMBALAGEM, type AtributoCategoriaCard, type CampoEmbalagem, type DadosFiscais, fiscalDoProduto, semUnidade } from "@/components/Products/CartaoDadosProduto";
+import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { agruparItens, badgesAtributos } from "@/components/Ads/Edicao/variacoes";
 import { useVoltar } from "@/lib/useVoltar";
 import { CLASSE_PAGINA } from "@/lib/layout";
@@ -22,6 +25,27 @@ const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
 // O ML pode responder 200 e ainda assim não aplicar parte do que foi enviado (ver
 // extrairAvisosMercadoLivre no backend). Duração longa porque o usuário sai da tela em seguida.
 const mostrarAvisos = (avisos: string[]) => mostrarAvisosML(avisos);
+
+// Ficha do produto que originou a variação: é dela que sai o que vai ao Mercado Livre (marca,
+// modelo, material, medidas da embalagem, GTIN). Vem de GET /api/produtos/:id.
+type ProdutoDoAnuncio = {
+  id_produto: number;
+  nome_produto: string;
+  sku_produto: string;
+  id_categoria: number;
+  nome_categoria: string | null;
+  gtin_produto: string | null;
+  altura_embalagem_produto: number | null;
+  largura_embalagem_produto: number | null;
+  comprimento_embalagem_produto: number | null;
+  peso_embalagem_produto: number | null;
+  ncm_produto: string | null;
+  cest_produto: string | null;
+  origem_produto: number | null;
+  custo_produto: number | null;
+};
+
+type AtributoDoProduto = { id_atributo: number; nome_atributo: string; valor: string; nome_unidade: string | null };
 
 const AdsEdit = () => {
   const { id } = useParams();
@@ -49,6 +73,22 @@ const AdsEdit = () => {
   const [idItemUpload, setIdItemUpload] = useState<number | null>(null);
   const [enviandoImagemItem, setEnviandoImagemItem] = useState<number | null>(null);
 
+  // Ficha do produto de cada variação: é dela que sai o que o Mercado Livre recebe (marca, modelo,
+  // material, medidas da embalagem, GTIN). Anúncio importado não tem produto — a ficha dele só
+  // existe no ML, e aparece para leitura.
+  const [produtos, setProdutos] = useState<ProdutoDoAnuncio[]>([]);
+  const [atributosProduto, setAtributosProduto] = useState<Record<number, AtributoDoProduto[]>>({});
+  const [atributosCategoria, setAtributosCategoria] = useState<AtributoCategoriaCard[]>([]);
+  const [valoresAtributos, setValoresAtributos] = useState<Record<number, Record<number, string>>>({});
+  const [gtins, setGtins] = useState<Record<number, string>>({});
+  const [custos, setCustos] = useState<Record<number, string>>({});
+  const [embalagens, setEmbalagens] = useState<Record<number, Record<CampoEmbalagem, string>>>({});
+  const [fiscais, setFiscais] = useState<Record<number, DadosFiscais>>({});
+  const [modalFiscal, setModalFiscal] = useState(false);
+
+  // Gravação automática da ficha no cadastro do produto — o mesmo caminho da tela de cadastro.
+  const { status: statusSalvamento, agendar, descarregar } = useAutoSalvarDadosProduto();
+
   async function carregar() {
     if (!id) return;
     try {
@@ -65,6 +105,7 @@ const AdsEdit = () => {
           imagens: [...i.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem),
         })),
       );
+      await carregarFichasDosProdutos(det.itens);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao carregar anúncio.");
       navigate("/anuncios", { replace: true });
@@ -103,9 +144,190 @@ const AdsEdit = () => {
           }));
         return [...prev, ...novos];
       });
+      await carregarFichasDosProdutos(det.itens);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao recarregar as variações.");
     }
+  }
+
+  // Busca a ficha de cada produto do anúncio e os atributos da categoria (a definição dos campos
+  // e a lista de valores que o ML aceita). Falha aqui não impede a edição: o cartão só não aparece.
+  async function carregarFichasDosProdutos(itensAnuncio: AnuncioItemDetalhe[]) {
+    const idsProdutos = [...new Set(itensAnuncio.map((i) => i.id_produto).filter((p): p is number => !!p))];
+    if (idsProdutos.length === 0) {
+      setProdutos([]);
+      return;
+    }
+
+    try {
+      const fichas = await Promise.all(
+        idsProdutos.map(async (idProduto) => {
+          const res = await fetch(`/api/produtos/${idProduto}`, { credentials: "include" });
+          if (!res.ok) return null;
+          const dados = await res.json();
+          return { produto: dados.produto as ProdutoDoAnuncio, atributos: (dados.atributos ?? []) as AtributoDoProduto[] };
+        }),
+      );
+
+      const validos = fichas.filter((f): f is { produto: ProdutoDoAnuncio; atributos: AtributoDoProduto[] } => !!f);
+      setProdutos(validos.map((f) => f.produto));
+      setAtributosProduto(Object.fromEntries(validos.map((f) => [f.produto.id_produto, f.atributos])));
+      setValoresAtributos(
+        Object.fromEntries(
+          validos.map((f) => [
+            f.produto.id_produto,
+            Object.fromEntries(f.atributos.map((a) => [a.id_atributo, a.valor ?? ""])),
+          ]),
+        ),
+      );
+      setGtins(Object.fromEntries(validos.map((f) => [f.produto.id_produto, f.produto.gtin_produto ?? ""])));
+      setCustos(Object.fromEntries(validos.map((f) => [f.produto.id_produto, f.produto.custo_produto == null ? "" : String(f.produto.custo_produto)])));
+      setEmbalagens(
+        Object.fromEntries(
+          validos.map((f) => [
+            f.produto.id_produto,
+            Object.fromEntries(
+              CAMPOS_EMBALAGEM.map(({ campo }) => [
+                campo,
+                f.produto[campo] == null ? "" : String(f.produto[campo]),
+              ]),
+            ) as Record<CampoEmbalagem, string>,
+          ]),
+        ),
+      );
+      setFiscais(Object.fromEntries(validos.map((f) => [f.produto.id_produto, fiscalDoProduto(f.produto)])));
+
+      const idCategoria = validos[0]?.produto.id_categoria;
+      if (idCategoria) {
+        const res = await fetch(`/api/categorias/${idCategoria}`, { credentials: "include" });
+        if (res.ok) {
+          const dados = await res.json();
+          setAtributosCategoria((dados.atributos ?? []) as AtributoCategoriaCard[]);
+        }
+      }
+    } catch {
+      // Sem a ficha do produto a edição continua funcionando (preço, estoque, imagens, nome).
+      setProdutos([]);
+    }
+  }
+
+  // Ficha do produto: a gravacao e a mesma da tela de cadastro (PATCH no produto, campo a campo).
+  // O Mercado Livre recebe o que mudou quando o anuncio e salvo.
+  function definirValorAtributo(attr: AtributoCategoriaCard, idProduto: number, valor: string) {
+    const anterior = valoresAtributos[idProduto]?.[attr.id_atributo] ?? "";
+    setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [attr.id_atributo]: valor } }));
+
+    const limpo = semUnidade(valor.trim(), attr.nome_unidade);
+    agendar(
+      chaveAtributo(idProduto, attr.id_atributo),
+      {
+        idProduto,
+        corpo: { atributos: [{ id_atributo: attr.id_atributo, valor: limpo }] },
+        valor: limpo,
+        reverter: (valorAnterior) =>
+          setValoresAtributos((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [attr.id_atributo]: valorAnterior } })),
+      },
+      semUnidade(anterior.trim(), attr.nome_unidade),
+    );
+  }
+
+  function definirCusto(idProduto: number, valor: string) {
+    const anterior = custos[idProduto] ?? "";
+    setCustos((prev) => ({ ...prev, [idProduto]: valor }));
+
+    const texto = valor.replace(",", ".").trim();
+    if (texto && !(Number(texto) >= 0)) return;
+
+    agendar(
+      chaveCusto(idProduto),
+      {
+        idProduto,
+        corpo: { custo_produto: texto ? Number(texto) : null },
+        valor,
+        reverter: (valorAnterior) => setCustos((prev) => ({ ...prev, [idProduto]: valorAnterior })),
+      },
+      anterior.replace(",", ".").trim(),
+    );
+  }
+
+  function definirMedida(idProduto: number, campo: CampoEmbalagem, valor: string) {
+    const anterior = embalagens[idProduto]?.[campo] ?? "";
+    setEmbalagens((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [campo]: valor } }));
+
+    const texto = valor.replace(",", ".").trim();
+    if (texto && !(Number(texto) > 0)) return;
+
+    agendar(
+      chaveEmbalagem(idProduto, campo),
+      {
+        idProduto,
+        corpo: { embalagem: { [campo]: texto ? Number(texto) : null } },
+        valor,
+        reverter: (valorAnterior) => setEmbalagens((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? {}), [campo]: valorAnterior } })),
+      },
+      anterior,
+    );
+  }
+
+  function definirFiscal(idProduto: number, campo: keyof DadosFiscais, valor: string | number | null) {
+    const atual = fiscais[idProduto] ?? fiscalDoProduto(undefined);
+    const anterior = atual[campo];
+    setFiscais((prev) => ({ ...prev, [idProduto]: { ...(prev[idProduto] ?? fiscalDoProduto(undefined)), [campo]: valor } }));
+
+    const coluna = campo === "ncm" ? "ncm_produto" : campo === "cest" ? "cest_produto" : "origem_produto";
+    if (campo !== "origem") {
+      const digitos = String(valor ?? "").replace(/\D/g, "");
+      if (digitos && digitos.length !== (campo === "ncm" ? 8 : 7)) return;
+    }
+
+    agendar(
+      chaveFiscal(idProduto, campo),
+      {
+        idProduto,
+        corpo: { fiscal: { [coluna]: campo === "origem" ? valor : String(valor ?? "") || null } },
+        valor: String(valor ?? ""),
+        reverter: (valorAnterior) =>
+          setFiscais((prev) => ({
+            ...prev,
+            [idProduto]: {
+              ...(prev[idProduto] ?? fiscalDoProduto(undefined)),
+              [campo]: campo === "origem" ? (valorAnterior === "" ? null : Number(valorAnterior)) : valorAnterior,
+            },
+          })),
+      },
+      String(anterior ?? ""),
+    );
+  }
+
+  function definirGtin(idProduto: number, valor: string) {
+    const anterior = gtins[idProduto] ?? "";
+    const digitos = valor.replace(/\D/g, "");
+    setGtins((prev) => ({ ...prev, [idProduto]: digitos }));
+
+    agendar(
+      chaveGtin(idProduto),
+      {
+        idProduto,
+        corpo: { gtin_produto: digitos || null },
+        valor: digitos,
+        reverter: (valorAnterior) => setGtins((prev) => ({ ...prev, [idProduto]: valorAnterior })),
+      },
+      anterior.replace(/\D/g, ""),
+    );
+  }
+
+  // Atributos de variacao (cor, tamanho) de um item, com o nome do cadastro do produto. O que o
+  // ML devolve no item vem com o codigo do atributo; o cadastro traz o nome, que e o que se le.
+  function atributosPorItem(item: AnuncioItemDetalhe): Record<string, string> {
+    const doProduto = item.id_produto ? atributosProduto[item.id_produto] : undefined;
+    if (!doProduto || doProduto.length === 0) return item.atributos_anuncio_item ?? {};
+
+    const deVariacao = new Set(
+      atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo).map((a) => a.id_atributo),
+    );
+    return Object.fromEntries(
+      doProduto.filter((a) => deVariacao.has(a.id_atributo)).map((a) => [a.nome_atributo, a.valor]),
+    );
   }
 
   function atualizarItem(idItem: number, campo: "valor_venda_anuncio_item" | "quantidade_anuncio_item", valor: number) {
@@ -196,6 +418,9 @@ const AdsEdit = () => {
     setSalvando(true);
     const toastId = toast.loading("Salvando alterações...");
     try {
+      // A ficha do produto e gravada campo a campo: o que o ML recebe e lido do cadastro do
+      // produto, entao as gravacoes pendentes precisam ter chegado antes do PUT.
+      await descarregar();
       const { avisos } = await editarAnuncio(id, {
         titulo_anuncio: titulo.trim(),
         descricao_anuncio: descricao,
@@ -305,6 +530,77 @@ const AdsEdit = () => {
             onStatus={setStatus}
           />
 
+          {/* O Mercado Livre nao deixa trocar tipo de anuncio, categoria nem tabela de medidas
+              depois de publicado: ficam para leitura. */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {([
+              ["Tipo de anúncio", anuncio.tipo_anuncio === "premium" ? "Premium" : "Clássico"],
+              ["Categoria", produtos[0]?.nome_categoria ?? "—"],
+              ["Tabela de medidas", itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? "—"],
+            ] as const).map(([rotulo, valor]) => (
+              <div key={rotulo}>
+                <p className="text-xs font-bold text-foreground/80 mb-1">{rotulo}</p>
+                <p className="text-sm text-muted-foreground">{valor}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Anuncio importado nao tem produto vinculado: a ficha que o ML tem e mostrada para
+              leitura, e a dica diz o que fazer para poder editar. */}
+          {itens.some((i) => !i.id_produto) && (
+            <div className="rounded-xl border border-border bg-muted/40 p-4 flex flex-col gap-3">
+              {itens.filter((i) => !i.id_produto).map((item) => (
+                <div key={item.id_anuncio_item}>
+                  <p className="text-xs font-bold text-foreground/80">
+                    Ficha no Mercado Livre — {item.nome_anuncio_item ?? item.codigo_anuncio_item}
+                  </p>
+                  <p className="text-xs text-muted-foreground mb-2">Vincule a um produto para editar.</p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    {(item.atributos_ml ?? []).map((a) => (
+                      <span key={a.id} className="text-xs text-muted-foreground">
+                        {a.nome}: <span className="font-semibold text-foreground">{a.valor}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Ficha do produto: o que o Mercado Livre recebe no anuncio. Em familia, o que e fixo
+              vale para todos os membros, entao o valor editado vai para todos os produtos. */}
+          {produtos.length > 0 && (
+            <CartaoDadosProduto
+              modoEdicao
+              produtos={produtos.map((p) => ({ id_produto: p.id_produto, nome_produto: p.nome_produto }))}
+              atributosCategoria={atributosCategoria}
+              valoresAtributos={valoresAtributos}
+              gtins={gtins}
+              skus={Object.fromEntries(produtos.map((p) => [p.id_produto, p.sku_produto ?? ""]))}
+              custos={custos}
+              embalagens={embalagens}
+              fiscais={fiscais}
+              statusSalvamento={statusSalvamento}
+              onValorAtributo={definirValorAtributo}
+              onGtin={definirGtin}
+              onCusto={definirCusto}
+              onMedida={definirMedida}
+              onFiscal={definirFiscal}
+              variacoesParaLeitura={itens.map((i) => ({
+                rotulo: i.nome_anuncio_item ?? i.codigo_anuncio_item,
+                valores: Object.entries(atributosPorItem(i)).map(([nome, valor]) => ({ nome, valor })),
+              }))}
+            />
+          )}
+
+          {/* Dados fiscais: o modal mostra o que falta e manda ao Mercado Livre. */}
+          <div>
+            <Button variant="outline" onClick={() => setModalFiscal(true)} className="gap-2">
+              <Receipt size={15} />
+              Dados fiscais
+            </Button>
+          </div>
+
           <div className="border-t border-border" />
 
           {itemUnico ? (
@@ -388,6 +684,15 @@ const AdsEdit = () => {
           </Button>
         </div>
       </div>
+
+      {modalFiscal && anuncio && (
+        <ModalDadosFiscais
+          idAnuncio={anuncio.id_anuncio}
+          titulo={anuncio.titulo_anuncio}
+          onFechar={() => setModalFiscal(false)}
+          onSalvo={() => setModalFiscal(false)}
+        />
+      )}
     </div>
   );
 };

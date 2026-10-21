@@ -9,80 +9,31 @@ import AnaliseFinanceira, { type ItemAnalise } from "./AnaliseFinanceira";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { chaveAtributo, chaveCategoria, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import SelectOrigem from "@/components/Products/SelectOrigem";
+import CartaoDadosProduto, { CAMPOS_EMBALAGEM, type AtributoCategoriaCard, type CampoEmbalagem, type DadosFiscais, fiscalDoProduto, pendenciasFiscais, semUnidade } from "@/components/Products/CartaoDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
-import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
-// Medidas da embalagem: colunas do produto, não atributos da categoria — o pacote é do produto
-// físico. O Mercado Livre as exige só em parte das categorias (o fluxo do Mercado Envios que pede
-// dimensão), então nada aqui bloqueia; quem cobra é a validação do anúncio no ML.
-const CAMPOS_EMBALAGEM = [
-  { campo: "altura_embalagem_produto", rotulo: "Altura", unidade: "cm" },
-  { campo: "largura_embalagem_produto", rotulo: "Largura", unidade: "cm" },
-  { campo: "comprimento_embalagem_produto", rotulo: "Comprimento", unidade: "cm" },
-  { campo: "peso_embalagem_produto", rotulo: "Peso", unidade: "g" },
-] as const;
-
-type CampoEmbalagem = (typeof CAMPOS_EMBALAGEM)[number]["campo"];
 
 // Atributo do ML que a linha da tabela de medidas usa como tamanho da etiqueta — é por ele que a
 // linha certa de cada variação é escolhida sozinha.
 const ATRIBUTO_TAMANHO_ML = "SIZE";
+
 
 const medidasDoProduto = (produto: Partial<Record<CampoEmbalagem, number | null>> | undefined) =>
   Object.fromEntries(
     CAMPOS_EMBALAGEM.map(({ campo }) => [campo, produto?.[campo] == null ? "" : String(produto[campo])]),
   ) as Record<CampoEmbalagem, string>;
 
-// Dados fiscais que o Faturador do ML exige para emitir a nota da primeira venda (#61). Opcionais
-// no cadastro do produto, obrigatórios para anunciar: quem ainda não tem preenche aqui mesmo.
-type DadosFiscais = { ncm: string; cest: string; origem: number | null };
-
-const fiscalDoProduto = (produto: { ncm_produto?: string | null; cest_produto?: string | null; origem_produto?: number | null } | undefined): DadosFiscais => ({
-  ncm: produto?.ncm_produto ?? "",
-  cest: produto?.cest_produto ?? "",
-  origem: produto?.origem_produto ?? null,
-});
-
-const pendenciasFiscais = (f: DadosFiscais | undefined): string[] => {
-  const faltando: string[] = [];
-  if ((f?.ncm ?? "").replace(/\D/g, "").length !== 8) faltando.push("NCM");
-  if (f?.origem === null || f?.origem === undefined) faltando.push("origem");
-  return faltando;
-};
-
 const MAX_IMAGEM_BYTES = 10 * 1024 * 1024;
 const TIPOS_IMAGEM = ["image/jpeg", "image/png"];
 
-type AtributoCategoria = {
-  id_atributo: number;
-  nome_atributo: string;
-  codigo_atributo_ml: string | null;
-  // Unidade padrão do ML para atributos number_unit (UNIT_VOLUME, WEIGHT...), gravada na
-  // importação dos atributos da categoria a partir do default_unit. Null nos demais tipos.
-  nome_unidade: string | null;
-  // Valores da lista do ML (value_type "list"), importados junto com a categoria.
-  // Vazio quando o atributo é texto ou número livre.
-  opcoes: AtributoOpcaoModel[];
-  obrigatorio_categoria_atributo: boolean | number;
-  variante_categoria_atributo: boolean | number;
-  // allow_variations do ML: o que pode diferir entre variações. O resto precisa ser igual em todas
-  // para o ML agrupá-las numa página só (ver a conferência da família, mais abaixo).
-  permite_variacao_categoria_atributo?: boolean | number;
-};
+type AtributoCategoria = AtributoCategoriaCard;
 
 // Quem escreve a unidade no valor enviado ao ML é o backend (formatarValorAtributoML, em
 // services/anuncios.ts), que só a acrescenta se ainda não estiver lá. O campo aqui guarda apenas o
 // número — mas valores antigos podem ter sido digitados com a unidade junto, e devolvê-los assim
 // deixaria o usuário editando "100 mL" num campo que promete só o número. Tira a unidade na
 // exibição e na gravação, para que os dois lados concordem sobre quem a escreve.
-function semUnidade(valor: string, nomeUnidade: string | null): string {
-  if (!nomeUnidade) return valor;
-  const limpo = valor.trim();
-  if (!limpo.toLowerCase().endsWith(nomeUnidade.toLowerCase())) return valor;
-  return limpo.slice(0, limpo.length - nomeUnidade.length).trim();
-}
 
 function fmt(n: number) {
   return "R$ " + n.toFixed(2).replace(".", ",");
@@ -1031,260 +982,70 @@ const Configurar = () => {
         </div>
       )}
 
-      {/* Dados do produto — editáveis aqui para ajustar ao ML sem sair do fluxo do anúncio. */}
+      {/* Dados do produto - editaveis aqui para ajustar ao ML sem sair do fluxo do anuncio. */}
       {/* Aparece mesmo sem atributos de categoria: GTIN, embalagem e fiscais valem para qualquer
           categoria do ML, e antes sumiam junto com os atributos. */}
       {!carregandoCategoria && (
-        <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
-          <div className="px-5 py-4 border-b border-border">
-            <div className="text-sm font-bold text-foreground">Dados do Produto</div>
-            <div className="text-xs text-muted-foreground mt-0.5">
-              Editável aqui e gravado no cadastro do produto automaticamente, campo a campo. <span className="text-emerald-700 font-semibold">ML</span> vai junto do anúncio;
-              <span className="text-muted-foreground font-semibold"> Local</span> fica só na ferramenta.
-            </div>
-          </div>
-
-          <div className="p-6 flex flex-col gap-6">
-            {produtosAlvo.map((prod) => (
-              <div key={prod.id_produto} className="flex flex-col gap-4">
-                {selecaoCriacao.tipo === "familia" && (
-                  <div className="text-xs font-bold text-foreground/80 border-b border-border pb-2">{prod.nome_produto}</div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {(atributosCategoria ?? []).map((attr) => (
-                    <div key={attr.id_atributo}>
-                      <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
-                        <span>
-                          {attr.nome_atributo}
-                          {attr.obrigatorio_categoria_atributo && attr.codigo_atributo_ml ? <span className="text-destructive"> *</span> : null}
-                        </span>
-                        {attr.codigo_atributo_ml ? (
-                          <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                            ML: {attr.codigo_atributo_ml}
-                          </span>
-                        ) : (
-                          <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                            Local
-                          </span>
-                        )}
-                        <RotuloSalvamento chave={chaveAtributo(prod.id_produto, attr.id_atributo)} />
-                      </label>
-                      {attr.opcoes.length > 0 ? (
-                        <OpcaoCombobox
-                          opcoes={attr.opcoes}
-                          restrito={!!attr.codigo_atributo_ml}
-                          value={valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? ""}
-                          onChange={(valor) => definirValorAtributo(attr, prod.id_produto, valor)}
-                          placeholder={attr.codigo_atributo_ml ? "Escolha um valor da lista" : "Escolha ou digite um valor"}
-                          inputClassName="w-full px-4 py-2.5 border border-borda-campo rounded-lg text-sm bg-background focus:outline-none focus:ring-1 focus:ring-ring transition-all"
-                        />
-                      ) : (
-                        <div className="relative">
-                          <input
-                            type="text"
-                            inputMode={attr.nome_unidade ? "decimal" : undefined}
-                            value={semUnidade(valoresAtributos[prod.id_produto]?.[attr.id_atributo] ?? "", attr.nome_unidade)}
-                            onChange={(e) => definirValorAtributo(attr, prod.id_produto, e.target.value)}
-                            placeholder={
-                              attr.nome_unidade
-                                ? `Somente o número, em ${attr.nome_unidade}`
-                                : attr.codigo_atributo_ml
-                                  ? "Valor enviado ao Mercado Livre"
-                                  : "Uso interno"
-                            }
-                            className={`w-full pl-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${attr.nome_unidade ? "pr-14" : "pr-4"}`}
-                          />
-                          {attr.nome_unidade && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">
-                              {attr.nome_unidade}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-
-                  <div>
-                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
-                      <span>Código de barras (GTIN/EAN)</span>
-                      <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                        ML: GTIN
-                      </span>
-                      <RotuloSalvamento chave={chaveGtin(prod.id_produto)} />
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={14}
-                      value={gtins[prod.id_produto] ?? ""}
-                      onChange={(e) => definirGtin(prod.id_produto, e.target.value)}
-                      placeholder="Número abaixo do código de barras"
-                      className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">Opcional.</p>
-                  </div>
-
-                  <div>
-                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
-                      <span>SKU</span>
-                      <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                        ML: SELLER_SKU
-                      </span>
-                    </label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={skuDoProduto(prod.id_produto)}
-                      className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted/50 text-muted-foreground cursor-default"
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">Editável no cadastro do produto.</p>
-                  </div>
-
-                  <div>
-                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
-                      <span>Custo Unitário</span>
-                      <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                        Local
-                      </span>
-                      <RotuloSalvamento chave={chaveCusto(prod.id_produto)} />
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">R$</span>
-                      <input
-                        type="text"
-                        value={custos[prod.id_produto] ?? ""}
-                        onChange={(e) => definirCusto(prod.id_produto, e.target.value)}
-                        placeholder="0,00"
-                        className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
-                  </div>
-
-                  {CAMPOS_EMBALAGEM.map(({ campo, rotulo, unidade }) => (
-                    <div key={campo}>
-                      <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
-                        <span>{rotulo} da embalagem</span>
-                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                          ML: envio
-                        </span>
-                        <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} />
-                      </label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={embalagens[prod.id_produto]?.[campo] ?? ""}
-                          onChange={(e) => definirMedida(prod.id_produto, campo, e.target.value)}
-                          placeholder="Do pacote pronto para envio"
-                          className="w-full pl-4 pr-14 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">
-                          {unidade}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Dados fiscais: exigidos para anunciar (#61). O Faturador do ML monta a nota da
-                    primeira venda com eles; sem eles a nota não sai. */}
+        <CartaoDadosProduto
+          produtos={produtosAlvo}
+          atributosCategoria={(atributosCategoria ?? []) as AtributoCategoriaCard[]}
+          valoresAtributos={valoresAtributos}
+          gtins={gtins}
+          skus={Object.fromEntries(produtosAlvo.map((p) => [p.id_produto, skuDoProduto(p.id_produto)]))}
+          custos={custos}
+          embalagens={embalagens}
+          fiscais={fiscais}
+          statusSalvamento={statusSalvamento}
+          onValorAtributo={definirValorAtributo}
+          onGtin={definirGtin}
+          onCusto={definirCusto}
+          onMedida={definirMedida}
+          onFiscal={definirFiscal}
+          conteudoExtra={(prod) => (
+            <div>
+              {/* Fotos da variacao: no modelo User Products cada variacao e um anuncio proprio no
+                  ML, com galeria propria. Sem isso, quem escolhia "Azul" via a foto da vermelha. */}
+              {selecaoCriacao.tipo === "familia" && (
                 <div>
-                  <p className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
-                    Dados fiscais
-                    <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                      ML: nota fiscal
-                    </span>
+                  <label className="block text-xs font-bold text-foreground/80">
+                    Fotos desta variacao <span className="text-destructive">*</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground mb-1">
+                    JPG/PNG, ate 10MB, min. 500x500px. A primeira e a capa desta variacao.
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {([
-                      ["ncm", "NCM", "8 dígitos", 10],
-                      ["cest", "CEST (opcional)", "7 dígitos", 9],
-                    ] as const).map(([campo, rotulo, dica, max]) => (
-                      <div key={campo}>
-                        <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground mb-1">
-                          {rotulo}
-                          <RotuloSalvamento chave={chaveFiscal(prod.id_produto, campo)} />
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={max}
-                          value={fiscais[prod.id_produto]?.[campo] ?? ""}
-                          onChange={(e) => definirFiscal(prod.id_produto, campo, e.target.value)}
-                          placeholder={dica}
-                          className={`w-full px-3 py-2.5 border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${
-                            campo === "ncm" && pendenciasFiscais(fiscais[prod.id_produto]).includes("NCM") ? "border-destructive/60" : "border-border"
-                          }`}
-                        />
-                      </div>
-                    ))}
-                    <div>
-                      <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground mb-1">
-                        Origem da mercadoria
-                        <RotuloSalvamento chave={chaveFiscal(prod.id_produto, "origem")} />
-                      </label>
-                      <SelectOrigem
-                        valor={fiscais[prod.id_produto]?.origem}
-                        onChange={(v) => definirFiscal(prod.id_produto, "origem", v)}
-                        className={`w-full px-3 py-2.5 border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${
-                          pendenciasFiscais(fiscais[prod.id_produto]).includes("origem") ? "border-destructive/60" : "border-border"
-                        }`}
-                      />
-                    </div>
-                  </div>
-                  {pendenciasFiscais(fiscais[prod.id_produto]).length > 0 && (
-                    <p className="text-xs text-destructive mt-1">
-                      Obrigatório para anunciar: falta {pendenciasFiscais(fiscais[prod.id_produto]).join(" e ")}.
-                    </p>
+                  {produtosAlvo.some((o) => o.id_produto !== prod.id_produto && (imagensProduto[o.id_produto] ?? []).length > 0) && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const origem = imagensProduto[Number(e.target.value)];
+                        if (origem) {
+                          setImagensProduto((prev) => ({ ...prev, [prod.id_produto]: [...origem] }));
+                          setDirty(true);
+                        }
+                      }}
+                      className="mb-2 w-full border border-border rounded-lg px-2 py-1.5 text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">Copiar fotos de outra variacao...</option>
+                      {produtosAlvo
+                        .filter((o) => o.id_produto !== prod.id_produto && (imagensProduto[o.id_produto] ?? []).length > 0)
+                        .map((o) => (
+                          <option key={o.id_produto} value={o.id_produto}>{o.nome_produto}</option>
+                        ))}
+                    </select>
                   )}
+                  <GaleriaImagens
+                    compacta
+                    imagens={imagensProduto[prod.id_produto] ?? []}
+                    setImagens={setImagensDaVariacao(prod.id_produto)}
+                    enviar={enviarImagemAnuncio}
+                    aoAlterar={() => setDirty(true)}
+                    vazio="Nenhuma foto. Adicione ao menos uma."
+                  />
                 </div>
-
-                {/* Fotos da variação: no modelo User Products cada variação é um anúncio próprio no
-                    ML, com galeria própria. Sem isso, quem escolhia "Azul" via a foto da vermelha. */}
-                {selecaoCriacao.tipo === "familia" && (
-                  <div>
-                    <label className="block text-xs font-bold text-foreground/80">
-                      Fotos desta variação <span className="text-destructive">*</span>
-                    </label>
-                    <p className="text-xs text-muted-foreground mb-1">
-                      JPG/PNG, até 10MB, mín. 500×500px. A primeira é a capa desta variação.
-                    </p>
-                    {produtosAlvo.some((o) => o.id_produto !== prod.id_produto && (imagensProduto[o.id_produto] ?? []).length > 0) && (
-                      <select
-                        value=""
-                        onChange={(e) => {
-                          const origem = imagensProduto[Number(e.target.value)];
-                          if (origem) {
-                            setImagensProduto((prev) => ({ ...prev, [prod.id_produto]: [...origem] }));
-                            setDirty(true);
-                          }
-                        }}
-                        className="mb-2 w-full border border-border rounded-lg px-2 py-1.5 text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
-                      >
-                        <option value="">Copiar fotos de outra variação...</option>
-                        {produtosAlvo
-                          .filter((o) => o.id_produto !== prod.id_produto && (imagensProduto[o.id_produto] ?? []).length > 0)
-                          .map((o) => (
-                            <option key={o.id_produto} value={o.id_produto}>{o.nome_produto}</option>
-                          ))}
-                      </select>
-                    )}
-                    <GaleriaImagens
-                      compacta
-                      imagens={imagensProduto[prod.id_produto] ?? []}
-                      setImagens={setImagensDaVariacao(prod.id_produto)}
-                      enviar={enviarImagemAnuncio}
-                      aoAlterar={() => setDirty(true)}
-                      vazio="Nenhuma foto. Adicione ao menos uma."
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+              )}
+            </div>
+          )}
+        />
       )}
 
       {/* Tabela de medidas: só existe em categoria de moda, onde o Mercado Livre recusa a

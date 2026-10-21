@@ -43,12 +43,17 @@ export interface ImagemAnuncioModel {
 // array de pictures — o anúncio em si não tem imagens, quem tem são as variações.
 export interface AnuncioItemDetalhe {
   id_anuncio_item: number;
+  // Produto do cadastro que originou a variação. Null em anúncio importado, que não tem produto
+  // vinculado — a ficha dele só existe no Mercado Livre.
+  id_produto: number | null;
   codigo_anuncio_item: string;
   nome_anuncio_item: string | null;
   valor_venda_anuncio_item: number;
   quantidade_anuncio_item: number;
   status_anuncio_item: "ativo" | "pausado" | "encerrado";
   atributos_anuncio_item: Record<string, string> | null;
+  // Ficha que o Mercado Livre tem deste anúncio (só leitura). Vem do multiget do detalhe.
+  atributos_ml?: { id: string; nome: string; valor: string }[];
   imagens: ImagemAnuncioModel[];
   // Link público do MLB (como o comprador vê no Mercado Livre). Null em item ainda não publicado.
   permalink_anuncio_item: string | null;
