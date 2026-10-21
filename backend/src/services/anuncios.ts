@@ -286,6 +286,9 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
             where status_promocao_anuncio = 'ativo' and preco_promocao_anuncio is not null
             group by codigo_item_ml
         ) promo on promo.codigo_item_ml = regexp_substr(ai.codigo_anuncio_item, '^MLB[0-9]+')
+        -- Arquivados (excluídos do ML com venda registrada) são histórico: aparecem no financeiro
+        -- pelas vendas, não na listagem de anúncios.
+        where a.arquivado_anuncio = false
         group by a.id_anuncio
         order by a.id_anuncio desc`,
     )) as AnuncioListagem[];
@@ -3033,16 +3036,17 @@ const contarVendasDoItem = async (idAnuncioItem: number): Promise<number> => {
 // restrict, porque apagar o anuncio_item soltaria a venda (relatório financeiro e a deduplicação
 // do sync por uk_venda_item_venda_anuncio_item). E dando o delete local por vencido o sync
 // ressuscitaria tudo: sincronizarVendasML reprocessa pedido já gravado, não acha o anúncio e o
-// reimporta encerrado — fora a baixa de estoque que rodaria de novo sobre a venda recriada. O
-// registro local permanece como histórico (a listagem ainda tem o filtro Encerrados) e o webhook
-// de item deletado cumpre o mesmo papel — ver removerAnuncioExcluidoNoML.
+// reimporta encerrado — fora a baixa de estoque que rodaria de novo sobre a venda recriada. Em vez
+// do delete, o registro é ARQUIVADO (arquivado_anuncio): some da listagem de anúncios e o que fica
+// dele só aparece no financeiro, amarrado à(s) venda(s). O webhook de item deletado cumpre o mesmo
+// papel — ver removerAnuncioExcluidoNoML.
 //
 // O ML vai primeiro: se ele recusar, o registro local fica de pé e a operação pode ser repetida.
 // Apagar o local antes deixaria um item órfão no ML sem nenhuma tela para alcançá-lo de novo.
-// Devolve mantidoLocal/vendas para o controller e a tela avisarem o que sobrou de cada remoção.
+// Devolve arquivadoLocal/vendas para o controller e a tela avisarem o que sobrou de cada remoção.
 export const excluirAnuncio = async (
     idAnuncio: number,
-): Promise<{ mantidoLocal: boolean; vendas: number }> => {
+): Promise<{ arquivadoLocal: boolean; vendas: number }> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
     if (detalhe.status_anuncio === "ativo" || detalhe.status_anuncio === "pausado") {
@@ -3081,11 +3085,12 @@ export const excluirAnuncio = async (
 
     const vendas = await contarVendasDoAnuncio(idAnuncio);
     if (vendas > 0) {
-        return { mantidoLocal: true, vendas };
+        await db.query(`update anuncio set arquivado_anuncio = true where id_anuncio = ?`, [idAnuncio]);
+        return { arquivadoLocal: true, vendas };
     }
 
     await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);
-    return { mantidoLocal: false, vendas: 0 };
+    return { arquivadoLocal: false, vendas: 0 };
 };
 
 // Um anúncio pode sumir do ML sem passar pelo botão de excluir daqui: o vendedor apaga pelo site, ou
@@ -3098,8 +3103,10 @@ export const excluirAnuncio = async (
 // Devolve true quando removeu algo — ou quando o item saiu do ML e nada mais há a sincronizar —
 // para quem chamou não ressincronizar em seguida. Com venda registrada o registro NÃO é removido
 // (mesma regra do excluirAnuncio: venda_item aponta para anuncio_item com on delete restrict, e o
-// sync reprocessaria o pedido, reimportando o anúncio e baixando estoque de novo): fica como
-// histórico e o true só sinaliza a saída do ML.
+// sync reprocessaria o pedido, reimportando o anúncio e baixando estoque de novo): é ARQUIVADO,
+// sumindo da listagem e restando só no financeiro. O arquivamento fica para o caso de o pai sair
+// (anúncio avulso, ou último MLB do grupo); membro com venda num grupo vivo não arquiva nada, que
+// os irmãos seguem sendo anúncios de verdade.
 export const removerAnuncioExcluidoNoML = async (
     idAnuncio: number,
     codigoItemML: string,
@@ -3120,7 +3127,7 @@ export const removerAnuncioExcluidoNoML = async (
         );
 
         const [membro] = detalhe.itens.filter((i) => i.codigo_anuncio_item === codigoItemML);
-        if (membro && (await contarVendasDoItem(membro.id_anuncio_item)) > 0) {
+        if (membro && restantes.length > 0 && (await contarVendasDoItem(membro.id_anuncio_item)) > 0) {
             return true;
         }
 
@@ -3134,6 +3141,7 @@ export const removerAnuncioExcluidoNoML = async (
     }
 
     if ((await contarVendasDoAnuncio(idAnuncio)) > 0) {
+        await db.query(`update anuncio set arquivado_anuncio = true where id_anuncio = ?`, [idAnuncio]);
         return true;
     }
     await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);

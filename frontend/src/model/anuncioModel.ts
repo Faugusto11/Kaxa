@@ -221,11 +221,11 @@ export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
 
 export type CriacaoAnuncioModel = CriacaoAnuncioProdutoModel | CriacaoAnuncioFamiliaModel;
 
-// Exclusão de anúncio encerrado. Com venda registrada ele sai de vez no Mercado Livre, mas o
-// registro local fica como histórico — venda_item aponta para anuncio_item, e a venda precisa
-// continuar com a ligação para o financeiro e para a deduplicação do sync de vendas.
+// Exclusão de anúncio encerrado. Com venda registrada ele sai de vez no Mercado Livre e é
+// ARQUIVADO no sistema: some da listagem, e o que dele resta só aparece no financeiro, amarrado
+// à venda — venda_item aponta para anuncio_item, então a linha não pode sair do banco de verdade.
 export interface ResultadoExclusaoAnuncioModel {
-  mantidoLocal: boolean;
+  arquivadoLocal: boolean;
   vendas: number;
 }
 

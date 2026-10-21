@@ -267,6 +267,11 @@ create table anuncio (
     descricao_anuncio text null,
     status_anuncio enum('rascunho', 'ativo', 'pausado', 'encerrado') not null default 'rascunho',
     permalink_anuncio varchar(500) null,
+    -- Anúncio excluído do ML (botão de excluir ou descarte do próprio ML) que tinha venda
+    -- registrada: a linha não sai do banco — venda_item aponta para anuncio_item com on delete
+    -- restrict, e o reprocessamento de pedidos antigos pelo sync reimportaria o anúncio —, mas
+    -- some da listagem de anúncios. Resta visível apenas onde a venda o menciona (financeiro).
+    arquivado_anuncio boolean not null default false,
 
     unique key uk_anuncio_codigo (codigo_anuncio),
     key idx_anuncio_familia (id_familia),

@@ -484,14 +484,12 @@ const Ads = () => {
     const toastId = toast.loading("Excluindo anúncio...");
     try {
       const resultado = await excluirAnuncio(excluirAlvo.id_anuncio);
-      // Com venda registrada o backend mantém o registro local — e o redevolve na busca de
-      // cima, então a linha não pode sair daqui senão a listagem mentiria até a próxima carga.
-      if (!resultado.mantidoLocal) {
-        setAnuncios((prev) => prev.filter((a) => a.id_anuncio !== excluirAlvo.id_anuncio));
-      }
+      // Arquivado ou não, o anúncio some da listagem: sem venda o backend o apagou; com venda ele
+      // foi arquivado, e `buscaTodosAnuncios` (chamado dentro do context) já o devolve fora.
+      setAnuncios((prev) => prev.filter((a) => a.id_anuncio !== excluirAlvo.id_anuncio));
       toast.success(
-        resultado.mantidoLocal
-          ? `Removido do Mercado Livre; o registro segue como histórico (${resultado.vendas} venda${resultado.vendas === 1 ? "" : "s"}).`
+        resultado.arquivadoLocal
+          ? `Removido do Mercado Livre e arquivado: ${resultado.vendas} venda${resultado.vendas === 1 ? "" : "s"} segue${resultado.vendas === 1 ? "" : "m"} no financeiro.`
           : "Anúncio excluído.",
         { id: toastId },
       );
@@ -1341,8 +1339,8 @@ const Ads = () => {
                 não tem volta: ele não poderá ser republicado nem voltará em uma próxima
                 sincronização. Como ele tem {excluirAlvo.vendas_anuncio} venda
                 {excluirAlvo.vendas_anuncio === 1 ? "" : "s"} registrada
-                {excluirAlvo.vendas_anuncio === 1 ? "" : "s"}, fica salvo aqui um registro de
-                histórico para que a venda continue vinculada a ele no financeiro.
+                {excluirAlvo.vendas_anuncio === 1 ? "" : "s"}, o sistema guarda um registro de
+                histórico (invisível na listagem): a venda segue vinculada a ele no financeiro.
               </>
             ) : (
               <>

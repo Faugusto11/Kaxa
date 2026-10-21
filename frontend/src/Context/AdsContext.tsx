@@ -165,9 +165,9 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             throw new Error(detalhe || data.error || "Erro ao excluir anúncio.");
         }
         await buscaTodosAnuncios();
-        // Com venda registrada o anúncio sai só do ML e fica como histórico: a tela usa
-        // mantidoLocal para não tirá-lo da listagem (o backend o redevolve na busca de cima).
-        return { mantidoLocal: data.mantidoLocal === true, vendas: Number(data.vendas ?? 0) };
+        // Com venda registrada o anúncio sai do ML e é arquivado: a busca de cima já o devolve
+        // fora da listagem, então quem chama pode aposentar a linha local direto.
+        return { arquivadoLocal: data.arquivadoLocal === true, vendas: Number(data.vendas ?? 0) };
     }
 
     async function enviarImagemAnuncio(arquivo: File): Promise<{ id: string; url: string }> {

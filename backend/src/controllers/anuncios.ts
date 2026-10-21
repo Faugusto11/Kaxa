@@ -539,8 +539,8 @@ export const sincronizarUm = async (req: Request, res: Response) => {
 };
 
 // Exclui o anúncio (só encerrado ou rascunho — ver excluirAnuncio no service). Com venda
-// registrada ele sai só do Mercado Livre e mantém o registro local como histórico; a resposta
-// conta as vendas para a tela e o toast darem a notícia completa.
+// registrada ele sai do ML e é arquivado no banco: some da listagem e o que dele resta aparece
+// só no financeiro, amarrado às vendas; a resposta avisa o resultado.
 export const excluir = async (req: Request, res: Response) => {
     try {
         const id = Number(req.params.id);
@@ -548,13 +548,13 @@ export const excluir = async (req: Request, res: Response) => {
             return res.status(400).json({ error: "id inválido" });
         }
 
-        const { mantidoLocal, vendas } = await excluirAnuncio(id);
+        const { arquivadoLocal, vendas } = await excluirAnuncio(id);
 
         return res.json({
-            message: mantidoLocal
-                ? `Anúncio removido do Mercado Livre. Segue no sistema como histórico: tem ${vendas} venda(s) registrada(s) ligada(s) a ele.`
+            message: arquivadoLocal
+                ? `Anúncio removido do Mercado Livre e arquivado no sistema: ${vendas} venda(s) registrada(s) seguem vinculadas a ele no financeiro.`
                 : "Anúncio excluído com sucesso",
-            mantidoLocal,
+            arquivadoLocal,
             vendas,
         });
     } catch (error) {
