@@ -2874,6 +2874,9 @@ const prepararVariacoes = async (
     recebidas: Map<number, EdicaoAnuncioItem>,
     cacheGtin: Map<string, RegraGtinML | null>,
     idCategoria: number,
+    // Os atributos que o ML tem hoje em cada item: a comparação é com eles (e nao com o cadastro
+    // do produto), porque e o ML quem manda no titulo do anuncio.
+    atributosML: Map<number, { id: string; value_name: string | null }[]>,
 ): Promise<Map<number, VariacaoDoItem>> => {
     const resultado = new Map<number, VariacaoDoItem>();
     if (recebidas.size === 0 || idCategoria === 0) return resultado;
@@ -2922,10 +2925,13 @@ const prepararVariacoes = async (
         const tamanhoAntes = base.find((b) => b.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor;
         const tamanhoDepois = valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor;
         const recebidos = recebidas.get(item.id_anuncio_item)?.atributos_variacao ?? [];
+        const fichaML = atributosML.get(item.id_anuncio_item) ?? [];
         const alterados = recebidos
             .map((r) => {
                 const atual = valores.find((v) => v.id_atributo === r.id_atributo);
-                if (!atual || atual.valor === r.valor) return null;
+                if (!atual) return null;
+                const valorNoML = fichaML.find((a) => a.id === atual.codigo_atributo_ml)?.value_name ?? "";
+                if (valorNoML.trim() === r.valor.trim()) return null;
                 return { id_atributo: r.id_atributo, codigo_atributo_ml: atual.codigo_atributo_ml, valor: r.valor };
             })
             .filter((a): a is { id_atributo: number; codigo_atributo_ml: string; valor: string } => a !== null);
@@ -3098,7 +3104,14 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 .filter((i) => i.atributos_variacao && i.atributos_variacao.length > 0)
                 .map((i) => [i.id_anuncio_item, i]),
         );
-        const variacoesPorItem = await prepararVariacoes(accessToken, detalhe, variacoesRecebidas, cacheGtin, idCategoria);
+        const variacoesPorItem = await prepararVariacoes(
+            accessToken,
+            detalhe,
+            variacoesRecebidas,
+            cacheGtin,
+            idCategoria,
+            new Map(detalhe.itens.map((i) => [i.id_anuncio_item, porCodigo.get(i.codigo_anuncio_item)?.attributes ?? []])),
+        );
         const algumaVariacaoMudou = [...variacoesPorItem.values()].some((v) => v.mudou);
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
@@ -3284,7 +3297,14 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                     .filter((i) => i.atributos_variacao && i.atributos_variacao.length > 0)
                     .map((i) => [i.id_anuncio_item, i]),
             );
-            const variacoesPorItem = await prepararVariacoes(accessToken, detalhe, variacoesRecebidas, new Map(), idCategoria);
+            const variacoesPorItem = await prepararVariacoes(
+                accessToken,
+                detalhe,
+                variacoesRecebidas,
+                new Map(),
+                idCategoria,
+                new Map(detalhe.itens.map((i) => [i.id_anuncio_item, i.codigo_anuncio_item === codigoML ? itemML?.attributes ?? [] : []])),
+            );
             variacaoItem = variacoesPorItem.get(itemUnicoAnuncio.id_anuncio_item);
             if (variacaoItem?.mudou) {
                 payload.attributes = juntarAtributos(
