@@ -67,9 +67,14 @@ export interface AnuncioDetalheModel {
   status_anuncio: StatusAnuncio;
   permalink_anuncio: string | null;
   itens: AnuncioItemDetalhe[];
-  // true quando o anúncio (ou algum MLB membro, em anúncio de família) já teve venda no ML —
-  // a partir da primeira venda o título não pode mais ser alterado (regra do próprio Mercado Livre).
+  // true quando o anúncio (ou algum MLB membro, em anúncio de família) já teve venda no ML — o ML
+  // congela title, condition e buying_mode a partir da primeira venda, mas o family_name (nome do
+  // grupo) continua editável pela página da família.
   possui_venda_anuncio: boolean;
+  // Em anúncio de família: membros caídos em famílias User Product diferentes no ML (o ML
+  // não agrupa itens com atributos fixos divergentes) — cada família rende uma página de variação
+  // própria lá, e o grupo aparece "quebrado" no site do ML mesmo estando inteiro aqui.
+  familias_separadas_ml?: boolean;
 }
 
 export interface EdicaoAnuncioModel {

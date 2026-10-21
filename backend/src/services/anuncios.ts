@@ -58,10 +58,11 @@ const PREFIXO_FAMILIA = "FAM-";
 
 // Anúncio local que agrupa MLBs separados pelo family_id (variações de tamanho/cor publicadas como
 // anúncios distintos no ML). Detectado pelo prefixo no codigo_anuncio.
-const isAnuncioFamilia = (codigoAnuncio: string): boolean => codigoAnuncio.startsWith(PREFIXO_FAMILIA);
+export const isAnuncioFamilia = (codigoAnuncio: string): boolean => codigoAnuncio.startsWith(PREFIXO_FAMILIA);
 
 // O codigo_anuncio_item de um membro de família é o próprio MLB (ex.: "MLB4514374795").
-const isCodigoMLB = (codigoItem: string): boolean => /^MLB\d+$/i.test(codigoItem);
+// Exportado para o controller reaproveitar na busca de detalhe (multiget único).
+export const isCodigoMLB = (codigoItem: string): boolean => /^MLB\d+$/i.test(codigoItem);
 
 // IDs de atributos do ML usados para nomear cada variação (tamanho/cor).
 const obterValorAtributo = (anuncio: AnuncioML, id: string): string | null =>
@@ -457,7 +458,11 @@ const persistirAnuncioComVariacoes = async (accessToken: string, anuncio: Anunci
 const persistirAnuncioFamilia = async (accessToken: string, familyId: string, membros: AnuncioML[]) => {
     const status = statusAgregadoFamilia(membros);
     const principal = escolherCanonico(membros);
-    const titulo = principal.family_name || principal.title;
+    // O título local é o family_name da família do código do pai (FAM-{family_id}). Se algum membro
+    // ficou numa família User Product diferente do ML (atributos fixos divergentes — seção 6 da
+    // referência), o family_name dele não é o nome do grupo e não deve batizar o registro local.
+    const titular = membros.find((m) => String(m.family_id) === familyId) ?? principal;
+    const titulo = titular.family_name || titular.title;
     const descricao = await buscarDescricaoMercadoLivre(accessToken, principal.id);
     const { idAnuncio, inserido } = await upsertAnuncio(
         `${PREFIXO_FAMILIA}${familyId}`, titulo, normalizarTipoAnuncio(principal.listing_type_id), status, principal.permalink, descricao || null,
@@ -704,28 +709,40 @@ export const buscarAnuncioDetalhe = async (idAnuncio: number): Promise<AnuncioCo
 };
 
 // Verifica no ML se o anúncio (ou, em anúncio de família, algum de seus MLBs membros/variações)
-// já teve alguma venda. A partir da primeira venda o ML congela title, condition e buying_mode.
-// Não bloqueia mais o nome: no modelo User Products o que se edita é o family_name, e esse o ML
-// aceita mesmo com venda — ele recalcula o title derivado. O dado continua sendo exposto na tela
-// (possui_venda_anuncio) porque muda o que ainda dá para mexer no anúncio.
-export const anuncioPossuiVenda = async (detalhe: AnuncioComItens): Promise<boolean> => {
-    if (detalhe.tipo_origem_anuncio !== "importado" || !/^MLB/i.test(detalhe.codigo_anuncio)) {
-        return false;
-    }
-
+// já teve alguma venda. O que decide é ter MLB no ML, não a origem do registro: anúncios criados
+// aqui (tipo_origem 'produto'/'familia') também são publicados no ML e guardam o MLB em
+// codigo_anuncio — filtrar por "importado" devolvia falso para eles, e o código FAM- sem MLB
+// válido não tem o que buscar. Não bloqueia mais o nome: no modelo User Products o que se edita é
+// o family_name, e a renomeação pela página da família foi aceita pelo ML até com venda
+// (21/10/2026, MLB5343179005, testado na conta real do projeto). O dado continua sendo exposto na
+// tela (possui_venda_anuncio) porque muda o que ainda dá para mexer no anúncio.
+// anunciosML: multiget já feito pelo chamador (p. ex. detalharAnuncio, que reaproveita a mesma
+// busca para contar as famílias User Product do grupo); ausente, a busca é feita aqui.
+export const anuncioPossuiVenda = async (detalhe: AnuncioComItens, anunciosML?: AnuncioML[]): Promise<boolean> => {
     const codigos = isAnuncioFamilia(detalhe.codigo_anuncio)
         ? detalhe.itens.filter((i) => isCodigoMLB(i.codigo_anuncio_item)).map((i) => i.codigo_anuncio_item)
-        : [detalhe.codigo_anuncio];
+        : isCodigoMLB(detalhe.codigo_anuncio)
+            ? [detalhe.codigo_anuncio]
+            : [];
 
     if (codigos.length === 0) return false;
 
-    const accessToken = await obterTokenAcessoMercadoLivre();
-    const anunciosML = await buscarAnunciosEmLoteMercadoLivre(accessToken, codigos);
+    const anuncios = anunciosML ?? await buscarAnunciosEmLoteMercadoLivre(await obterTokenAcessoMercadoLivre(), codigos);
 
-    return anunciosML.some(
+    return anuncios.some(
         (a) => (a.sold_quantity ?? 0) > 0 || (a.variations ?? []).some((v) => (v.sold_quantity ?? 0) > 0),
     );
 };
+
+// Quantas famílias User Product distintas os anúncios do grupo ocupam no ML. O ML não agrupa
+// itens com atributos fixos diferentes (seção 6 da referência), então um mesmo grupo local pode
+// acabar em duas famílias — e cada uma é uma página de variação separada no site do ML.
+export const contarFamiliasUserProduct = (anunciosML: AnuncioML[]): number =>
+    new Set(
+        anunciosML
+            .map((a) => (a.family_id == null ? null : String(a.family_id)))
+            .filter((f) => f !== null),
+    ).size;
 
 // ======================= CRIAÇÃO =======================
 
@@ -2657,35 +2674,39 @@ const galeriaMudou = (recebidas: EdicaoImagem[] | undefined, atuais: { url_image
 };
 
 const MENSAGEM_NOME_RECUSADO =
-    "O Mercado Livre não aceitou o novo nome deste anúncio. Ele só permite renomear enquanto nenhuma " +
-    "variação teve venda, e pode recusar enquanto ainda processa um anúncio recém-publicado. Nada foi alterado.";
+    "O Mercado Livre não aceitou o novo nome deste anúncio. Ele pode recusar enquanto ainda processa " +
+    "um anúncio recém-publicado ou outra troca de nome recente: tente de novo em um minuto. Nada foi alterado.";
 
 // Renomeia o anúncio no ML (modelo User Products: o que se edita é o family_name, e o title é
-// recalculado pelo ML). Caminho oficial primeiro — PUT /items com family_name; se o ML recusar o
-// family_name, tenta o recurso da família (PUT /user-products-families/{id}). Nos testes de
-// 02/10/2026 (conta de teste) o primeiro foi recusado sempre e o segundo funcionou uma vez — por
-// isso os dois. Devolve o title novo quando o ML já o informa, ou null (recalculado depois, de
-// forma assíncrona). Lança erro claro se os dois recusarem — antes de qualquer outra alteração.
+// recalculado pelo ML). O caminho principal é o recurso da família
+// (PUT /user-products-families/{family_id}): nos testes de 02/10/2026 e de 21/10/2026 (conta de
+// teste e conta real) o PUT /items com family_name foi recusado em todos os casos, e o da família
+// aceitou — inclusive com venda (21/10, MLB5343179005). Só quando o item não tem family_id, ou a
+// família recusar, tenta o caminho antigo do PUT /items. Devolve o title novo quando o ML já o
+// informa, ou null (recalculado depois, de forma assíncrona). Lança erro claro se os dois
+// caminhos recusarem — antes de qualquer outra alteração da edição.
 const renomearNoMercadoLivre = async (accessToken: string, codigoMLB: string, novoNome: string): Promise<string | null> => {
+    const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);
+    if (item?.family_id != null) {
+        try {
+            await renomearFamiliaUserProductsML(accessToken, item.family_id, novoNome);
+            return null;
+        } catch (erro) {
+            // Sem swallow mudo: se a família recusa, o PUT abaixo volta a ser tentado, e o motivo
+            // original precisa ficar no log para diferenciar "nome recusado" de outra falha.
+            console.error("Renomear no ML recusado (página da família):", codigoMLB, (erro as ErroController)?.details ?? erro);
+        }
+    }
+
     try {
         const resposta = await atualizarAnuncioMercadoLivre(accessToken, codigoMLB, { family_name: novoNome });
         const titulo = (resposta as { title?: unknown } | null)?.title;
         return typeof titulo === "string" && titulo.trim() ? titulo : null;
     } catch (erro) {
         // A resposta inteira, não só a mensagem: o ML põe "family name" no campo "error".
-        const e = erro as ErroController;
-        if (!/family.?name/i.test(`${e?.message ?? ""} ${JSON.stringify(e?.details ?? "")}`)) throw erro;
+        console.error("Renomear no ML recusado:", codigoMLB, (erro as ErroController)?.details ?? erro);
     }
 
-    const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);
-    if (item?.family_id != null) {
-        try {
-            await renomearFamiliaUserProductsML(accessToken, item.family_id, novoNome);
-            return null;
-        } catch {
-            // cai na mensagem abaixo
-        }
-    }
     throw { status: 400, message: MENSAGEM_NOME_RECUSADO } as ErroController;
 };
 
@@ -2715,20 +2736,42 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 ? STATUS_LOCAL_PARA_ML[dados.status_anuncio]
                 : undefined;
 
-        // O nome é da família inteira, não de um membro: basta um PUT de family_name em qualquer
-        // MLB do grupo, e o ML replica para os irmãos do mesmo User Product (de forma assíncrona).
-        // Mandar em todos duplicaria o mesmo trabalho e ainda correria o risco de recálculos
-        // concorrentes do family_id.
+        // O nome é da família User Product, não de um anúncio: o ML replica para os irmãos da
+        // MESMA página. Mas um grupo local pode ter membros em páginas diferentes: o ML não agrupa
+        // itens com atributos fixos diferentes (seção 6 da referência) e cada família User Product
+        // tem nome próprio — renomear só a do primeiro MLB deixava as outras com o nome antigo, e
+        // os webhooks delas devolviam o nome velho ao banco local.
         const novoNome =
             dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio
                 ? dados.titulo_anuncio
                 : undefined;
-        // Nome primeiro, num MLB qualquer do grupo: se o ML recusar, nada mais é aplicado.
+        // Nome primeiro: se o Mercado Livre recusar em qualquer família, nada mais é aplicado.
         let nomeEnviado = false;
-        const primeiroMLB = detalhe.itens.find((i) => isCodigoMLB(i.codigo_anuncio_item))?.codigo_anuncio_item;
-        if (novoNome !== undefined && primeiroMLB) {
-            await renomearNoMercadoLivre(accessToken, primeiroMLB, novoNome);
-            nomeEnviado = true;
+        const codigosMLB = detalhe.itens
+            .filter((i) => isCodigoMLB(i.codigo_anuncio_item))
+            .map((i) => i.codigo_anuncio_item);
+        if (novoNome !== undefined && codigosMLB.length > 0) {
+            const membros = await buscarAnunciosEmLoteMercadoLivre(accessToken, codigosMLB);
+            const familyIds = [
+                ...new Set(
+                    membros
+                        .map((m) => (m.family_id == null ? null : String(m.family_id)))
+                        .filter((f): f is string => f !== null),
+                ),
+            ];
+            for (const familyId of familyIds) {
+                try {
+                    await renomearFamiliaUserProductsML(accessToken, familyId, novoNome);
+                    nomeEnviado = true;
+                } catch (erro) {
+                    console.error("Renomear família no ML recusado:", familyId, (erro as ErroController)?.details ?? erro);
+                    throw {
+                        status: 400,
+                        message: `O Mercado Livre não aceitou o novo nome do grupo de anúncios (família ${familyId}). Ele pode recusar enquanto ainda processa um anúncio recém-publicado ou outra troca de nome recente: tente de novo em um minuto. Nada foi alterado.`,
+                        details: (erro as ErroController)?.details,
+                    } as ErroController;
+                }
+            }
         }
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
@@ -2794,7 +2837,14 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             };
         }
 
-        return { anuncio: anuncioFamilia, avisos: formatarAvisos(avisos) };
+        // O ML aplica o nome novo de forma assíncrona; sem o aviso, o usuário (e os webhooks
+        // que chegarem nesse intervalo) entendem como erro.
+        const avisosFamilia = formatarAvisos(avisos);
+        if (nomeEnviado) {
+            avisosFamilia.push("O Mercado Livre leva cerca de 1 minuto para mostrar o novo nome.");
+        }
+
+        return { anuncio: anuncioFamilia, avisos: avisosFamilia };
     }
 
     const payload: Record<string, unknown> = {};
@@ -2879,7 +2929,14 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     }
 
     const anuncio = await persistirEdicaoLocal(idAnuncio, dadosPersistir, avisos.some(isAvisoDePrecoNaoAplicado));
-    return { anuncio, avisos: formatarAvisos(avisos) };
+
+    // Mesmo aviso de propagação do nome da família: o ML recalcula o título derivado de forma assíncrona.
+    const avisosFinais = formatarAvisos(avisos);
+    if (publicadoNoML && novoNome !== undefined) {
+        avisosFinais.push("O Mercado Livre leva cerca de 1 minuto para mostrar o novo nome.");
+    }
+
+    return { anuncio, avisos: avisosFinais };
 };
 
 // Persiste no banco as mudanças do anúncio e de seus itens (após sucesso no ML).

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { mostrarAvisosML } from "@/lib/avisosML";
-import { ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Plus } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Plus, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
@@ -287,6 +287,13 @@ const AdsEdit = () => {
         </div>
 
         <div className="px-6 py-5 space-y-6">
+          {anuncio.familias_separadas_ml && (
+            <div className="flex items-center gap-2 rounded-xl px-3 py-2 bg-warning border border-warning-foreground/25 text-warning-foreground text-xs">
+              <WarningCircle size={14} weight="fill" className="flex-shrink-0" />
+              <span>Estas variações estão em páginas separadas no Mercado Livre.</span>
+            </div>
+          )}
+
           <InformacoesGerais
             ehFamilia={ehFamilia}
             itens={itens}

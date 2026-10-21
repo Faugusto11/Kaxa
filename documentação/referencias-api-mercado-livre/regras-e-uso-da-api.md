@@ -455,25 +455,40 @@ herda as comuns do anúncio, que é o certo quando a variação é só de tamanh
 
 Na edição vale a mesma troca: `PUT /items/{id}` recebe **`family_name`**, não `title`. O ML
 recalcula o título e replica a mudança para todos os itens do mesmo User Product, de forma
-assíncrona — por isso, num anúncio de família, o `family_name` vai em **um** membro só.
+assíncrona — o `family_name` e o `title` dos itens mudaram em cerca de **1 minuto** nos testes,
+tanto na conta de teste (02/10/2026) quanto na conta real (21/10/2026). A tela avisa isso ao
+concluir uma edição com troca de nome.
 
 **Correção de 02/10/2026 — testado na conta de teste:** `PUT /items/{id}` com `family_name` foi
 recusado **sempre** (`400 BODY_INVALID_FIELDS — The field family name is invalid`), mesmo repetindo
 o valor atual e mesmo 10 minutos depois de publicar; `PUT` só com `title` responde `You cannot
 modify the title if the item has a family_name`. O que aceitou foi o recurso da família,
-`PUT /user-products-families/{family_id}` com `{ family_name }`. Acompanhado num teste longo: o
-recurso da família só existe cerca de **30 s** depois da publicação (antes, `404`); aceito o `PUT`,
-o `family_name` e o `title` do item (`family_name` + atributos de variação) mudaram em cerca de
-**1 minuto**. Por isso `renomearNoMercadoLivre()`
-(`services/anuncios.ts`) tenta os dois, nessa ordem, e, se ambos recusarem, devolve uma mensagem
-clara **antes** de aplicar qualquer outra alteração da edição. Logo depois de renomear pela família
-o ML pode responder `409 conflict` (KvsException) a outro `PUT` no mesmo item — é o ML ainda
-gravando; `atualizarAnuncioMercadoLivre()` espera e repete até 3 vezes.
+`PUT /user-products-families/{family_id}` com `{ family_name }`. O recurso da família só existe
+cerca de **30 s** depois da publicação (antes, `404`).
 
-A documentação oficial de User Products diz que o `family_name` só pode ser alterado **enquanto
-nenhuma condição de venda teve venda** — a afirmação anterior deste projeto, de que era editável
-"mesmo com venda", não se sustenta. Detalhes e o efeito colateral do `family_id` recalculado estão
-em `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+**Refatoração de 21/10/2026 — testado na conta real:** o recurso da família passou a ser o caminho
+**principal** (`renomearNoMercadoLivre()`, em `services/anuncios.ts` — primeiro busca o item via
+multiget e, com `family_id` em mãos, chama `PUT /user-products-families/{family_id}`; o
+`PUT /items` com `family_name` é só o fallback, para item sem `family_id` ou família recusada).
+Nesse mesmo teste, **renomear pela família funcionou num anúncio com venda** (`MLB5343179005`,
+`tem_venda = 1`): a afirmação da documentação oficial de que o `family_name` só pode ser alterado
+"enquanto nenhuma venda" não se sustenta — pelo menos não para o rename via página da família. O
+bloqueio à venda continua valendo, isso sim, para `title`, `condition` e `buying_mode` via
+`PUT /items/{id}` (seção 2). Logo depois de renomear pela página da família o ML pode responder
+`409 conflict` (KvsException) a outro `PUT` no mesmo item — é o ML ainda gravando;
+`atualizarAnuncioMercadoLivre()` espera e repete até 3 vezes.
+
+**Dois detalhes do lado do projeto (21/10/2026):**
+
+- **Título local de família.** O sistema guarda o título do pai a partir do `family_name` **do membro
+  que pertence à família do código local** (`FAM-{family_id}`) — um membro que o ML agrupou noutra
+  família (atributos fixos divergentes, abaixo) tem `family_name` próprio e não deve batizar o grupo.
+- **Grupos com mais de uma família.** O grupo local pode reunir MLBs em famílias User Product
+  **diferentes**: o ML não agrupa itens com atributos fixos divergentes (ver seção 6), e o
+  `user-products-families` renomeia **uma** página só. A edição de nome do sistema manda o
+  `PUT /user-products-families/{family_id}` para **cada** `family_id` distinto dos membros (via
+  multiget), recusa a edição inteira se qualquer família recusar, e roda
+  `reconciliarFamilyId()` depois.
 
 O limite do `family_name` é o `max_title_length` do domínio — 60 em MLB-PANTS, verificado em
 `GET /categories/{id}`. `GET /user-products/{user_product_id}` devolve o User Product com `name`
@@ -729,6 +744,16 @@ mesmo formato, qualquer que seja o tópico, e **não traz os dados do recurso**,
 
 Não existe um tópico dedicado a "automação de preço pausada" (ex.: um `item_price_automation`) — o
 sinal chega pelos dois tópicos acima (`items` para o status, `items_prices` para o valor).
+
+**Tópico `user-products-families` (21/10/2026).** Renomear um anúncio User Products gera
+notificação com `topic: "user-products-families"`. O sistema não o trata (cai fora dos
+`TOPICOS_PROCESSADOS` e vai para a auditoria como ignorada, com o detalhe "Tópico
+'user-products-families' não é tratado por este sistema") — as mudanças da família que importam
+(nome e ficha dos itens) já chegam sincronizadas pelos tópicos `items`/`items_prices`. Cuidado:
+o `resource` do tópico é `/sites/MLB/user-products-families/{id}` (às vezes com o prefixo do site
+`GBL`), e esse id **não casa** com o `family_id` numérico dos itens (ex.: notificação
+`/sites/MLB/user-products-families/1671798930601619` para itens de `family_id` 6352005783006928) —
+não dá para casar a notificação com o grupo local por esse id.
 
 **Item excluído no ML (`items`).** Um anúncio pode sair do ML sem passar pelo botão de excluir daqui:
 o vendedor apaga pelo site, ou o ML descarta sozinho um item encerrado antigo. Ressincronizar não

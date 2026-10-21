@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import {
     buscarAnuncioMercadoLivre,
+    buscarAnunciosEmLoteMercadoLivre,
     buscarUsuarioMercadoLivre,
     enviarImagemMercadoLivre,
     gerarUrlAutorizacaoMercadoLivre,
@@ -11,7 +12,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
-import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, contarFamiliasUserProduct, isAnuncioFamilia, isCodigoMLB, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { sincronizarPromocoesConta } from "../services/promocoes.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
@@ -277,9 +278,33 @@ export const detalharAnuncio = async (req: Request, res: Response) => {
         }
 
         const anuncio = await buscarAnuncioDetalhe(id);
+
+        // Info de venda + famílias User Product do grupo em um único multiget (mesma resposta para
+        // os dois; por isso anuncioPossuiVenda aceita os anúncios já buscados).
+        const codigosMLB = isAnuncioFamilia(anuncio.codigo_anuncio)
+            ? anuncio.itens.filter((i) => isCodigoMLB(i.codigo_anuncio_item)).map((i) => i.codigo_anuncio_item)
+            : [];
+
+        if (codigosMLB.length > 0) {
+            try {
+                const anunciosML = await buscarAnunciosEmLoteMercadoLivre(await obterTokenAcessoMercadoLivre(), codigosMLB);
+                const possuiVenda = await anuncioPossuiVenda(anuncio, anunciosML);
+                // O ML não agrupa itens com atributos fixos diferentes (seção 6 da referência):
+                // membros de um mesmo grupo local podem estar em famílias User Product diferentes,
+                // cada uma com página própria de variação. Vale o aviso na tela.
+                const familiasSeparadas = contarFamiliasUserProduct(anunciosML) > 1;
+
+                return res.json({ ...anuncio, possui_venda_anuncio: possuiVenda, familias_separadas_ml: familiasSeparadas });
+            } catch (erro) {
+                // Falha do ML não derruba a tela: devolve o detalhe local sem os complementos.
+                console.error("Detalhar anúncio: multiget no Mercado Livre falhou:", (erro as { details?: unknown })?.details ?? erro);
+                return res.json({ ...anuncio, possui_venda_anuncio: false, familias_separadas_ml: false });
+            }
+        }
+
         const possuiVenda = await anuncioPossuiVenda(anuncio);
 
-        return res.json({ ...anuncio, possui_venda_anuncio: possuiVenda });
+        return res.json({ ...anuncio, possui_venda_anuncio: possuiVenda, familias_separadas_ml: false });
     } catch (error) {
         return responderErro(res, error);
     }
