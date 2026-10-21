@@ -955,6 +955,17 @@ const validarAtributosObrigatorios = (
 //   entra no grupo.
 // - Cada combinação de valores precisa ser única. Duas variações "Azul / 40" viram dois anúncios
 //   idênticos disputando a mesma busca.
+// Medidas da embalagem: no Mercado Livre elas são atributo de nível de User Product (do anúncio
+// inteiro), não do item. Duas variações com medidas diferentes caem em User Products diferentes — o
+// anúncio continua na mesma família, mas cada página mostra só a sua cor e o comprador não tem o
+// seletor de variação (verificado em 21/10/2026 na conta de teste).
+type MedidasEmbalagem = {
+    altura_embalagem_produto: number | null;
+    largura_embalagem_produto: number | null;
+    comprimento_embalagem_produto: number | null;
+    peso_embalagem_produto: number | null;
+};
+
 // O ML só junta itens na mesma família (o seletor de variação da página) quando eles têm os mesmos
 // valores em todo atributo que NÃO é de variação na categoria. Visto em 06/10/2026: duas calças com
 // o mesmo family_name, uma com Modelo "Basica"/Tipo "Flare" e outra "Teste"/"Jeans", subiram com
@@ -964,7 +975,7 @@ const validarAtributosObrigatorios = (
 // diferente, porque um item sem Modelo também não casa com um que tem.
 const validarAtributosComunsFamilia = (
     atributosCategoria: Awaited<ReturnType<typeof buscarCategoriaParaAnuncio>>["atributos"],
-    grupo: { nome: string; atributos: { id_atributo: number; valor: string }[] }[],
+    grupo: { nome: string; atributos: { id_atributo: number; valor: string }[]; embalagem?: MedidasEmbalagem | null }[],
 ) => {
     if (grupo.length < 2) return;
     const fixos = atributosCategoria.filter((a) => a.codigo_atributo_ml && !a.permite_variacao_categoria_atributo);
@@ -979,6 +990,31 @@ const validarAtributosComunsFamilia = (
         }
         if (porValor.size > 1) {
             diferencas.push(`${attr.nome_atributo}: ${[...porValor.values()].map((v) => v[0]).join(" × ")}`);
+        }
+    }
+
+    // Medidas da embalagem: são atributo de nível de User Product no ML, então divergência aqui
+    // separa o grupo em User Products diferentes — o anúncio fica sem o seletor de variação, com
+    // cada página mostrando só a sua cor.
+    const colunasEmbalagem: { campo: keyof MedidasEmbalagem; rotulo: string; unidade: string }[] = [
+        { campo: "altura_embalagem_produto", rotulo: "Altura da embalagem", unidade: "cm" },
+        { campo: "largura_embalagem_produto", rotulo: "Largura da embalagem", unidade: "cm" },
+        { campo: "comprimento_embalagem_produto", rotulo: "Comprimento da embalagem", unidade: "cm" },
+        { campo: "peso_embalagem_produto", rotulo: "Peso da embalagem", unidade: "g" },
+    ];
+    for (const coluna of colunasEmbalagem) {
+        const porValor = new Map<string, string[]>();
+        for (const m of grupo) {
+            const valor = m.embalagem?.[coluna.campo];
+            if (valor == null) continue;
+            porValor.set(String(valor), [...(porValor.get(String(valor)) ?? []), m.nome]);
+        }
+        if (porValor.size > 1) {
+            const valores = [...porValor.keys()].map((v) => `${v} ${coluna.unidade}`).join(" × ");
+            throw {
+                status: 400,
+                message: `As variações não ficarão agrupadas no Mercado Livre. Iguale nos produtos: ${coluna.rotulo}: ${valores}.`,
+            };
         }
     }
 
@@ -2111,7 +2147,10 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
 
     validarVariacoesFamilia(atributosCategoria, membros);
     if (!dados.permitir_variacoes_separadas) {
-        validarAtributosComunsFamilia(atributosCategoria, membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })));
+        validarAtributosComunsFamilia(
+            atributosCategoria,
+            membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos, embalagem: m.produto })),
+        );
     }
 
     for (const m of membros) {
@@ -2477,14 +2516,18 @@ export const adicionarVariacoesAnuncio = async (
     // Os novos são comparados também com as variações já publicadas: é com elas que o ML decide se
     // o item entra na família. Item importado sem produto ligado fica fora (não há ficha local).
     const irmaosPublicados = await Promise.all(
-        [...new Set(idsProdutosExistentes)].map(async (id) => ({
-            nome: (await buscarProdutoParaAnuncio(id))?.nome_produto ?? `Produto ${id}`,
-            atributos: await buscarAtributosProdutoML(id),
-        })),
+        [...new Set(idsProdutosExistentes)].map(async (id) => {
+            const produto = await buscarProdutoParaAnuncio(id);
+            return {
+                nome: produto?.nome_produto ?? `Produto ${id}`,
+                atributos: await buscarAtributosProdutoML(id),
+                embalagem: produto,
+            };
+        }),
     );
     validarAtributosComunsFamilia(atributosCategoria, [
         ...irmaosPublicados,
-        ...membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })),
+        ...membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos, embalagem: m.produto })),
     ]);
 
     const idsAtributosVariante = new Set(
@@ -2764,12 +2807,15 @@ const atributosProdutoParaEdicao = async (
     valores: { id_atributo: number; valor: string }[];
     nome: string;
     idCategoria: number;
+    // Medidas da embalagem do produto: no ML são atributo de nível de User Product, então divergência
+    // entre os produtos do grupo separa o grupo em User Products diferentes.
+    embalagem: MedidasEmbalagem | null;
     // Atributos que a categoria deixa variar (cor, tamanho...): são de cada item, e vão pelo
     // caminho do item, não pela ficha do grupo.
     atributosDeVariacao: { id_atributo: number; nome_atributo: string; codigo_atributo_ml: string | null; valor: string }[];
 }> => {
     const produto = await buscarProdutoParaAnuncio(idProduto);
-    if (!produto) return { payload: [], valores: [], nome: "", idCategoria: 0, atributosDeVariacao: [] };
+    if (!produto) return { payload: [], valores: [], nome: "", idCategoria: 0, embalagem: null, atributosDeVariacao: [] };
 
     const atributos = await buscarAtributosProdutoML(idProduto);
 
@@ -2812,6 +2858,12 @@ const atributosProdutoParaEdicao = async (
         })),
         nome: produto.nome_produto,
         idCategoria: produto.id_categoria,
+        embalagem: {
+            altura_embalagem_produto: produto.altura_embalagem_produto,
+            largura_embalagem_produto: produto.largura_embalagem_produto,
+            comprimento_embalagem_produto: produto.comprimento_embalagem_produto,
+            peso_embalagem_produto: produto.peso_embalagem_produto,
+        },
     };
 };
 
@@ -3130,14 +3182,14 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         // Ficha do anúncio: os atributos do cadastro de cada produto vão ao ML quando mudam. Cada
         // membro tem o seu produto, e por isso a sua própria ficha.
         const atributosPorItem = new Map<number, ({ id: string; value_name: string } | { id: string; value_id: string })[]>();
-        const dadosDosProdutos: { nome: string; atributos: { id_atributo: number; valor: string }[] }[] = [];
+        const dadosDosProdutos: { nome: string; atributos: { id_atributo: number; valor: string }[]; embalagem: MedidasEmbalagem | null }[] = [];
         const cacheGtin = new Map<string, RegraGtinML | null>();
         let idCategoria = 0;
         for (const item of detalhe.itens) {
             if (!isCodigoMLB(item.codigo_anuncio_item) || !item.id_produto) continue;
-            const { payload, valores, nome, idCategoria: idCat } = await atributosProdutoParaEdicao(accessToken, item.id_produto, cacheGtin);
+            const { payload, valores, nome, idCategoria: idCat, embalagem } = await atributosProdutoParaEdicao(accessToken, item.id_produto, cacheGtin);
             if (idCategoria === 0) idCategoria = idCat;
-            dadosDosProdutos.push({ nome, atributos: valores });
+            dadosDosProdutos.push({ nome, atributos: valores, embalagem });
 
             const alterados = atributosAlterados(payload, porCodigo.get(item.codigo_anuncio_item)?.attributes);
             if (alterados.length > 0) atributosPorItem.set(item.id_anuncio_item, alterados);

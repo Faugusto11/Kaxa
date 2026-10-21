@@ -473,6 +473,17 @@ const Configurar = () => {
         })
     : [];
 
+  // Medidas da embalagem: no Mercado Livre elas são atributo de nível de User Product (do anúncio
+  // inteiro), então duas variações com medidas diferentes caem em User Products diferentes — o
+  // anúncio continua na mesma família, mas cada página mostra só a sua cor e o comprador não tem o
+  // seletor de variação.
+  const diferencasEmbalagem = selecaoCriacao.tipo === "familia" && produtosAlvo.length > 1
+    ? CAMPOS_EMBALAGEM.filter(({ campo }) => {
+        const valores = produtosAlvo.map((p) => (embalagens[p.id_produto]?.[campo] ?? "").trim());
+        return new Set(valores).size > 1;
+      })
+    : [];
+
   function moverParaCategoriaDaFamilia(idProduto: number, idCategoriaAtual: number) {
     if (idCategoria == null) return;
     setCategoriasTrocadas((prev) => ({ ...prev, [idProduto]: idCategoria }));
@@ -689,7 +700,7 @@ const Configurar = () => {
         return;
       }
     }
-    if (categoriaDivergente || (diferencasFixas.length > 0 && !aceitarSeparados)) {
+    if (categoriaDivergente || ((diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && !aceitarSeparados)) {
       setConferenciaAberta(true);
       return;
     }
@@ -856,6 +867,45 @@ const Configurar = () => {
                     </li>
                   ))}
                 </ul>
+              </section>
+            )}
+
+            {diferencasEmbalagem.length > 0 && (
+              <section>
+                <p className="text-xs font-bold text-foreground mb-1">Medidas da embalagem diferentes</p>
+                <p className="text-xs text-muted-foreground mb-3">
+                  No Mercado Livre elas valem para o anúncio inteiro: com medidas diferentes, cada variação cai em uma
+                  página só, sem o seletor de variação. Iguale para o grupo ficar junto.
+                </p>
+                <div className="space-y-4">
+                  {diferencasEmbalagem.map(({ campo, rotulo, unidade }) => (
+                    <div key={campo}>
+                      <p className="text-[11px] font-semibold text-foreground/80 mb-1.5">{rotulo} da embalagem</p>
+                      <ul className="space-y-1.5">
+                        {produtosAlvo.map((p) => {
+                          const valor = embalagens[p.id_produto]?.[campo] ?? "";
+                          return (
+                            <li key={p.id_produto} className="flex items-center gap-2 text-xs">
+                              <span className="w-40 shrink-0 truncate text-muted-foreground" title={p.nome_produto}>{p.nome_produto}</span>
+                              <div className="flex-1 min-w-0">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={valor}
+                                  onChange={(e) => definirMedida(p.id_produto, campo, e.target.value)}
+                                  placeholder="(vazio)"
+                                  className="w-full px-2.5 py-1.5 border border-border rounded-md text-xs bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                />
+                              </div>
+                              <RotuloSalvamento chave={chaveEmbalagem(p.id_produto, campo)} />
+                              <span className="text-[11px] text-muted-foreground shrink-0">{unidade}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               </section>
             )}
 
