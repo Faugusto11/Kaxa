@@ -2239,6 +2239,28 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
         }
     }
 
+    // Membros antigos do grupo revivido: os MLBs novos são outros, então o pai viraria mistura de
+    // duas gerações — e a listagem escolhe miniatura/galeria pelo item mais antigo, que é exatamente
+    // o excluído. O ML já não tem esses itens; quem não tem venda sai daqui (e leva a galeria junto,
+    // papel que caberia ao webhook). Quem TEM venda fica — venda_item aponta para eles — mas sem
+    // galeria, para as imagens antigas não voltarem como imagem do anúncio renovado.
+    if (existentes.length > 0) {
+        const novos = new Set(publicados.map((p) => p.id));
+        const antigos = (await db.query(
+            `select id_anuncio_item from anuncio_item
+             where id_anuncio = ? and codigo_anuncio_item not in (${publicados.map(() => "?").join(",")})`,
+            [idAnuncio, ...novos],
+        )) as { id_anuncio_item: number }[];
+
+        for (const item of antigos) {
+            if ((await contarVendasDoItem(item.id_anuncio_item)) > 0) {
+                await db.query(`delete from imagem where id_anuncio_item = ?`, [item.id_anuncio_item]);
+            } else {
+                await db.query(`delete from anuncio_item where id_anuncio_item = ?`, [item.id_anuncio_item]);
+            }
+        }
+    }
+
     // A tabela é uma só para o anúncio inteiro (o que muda entre os membros é a linha), então basta
     // a do primeiro membro para registrar a escolha da família.
     await registrarGradePreferida(
