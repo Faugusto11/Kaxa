@@ -6,6 +6,7 @@ import type {
     EdicaoAnuncioModel,
     ResultadoCriacaoAnuncioModel,
     ResultadoEdicaoAnuncioModel,
+    ResultadoExclusaoAnuncioModel,
     SelecaoCriacaoAnuncio,
 } from "@/model/anuncioModel";
 import {
@@ -153,7 +154,7 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         return (data.avisos ?? []) as string[];
     }
 
-    async function excluirAnuncio(id: number): Promise<void> {
+    async function excluirAnuncio(id: number): Promise<ResultadoExclusaoAnuncioModel> {
         const res = await fetch(`/api/anuncios/${id}`, {
             method: "DELETE",
             credentials: "include",
@@ -164,6 +165,9 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
             throw new Error(detalhe || data.error || "Erro ao excluir anúncio.");
         }
         await buscaTodosAnuncios();
+        // Com venda registrada o anúncio sai só do ML e fica como histórico: a tela usa
+        // mantidoLocal para não tirá-lo da listagem (o backend o redevolve na busca de cima).
+        return { mantidoLocal: data.mantidoLocal === true, vendas: Number(data.vendas ?? 0) };
     }
 
     async function enviarImagemAnuncio(arquivo: File): Promise<{ id: string; url: string }> {

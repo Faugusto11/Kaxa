@@ -257,6 +257,14 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
                   and ai3.id_produto is null
                   and vi.custo_venda_item is not null
             ) as custo_estimado,
+            -- Pedidos distintos com venda ligada ao anúncio. Modo o modal de Excluir: com venda,
+            -- o anúncio sai só do ML e o registro local fica como histórico (FK restrict).
+            (
+                select count(distinct vi.id_venda)
+                from venda_item vi
+                join anuncio_item ai4 on ai4.id_anuncio_item = vi.id_anuncio_item
+                where ai4.id_anuncio = a.id_anuncio
+            ) as vendas_anuncio,
             (
                 select img.url_imagem
                 from anuncio_item ai2
@@ -2995,14 +3003,46 @@ export const sincronizarAnuncioIndividual = async (idAnuncio: number): Promise<A
 
 // ======================= EXCLUSÃO =======================
 
-// Remove o anúncio do banco local E o apaga de vez no Mercado Livre; anuncio_item e imagem caem em
-// cascata (ver kanzas-bd.sql). Excluir no ML é um PUT { deleted: "true" } que só é aceito sobre um
-// item já encerrado, então a ordem exigida pela API é a mesma cobrada aqui: um anúncio ativo ou
-// pausado precisa ser encerrado antes. Rascunho (nunca publicado, sem MLB) sai só do banco.
+// Vendas registradas localmente para o anúncio (pedido por item); venda manual nunca aponta para
+// anuncio_item, então um número maior que zero aqui é sempre pedido do ML.
+const contarVendasDoAnuncio = async (idAnuncio: number): Promise<number> => {
+    const [linha] = (await db.query(
+        `select count(distinct vi.id_venda) as vendas
+         from venda_item vi
+         join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
+         where ai.id_anuncio = ?`,
+        [idAnuncio],
+    )) as { vendas: number }[];
+    return linha?.vendas ?? 0;
+};
+
+// Mesma coisa por anuncio_item (o membro notificado no webhook de família).
+const contarVendasDoItem = async (idAnuncioItem: number): Promise<number> => {
+    const [linha] = (await db.query(
+        `select count(distinct id_venda) as vendas from venda_item where id_anuncio_item = ?`,
+        [idAnuncioItem],
+    )) as { vendas: number }[];
+    return linha?.vendas ?? 0;
+};
+
+// Remove o anúncio do banco local e o apaga de vez no Mercado Livre — motivo para o encerramento
+// antes: o ML só aceita PUT { deleted: "true" } num item closed, e a API não tem DELETE próprio
+// (ver seção 2.1 de regras-e-uso-da-api.md). Rascunho (nunca publicado, sem MLB) sai só do banco.
+//
+// Anúncio com venda registrada sai APENAS do ML: quem aponta para ele é venda_item, com on delete
+// restrict, porque apagar o anuncio_item soltaria a venda (relatório financeiro e a deduplicação
+// do sync por uk_venda_item_venda_anuncio_item). E dando o delete local por vencido o sync
+// ressuscitaria tudo: sincronizarVendasML reprocessa pedido já gravado, não acha o anúncio e o
+// reimporta encerrado — fora a baixa de estoque que rodaria de novo sobre a venda recriada. O
+// registro local permanece como histórico (a listagem ainda tem o filtro Encerrados) e o webhook
+// de item deletado cumpre o mesmo papel — ver removerAnuncioExcluidoNoML.
 //
 // O ML vai primeiro: se ele recusar, o registro local fica de pé e a operação pode ser repetida.
 // Apagar o local antes deixaria um item órfão no ML sem nenhuma tela para alcançá-lo de novo.
-export const excluirAnuncio = async (idAnuncio: number): Promise<void> => {
+// Devolve mantidoLocal/vendas para o controller e a tela avisarem o que sobrou de cada remoção.
+export const excluirAnuncio = async (
+    idAnuncio: number,
+): Promise<{ mantidoLocal: boolean; vendas: number }> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
     if (detalhe.status_anuncio === "ativo" || detalhe.status_anuncio === "pausado") {
@@ -3039,7 +3079,13 @@ export const excluirAnuncio = async (idAnuncio: number): Promise<void> => {
         }
     }
 
+    const vendas = await contarVendasDoAnuncio(idAnuncio);
+    if (vendas > 0) {
+        return { mantidoLocal: true, vendas };
+    }
+
     await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);
+    return { mantidoLocal: false, vendas: 0 };
 };
 
 // Um anúncio pode sumir do ML sem passar pelo botão de excluir daqui: o vendedor apaga pelo site, ou
@@ -3049,7 +3095,11 @@ export const excluirAnuncio = async (idAnuncio: number): Promise<void> => {
 //
 // A checagem usa o mesmo multiget do sync: item apagado volta com "deleted" em sub_status, e item já
 // descartado de vez não volta (o multiget só entrega os code 200). Nos dois casos ele saiu do ML.
-// Devolve true quando removeu algo, para quem chamou não ressincronizar em seguida.
+// Devolve true quando removeu algo — ou quando o item saiu do ML e nada mais há a sincronizar —
+// para quem chamou não ressincronizar em seguida. Com venda registrada o registro NÃO é removido
+// (mesma regra do excluirAnuncio: venda_item aponta para anuncio_item com on delete restrict, e o
+// sync reprocessaria o pedido, reimportando o anúncio e baixando estoque de novo): fica como
+// histórico e o true só sinaliza a saída do ML.
 export const removerAnuncioExcluidoNoML = async (
     idAnuncio: number,
     codigoItemML: string,
@@ -3069,6 +3119,11 @@ export const removerAnuncioExcluidoNoML = async (
             (i) => isCodigoMLB(i.codigo_anuncio_item) && i.codigo_anuncio_item !== codigoItemML,
         );
 
+        const [membro] = detalhe.itens.filter((i) => i.codigo_anuncio_item === codigoItemML);
+        if (membro && (await contarVendasDoItem(membro.id_anuncio_item)) > 0) {
+            return true;
+        }
+
         if (restantes.length > 0) {
             await db.query(`delete from anuncio_item where id_anuncio = ? and codigo_anuncio_item = ?`, [
                 idAnuncio,
@@ -3078,6 +3133,9 @@ export const removerAnuncioExcluidoNoML = async (
         }
     }
 
+    if ((await contarVendasDoAnuncio(idAnuncio)) > 0) {
+        return true;
+    }
     await db.query(`delete from anuncio where id_anuncio = ?`, [idAnuncio]);
     return true;
 };

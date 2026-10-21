@@ -221,6 +221,14 @@ export interface CriacaoAnuncioFamiliaModel extends CriacaoAnuncioBaseModel {
 
 export type CriacaoAnuncioModel = CriacaoAnuncioProdutoModel | CriacaoAnuncioFamiliaModel;
 
+// Exclusão de anúncio encerrado. Com venda registrada ele sai de vez no Mercado Livre, mas o
+// registro local fica como histórico — venda_item aponta para anuncio_item, e a venda precisa
+// continuar com a ligação para o financeiro e para a deduplicação do sync de vendas.
+export interface ResultadoExclusaoAnuncioModel {
+  mantidoLocal: boolean;
+  vendas: number;
+}
+
 // Criação em modo homologação não produz anúncio: o ML só confirma que o payload passaria.
 // `avisos` são as causas de tipo "warning" do POST /items/validate: não impediram a publicação,
 // mas dizem o que o Mercado Livre mudou por conta própria.
@@ -249,6 +257,6 @@ export interface AnunciosContextModel {
   modoHomologacao: boolean;
   atualizarModoHomologacao: () => Promise<void>;
   alterarStatusAnuncio: (id: number, status: "ativo" | "pausado" | "encerrado") => Promise<string[]>;
-  excluirAnuncio: (id: number) => Promise<void>;
+  excluirAnuncio: (id: number) => Promise<ResultadoExclusaoAnuncioModel>;
   enviarImagemAnuncio: (arquivo: File) => Promise<{ id: string; url: string }>;
 }

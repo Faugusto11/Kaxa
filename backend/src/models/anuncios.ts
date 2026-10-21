@@ -153,6 +153,10 @@ export type AnuncioListagem = {
     // Custo médio atribuído por regra às vendas deste anúncio (Financeiro), quando não há produto
     // vinculado de onde tirar custo de verdade. Null quando nunca se aplicou regra.
     custo_estimado: number | null;
+    // Pedidos distintos com item vendido ligado a este anúncio. O Excluir usa para avisar que o
+    // registro local fica como histórico: venda_item aponta para anuncio_item com on delete
+    // restrict, então anúncio com venda não sai do banco (só do ML).
+    vendas_anuncio: number;
     id_categoria: number | null;
 };
 

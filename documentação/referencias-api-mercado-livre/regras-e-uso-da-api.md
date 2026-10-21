@@ -102,6 +102,17 @@ PUT /items/{ITEM_ID}   { "deleted": "true" }
 - `excluirAnuncio()` (`services/anuncios.ts`) recusa anúncio `ativo`/`pausado` com a mesma exigência
   da API, apaga no ML **antes** do banco (um erro lá deixa o registro local de pé para repetir) e só
   então remove localmente. Rascunho nunca publicado não tem MLB e sai só do banco.
+- **Anúncio com venda registrada sai só do ML (21/10/2026).** `venda_item.id_anuncio_item` aponta
+  para `anuncio_item` com `on delete restrict` (kanzas-bd.sql): apagar o anúncio cascadaria os itens
+  e soltaria a venda — que o relatório financeiro e a deduplicação do sync
+  (`uk_venda_item_venda_anuncio_item`) precisam amarrada. E apagar "à força" não adianta:
+  `sincronizarVendasML()` reprocessa pedido já gravado (upsert por `cod_venda`), não acharia o
+  anúncio, o reimportaria encerrado via `importarAnuncioVendidoML()` e, ao recriar a venda, o guard
+  `baixa_estoque_aplicada_venda` nasceria falso — baixando o estoque de novo. Por isso, com venda,
+  `excluirAnuncio()` apaga apenas no ML e o registro local fica como histórico (a listagem de
+  anúncios tem filtro Encerrados); `DELETE /api/anuncios/:id` devolve `mantidoLocal` e `vendas`
+  para a tela avisar o que sobrou, e `removerAnuncioExcluidoNoML()` cumpre o mesmo papel no
+  webhook (membro de família com venda não é removido do local).
 - A UI (`Ads.tsx`) espelha a ordem: "Excluir" só aparece em anúncio `encerrado`; qualquer outro
   status vê "Encerrar". Encerrado nunca recebe "Ativar", porque o ML recusaria.
 - `sub_status` foi acrescentado aos `attributes` do multiget para que
@@ -686,7 +697,8 @@ Por isso `processarItem()` chama `removerAnuncioExcluidoNoML()` **antes** de res
 reconhece os dois casos pelo mesmo multiget do sync: item apagado volta com `"deleted"` em
 `sub_status` (ver seção 2.1), item já descartado de vez não volta (o multiget só entrega `code 200`).
 Em anúncio de família só o membro notificado é removido (`anuncio_item`); o pai cai apenas quando era
-o último MLB do grupo.
+o último MLB do grupo. Membro ou anúncio **com venda registrada** não é removido do local: fica como
+histórico, pela mesma regra do `excluirAnuncio()` (seção 2.1, 21/10/2026).
 
 **Requisitos técnicos da URL de callback:** HTTPS obrigatório (mesma exigência do redirect URI do
 OAuth). A documentação **não é consistente** quanto ao timeout aceito antes de reenvio/desativação

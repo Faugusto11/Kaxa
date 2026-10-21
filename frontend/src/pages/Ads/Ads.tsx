@@ -72,6 +72,8 @@ type AnuncioListagem = {
   // Itens com produto do sistema sem NCM ou origem: a nota da primeira venda não sairia (#61).
   itens_fiscal_pendente: number;
   custo_estimado: number | null;
+  // Pedidos com venda ligada ao anúncio; > 0 no Excluir significa "sai só do ML, fica como histórico".
+  vendas_anuncio: number;
   id_categoria: number | null;
 };
 
@@ -481,9 +483,18 @@ const Ads = () => {
     setExcluindo(true);
     const toastId = toast.loading("Excluindo anúncio...");
     try {
-      await excluirAnuncio(excluirAlvo.id_anuncio);
-      toast.success("Anúncio excluído.", { id: toastId });
-      setAnuncios((prev) => prev.filter((a) => a.id_anuncio !== excluirAlvo.id_anuncio));
+      const resultado = await excluirAnuncio(excluirAlvo.id_anuncio);
+      // Com venda registrada o backend mantém o registro local — e o redevolve na busca de
+      // cima, então a linha não pode sair daqui senão a listagem mentiria até a próxima carga.
+      if (!resultado.mantidoLocal) {
+        setAnuncios((prev) => prev.filter((a) => a.id_anuncio !== excluirAlvo.id_anuncio));
+      }
+      toast.success(
+        resultado.mantidoLocal
+          ? `Removido do Mercado Livre; o registro segue como histórico (${resultado.vendas} venda${resultado.vendas === 1 ? "" : "s"}).`
+          : "Anúncio excluído.",
+        { id: toastId },
+      );
       setExcluirAlvo(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao excluir anúncio.", { id: toastId });
@@ -1306,7 +1317,7 @@ const Ads = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Confirmar exclusão definitiva (apaga no ML e aqui) */}
+      {/* Confirmar exclusão (apaga de vez no ML; com venda, o registro local fica como histórico) */}
       <Dialog open={!!excluirAlvo} onOpenChange={(v) => { if (!v && !excluindo) setExcluirAlvo(null); }}>
         <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
@@ -1319,10 +1330,25 @@ const Ads = () => {
             </p>
           </DialogHeader>
 
+          {/* Aqui não é escolha de destino: com venda registrada quem aponta para o anúncio é
+              venda_item com on delete restrict — ele sai de vez no ML e o registro local fica
+              obrigatoriamente como histórico, para não soltar a venda nem ressuscitar tudo na
+              próxima sincronização de pedidos. */}
           <div className="px-6 py-5 text-sm text-muted-foreground">
-            O anúncio será apagado de vez no Mercado Livre e removido deste sistema, junto com suas
-            variações e imagens. Essa ação não tem volta: o anúncio não poderá ser republicado nem
-            voltará em uma próxima sincronização.
+            {excluirAlvo && excluirAlvo.vendas_anuncio > 0 ? (
+              <>
+                O anúncio será apagado de vez no Mercado Livre — essa ação não tem volta. Ele tem{" "}
+                {excluirAlvo.vendas_anuncio} venda{excluirAlvo.vendas_anuncio === 1 ? "" : "s"}{" "}
+                registrada{excluirAlvo.vendas_anuncio === 1 ? "" : "s"}, então o registro continua
+                neste sistema como histórico e as vendas seguem vinculadas a ele no financeiro.
+              </>
+            ) : (
+              <>
+                O anúncio será apagado de vez no Mercado Livre e removido deste sistema, junto com
+                suas variações e imagens. Essa ação não tem volta: o anúncio não poderá ser
+                republicado nem voltará em uma próxima sincronização.
+              </>
+            )}
           </div>
 
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
