@@ -41,6 +41,19 @@ codificadas aqui — é o que faz `anuncioPossuiVenda()` em `backend/src/service
 **Sempre editável (item ativo):** `available_quantity`, `price`, `video`, `pictures`,
 `description`, `shipping`.
 
+**`attributes` (21/10/2026, testado na conta real).** O `PUT /items/{id}` aceita a ficha do
+anúncio: trocou-se o `MAIN_MATERIAL` de um item User Product e o ML aplicou a mudança, mantendo o
+item **na mesma família** (`family_id` inalterado) e o título como estava. O que se envia é o
+conjunto de atributos: mandando só o que mudou, os outros continuam no anúncio (verificado item a
+item depois do `PUT`). Enviar o conjunto inteiro também foi aceito — o ML não recusou nenhum
+atributo do item, nem os que ele gerencia (`IS_*`, `FILTRABLE_SIZE`, `SIZE_GRID_*`).
+
+**Aviso do ML ao mandar `attributes`:** a resposta vem com
+`Attribute [AGE_GROUP] to be added with values [(6725189,null)]`. O `AGE_GROUP` (Idade) é
+`read_only` e `hidden` na ficha da categoria: o vendedor não o pode mandar, e o ML o gerencia
+sozinho — o aviso aparece em todo `PUT` com `attributes` e não é recusa. Anúncios publicados pelo
+sistema (21/10/2026) não têm o atributo: o ML só o traz em anúncios mais antigos, de outra origem.
+
 **Bloqueado quando o item tem vendas (`sold_quantity > 0`):** `title`, `condition`, `buying_mode`.
 
 **Outras restrições:**
@@ -54,13 +67,23 @@ codificadas aqui — é o que faz `anuncioPossuiVenda()` em `backend/src/service
 
 **Implementado no projeto:**
 
-- Bloqueio de título após venda: `anuncioPossuiVenda()` verifica `sold_quantity` (raiz, por variação
-  e por MLB membro em anúncio de família), tanto no `editarAnuncio` (400 se violado) quanto via
-  `possui_venda_anuncio` em `GET /api/anuncios/:id/detalhe`, que deixa o campo somente leitura em
-  `AdsEdit.tsx`. Detalhes em `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
+- Venda no anúncio: `anuncioPossuiVenda()` verifica `sold_quantity` (raiz, por variação e por MLB
+  membro em anúncio de família) e o resultado volta em `possui_venda_anuncio`, no
+  `GET /api/anuncios/:id/detalhe`. É **informativo**: quem recusa alteração depois da venda é o
+  próprio ML (no `title`, `condition` e `buying_mode`); o `family_name` — que é o que a tela edita —
+  o ML aceita mesmo com venda (21/10/2026). Detalhes em
+  `titulo-anuncio-limite-e-bloqueio-apos-venda.md`.
 - Atributos `read_only` nunca entram no sistema: o filtro de importação em
   `backend/src/controllers/categorias.ts` já exclui `hidden` e `read_only`.
 - Array completo de variações: tratado no `editarAnuncio`, com comentário no ponto.
+- Ficha do anúncio depois de publicado: `editarAnuncio()` monta os `attributes` a partir do
+  cadastro do produto (os mesmos de `criarAnuncioProduto()`/`criarAnuncioFamilia()`: atributos do
+  produto, medidas da embalagem e GTIN) e manda **só o que mudou** — a comparação é com o multiget
+  dos membros, no espírito de `galeriaMudou()`. Antes de mandar roda
+  `validarAtributosComunsFamilia()`: atributo fixo diferente entre os produtos é o que separa a
+  família no ML (foi o que aconteceu com o #453). A tela de edição mostra o cartão "Dados do
+  Produto" (mesmo componente da tela de criação) e o botão "Dados fiscais" abre o modal que já
+  existia.
 
 **Não implementado** (o sistema não expõe essas operações hoje, então não há risco imediato):
 alteração de `listing_type` e troca de categoria em item de catálogo.
