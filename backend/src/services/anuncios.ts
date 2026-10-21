@@ -3026,14 +3026,14 @@ const prepararTrocaTabela = async (
     recebidos: Map<number, EdicaoAnuncioItem>,
     novaTabela: string,
     tamanhoDe: (idAnuncioItem: number) => string | undefined,
-): Promise<Map<number, string>> => {
+): Promise<Map<number, { linha: string; tamanho: string }>> => {
     const grade = await buscarGradeMercadoLivrePorId(accessToken, novaTabela);
     const linhas = (grade.rows ?? []).map(descreverLinhaGrade);
     if (linhas.length === 0) {
         throw { status: 400, message: "A tabela de medidas escolhida não tem nenhum tamanho." };
     }
 
-    const linhaPorItem = new Map<number, string>();
+    const linhaPorItem = new Map<number, { linha: string; tamanho: string }>();
     for (const item of detalhe.itens) {
         if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
 
@@ -3053,7 +3053,7 @@ const prepararTrocaTabela = async (
             throw { status: 400, message: "O tamanho da variação não bate com a linha escolhida na nova tabela." };
         }
 
-        linhaPorItem.set(item.id_anuncio_item, linha);
+        linhaPorItem.set(item.id_anuncio_item, { linha, tamanho: (achada.tamanho ?? "").trim() });
     }
 
     return linhaPorItem;
@@ -3176,7 +3176,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             ? await prepararTrocaTabela(accessToken, detalhe, itensRecebidos, novaTabela, (idItem) =>
                   variacoesPorItem.get(idItem)?.valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor,
               )
-            : new Map<number, string>();
+            : new Map<number, { linha: string; tamanho: string }>();
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
         // o banco divergindo do ML quando a família tem vários itens editados de uma vez.
@@ -3227,14 +3227,16 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                     variacaoDoItem.linhaGrade ? [{ id: "SIZE_GRID_ROW_ID", value_name: variacaoDoItem.linhaGrade }] : [],
                 );
             }
-            // Troca da tabela: a tabela e a linha da nova andam juntas no PUT.
+            // Troca da tabela: a tabela, a linha e o tamanho andam juntos no PUT. Sem o tamanho o ML
+            // ignora a linha nova e o anúncio continua apontando para a tabela antiga.
             const linhaNova = linhaNovaPorItem.get(item.id_anuncio_item);
             if (linhaNova) {
                 payloadItem.attributes = juntarAtributos(
                     (payloadItem.attributes ?? []) as AtributoPayloadML[],
                     [
                         { id: "SIZE_GRID_ID", value_name: novaTabela as string },
-                        { id: "SIZE_GRID_ROW_ID", value_name: linhaNova },
+                        { id: "SIZE_GRID_ROW_ID", value_name: linhaNova.linha },
+                        ...(linhaNova.tamanho ? [{ id: ATRIBUTO_TAMANHO_ML, value_name: linhaNova.tamanho }] : []),
                     ],
                 );
             }
@@ -3253,7 +3255,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 if (linhaNova) {
                     await db.query(
                         `update anuncio_item set codigo_grade_ml = ?, codigo_linha_grade_ml = ? where id_anuncio_item = ?`,
-                        [novaTabela, linhaNova, item.id_anuncio_item],
+                        [novaTabela, linhaNova.linha, item.id_anuncio_item],
                     );
                 }
             } catch (erro) {
@@ -3406,7 +3408,8 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                         (payload.attributes ?? []) as AtributoPayloadML[],
                         [
                             { id: "SIZE_GRID_ID", value_name: novaTabela },
-                            { id: "SIZE_GRID_ROW_ID", value_name: linha },
+                            { id: "SIZE_GRID_ROW_ID", value_name: linha.linha },
+                            ...(linha.tamanho ? [{ id: ATRIBUTO_TAMANHO_ML, value_name: linha.tamanho }] : []),
                         ],
                     );
                 }
