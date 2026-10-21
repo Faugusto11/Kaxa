@@ -807,7 +807,7 @@ const Configurar = () => {
         itens,
         imagens: imagensPayload,
         codigo_grade_ml: exigeGrade ? gradeSelecionada : null,
-        permitir_variacoes_separadas: diferencasFixas.length > 0 && aceitarSeparados,
+        permitir_variacoes_separadas: (diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && aceitarSeparados,
       };
     }
 
@@ -965,7 +965,7 @@ const Configurar = () => {
               </section>
             )}
 
-            {!categoriaDivergente && diferencasFixas.length === 0 && (
+            {!categoriaDivergente && diferencasFixas.length === 0 && diferencasEmbalagem.length === 0 && (
               <p className="text-sm text-emerald-700 font-medium">Tudo certo. Os produtos ficarão agrupados.</p>
             )}
           </div>
@@ -973,7 +973,7 @@ const Configurar = () => {
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-wrap justify-between sm:justify-between gap-2">
             <Button variant="ghost" onClick={() => setConferenciaAberta(false)}>Cancelar</Button>
             <div className="flex gap-2">
-              {diferencasFixas.length > 0 && (
+              {(diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && (
                 <Button
                   variant="outline"
                   disabled={categoriaDivergente}
@@ -988,7 +988,7 @@ const Configurar = () => {
                 </Button>
               )}
               <Button
-                disabled={categoriaDivergente || diferencasFixas.length > 0}
+                disabled={categoriaDivergente || diferencasFixas.length > 0 || diferencasEmbalagem.length > 0}
                 onClick={() => {
                   setConferenciaAberta(false);
                   avancar();
