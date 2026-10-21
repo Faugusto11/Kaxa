@@ -411,7 +411,9 @@ diferencie um irmão do outro.
 atributos agrupa os novos MLBs **na mesma família** — inclusive a de um anúncio já excluído daqui
 e arquivado pela regra das vendas (seção 2.1). Por isso `criarAnuncioFamilia()` reutiliza o pai
 existente pelo código `FAM-{family_id}` (revive `arquivado_anuncio = false` e atualiza título/vínculo)
-em vez de inserir outro, que estouraria `uk_anuncio_codigo`; as vendas antigas continuam amarradas
+em vez de inserir outro, que estouraria `uk_anuncio_codigo`; e limpa os membros antigos — os sem
+venda saem de vez (com galeria), e os com venda ficam sem galeria, para as imagens antigas não
+voltarem como imagem do anúncio renovado. As vendas antigas continuam amarradas
 aos seus `anuncio_item` dentro do mesmo grupo. A sincronização já era segura: `upsertAnuncio()`
 reutiliza o pai pelo código.
 
