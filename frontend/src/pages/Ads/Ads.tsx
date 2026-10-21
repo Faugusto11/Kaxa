@@ -1337,10 +1337,12 @@ const Ads = () => {
           <div className="px-6 py-5 text-sm text-muted-foreground">
             {excluirAlvo && excluirAlvo.vendas_anuncio > 0 ? (
               <>
-                O anúncio será apagado de vez no Mercado Livre — essa ação não tem volta. Ele tem{" "}
-                {excluirAlvo.vendas_anuncio} venda{excluirAlvo.vendas_anuncio === 1 ? "" : "s"}{" "}
-                registrada{excluirAlvo.vendas_anuncio === 1 ? "" : "s"}, então o registro continua
-                neste sistema como histórico e as vendas seguem vinculadas a ele no financeiro.
+                O anúncio será apagado de vez no Mercado Livre e removido deste sistema. Essa ação
+                não tem volta: ele não poderá ser republicado nem voltará em uma próxima
+                sincronização. Como ele tem {excluirAlvo.vendas_anuncio} venda
+                {excluirAlvo.vendas_anuncio === 1 ? "" : "s"} registrada
+                {excluirAlvo.vendas_anuncio === 1 ? "" : "s"}, fica salvo aqui um registro de
+                histórico para que a venda continue vinculada a ele no financeiro.
               </>
             ) : (
               <>
