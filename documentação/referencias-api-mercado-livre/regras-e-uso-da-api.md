@@ -406,6 +406,15 @@ a checagem tem de ser feita antes de publicar. É o que `validarVariacoesFamilia
 Família com mais de um membro e nenhum atributo de variação também é recusada: sem ele não há o que
 diferencie um irmão do outro.
 
+**O grupo sobrevive ao delete (21/10/2026).** O `family_id` é do grupo da conta: apagar os itens
+(`deleted: "true"`) não apaga a família. Republicar produtos com o mesmo `family_name` e os mesmos
+atributos agrupa os novos MLBs **na mesma família** — inclusive a de um anúncio já excluído daqui
+e arquivado pela regra das vendas (seção 2.1). Por isso `criarAnuncioFamilia()` reutiliza o pai
+existente pelo código `FAM-{family_id}` (revive `arquivado_anuncio = false` e atualiza título/vínculo)
+em vez de inserir outro, que estouraria `uk_anuncio_codigo`; as vendas antigas continuam amarradas
+aos seus `anuncio_item` dentro do mesmo grupo. A sincronização já era segura: `upsertAnuncio()`
+reutiliza o pai pelo código.
+
 ### Cada variação tem a própria galeria
 
 `pictures` é do item, e no User Products o item é a variação. Mandar o mesmo array para todos os

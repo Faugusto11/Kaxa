@@ -2167,14 +2167,40 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
 
     const codigoAnuncio = `${PREFIXO_FAMILIA}${familyId ?? publicados[0].id}`;
 
-    const resultado = (await db.query(
-        `insert into anuncio (
-            tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
-            titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
-        ) values ('familia', ?, null, ?, ?, ?, 'ativo', ?, ?)`,
-        [dados.id_familia, codigoAnuncio, nomeFamilia, dados.tipo_anuncio, publicados[0].permalink, dados.descricao_anuncio ?? null],
-    )) as { insertId: number };
-    const idAnuncio = resultado.insertId;
+    // O family_id pertence ao grupo do ML, e a conta RETEM o grupo mesmo depois de os itens serem
+    // excluídos: republicar os mesmos produtos (mesmo family_name/atributos) agrupa os novos MLBs
+    // na família antiga, inclusive uma arquivada pela exclusão com venda. Recriar o pai estouraria
+    // uk_anuncio_codigo; o certo é revivê-lo — os membros novos entram nele e as vendas antigas
+    // continuam amarradas aos seus anuncio_item, tudo sob o mesmo grupo do ML. Criador de família
+    // manda no pai: tipo de anúncio e vínculo valem os novos, e o arquivado volta a ser anúncio.
+    const existentes = (await db.query(
+        `select id_anuncio from anuncio where codigo_anuncio = ?`,
+        [codigoAnuncio],
+    )) as { id_anuncio: number }[];
+
+    let idAnuncio: number;
+    if (existentes.length > 0) {
+        idAnuncio = existentes[0].id_anuncio;
+        await db.query(
+            `update anuncio set
+                tipo_origem_anuncio = 'familia', id_familia = ?, titulo_anuncio = ?, tipo_anuncio = ?,
+                status_anuncio = 'ativo', permalink_anuncio = ?, descricao_anuncio = ?, arquivado_anuncio = false
+             where id_anuncio = ?`,
+            [
+                dados.id_familia, nomeFamilia, dados.tipo_anuncio,
+                publicados[0].permalink, dados.descricao_anuncio ?? null, idAnuncio,
+            ],
+        );
+    } else {
+        const resultado = (await db.query(
+            `insert into anuncio (
+                tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
+                titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
+            ) values ('familia', ?, null, ?, ?, ?, 'ativo', ?, ?)`,
+            [dados.id_familia, codigoAnuncio, nomeFamilia, dados.tipo_anuncio, publicados[0].permalink, dados.descricao_anuncio ?? null],
+        )) as { insertId: number };
+        idAnuncio = resultado.insertId;
+    }
 
     for (const p of publicados) {
         const atributosVariante: Record<string, string> = {};
