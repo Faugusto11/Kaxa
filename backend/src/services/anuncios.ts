@@ -1052,9 +1052,13 @@ const validarCombinacoesUnicas = (
 
     for (const m of membros) {
         const valores = new Map(m.atributos.map((a) => [a.id_atributo, a.valor]));
+        // Só os atributos com valor entram na chave: um atributo de variação que o produto não
+        // tem (Desenho do tecido, por exemplo) não pode fazer duas variações parecerem iguais.
         const chave = variantes
+            .filter((v) => (valores.get(v.id_atributo) ?? "").trim())
             .map((v) => `${v.nome_atributo}: ${(valores.get(v.id_atributo) as string).trim().toLowerCase()}`)
             .join(" / ");
+        if (!chave) continue;
         combinacoes.set(chave, [...(combinacoes.get(chave) ?? []), m.nome]);
     }
 
