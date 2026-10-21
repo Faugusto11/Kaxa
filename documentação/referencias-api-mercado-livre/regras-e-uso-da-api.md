@@ -431,6 +431,21 @@ e a ressincronização conta o estado real do ML.
 
 ### Cada variação tem a própria galeria
 
+**Cada variação é um anúncio separado, e a navegação do comprador é por "pickers" (21/10/2026).** No
+modelo User Products não existe mais o array de `variations` — cada variação é publicada como
+`POST /items` próprio, com MLB e UP próprios, e no painel do vendedor aparece como anúncio
+individual. Para o comprador, os itens da mesma família (mesmo `family_id`) formam a **User
+Products Page (UPP)**, e a navegação entre variações é pelos **pickers** (seletores de cor/tamanho
+da página de produto), que substituem a fileira de miniaturas de variações do modelo antigo — não
+há mais um carrossel com a foto da outra variação: cada UP tem a própria galeria e o comprador
+troca de variação pelos seletores. Para o picker de cor renderizar a amostra (quadrado/foto da cor),
+o valor de `COLOR` precisa ser uma **cor padrão do ML** — na publicação manual pelo sistema o ML
+vincula valores padrão automaticamente (ex.: `Azul` → id `52028`), mas texto livre como `Vermelha`
+fica com `value_id: null` e pode degradar a renderização do picker; vale usar nomes de cores do
+catálogo do domínio (ex.: `Vermelho`). Verificado na família de teste: os UPs azul e vermelha têm
+os mesmos PARENT_PK (MODEL, GENDER, MATERIAL...) e dividem a grade de talles (`SIZE_GRID_ID`
+9442735), então o agrupamento pré-requisito se sustenta — a apresentação final é do front do ML.
+
 `pictures` é do item, e no User Products o item é a variação. Mandar o mesmo array para todos os
 irmãos (o que `criarAnuncioFamilia` fazia até 03/09/2026) faz quem escolhe "Azul" ver a foto da
 vermelha. O payload de criação passou a aceitar `imagens` por item; quem não envia foto própria
