@@ -278,7 +278,15 @@ const Categories = () => {
                       <div className="min-w-0">
                         <h3 className="text-sm font-semibold text-foreground">{category.nome_categoria}</h3>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          {category.codigo_categoria_ml ? `ML: ${category.codigo_categoria_ml}` : "Sem vínculo ML"}
+                          {category.caminho_categoria_ml ? (
+                            <span className="block truncate" title={category.caminho_categoria_ml}>
+                              {category.caminho_categoria_ml}
+                            </span>
+                          ) : category.codigo_categoria_ml ? (
+                            `ML: ${category.codigo_categoria_ml}`
+                          ) : (
+                            "Sem vínculo ML"
+                          )}
                         </p>
                       </div>
                     </div>

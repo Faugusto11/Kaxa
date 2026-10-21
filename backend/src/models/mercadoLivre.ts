@@ -42,6 +42,8 @@ export type NoArvoreCategoriaMercadoLivre = {
   name: string;
   children_categories?: { id: string; name: string }[];
   path_from_root?: { id: string; name: string }[];
+  // Anúncios ativos na categoria; só usado pelo desempate de relevância na busca por nome.
+  total_items_in_this_category?: number;
 };
 
 export type AtributoCategoriaMercadoLivre = {

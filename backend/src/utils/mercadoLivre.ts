@@ -1090,12 +1090,13 @@ export const buscarArvoreCompletaCategoriasMercadoLivre = async (
   }
 };
 
-// Busca uma categoria do ML pelo id — usado só pra exibir o nome de uma categoria já vinculada
-// (codigo_categoria_ml) ao abrir a tela de edição.
+// Busca uma categoria do ML pelo id — usado pra exibir o nome e o caminho de uma categoria já
+// vinculada (codigo_categoria_ml) ao abrir a tela de edição. path_from_root só entra no caminho
+// da resposta quando a árvore em memória (caminhoCategoriaML) ainda não carregou.
 export const buscarCategoriaMercadoLivrePorId = async (
   accessToken: string,
   idCategoriaMl: string,
-): Promise<{ id: string; name: string }> => {
+): Promise<{ id: string; name: string; path_from_root?: { id: string; name: string }[] }> => {
   try {
     const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${idCategoriaMl}`, {
       headers: { Authorization: `Bearer ${accessToken}` },

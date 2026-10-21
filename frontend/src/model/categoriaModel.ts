@@ -3,6 +3,9 @@ export interface CategoriaModel {
   codigo_categoria_ml: string | null;
   nome_categoria: string;
   total_atributos?: number;
+  // Caminho lido da árvore em memória do backend (null antes de ela carregar — aí a listagem
+  // mostra só o código).
+  caminho_categoria_ml?: string | null;
 }
 
 export interface AtributoOpcaoModel {
@@ -57,7 +60,13 @@ export interface DependentesModel {
 export interface CategoriaMLModel {
   category_id: string;
   category_name: string;
+  // Caminho completo do nó na árvore do ML ("Beleza e Cuidado Pessoal > Perfumes"); o nome do
+  // campo antigo é enganoso — o que o ML chamava de "domínio" aqui é o caminho.
   domain_name?: string;
+  // Mesmo caminho, campo novo em nome honesto; usado no dropdown e no cartão de escolhida.
+  caminho?: string;
+  // total_items_in_this_category do ML — desempata nomes iguais ("Perfumes" de Beleza vs. de Pet Shop).
+  total_anuncios?: number;
 }
 
 export interface CategoriesContextModel {

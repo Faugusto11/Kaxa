@@ -6,7 +6,10 @@ import { buscarArvoreCompletaCategoriasMercadoLivre, obterTokenAcessoMercadoLivr
 // A árvore do site MLB vem inteira de /sites/MLB/categories/all (um download só); guardamos em
 // memória só as folhas (as categorias postáveis) e refazemos a busca localmente por nome.
 
-type NoFolhaCategoriaML = { id: string; name: string; caminho: string };
+// As folhas também carregam o total de anúncios da categoria (total_items_in_this_category):
+// é ele que desempata nomes iguais — a categoria "certa" do nicho tem centenas de milhares, as
+// homônimas de nicho errado têm poucos milhares.
+type NoFolhaCategoriaML = { id: string; name: string; caminho: string; total: number };
 
 let cacheArvore: NoFolhaCategoriaML[] | null = null;
 let cacheCarregadaEm = 0;
@@ -24,6 +27,7 @@ async function carregarArvoreCategorias(accessToken: string): Promise<NoFolhaCat
       id: no.id,
       name: no.name,
       caminho: (no.path_from_root ?? [{ id: no.id, name: no.name }]).map((p) => p.name).join(" > "),
+      total: no.total_items_in_this_category ?? 0,
     }));
 }
 
@@ -89,7 +93,7 @@ export function pontuarParcial(nome: string, caminho: string, termo: string): nu
 export async function buscarCategoriasPorNomeML(
   accessToken: string,
   termo: string,
-): Promise<{ category_id: string; category_name: string; domain_name?: string }[]> {
+): Promise<{ category_id: string; category_name: string; domain_name?: string; caminho: string; total_anuncios: number }[]> {
   if (!normalizar(termo.trim())) return [];
 
   const arvore = await obterArvoreCategorias(accessToken);
@@ -105,9 +109,28 @@ export async function buscarCategoriasPorNomeML(
     .filter((x) => x.pontuacao >= 0);
 
   return encontradas
-    .sort((a, b) => a.pontuacao - b.pontuacao || a.no.caminho.split(" > ").length - b.no.caminho.split(" > ").length)
-    .slice(0, 8)
-    .map((x) => ({ category_id: x.no.id, category_name: x.no.name, domain_name: x.no.caminho }));
+    // Relevância: total de anúncios da categoria, do maior para o menor; pontuação só desempata.
+    // Invertido em 21/10/2026 por realidade medida na árvore: com pontuação na frente, o casamento
+    // exato do nicho errado ganhava mais — "Shampoos" de Pet Shop > Roedores tem nome inteiro igual
+    // ao termo (p=0) e 205 anúncios, "Shampoos e Condicionadores" da Beleza casa em parte (p=1) e
+    // tem 324 mil. O nicho certo do vendedor vive nas categorias grandes.
+    .sort((a, b) => b.no.total - a.no.total || a.pontuacao - b.pontuacao)
+    .slice(0, 12)
+    // domain_name mantém o valor antigo (na prática o caminho) para não quebrar quem ainda lê esse campo.
+    .map((x) => ({
+      category_id: x.no.id,
+      category_name: x.no.name,
+      domain_name: x.no.caminho,
+      caminho: x.no.caminho,
+      total_anuncios: x.no.total,
+    }));
+}
+
+// Caminho de uma categoria do ML lido da árvore em memória, sem chamar o ML; null se a árvore
+// ainda não carregou (nesse caso quem mostra o caminho fica com o código de container mesmo).
+// Usado pela listagem de categorias e pelo ramo ?id= da busca.
+export function caminhoCategoriaML(codigo: string): string | null {
+  return cacheArvore?.find((no) => no.id === codigo)?.caminho ?? null;
 }
 
 // Chamado ao subir o servidor: carrega a árvore em segundo plano para a primeira busca da tela de

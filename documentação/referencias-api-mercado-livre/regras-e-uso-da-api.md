@@ -1195,6 +1195,38 @@ estar marcados no app do ML — a tela de Configurações acusa se faltarem.
 
 ---
 
+## 17. Busca de categoria por nome (21/10/2026)
+
+A busca de categoria do ML para vincular uma categoria local (`tela de criar/editar categoria`) é
+**local**: a árvore inteira do site MLB vem de um download só (`/sites/MLB/categories/all`, JSON
+comprimido em gzip, ~1,5 MB) e fica em cache em memória por 24 h no backend
+(`utils/arvoreCategoriasML.ts`). Termo digitado é casado contra nomes e caminhos na memória —
+**sem chamada por tecla** ao ML. O endpoint `/sites/MLB/domain_discovery/search` foi abandonado de
+propósito: com termos curtos ("roupa", "perfume") ele acerta domínios de nicho, não a categoria
+principal.
+
+- **Nomes de categoria se repetem entre ramos.** Medido em 21/10/2026: 10.634 categorias finais
+  (folhas) e **1.397 nomes repetidos**. "Perfumes" existe em `Beleza e Cuidado Pessoal`
+  (670 mil anúncios), `Pet Shop › Cães › Higiene e Limpeza › Artigos para os Pêlos` (13 mil) e
+  `Mais Categorias › Esoterismo e Ocultismo` (5 mil) — só o caminho distingue uma da outra, por
+  isso o frontend sempre exibe o `caminho`, no dropdown, no cartão de escolhida e na listagem.
+- `total_items_in_this_category` vem em cada nó da árvore (sem chamada extra) e **define a ordem**
+  do maior para o menor: "Shampoos e Condicionadores" de Beleza (324 mil anúncios) vem antes do
+  "Shampoos" de `Pet Shop › Roedores` (205). A pontuação de casamento (nome igual, início de
+  palavra, caminho, parcial) só desempata os totais. Essa ordem é intencional e inversa ao óbvio:
+  com pontuação na frente, o casamento exato de nicho errado sempre ganhava — o "Shampoos" do Pet
+  Roedores casa com o nome inteiro (p=0) e o da Beleza casa em parte (p=1), e nenhum desempate
+  resolve isso; medida na árvore em 21/10/2026.
+- O caminho vem do campo `path_from_root` do nó, unido por `" > "` (a categoria é o último item).
+  O campo `domain_name` da resposta da busca mantém esse mesmo valor por compatibilidade: no ML,
+  "domínio" não é caminho.
+- A listagem e o `?id=` leem o caminho da cache em memória (`caminhoCategoriaML()`); se a árvore
+  ainda não carregou (primeiros segundos do servidor), o valor vem `null` e a tela mostra só o
+  código, sem erro. No `?id=` o fallback é o `path_from_root` da própria resposta de
+  `/categories/{id}`.
+
+---
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
