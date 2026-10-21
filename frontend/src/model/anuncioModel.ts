@@ -86,6 +86,9 @@ export interface EdicaoAnuncioModel {
   titulo_anuncio?: string;
   descricao_anuncio?: string | null;
   status_anuncio?: StatusAnuncio;
+  // Tabela de medidas do anúncio. Trocar a tabela troca o id da linha de cada variação: por isso
+  // cada item da edição traz a linha correspondente da nova tabela.
+  codigo_grade_ml?: string | null;
   itens?: {
     id_anuncio_item: number;
     valor_venda_anuncio_item: number;

@@ -4,10 +4,12 @@ import toast from "react-hot-toast";
 import { mostrarAvisosML } from "@/lib/avisosML";
 import { ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Plus, Receipt, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
-import type { AnuncioDetalheModel, AnuncioItemDetalhe, GradeAnuncioModel, ImagemAnuncioModel, LinhaGradeModel, StatusAnuncio } from "@/model/anuncioModel";
+import type { AnuncioDetalheModel, AnuncioItemDetalhe, ImagemAnuncioModel, LinhaGradeModel, SituacaoGradeModel, StatusAnuncio } from "@/model/anuncioModel";
 import InformacoesGerais from "@/components/Ads/Edicao/InformacoesGerais";
 import CartaoVariacao from "@/components/Ads/Edicao/CartaoVariacao";
 import SecaoIndividual from "@/components/Ads/Edicao/SecaoIndividual";
@@ -91,8 +93,9 @@ const AdsEdit = () => {
   // que o Mercado Livre aceita.
   const [variacaoEditada, setVariacaoEditada] = useState<Record<number, Record<number, string>>>({});
   const [linhaEditada, setLinhaEditada] = useState<Record<number, string>>({});
-  const [linhasGrade, setLinhasGrade] = useState<LinhaGradeModel[]>([]);
-  const [gradeAnuncio, setGradeAnuncio] = useState<GradeAnuncioModel | null>(null);
+  const [situacaoGrade, setSituacaoGrade] = useState<SituacaoGradeModel | null>(null);
+  // Tabela de medidas escolhida para o anuncio. Nulo = a que o anuncio ja usa.
+  const [tabelaEscolhida, setTabelaEscolhida] = useState<string | null>(null);
   const [acrescentarTamanho, setAcrescentarTamanho] = useState<{ idItem: number; idProduto: number } | null>(null);
 
   // Gravação automática da ficha no cadastro do produto — o mesmo caminho da tela de cadastro.
@@ -216,17 +219,9 @@ const AdsEdit = () => {
 
       // Tabela de medidas do anúncio: as linhas dela são os tamanhos possíveis na hora de trocar o
       // tamanho de uma variação.
-      const codigoGrade = itensAnuncio.find((i) => i.codigo_grade_ml)?.codigo_grade_ml;
-      if (codigoGrade) {
-        const res = await fetch(`/api/anuncios/grades?ids=${idsProdutos.join(",")}`, { credentials: "include" });
-        if (res.ok) {
-          const dados = await res.json();
-          const grade = (dados.grades ?? []).find((g: GradeAnuncioModel) => g.codigo_grade_ml === codigoGrade);
-          if (grade) {
-            setGradeAnuncio(grade);
-            setLinhasGrade(grade.linhas);
-          }
-        }
+      const res = await fetch(`/api/anuncios/grades?ids=${idsProdutos.join(",")}`, { credentials: "include" });
+      if (res.ok) {
+        setSituacaoGrade((await res.json()) as SituacaoGradeModel);
       }
     } catch {
       // Sem a ficha do produto a edição continua funcionando (preço, estoque, imagens, nome).
@@ -338,6 +333,14 @@ const AdsEdit = () => {
       anterior.replace(/\D/g, ""),
     );
   }
+
+  // Tabela de medidas do anuncio e a que esta em uso na edicao. As linhas mostradas na variacao sao
+  // as da tabela em uso: trocar a tabela troca as linhas que cada variacao pode apontar.
+  const tabelaDoAnuncio = itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null;
+  const codigoTabelaEmUso = tabelaEscolhida ?? tabelaDoAnuncio;
+  const gradeEmUso = situacaoGrade?.grades.find((g) => g.codigo_grade_ml === codigoTabelaEmUso) ?? null;
+  const linhasGrade: LinhaGradeModel[] = gradeEmUso?.linhas ?? [];
+  const trocandoTabela = !!tabelaEscolhida && tabelaEscolhida !== tabelaDoAnuncio;
 
   // Atributos que a categoria deixa variar: cor, tamanho, desenho do tecido.
   const atributosVariacao = atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo && a.codigo_atributo_ml);
@@ -455,8 +458,14 @@ const AdsEdit = () => {
       return;
     }
 
+    // Tabela nova: cada variacao precisa apontar para a linha correspondente da nova tabela.
+    if (trocandoTabela && itens.some((i) => !linhaEditada[i.id_anuncio_item])) {
+      toast.error("Escolha o tamanho de cada variação na nova tabela de medidas.");
+      return;
+    }
+
     // Tamanho novo sem a linha da tabela de medidas: o Mercado Livre recusa o anúncio.
-    if (gradeAnuncio && idAtributoTamanho !== null) {
+    if (gradeEmUso && idAtributoTamanho !== null) {
       for (const i of itens) {
         const tamanho = variacaoEditada[i.id_anuncio_item]?.[idAtributoTamanho];
         const atual = valoresAtributos[i.id_produto ?? 0]?.[idAtributoTamanho] ?? "";
@@ -477,6 +486,7 @@ const AdsEdit = () => {
         titulo_anuncio: titulo.trim(),
         descricao_anuncio: descricao,
         status_anuncio: status,
+        codigo_grade_ml: tabelaEscolhida ?? undefined,
         itens: itens.map((i) => ({
           id_anuncio_item: i.id_anuncio_item,
           valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
@@ -589,16 +599,37 @@ const AdsEdit = () => {
           {/* O Mercado Livre nao deixa trocar tipo de anuncio, categoria nem tabela de medidas
               depois de publicado: ficam para leitura. */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {([
-              ["Tipo de anúncio", anuncio.tipo_anuncio === "premium" ? "Premium" : "Clássico"],
-              ["Categoria", produtos[0]?.nome_categoria ?? "—"],
-              ["Tabela de medidas", itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? "—"],
-            ] as const).map(([rotulo, valor]) => (
-              <div key={rotulo}>
-                <p className="text-xs font-bold text-foreground/80 mb-1">{rotulo}</p>
-                <p className="text-sm text-muted-foreground">{valor}</p>
-              </div>
-            ))}
+            <div>
+              <p className="text-xs font-bold text-foreground/80 mb-1">Tipo de anúncio</p>
+              <p className="text-sm text-muted-foreground">{anuncio.tipo_anuncio === "premium" ? "Premium" : "Clássico"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-foreground/80 mb-1">Categoria</p>
+              <p className="text-sm text-muted-foreground">{produtos[0]?.nome_categoria ?? "—"}</p>
+            </div>
+            <div>
+              <Label htmlFor="tabela-medidas" className={CLASSE_ROTULO}>
+                Tabela de medidas
+              </Label>
+              <select
+                id="tabela-medidas"
+                value={codigoTabelaEmUso ?? ""}
+                onChange={(e) => setTabelaEscolhida(e.target.value || null)}
+                className={CLASSE_CAMPO_COMPACTO}
+              >
+                {tabelaDoAnuncio && !situacaoGrade?.grades.some((g) => g.codigo_grade_ml === tabelaDoAnuncio) && (
+                  <option value={tabelaDoAnuncio}>Atual ({tabelaDoAnuncio})</option>
+                )}
+                {(situacaoGrade?.grades ?? []).map((g) => (
+                  <option key={g.codigo_grade_ml} value={g.codigo_grade_ml}>
+                    {g.nome_grade}
+                  </option>
+                ))}
+              </select>
+              {trocandoTabela && (
+                <p className="text-xs text-warning-foreground mt-1">Escolha o tamanho de cada variação na nova tabela.</p>
+              )}
+            </div>
           </div>
 
           {/* Anuncio importado nao tem produto vinculado: a ficha que o ML tem e mostrada para
@@ -760,19 +791,20 @@ const AdsEdit = () => {
         </div>
       </div>
 
-      {acrescentarTamanho && gradeAnuncio && (
+      {acrescentarTamanho && gradeEmUso && (
         <AcrescentarTamanhoTabela
           aberto
-          codigoGrade={gradeAnuncio.codigo_grade_ml}
-          nomeGrade={gradeAnuncio.nome_grade}
+          codigoGrade={gradeEmUso.codigo_grade_ml}
+          nomeGrade={gradeEmUso.nome_grade}
           idsProdutos={[acrescentarTamanho.idProduto]}
           tamanhoInicial=""
           onFechar={() => setAcrescentarTamanho(null)}
           onAcrescentado={(grade, tamanho) => {
             const item = acrescentarTamanho;
             setAcrescentarTamanho(null);
-            setGradeAnuncio(grade);
-            setLinhasGrade(grade.linhas);
+            setSituacaoGrade((prev) =>
+              prev ? { ...prev, grades: prev.grades.map((g) => (g.codigo_grade_ml === grade.codigo_grade_ml ? grade : g)) } : prev,
+            );
             const linha = grade.linhas.find((l) => (l.tamanho ?? "").trim().toLowerCase() === tamanho.trim().toLowerCase());
             if (linha) editarLinhaGrade(item.idItem, linha.codigo_linha_grade_ml, linha.tamanho ?? tamanho);
           }}

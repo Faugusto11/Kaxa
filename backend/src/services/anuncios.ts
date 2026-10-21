@@ -1529,6 +1529,9 @@ export type ColunaGrade = {
     unidade: string | null;
     // Lista fechada, quando o ML só aceita valores dele (é o caso das "Equivalências" de tamanho).
     valores: string[];
+    // Id de cada valor da lista (mesmo nome, mesmo id). O ML recusa a equivalência de tamanho
+    // mandada só pelo nome ("invalid_row_attribute_value") — a linha da tabela precisa do value_id.
+    ids_valores?: Record<string, string | null>;
 };
 
 export type ModeloGrade = {
@@ -1604,6 +1607,9 @@ export const buscarModeloGrade = async (idsProdutos: number[], valorTemplate?: s
         // (verificado nas tabelas já existentes da conta).
         unidade: attr.default_unit ?? (attr.tags?.some((t) => MEDIDAS.includes(t)) ? "cm" : null),
         valores: (attr.values ?? []).map((v) => v.name ?? "").filter(Boolean),
+        ids_valores: Object.fromEntries(
+            (attr.values ?? []).filter((v) => v.name).map((v) => [v.name as string, v.id ?? null]),
+        ),
     });
 
     return {
@@ -1712,7 +1718,10 @@ const montarLinhaGradeML = (
                 message: `Tamanho ${tamanho}: "${valor}" não é um valor aceito em ${coluna.nome_atributo}. Aceitos: ${coluna.valores.join(", ")}.`,
             };
         }
-        return { id: coluna.codigo_atributo_ml, values: [{ name: valor }] };
+        // Com o id do valor: o ML recusa a lista fechada mandada só pelo nome
+        // ("invalid_row_attribute_value") — a equivalência de tamanho precisa do value_id.
+        const idValor = coluna.ids_valores?.[valor] ?? null;
+        return { id: coluna.codigo_atributo_ml, values: [{ id: idValor, name: valor }] };
     });
 
     return {
@@ -3005,6 +3014,51 @@ const aplicarVariacaoNoLocal = async (item: AnuncioItem, variacao: VariacaoDoIte
     );
 };
 
+// Troca da tabela de medidas do anúncio: cada variação passa a apontar para a linha
+// correspondente da nova tabela. No Mercado Livre a tabela e a linha andam juntas no PUT — mandar
+// só a tabela é recusado com "Attribute [SIZE_GRID_ROW_ID] is not valid" (verificado em 21/10/2026).
+//
+// A validação roda antes de qualquer PUT: se alguma variação ficar sem linha, ou com a linha de
+// outro tamanho, nada é aplicado.
+const prepararTrocaTabela = async (
+    accessToken: string,
+    detalhe: AnuncioComItens,
+    recebidos: Map<number, EdicaoAnuncioItem>,
+    novaTabela: string,
+    tamanhoDe: (idAnuncioItem: number) => string | undefined,
+): Promise<Map<number, string>> => {
+    const grade = await buscarGradeMercadoLivrePorId(accessToken, novaTabela);
+    const linhas = (grade.rows ?? []).map(descreverLinhaGrade);
+    if (linhas.length === 0) {
+        throw { status: 400, message: "A tabela de medidas escolhida não tem nenhum tamanho." };
+    }
+
+    const linhaPorItem = new Map<number, string>();
+    for (const item of detalhe.itens) {
+        if (!isCodigoMLB(item.codigo_anuncio_item)) continue;
+
+        const linha = (recebidos.get(item.id_anuncio_item)?.codigo_linha_grade_ml ?? "").trim();
+        if (!linha) {
+            throw { status: 400, message: "Escolha o tamanho de cada variação na nova tabela de medidas." };
+        }
+
+        const achada = linhas.find((l) => l.codigo_linha_grade_ml === linha);
+        if (!achada) {
+            throw { status: 400, message: "Escolha um tamanho da nova tabela de medidas." };
+        }
+
+        // O tamanho da linha é o que a variação passa a ter: se a tela pediu outro, é confusão.
+        const pedido = tamanhoDe(item.id_anuncio_item);
+        if (pedido && achada.tamanho && pedido.trim().toLowerCase() !== achada.tamanho.trim().toLowerCase()) {
+            throw { status: 400, message: "O tamanho da variação não bate com a linha escolhida na nova tabela." };
+        }
+
+        linhaPorItem.set(item.id_anuncio_item, linha);
+    }
+
+    return linhaPorItem;
+};
+
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
@@ -3113,6 +3167,16 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             new Map(detalhe.itens.map((i) => [i.id_anuncio_item, porCodigo.get(i.codigo_anuncio_item)?.attributes ?? []])),
         );
         const algumaVariacaoMudou = [...variacoesPorItem.values()].some((v) => v.mudou);
+
+        // Troca da tabela de medidas: cada variação passa a apontar para a linha da nova tabela.
+        const tabelaAtual = detalhe.itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null;
+        const novaTabela = dados.codigo_grade_ml ?? null;
+        const trocandoTabela = !!novaTabela && novaTabela !== tabelaAtual;
+        const linhaNovaPorItem = trocandoTabela
+            ? await prepararTrocaTabela(accessToken, detalhe, itensRecebidos, novaTabela, (idItem) =>
+                  variacoesPorItem.get(idItem)?.valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor,
+              )
+            : new Map<number, string>();
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
         // o banco divergindo do ML quando a família tem vários itens editados de uma vez.
@@ -3163,6 +3227,17 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                     variacaoDoItem.linhaGrade ? [{ id: "SIZE_GRID_ROW_ID", value_name: variacaoDoItem.linhaGrade }] : [],
                 );
             }
+            // Troca da tabela: a tabela e a linha da nova andam juntas no PUT.
+            const linhaNova = linhaNovaPorItem.get(item.id_anuncio_item);
+            if (linhaNova) {
+                payloadItem.attributes = juntarAtributos(
+                    (payloadItem.attributes ?? []) as AtributoPayloadML[],
+                    [
+                        { id: "SIZE_GRID_ID", value_name: novaTabela as string },
+                        { id: "SIZE_GRID_ROW_ID", value_name: linhaNova },
+                    ],
+                );
+            }
             if (Object.keys(payloadItem).length === 0) continue;
 
             try {
@@ -3173,6 +3248,13 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 // local continuam como estavam.
                 if (variacaoDoItem?.mudou) {
                     await aplicarVariacaoNoLocal(item, variacaoDoItem, resposta);
+                }
+                // A tabela nova só passa a valer localmente depois que o ML aceitou.
+                if (linhaNova) {
+                    await db.query(
+                        `update anuncio_item set codigo_grade_ml = ?, codigo_linha_grade_ml = ? where id_anuncio_item = ?`,
+                        [novaTabela, linhaNova, item.id_anuncio_item],
+                    );
                 }
             } catch (erro) {
                 const motivo = (erro as ErroController)?.message ?? "erro desconhecido";
@@ -3306,6 +3388,29 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 new Map(detalhe.itens.map((i) => [i.id_anuncio_item, i.codigo_anuncio_item === codigoML ? itemML?.attributes ?? [] : []])),
             );
             variacaoItem = variacoesPorItem.get(itemUnicoAnuncio.id_anuncio_item);
+
+            // Troca da tabela de medidas do anúncio.
+            const tabelaAtual = detalhe.itens.find((i) => i.codigo_grade_ml)?.codigo_grade_ml ?? null;
+            const novaTabela = dados.codigo_grade_ml ?? null;
+            if (novaTabela && novaTabela !== tabelaAtual) {
+                const linhaPorItem = await prepararTrocaTabela(
+                    accessToken,
+                    detalhe,
+                    new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i])),
+                    novaTabela,
+                    (idItem) => variacoesPorItem.get(idItem)?.valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor,
+                );
+                const linha = linhaPorItem.get(itemUnicoAnuncio.id_anuncio_item);
+                if (linha) {
+                    payload.attributes = juntarAtributos(
+                        (payload.attributes ?? []) as AtributoPayloadML[],
+                        [
+                            { id: "SIZE_GRID_ID", value_name: novaTabela },
+                            { id: "SIZE_GRID_ROW_ID", value_name: linha },
+                        ],
+                    );
+                }
+            }
             if (variacaoItem?.mudou) {
                 payload.attributes = juntarAtributos(
                     (payload.attributes ?? []) as AtributoPayloadML[],
@@ -3330,6 +3435,17 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         // item local continuam como estavam.
         if (variacaoItem?.mudou && respostaPut && itemUnicoAnuncio) {
             await aplicarVariacaoNoLocal(itemUnicoAnuncio, variacaoItem, respostaPut);
+        }
+
+        // A tabela nova só passa a valer localmente depois que o ML aceitou.
+        if (variacaoItem && itemUnicoAnuncio && dados.codigo_grade_ml) {
+            const linha = (dados.itens ?? []).find((i) => i.id_anuncio_item === itemUnicoAnuncio.id_anuncio_item)?.codigo_linha_grade_ml;
+            if (linha) {
+                await db.query(
+                    `update anuncio_item set codigo_grade_ml = ?, codigo_linha_grade_ml = ? where id_anuncio_item = ?`,
+                    [dados.codigo_grade_ml, linha, itemUnicoAnuncio.id_anuncio_item],
+                );
+            }
         }
 
         if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {

@@ -72,6 +72,10 @@ export type EdicaoAnuncio = {
     titulo_anuncio?: string;
     descricao_anuncio?: string | null;
     status_anuncio?: "rascunho" | "ativo" | "pausado" | "encerrado";
+    // Tabela de medidas (guia de tamanhos) do anúncio. Trocar a tabela muda o id que cada variação
+    // aponta (SIZE_GRID_ROW_ID) — por isso cada item da edição tem de trazer a linha correspondente
+    // da nova tabela.
+    codigo_grade_ml?: string | null;
     itens?: EdicaoAnuncioItem[];
 };
 
