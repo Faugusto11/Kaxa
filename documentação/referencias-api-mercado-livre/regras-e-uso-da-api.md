@@ -290,8 +290,25 @@ mesmo `family_name`, mesma categoria e mesma tabela de medidas, mas `MODEL` "Bas
 página mostrava só a própria variação, sem seletor. Só podem diferir os atributos que a categoria
 deixa variar (`allow_variations`: em Calças, `COLOR`, `SIZE`, `FABRIC_DESIGN`, `SELLER_SKU`, `GTIN`...).
 `validarAtributosComunsFamilia()` barra isso na criação de família e ao adicionar variação
-(comparando também com as variações já publicadas). Medidas da embalagem diferiam no mesmo caso e
-não foram isoladas como causa, por isso não entram na checagem.
+(comparando também com as variações já publicadas).
+
+**As medidas da embalagem também contam (21/10/2026).** No ML, `SELLER_PACKAGE_*` (altura,
+largura, comprimento e peso do pacote) é atributo de **nível de User Product**, não do item: o
+atributo aparece na ficha do User Product (`GET /user-products/{id}`), junto com `MODEL`, `GENDER` e
+`BRAND`. Por isso duas variações com a mesma marca, modelo, gênero, material e tipo de calça, mas
+com **medidas de embalagem diferentes**, caem em **User Products diferentes** — e daí vem o efeito
+observado na conta de teste:
+
+- os dois anúncios ficam na **mesma família** (o `family_id` é o mesmo) e o anúncio aparece inteiro;
+- mas cada página mostra **só a variação dela** (a cor e o tamanho são do User Product, e cada UP
+  tem um só) — **não há seletor de variação** para o comprador escolher a outra cor;
+- cada UP tem os seus próprios atributos: o do "Azul 44" tinha `SELLER_PACKAGE_HEIGHT 8 cm`,
+  `LENGTH 30 cm`, `WEIGHT 600 g`, e o do "Vermelha 42" tinha `10 cm`, `20 cm` e `500 g`.
+
+Ou seja: divergência de embalagem **não impede a família**, mas **parte o grupo em User Products** e
+tira o seletor de variação do comprador. `validarAtributosComunsFamilia()` passou a comparar as
+quatro medidas entre os produtos do grupo (também na edição), e a tela de criação mostra a
+divergência na conferência, com o campo para igualar.
 
 **Tipo de anúncio (`listing_type_id`) no MLB** — `GET /sites/MLB/listing_types`, 06/10/2026:
 `gold_special` = **Clássico**, `gold_pro` = **Premium** (há ainda `gold_premium` "Diamante" e os
@@ -395,6 +412,21 @@ O que cada origem manda em `family_name`:
 
 Para o produto único **não** se usa `nome_produto`: ele costuma carregar a variação junto ("Air
 Force azul 40").
+
+### O que é o User Product (e por que o seletor de variação some)
+
+Cada **User Product** é o "produto pai" no modelo do ML: o anúncio que o comprador vê, com o
+`family_name` e as variações dentro dele. Os itens da mesma página de variação (as cores e os
+tamanhos que o seletor oferece) pertencem ao **mesmo** User Product; o `family_id` agrupa páginas
+diferentes.
+
+Consequência prática: um anúncio que está na mesma família, mas em **User Products diferentes**,
+aparece no site como **duas páginas** — o comprador chega numa delas e não tem o seletor para
+trocar de cor. Foi o que aconteceu com a família de teste: o "Azul 44" e a "Vermelha 42" estavam
+no mesmo `family_id` (`6352005783006928`), mas em User Products distintos (`MLBU5376200201` e
+`MLBU5599240043`), e o motivo foram as **medidas da embalagem** diferentes, que são atributo de
+nível de UP (seção 6). Corrigir isso exige que os produtos tenham as mesmas medidas (e os anúncios
+já publicados precisariam ser republicados: o ML não junta User Products que já existem).
 
 ### Família = N anúncios, não um anúncio com variações
 
