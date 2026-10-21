@@ -92,6 +92,11 @@ export interface EdicaoAnuncioModel {
     quantidade_anuncio_item: number;
     status_anuncio_item?: "ativo" | "pausado" | "encerrado";
     imagens?: { url_imagem: string; ordem_exibicao_imagem: number }[];
+    // Atributos de variação deste item (cor, tamanho...), por id_atributo local. Vão ao ML antes
+    // de serem gravados no produto: se o ML recusar, nada muda aqui.
+    atributos_variacao?: { id_atributo: number; valor: string }[];
+    // Linha da tabela de medidas do novo tamanho (quando o tamanho muda).
+    codigo_linha_grade_ml?: string | null;
   }[];
 }
 

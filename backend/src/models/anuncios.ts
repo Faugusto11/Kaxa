@@ -61,6 +61,11 @@ export type EdicaoAnuncioItem = {
     status_anuncio_item?: "ativo" | "pausado" | "encerrado";
     // Galeria própria do item. Ausente = não mexe nas fotos desse item.
     imagens?: EdicaoImagem[];
+    // Atributos de variação deste item (cor, tamanho, desenho...), por id_atributo local. Ausente =
+    // não mexe. Vão ao ML antes de serem gravados no produto: se o ML recusar, nada muda aqui.
+    atributos_variacao?: { id_atributo: number; valor: string }[];
+    // Linha da tabela de medidas do novo tamanho. Obrigatória quando SIZE muda num anúncio com tabela.
+    codigo_linha_grade_ml?: string | null;
 };
 
 export type EdicaoAnuncio = {

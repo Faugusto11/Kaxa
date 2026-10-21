@@ -28,7 +28,7 @@ import {
 } from "../utils/mercadoLivre.js";
 import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, EdicaoImagem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
-import { buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
+import { atualizarDadosParaAnuncio, buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 import { exigirDadosFiscais } from "./fiscal.js";
 import { obterModoHomologacaoML } from "./configuracao.js";
 
@@ -90,6 +90,30 @@ const montarAtributosVariacao = (anuncio: AnuncioML): Record<string, string> | n
         if (valor) atributos[id] = valor;
     }
     return Object.keys(atributos).length > 0 ? atributos : null;
+};
+
+// JSON de variação (SIZE, COLOR, MAIN_COLOR, GENDER) quando o ML não devolve a ficha no PUT:
+// sai dos valores que foram enviados.
+const montarAtributosVariacaoDeValores = (valores: { codigo_atributo_ml: string; valor: string }[]): Record<string, string> | null => {
+    const atributos: Record<string, string> = {};
+    for (const id of ["SIZE", "COLOR", "MAIN_COLOR", "GENDER"]) {
+        const valor = valores.find((v) => v.codigo_atributo_ml === id)?.valor;
+        if (valor) atributos[id] = valor;
+    }
+    return Object.keys(atributos).length > 0 ? atributos : null;
+};
+
+// Atributo como vai no payload do ML: pelo nome do valor ou pelo id do valor da lista fechada.
+type AtributoPayloadML = { id: string; value_name: string } | { id: string; value_id: string };
+
+// Junta atributos num array só, sem repetir id: os fixos que mudaram e os de variação são de
+// naturezas diferentes, mas o ML quer um array só no PUT.
+const juntarAtributos = (...listas: AtributoPayloadML[][]): AtributoPayloadML[] => {
+    const mapa = new Map<string, AtributoPayloadML>();
+    for (const lista of listas) {
+        for (const atributo of lista) mapa.set(atributo.id, atributo);
+    }
+    return [...mapa.values()];
 };
 
 // Status do anúncio-pai derivado dos membros: ativo se algum ativo, senão pausado se algum pausado.
@@ -1009,11 +1033,29 @@ const validarVariacoesFamilia = (
                 message: `${m.produto.nome_produto}: preencha os atributos de variação antes de anunciar a família: ${faltando.join(", ")}. Todas as variações precisam usar os mesmos atributos.`,
             };
         }
+    }
 
+    validarCombinacoesUnicas(
+        variantes,
+        membros.map((m) => ({ nome: m.produto.nome_produto, atributos: m.atributos })),
+    );
+};
+
+// Duas variações com a mesma combinação de atributos viram o mesmo anúncio, e o ML não aceita
+// isso. A regra vale na criação e na edição: na edição os valores podem vir da tela, e não do
+// cadastro do produto, então a checagem fica isolada aqui.
+const validarCombinacoesUnicas = (
+    variantes: { id_atributo: number; nome_atributo: string }[],
+    membros: { nome: string; atributos: { id_atributo: number; valor: string }[] }[],
+) => {
+    const combinacoes = new Map<string, string[]>();
+
+    for (const m of membros) {
+        const valores = new Map(m.atributos.map((a) => [a.id_atributo, a.valor]));
         const chave = variantes
             .map((v) => `${v.nome_atributo}: ${(valores.get(v.id_atributo) as string).trim().toLowerCase()}`)
             .join(" / ");
-        combinacoes.set(chave, [...(combinacoes.get(chave) ?? []), m.produto.nome_produto]);
+        combinacoes.set(chave, [...(combinacoes.get(chave) ?? []), m.nome]);
     }
 
     const repetidas = [...combinacoes.entries()].filter(([, produtos]) => produtos.length > 1);
@@ -2709,17 +2751,22 @@ const atributosProdutoParaEdicao = async (
     valores: { id_atributo: number; valor: string }[];
     nome: string;
     idCategoria: number;
+    // Atributos que a categoria deixa variar (cor, tamanho...): são de cada item, e vão pelo
+    // caminho do item, não pela ficha do grupo.
+    atributosDeVariacao: { id_atributo: number; nome_atributo: string; codigo_atributo_ml: string | null; valor: string }[];
 }> => {
     const produto = await buscarProdutoParaAnuncio(idProduto);
-    if (!produto) return { payload: [], valores: [], nome: "", idCategoria: 0 };
+    if (!produto) return { payload: [], valores: [], nome: "", idCategoria: 0, atributosDeVariacao: [] };
 
     const atributos = await buscarAtributosProdutoML(idProduto);
 
     // O GTIN só entra quando a categoria do ML cobra; a regra vem da ficha da categoria, e uma
     // categoria sem código do ML no cadastro local não tem regra nenhuma — segue sem GTIN.
     let gtin: ({ id: string; value_name: string } | { id: string; value_id: string })[] = [];
+    let atributosCategoria: Awaited<ReturnType<typeof buscarCategoriaParaAnuncio>>["atributos"] = [];
     try {
-        const { categoria } = await buscarCategoriaParaAnuncio(produto.id_categoria);
+        const { categoria, atributos: attrsCategoria } = await buscarCategoriaParaAnuncio(produto.id_categoria);
+        atributosCategoria = attrsCategoria;
         if (categoria.codigo_categoria_ml) {
             const chave = categoria.codigo_categoria_ml;
             if (!cacheGtin) cacheGtin = new Map();
@@ -2732,9 +2779,24 @@ const atributosProdutoParaEdicao = async (
         // Categoria sem código do ML: nada a mandar de GTIN.
     }
 
+    // O que a categoria deixa variar é de cada item (a cor e o tamanho de cada variação). Entrar
+    // aqui sobrescreveria a cor de todos os membros com a do primeiro, e o tamanho viria sem a
+    // linha da tabela de medidas — o ML recusa ("Attribute [SIZE] is not valid").
+    const idsQuePodemVariat = new Set(
+        atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo).map((a) => a.id_atributo),
+    );
+    const fixos = atributos.filter((a) => !idsQuePodemVariat.has(a.id_atributo));
+    const deVariacao = atributos.filter((a) => idsQuePodemVariat.has(a.id_atributo));
+
     return {
-        payload: [...mapearAtributosML(atributos), ...atributosEmbalagemML(produto), ...gtin],
+        payload: [...mapearAtributosML(fixos), ...atributosEmbalagemML(produto), ...gtin],
         valores: atributos.map((a) => ({ id_atributo: a.id_atributo, valor: a.valor })),
+        atributosDeVariacao: deVariacao.map((a) => ({
+            id_atributo: a.id_atributo,
+            nome_atributo: a.nome_atributo,
+            codigo_atributo_ml: a.codigo_atributo_ml,
+            valor: a.valor,
+        })),
         nome: produto.nome_produto,
         idCategoria: produto.id_categoria,
     };
@@ -2779,6 +2841,146 @@ const renomearNoMercadoLivre = async (accessToken: string, codigoMLB: string, no
     }
 
     throw { status: 400, message: MENSAGEM_NOME_RECUSADO } as ErroController;
+};
+
+// Atributos de variacao (cor, tamanho, desenho) de um item do grupo: sao de cada variacao, e o ML
+// recompoe o titulo do anuncio a partir deles. Vao ao ML no PUT do proprio item, e so depois que o
+// ML aceita o cadastro do produto e o item local mudam - assim o produto nunca fica diferente do
+// anuncio.
+type VariacaoDoItem = {
+    id_anuncio_item: number;
+    id_produto: number;
+    nomeProduto: string;
+    valores: { id_atributo: number; nome_atributo: string; codigo_atributo_ml: string; valor: string }[];
+    // O que veio da tela e diferente do que estava no cadastro do produto.
+    mudou: boolean;
+    tamanhoMudou: boolean;
+    linhaGrade: string | null;
+};
+
+// Monta e valida as variacoes do grupo inteiro antes de qualquer PUT: se algo for recusado, nada
+// e aplicado (a mesma regra do nome).
+const prepararVariacoes = async (
+    accessToken: string,
+    detalhe: AnuncioComItens,
+    recebidas: Map<number, EdicaoAnuncioItem>,
+    cacheGtin: Map<string, RegraGtinML | null>,
+    idCategoria: number,
+): Promise<Map<number, VariacaoDoItem>> => {
+    const resultado = new Map<number, VariacaoDoItem>();
+    if (recebidas.size === 0 || idCategoria === 0) return resultado;
+
+    // Quem pode variar, e com que codigo no ML: quem decide e a categoria (allow_variations).
+    const { atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
+    const quePodemVariat = atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo && a.codigo_atributo_ml);
+
+    // 1. So o que a categoria deixa variar pode ser editado por variacao.
+    for (const recebido of recebidas.values()) {
+        for (const atr of recebido.atributos_variacao ?? []) {
+            if (quePodemVariat.some((a) => a.id_atributo === atr.id_atributo)) continue;
+            const nome = atributosCategoria.find((a) => a.id_atributo === atr.id_atributo)?.nome_atributo ?? `Atributo ${atr.id_atributo}`;
+            throw { status: 400, message: `${nome} não pode variar nesta categoria.` };
+        }
+    }
+
+    // 2. Os valores de cada item: o que veio da tela sobre o que esta no cadastro do produto.
+    for (const item of detalhe.itens) {
+        if (!isCodigoMLB(item.codigo_anuncio_item) || !item.id_produto) continue;
+        const { atributosDeVariacao, nome } = await atributosProdutoParaEdicao(accessToken, item.id_produto, cacheGtin);
+        const base = atributosDeVariacao
+            .filter((a) => a.codigo_atributo_ml && quePodemVariat.some((q) => q.id_atributo === a.id_atributo))
+            .map((a) => ({
+                id_atributo: a.id_atributo,
+                nome_atributo: a.nome_atributo,
+                codigo_atributo_ml: a.codigo_atributo_ml as string,
+                valor: a.valor,
+            }));
+        const valores = base.map((b) => ({ ...b }));
+        for (const novo of recebidas.get(item.id_anuncio_item)?.atributos_variacao ?? []) {
+            const existente = valores.find((v) => v.id_atributo === novo.id_atributo);
+            if (existente) {
+                existente.valor = novo.valor;
+                continue;
+            }
+            const def = quePodemVariat.find((q) => q.id_atributo === novo.id_atributo)!;
+            valores.push({
+                id_atributo: novo.id_atributo,
+                nome_atributo: def.nome_atributo,
+                codigo_atributo_ml: def.codigo_atributo_ml as string,
+                valor: novo.valor,
+            });
+        }
+
+        const tamanhoAntes = base.find((b) => b.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor;
+        const tamanhoDepois = valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor;
+        const recebidos = recebidas.get(item.id_anuncio_item)?.atributos_variacao ?? [];
+        const mudou = recebidos.some((r) => base.find((b) => b.id_atributo === r.id_atributo)?.valor !== r.valor);
+
+        resultado.set(item.id_anuncio_item, {
+            id_anuncio_item: item.id_anuncio_item,
+            id_produto: item.id_produto,
+            nomeProduto: nome,
+            valores,
+            mudou,
+            tamanhoMudou: !!tamanhoDepois && tamanhoDepois !== tamanhoAntes,
+            linhaGrade: null,
+        });
+    }
+
+    // 3. Duas variacoes com a mesma combinacao viram o mesmo anuncio: o ML nao aceita.
+    validarCombinacoesUnicas(
+        quePodemVariat.map((a) => ({ id_atributo: a.id_atributo, nome_atributo: a.nome_atributo })),
+        [...resultado.values()].map((v) => ({
+            nome: v.nomeProduto,
+            atributos: v.valores.map((x) => ({ id_atributo: x.id_atributo, valor: x.valor })),
+        })),
+    );
+
+    // 4. Tamanho novo precisa da linha da tabela de medidas: sem ela o ML recusa ("Attribute [SIZE]
+    // is not valid"), e com a linha errada o anuncio fica com o tamanho de outra variacao.
+    for (const [idItem, recebido] of recebidas) {
+        const item = detalhe.itens.find((i) => i.id_anuncio_item === idItem);
+        const dados = resultado.get(idItem);
+        if (!item?.codigo_grade_ml || !dados?.tamanhoMudou) continue;
+
+        const linha = (recebido.codigo_linha_grade_ml ?? "").trim();
+        if (!linha) throw { status: 400, message: "Escolha um tamanho da tabela de medidas." };
+
+        const grade = await buscarGradeMercadoLivrePorId(accessToken, item.codigo_grade_ml);
+        const achada = (grade.rows ?? []).map(descreverLinhaGrade).find((l) => l.codigo_linha_grade_ml === linha);
+        const tamanho = dados.valores.find((v) => v.codigo_atributo_ml === ATRIBUTO_TAMANHO_ML)?.valor ?? "";
+        if (!achada || (achada.tamanho ?? "").trim().toLowerCase() !== tamanho.trim().toLowerCase()) {
+            throw { status: 400, message: "Escolha um tamanho da tabela de medidas." };
+        }
+        dados.linhaGrade = linha;
+    }
+
+    return resultado;
+};
+
+// Grava a variacao que o ML aceitou: o cadastro do produto (mesma funcao do PATCH da tela) e o item
+// local, que e de onde a listagem tira cor e tamanho.
+const aplicarVariacaoNoLocal = async (item: AnuncioItem, variacao: VariacaoDoItem, resposta: unknown) => {
+    await atualizarDadosParaAnuncio(variacao.id_produto, {
+        atributos: variacao.valores.map((v) => ({ id_atributo: v.id_atributo, valor: v.valor })),
+    });
+
+    const ficha = (resposta as { attributes?: { id: string; value_name: string | null }[]; title?: string } | null) ?? null;
+    const atributos = ficha?.attributes?.length
+        ? montarAtributosVariacao(ficha as AnuncioML)
+        : montarAtributosVariacaoDeValores(variacao.valores.map((v) => ({ codigo_atributo_ml: v.codigo_atributo_ml, valor: v.valor })));
+
+    await db.query(
+        `update anuncio_item
+            set atributos_anuncio_item = ?, nome_anuncio_item = ?, codigo_linha_grade_ml = ?
+          where id_anuncio_item = ?`,
+        [
+            atributos ? JSON.stringify(atributos) : null,
+            ficha?.title ?? item.nome_anuncio_item,
+            variacao.linhaGrade ?? item.codigo_linha_grade_ml,
+            item.id_anuncio_item,
+        ],
+    );
 };
 
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
@@ -2872,6 +3074,16 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             const { atributos: atributosCategoria } = await buscarCategoriaParaAnuncio(idCategoria);
             validarAtributosComunsFamilia(atributosCategoria, dadosDosProdutos);
         }
+
+        // Atributos de variação (cor, tamanho): são de cada item e vão no PUT dele. O ML recompõe o
+        // título do anúncio a partir deles, e o cadastro do produto só muda depois que ele aceita.
+        const variacoesRecebidas = new Map(
+            (dados.itens ?? [])
+                .filter((i) => i.atributos_variacao && i.atributos_variacao.length > 0)
+                .map((i) => [i.id_anuncio_item, i]),
+        );
+        const variacoesPorItem = await prepararVariacoes(accessToken, detalhe, variacoesRecebidas, cacheGtin, idCategoria);
+        const algumaVariacaoMudou = [...variacoesPorItem.values()].some((v) => v.mudou);
         // Cada PUT é isolado: se um membro recusar (ex.: ativar com estoque zero), os outros que já
         // deram certo continuam sendo gravados — mesma lógica de alterarStatusAnuncio, pra não deixar
         // o banco divergindo do ML quando a família tem vários itens editados de uma vez.
@@ -2913,12 +3125,26 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             if (atributosDoItem && atributosDoItem.length > 0) {
                 payloadItem.attributes = atributosDoItem;
             }
+            // Variação do item: cor, tamanho e a linha da tabela de medidas, quando o tamanho mudou.
+            const variacaoDoItem = variacoesPorItem.get(item.id_anuncio_item);
+            if (variacaoDoItem?.mudou) {
+                payloadItem.attributes = juntarAtributos(
+                    (payloadItem.attributes ?? []) as AtributoPayloadML[],
+                    variacaoDoItem.valores.map((v) => ({ id: v.codigo_atributo_ml, value_name: v.valor })),
+                    variacaoDoItem.linhaGrade ? [{ id: "SIZE_GRID_ROW_ID", value_name: variacaoDoItem.linhaGrade }] : [],
+                );
+            }
             if (Object.keys(payloadItem).length === 0) continue;
 
             try {
                 const resposta = await atualizarAnuncioMercadoLivre(accessToken, item.codigo_anuncio_item, payloadItem);
                 avisos.push(...extrairAvisosMercadoLivre(resposta));
                 if (recebido) itensAplicados.push(recebido);
+                // A variação só é gravada aqui: se o ML recusou, o cadastro do produto e o item
+                // local continuam como estavam.
+                if (variacaoDoItem?.mudou) {
+                    await aplicarVariacaoNoLocal(item, variacaoDoItem, resposta);
+                }
             } catch (erro) {
                 const motivo = (erro as ErroController)?.message ?? "erro desconhecido";
                 falhas.push(`${item.codigo_anuncio_item}: ${motivo}`);
@@ -2927,7 +3153,9 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
         // Recalcula o código do pai quando o ML troca a família do grupo: muda o nome do anúncio
         // ou a ficha de um membro, e o ML pode reagrupar o item em outra família.
-        if (nomeEnviado || atributosPorItem.size > 0) await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
+        if (nomeEnviado || atributosPorItem.size > 0 || algumaVariacaoMudou) {
+            await reconciliarFamilyId(accessToken, idAnuncio, detalhe);
+        }
 
         const anuncioFamilia = await persistirEdicaoLocal(
             idAnuncio,
@@ -2948,6 +3176,9 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         const avisosFamilia = formatarAvisos(avisos);
         if (nomeEnviado) {
             avisosFamilia.push("O Mercado Livre leva cerca de 1 minuto para mostrar o novo nome.");
+        }
+        if (algumaVariacaoMudou) {
+            avisosFamilia.push("O Mercado Livre leva cerca de 1 minuto para mostrar a variação atualizada.");
         }
 
         return { anuncio: anuncioFamilia, avisos: avisosFamilia };
@@ -3016,6 +3247,10 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     // gravar o digitado deixaria a tela mostrando um título diferente do que está no anúncio.
     let dadosPersistir: EdicaoAnuncio = { ...dados, itens: itensParaPersistir };
 
+    // Atributos de variação do item único (cor, tamanho): preenchidos no PUT e gravados no
+    // cadastro do produto só depois que o ML aceita.
+    let variacaoItem: VariacaoDoItem | undefined;
+
     if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
 
@@ -3023,9 +3258,25 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         const itemUnicoAnuncio = detalhe.itens[0];
         if (itemUnicoAnuncio?.id_produto) {
             const [itemML] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoML]);
-            const { payload: desejados } = await atributosProdutoParaEdicao(accessToken, itemUnicoAnuncio.id_produto);
+            const { payload: desejados, idCategoria } = await atributosProdutoParaEdicao(accessToken, itemUnicoAnuncio.id_produto);
             const alterados = atributosAlterados(desejados, itemML?.attributes);
             if (alterados.length > 0) payload.attributes = alterados;
+
+            // Atributos de variação (cor, tamanho) do item: vão no nível raiz do anúncio.
+            const variacoesRecebidas = new Map(
+                (dados.itens ?? [])
+                    .filter((i) => i.atributos_variacao && i.atributos_variacao.length > 0)
+                    .map((i) => [i.id_anuncio_item, i]),
+            );
+            const variacoesPorItem = await prepararVariacoes(accessToken, detalhe, variacoesRecebidas, new Map(), idCategoria);
+            variacaoItem = variacoesPorItem.get(itemUnicoAnuncio.id_anuncio_item);
+            if (variacaoItem?.mudou) {
+                payload.attributes = juntarAtributos(
+                    (payload.attributes ?? []) as AtributoPayloadML[],
+                    variacaoItem.valores.map((v) => ({ id: v.codigo_atributo_ml, value_name: v.valor })),
+                    variacaoItem.linhaGrade ? [{ id: "SIZE_GRID_ROW_ID", value_name: variacaoItem.linhaGrade }] : [],
+                );
+            }
         }
 
         if (novoNome !== undefined) {
@@ -3033,9 +3284,16 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             if (tituloML) dadosPersistir = { ...dadosPersistir, titulo_anuncio: tituloML };
         }
 
+        let respostaPut: unknown = null;
         if (Object.keys(payload).length > 0) {
-            const resposta = await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
-            avisos.push(...extrairAvisosMercadoLivre(resposta));
+            respostaPut = await atualizarAnuncioMercadoLivre(accessToken, codigoML, payload);
+            avisos.push(...extrairAvisosMercadoLivre(respostaPut));
+        }
+
+        // A variação só é gravada depois que o ML aceitou: se recusou, o cadastro do produto e o
+        // item local continuam como estavam.
+        if (variacaoItem?.mudou && respostaPut && itemUnicoAnuncio) {
+            await aplicarVariacaoNoLocal(itemUnicoAnuncio, variacaoItem, respostaPut);
         }
 
         if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {
@@ -3049,6 +3307,9 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     const avisosFinais = formatarAvisos(avisos);
     if (publicadoNoML && novoNome !== undefined) {
         avisosFinais.push("O Mercado Livre leva cerca de 1 minuto para mostrar o novo nome.");
+    }
+    if (publicadoNoML && variacaoItem?.mudou) {
+        avisosFinais.push("O Mercado Livre leva cerca de 1 minuto para mostrar a variação atualizada.");
     }
 
     return { anuncio, avisos: avisosFinais };

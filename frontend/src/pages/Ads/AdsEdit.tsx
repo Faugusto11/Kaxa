@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
-import type { AnuncioDetalheModel, AnuncioItemDetalhe, ImagemAnuncioModel, StatusAnuncio } from "@/model/anuncioModel";
+import type { AnuncioDetalheModel, AnuncioItemDetalhe, GradeAnuncioModel, ImagemAnuncioModel, LinhaGradeModel, StatusAnuncio } from "@/model/anuncioModel";
 import InformacoesGerais from "@/components/Ads/Edicao/InformacoesGerais";
 import CartaoVariacao from "@/components/Ads/Edicao/CartaoVariacao";
 import SecaoIndividual from "@/components/Ads/Edicao/SecaoIndividual";
 import ModalDadosFiscais from "@/components/Ads/ModalDadosFiscais";
 import CartaoDadosProduto, { CAMPOS_EMBALAGEM, type AtributoCategoriaCard, type CampoEmbalagem, type DadosFiscais, fiscalDoProduto, semUnidade } from "@/components/Products/CartaoDadosProduto";
+import AcrescentarTamanhoTabela from "@/components/Ads/AcrescentarTamanhoTabela";
 import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { agruparItens, badgesAtributos } from "@/components/Ads/Edicao/variacoes";
 import { useVoltar } from "@/lib/useVoltar";
@@ -77,7 +78,6 @@ const AdsEdit = () => {
   // material, medidas da embalagem, GTIN). Anúncio importado não tem produto — a ficha dele só
   // existe no ML, e aparece para leitura.
   const [produtos, setProdutos] = useState<ProdutoDoAnuncio[]>([]);
-  const [atributosProduto, setAtributosProduto] = useState<Record<number, AtributoDoProduto[]>>({});
   const [atributosCategoria, setAtributosCategoria] = useState<AtributoCategoriaCard[]>([]);
   const [valoresAtributos, setValoresAtributos] = useState<Record<number, Record<number, string>>>({});
   const [gtins, setGtins] = useState<Record<number, string>>({});
@@ -85,6 +85,15 @@ const AdsEdit = () => {
   const [embalagens, setEmbalagens] = useState<Record<number, Record<CampoEmbalagem, string>>>({});
   const [fiscais, setFiscais] = useState<Record<number, DadosFiscais>>({});
   const [modalFiscal, setModalFiscal] = useState(false);
+
+  // Cor e tamanho editados por item, e a linha da tabela de medidas escolhida. Ficam na tela até
+  // o "Salvar": o produto e o anúncio mudam juntos, e o cadastro do produto só é gravado depois
+  // que o Mercado Livre aceita.
+  const [variacaoEditada, setVariacaoEditada] = useState<Record<number, Record<number, string>>>({});
+  const [linhaEditada, setLinhaEditada] = useState<Record<number, string>>({});
+  const [linhasGrade, setLinhasGrade] = useState<LinhaGradeModel[]>([]);
+  const [gradeAnuncio, setGradeAnuncio] = useState<GradeAnuncioModel | null>(null);
+  const [acrescentarTamanho, setAcrescentarTamanho] = useState<{ idItem: number; idProduto: number } | null>(null);
 
   // Gravação automática da ficha no cadastro do produto — o mesmo caminho da tela de cadastro.
   const { status: statusSalvamento, agendar, descarregar } = useAutoSalvarDadosProduto();
@@ -171,7 +180,6 @@ const AdsEdit = () => {
 
       const validos = fichas.filter((f): f is { produto: ProdutoDoAnuncio; atributos: AtributoDoProduto[] } => !!f);
       setProdutos(validos.map((f) => f.produto));
-      setAtributosProduto(Object.fromEntries(validos.map((f) => [f.produto.id_produto, f.atributos])));
       setValoresAtributos(
         Object.fromEntries(
           validos.map((f) => [
@@ -203,6 +211,21 @@ const AdsEdit = () => {
         if (res.ok) {
           const dados = await res.json();
           setAtributosCategoria((dados.atributos ?? []) as AtributoCategoriaCard[]);
+        }
+      }
+
+      // Tabela de medidas do anúncio: as linhas dela são os tamanhos possíveis na hora de trocar o
+      // tamanho de uma variação.
+      const codigoGrade = itensAnuncio.find((i) => i.codigo_grade_ml)?.codigo_grade_ml;
+      if (codigoGrade) {
+        const res = await fetch(`/api/anuncios/grades?ids=${idsProdutos.join(",")}`, { credentials: "include" });
+        if (res.ok) {
+          const dados = await res.json();
+          const grade = (dados.grades ?? []).find((g: GradeAnuncioModel) => g.codigo_grade_ml === codigoGrade);
+          if (grade) {
+            setGradeAnuncio(grade);
+            setLinhasGrade(grade.linhas);
+          }
         }
       }
     } catch {
@@ -316,18 +339,18 @@ const AdsEdit = () => {
     );
   }
 
-  // Atributos de variacao (cor, tamanho) de um item, com o nome do cadastro do produto. O que o
-  // ML devolve no item vem com o codigo do atributo; o cadastro traz o nome, que e o que se le.
-  function atributosPorItem(item: AnuncioItemDetalhe): Record<string, string> {
-    const doProduto = item.id_produto ? atributosProduto[item.id_produto] : undefined;
-    if (!doProduto || doProduto.length === 0) return item.atributos_anuncio_item ?? {};
+  // Atributos que a categoria deixa variar: cor, tamanho, desenho do tecido.
+  const atributosVariacao = atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo && a.codigo_atributo_ml);
+  const idAtributoTamanho = atributosVariacao.find((a) => a.codigo_atributo_ml === "SIZE")?.id_atributo ?? null;
 
-    const deVariacao = new Set(
-      atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo).map((a) => a.id_atributo),
-    );
-    return Object.fromEntries(
-      doProduto.filter((a) => deVariacao.has(a.id_atributo)).map((a) => [a.nome_atributo, a.valor]),
-    );
+  function editarVariacao(idItem: number, idAtributo: number, valor: string) {
+    setVariacaoEditada((prev) => ({ ...prev, [idItem]: { ...(prev[idItem] ?? {}), [idAtributo]: valor } }));
+  }
+
+  // Escolher a linha da tabela de medidas troca o tamanho junto: e a linha que diz qual e.
+  function editarLinhaGrade(idItem: number, linha: string, tamanho: string) {
+    setLinhaEditada((prev) => ({ ...prev, [idItem]: linha }));
+    if (idAtributoTamanho !== null && tamanho) editarVariacao(idItem, idAtributoTamanho, tamanho);
   }
 
   function atualizarItem(idItem: number, campo: "valor_venda_anuncio_item" | "quantidade_anuncio_item", valor: number) {
@@ -415,6 +438,35 @@ const AdsEdit = () => {
       return;
     }
 
+    // Duas variações com a mesma combinação viram o mesmo anúncio: a tela recusa antes de mandar.
+    const combinacoes = new Map<string, string[]>();
+    for (const i of itens.filter((x) => x.status_anuncio_item !== "encerrado")) {
+      const chave = atributosVariacao
+        .map((attr) => {
+          const editado = variacaoEditada[i.id_anuncio_item]?.[attr.id_atributo];
+          const atual = valoresAtributos[i.id_produto ?? 0]?.[attr.id_atributo] ?? "";
+          return `${attr.nome_atributo}: ${(editado ?? atual).trim().toLowerCase()}`;
+        })
+        .join(" / ");
+      combinacoes.set(chave, [...(combinacoes.get(chave) ?? []), i.nome_anuncio_item ?? i.codigo_anuncio_item]);
+    }
+    if ([...combinacoes.values()].some((v) => v.length > 1)) {
+      toast.error("Duas variações ficaram iguais. Mude a cor ou o tamanho.");
+      return;
+    }
+
+    // Tamanho novo sem a linha da tabela de medidas: o Mercado Livre recusa o anúncio.
+    if (gradeAnuncio && idAtributoTamanho !== null) {
+      for (const i of itens) {
+        const tamanho = variacaoEditada[i.id_anuncio_item]?.[idAtributoTamanho];
+        const atual = valoresAtributos[i.id_produto ?? 0]?.[idAtributoTamanho] ?? "";
+        if (tamanho && tamanho !== atual && !linhaEditada[i.id_anuncio_item]) {
+          toast.error("Escolha um tamanho da tabela de medidas.");
+          return;
+        }
+      }
+    }
+
     setSalvando(true);
     const toastId = toast.loading("Salvando alterações...");
     try {
@@ -431,6 +483,10 @@ const AdsEdit = () => {
           quantidade_anuncio_item: Number(i.quantidade_anuncio_item),
           status_anuncio_item: i.status_anuncio_item === "encerrado" ? undefined : i.status_anuncio_item,
           imagens: i.imagens.map((img, ordem) => ({ url_imagem: img.url_imagem, ordem_exibicao_imagem: ordem })),
+          atributos_variacao: variacaoEditada[i.id_anuncio_item]
+            ? Object.entries(variacaoEditada[i.id_anuncio_item]).map(([id, valor]) => ({ id_atributo: Number(id), valor }))
+            : undefined,
+          codigo_linha_grade_ml: linhaEditada[i.id_anuncio_item],
         })),
       });
 
@@ -586,10 +642,6 @@ const AdsEdit = () => {
               onCusto={definirCusto}
               onMedida={definirMedida}
               onFiscal={definirFiscal}
-              variacoesParaLeitura={itens.map((i) => ({
-                rotulo: i.nome_anuncio_item ?? i.codigo_anuncio_item,
-                valores: Object.entries(atributosPorItem(i)).map(([nome, valor]) => ({ nome, valor })),
-              }))}
             />
           )}
 
@@ -648,11 +700,14 @@ const AdsEdit = () => {
                   <span className="text-sm">Nenhum item neste anúncio.</span>
                 </div>
               ) : (
-                grupos.map(([chave, grupoItens]) => (
+                grupos.map(([chave, grupoItens]) => {
+                  const idAtivo = abaAtiva[chave] ?? grupoItens[0].id_anuncio_item;
+                  const itemAtivo = grupoItens.find((i) => i.id_anuncio_item === idAtivo) ?? grupoItens[0];
+                  return (
                   <CartaoVariacao
                     key={chave}
                     grupoItens={grupoItens}
-                    idAtivo={abaAtiva[chave] ?? grupoItens[0].id_anuncio_item}
+                    idAtivo={idAtivo}
                     onTrocarAba={(idItem) => {
                       setAbaAtiva((prev) => ({ ...prev, [chave]: idItem }));
                       setColapsados((prev) => ({ ...prev, [chave]: false }));
@@ -667,8 +722,28 @@ const AdsEdit = () => {
                     onRemoverImagem={removerImagemItem}
                     onMoverImagem={moverImagemItem}
                     onDefinirCapa={definirCapaItem}
+                    atributosVariacao={atributosVariacao}
+                    valoresVariacao={valoresAtributos[itemAtivo.id_produto ?? 0] ?? {}}
+                    variacaoEditada={variacaoEditada[idAtivo] ?? {}}
+                    linhaEditada={linhaEditada[idAtivo] ?? null}
+                    linhasGrade={linhasGrade}
+                    onVariacao={editarVariacao}
+                    onLinhaGrade={editarLinhaGrade}
+                    onAcrescentarTamanho={(idItem) => {
+                      const item = itens.find((i) => i.id_anuncio_item === idItem);
+                      if (item?.id_produto) setAcrescentarTamanho({ idItem, idProduto: item.id_produto });
+                    }}
+                    gtins={gtins}
+                    skus={Object.fromEntries(produtos.map((p) => [p.id_produto, p.sku_produto ?? ""]))}
+                    custos={custos}
+                    embalagens={embalagens}
+                    statusSalvamento={statusSalvamento}
+                    onGtin={definirGtin}
+                    onCusto={definirCusto}
+                    onMedida={definirMedida}
                   />
-                ))
+                  );
+                })
               )}
             </section>
           )}
@@ -684,6 +759,25 @@ const AdsEdit = () => {
           </Button>
         </div>
       </div>
+
+      {acrescentarTamanho && gradeAnuncio && (
+        <AcrescentarTamanhoTabela
+          aberto
+          codigoGrade={gradeAnuncio.codigo_grade_ml}
+          nomeGrade={gradeAnuncio.nome_grade}
+          idsProdutos={[acrescentarTamanho.idProduto]}
+          tamanhoInicial=""
+          onFechar={() => setAcrescentarTamanho(null)}
+          onAcrescentado={(grade, tamanho) => {
+            const item = acrescentarTamanho;
+            setAcrescentarTamanho(null);
+            setGradeAnuncio(grade);
+            setLinhasGrade(grade.linhas);
+            const linha = grade.linhas.find((l) => (l.tamanho ?? "").trim().toLowerCase() === tamanho.trim().toLowerCase());
+            if (linha) editarLinhaGrade(item.idItem, linha.codigo_linha_grade_ml, linha.tamanho ?? tamanho);
+          }}
+        />
+      )}
 
       {modalFiscal && anuncio && (
         <ModalDadosFiscais

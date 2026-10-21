@@ -68,11 +68,6 @@ export type AtributoCategoriaCard = {
 
 export type ProdutoCard = { id_produto: number; nome_produto: string };
 
-// Variação mostrada para leitura na edição do anúncio: cada membro do grupo tem os seus valores
-// de cor/tamanho, e eles não podem ser editados ali (o ML compõe o título de cada anúncio com
-// eles, e mudá-los trocaria o anúncio de página).
-export type VariacaoParaLeitura = { rotulo: string; valores: { nome: string; valor: string }[] };
-
 type Props = {
     produtos: ProdutoCard[];
     atributosCategoria: AtributoCategoriaCard[];
@@ -91,7 +86,6 @@ type Props = {
     // Edição de anúncio: um valor por atributo fixo, aplicado a todos os produtos do grupo, e os
     // dados fiscais ficam com o modal (que também manda ao ML).
     modoEdicao?: boolean;
-    variacoesParaLeitura?: VariacaoParaLeitura[];
     // Conteúdo extra de cada produto (as fotos de cada variação, na tela de cadastro).
     conteudoExtra?: (produto: ProdutoCard) => ReactNode;
 };
@@ -103,6 +97,118 @@ const RotuloSalvamento = ({ chave, status }: { chave: string; status: Record<str
     const cor = estado === "erro" ? "text-destructive" : estado === "salvo" ? "text-emerald-700" : "text-muted-foreground";
     return <span className={`normal-case text-[10px] font-medium ${cor}`}>{texto}</span>;
 };
+
+// Campos que são de cada produto: código de barras, SKU, custo e medidas da embalagem. Vêm
+// exportados porque os dois usos são diferentes — na criação, dentro do cartão "Dados do
+// Produto"; na edição, no cartão de cada variação, porque GTIN e embalagem são atributos de cada
+// variação no Mercado Livre (tag variation_attribute) e não podem ser copiados de um para outro.
+export function CamposDoProduto({
+    prod,
+    gtins,
+    skus,
+    custos,
+    embalagens,
+    statusSalvamento,
+    onGtin,
+    onCusto,
+    onMedida,
+}: {
+    prod: ProdutoCard;
+    gtins: Record<number, string>;
+    skus: Record<number, string>;
+    custos: Record<number, string>;
+    embalagens: Record<number, Record<CampoEmbalagem, string>>;
+    statusSalvamento: Record<string, StatusSalvamento>;
+    onGtin: (idProduto: number, valor: string) => void;
+    onCusto: (idProduto: number, valor: string) => void;
+    onMedida: (idProduto: number, campo: CampoEmbalagem, valor: string) => void;
+}) {
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                        <span>Código de barras (GTIN/EAN)</span>
+                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                            ML: GTIN
+                        </span>
+                        <RotuloSalvamento chave={chaveGtin(prod.id_produto)} status={statusSalvamento} />
+                    </label>
+                    <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={14}
+                        value={gtins[prod.id_produto] ?? ""}
+                        onChange={(e) => onGtin(prod.id_produto, e.target.value)}
+                        placeholder="Número abaixo do código de barras"
+                        className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Opcional.</p>
+                </div>
+
+                <div>
+                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                        <span>SKU</span>
+                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                            ML: SELLER_SKU
+                        </span>
+                    </label>
+                    <input
+                        type="text"
+                        readOnly
+                        value={skus[prod.id_produto] ?? ""}
+                        className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted/50 text-muted-foreground cursor-default"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Editável no cadastro do produto.</p>
+                </div>
+
+                <div>
+                    <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                        <span>Custo Unitário</span>
+                        <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                            Local
+                        </span>
+                        <RotuloSalvamento chave={chaveCusto(prod.id_produto)} status={statusSalvamento} />
+                    </label>
+                    <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">R$</span>
+                        <input
+                            type="text"
+                            value={custos[prod.id_produto] ?? ""}
+                            onChange={(e) => onCusto(prod.id_produto, e.target.value)}
+                            placeholder="0,00"
+                            className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                        />
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
+                </div>
+
+                {CAMPOS_EMBALAGEM.map(({ campo, rotulo, unidade }) => (
+                    <div key={campo}>
+                        <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                            <span>{rotulo} da embalagem</span>
+                            <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                                ML: envio
+                            </span>
+                            <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} status={statusSalvamento} />
+                        </label>
+                        <div className="relative">
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                value={embalagens[prod.id_produto]?.[campo] ?? ""}
+                                onChange={(e) => onMedida(prod.id_produto, campo, e.target.value)}
+                                placeholder="Do pacote pronto para envio"
+                                className="w-full pl-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                            />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">
+                                {unidade}
+                            </span>
+                        </div>
+                    </div>
+                ))}
+        </div>
+    );
+}
 
 export default function CartaoDadosProduto({
     produtos,
@@ -120,7 +226,6 @@ export default function CartaoDadosProduto({
     onMedida,
     onFiscal,
     modoEdicao = false,
-    variacoesParaLeitura,
     conteudoExtra,
 }: Props) {
     // Na edição do anúncio o grupo inteiro aparece num bloco só: o que é fixo vale para todos os
@@ -142,21 +247,6 @@ export default function CartaoDadosProduto({
             </div>
 
             <div className="p-6 flex flex-col gap-6">
-                {modoEdicao && variacoesParaLeitura && variacoesParaLeitura.length > 0 && (
-                    <div className="flex flex-col gap-1.5">
-                        <p className="text-xs font-bold text-foreground/80">Variações (somente leitura)</p>
-                        <p className="text-xs text-muted-foreground">
-                            Cor, tamanho e gênero definem o anúncio de cada variação no Mercado Livre — cada uma é um anúncio próprio.
-                        </p>
-                        {variacoesParaLeitura.map((v) => (
-                            <p key={v.rotulo} className="text-xs text-muted-foreground">
-                                <span className="font-semibold text-foreground">{v.rotulo}</span>
-                                {v.valores.length > 0 ? `: ${v.valores.map((x) => `${x.nome} ${x.valor}`).join(" · ")}` : ""}
-                            </p>
-                        ))}
-                    </div>
-                )}
-
                 {alvos.map((prod) => (
                     <div key={prod.id_produto} className="flex flex-col gap-4">
                         {!modoEdicao && produtos.length > 1 && (
@@ -331,6 +421,22 @@ export default function CartaoDadosProduto({
                                 </div>
                             ))}
                         </div>
+
+                        {/* Na edição do anúncio os campos de cada produto ficam no cartão de cada
+                            variação (ver CartaoVariacao): GTIN e embalagem são de cada variação. */}
+                        {!modoEdicao && (
+                            <CamposDoProduto
+                                prod={prod}
+                                gtins={gtins}
+                                skus={skus}
+                                custos={custos}
+                                embalagens={embalagens}
+                                statusSalvamento={statusSalvamento}
+                                onGtin={onGtin}
+                                onCusto={onCusto}
+                                onMedida={onMedida}
+                            />
+                        )}
 
                         {/* Dados fiscais: exigidos para anunciar (#61). Na tela de edição quem cuida
                             deles é o modal de dados fiscais, que também manda ao ML. */}
