@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import SelectOrigem from "@/components/Products/SelectOrigem";
+import { useDemoMode } from "@/Context/DemoModeContext";
 import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, type StatusSalvamento } from "@/hooks/useAutoSalvarDadosProduto";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
@@ -98,6 +99,19 @@ const RotuloSalvamento = ({ chave, status }: { chave: string; status: Record<str
     return <span className={`normal-case text-[10px] font-medium ${cor}`}>{texto}</span>;
 };
 
+// Selo verde "ML: ..." que mostra o código interno do Mercado Livre para o campo (GTIN,
+// SELLER_SKU, o atributo da categoria...). No modo apresentação ele some: é nomenclatura técnica
+// interna, ruído diante da banca — o campo continua o mesmo.
+const EtiquetaML = ({ children }: { children: ReactNode }) => {
+    const { demoMode } = useDemoMode();
+    if (demoMode) return null;
+    return (
+        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+            ML: {children}
+        </span>
+    );
+};
+
 // Campos que são de cada produto: código de barras, SKU, custo e medidas da embalagem. Vêm
 // exportados porque os dois usos são diferentes — na criação, dentro do cartão "Dados do
 // Produto"; na edição, no cartão de cada variação, porque GTIN e embalagem são atributos de cada
@@ -128,9 +142,7 @@ export function CamposDoProduto({
                 <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                         <span>Código de barras (GTIN/EAN)</span>
-                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                            ML: GTIN
-                        </span>
+                        <EtiquetaML>GTIN</EtiquetaML>
                         <RotuloSalvamento chave={chaveGtin(prod.id_produto)} status={statusSalvamento} />
                     </label>
                     <input
@@ -148,9 +160,7 @@ export function CamposDoProduto({
                 <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                         <span>SKU</span>
-                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                            ML: SELLER_SKU
-                        </span>
+                        <EtiquetaML>SELLER_SKU</EtiquetaML>
                     </label>
                     <input
                         type="text"
@@ -186,9 +196,7 @@ export function CamposDoProduto({
                     <div key={campo}>
                         <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                             <span>{rotulo} da embalagem</span>
-                            <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                ML: envio
-                            </span>
+                            <EtiquetaML>envio</EtiquetaML>
                             <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} status={statusSalvamento} />
                         </label>
                         <div className="relative">
@@ -262,9 +270,7 @@ export default function CartaoDadosProduto({
                                             {attr.obrigatorio_categoria_atributo && attr.codigo_atributo_ml ? <span className="text-destructive"> *</span> : null}
                                         </span>
                                         {attr.codigo_atributo_ml ? (
-                                            <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                                ML: {attr.codigo_atributo_ml}
-                                            </span>
+                                            <EtiquetaML>{attr.codigo_atributo_ml}</EtiquetaML>
                                         ) : (
                                             <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                                                 Local
@@ -321,12 +327,17 @@ export default function CartaoDadosProduto({
                                 </div>
                             ))}
 
+                        </div>
+
+                        {/* Na edição do anúncio os campos fixos ficam aqui, num bloco para o grupo
+                            inteiro; na criação eles vêm do CamposDoProduto logo abaixo — sem separar
+                            os dois, GTIN, custo e embalagem apareceriam em dobro na tela de criar. */}
+                        {modoEdicao && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     <span>Código de barras (GTIN/EAN)</span>
-                                    <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                        ML: GTIN
-                                    </span>
+                                    <EtiquetaML>GTIN</EtiquetaML>
                                     <RotuloSalvamento chave={chaveGtin(prod.id_produto)} status={statusSalvamento} />
                                 </label>
                                 <input
@@ -350,9 +361,7 @@ export default function CartaoDadosProduto({
                             <div>
                                 <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     <span>SKU</span>
-                                    <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                        ML: SELLER_SKU
-                                    </span>
+                                    <EtiquetaML>SELLER_SKU</EtiquetaML>
                                 </label>
                                 <input
                                     type="text"
@@ -394,9 +403,7 @@ export default function CartaoDadosProduto({
                                 <div key={campo}>
                                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                         <span>{rotulo} da embalagem</span>
-                                        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                            ML: envio
-                                        </span>
+                                        <EtiquetaML>envio</EtiquetaML>
                                         <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} status={statusSalvamento} />
                                     </label>
                                     <div className="relative">
@@ -421,6 +428,7 @@ export default function CartaoDadosProduto({
                                 </div>
                             ))}
                         </div>
+                        )}
 
                         {/* Na edição do anúncio os campos de cada produto ficam no cartão de cada
                             variação (ver CartaoVariacao): GTIN e embalagem são de cada variação. */}
@@ -444,9 +452,7 @@ export default function CartaoDadosProduto({
                             <div>
                                 <p className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     Dados fiscais
-                                    <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                        ML: nota fiscal
-                                    </span>
+                                    <EtiquetaML>nota fiscal</EtiquetaML>
                                 </p>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     {([

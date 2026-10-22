@@ -6,11 +6,15 @@ import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, Arrow
 import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import AnaliseFinanceira, { type ItemAnalise } from "./AnaliseFinanceira";
+import PainelStatusPublicacao, { type StatusPublicacaoItem } from "./PainelStatusPublicacao";
+import PreviaAnuncio from "./PreviaAnuncio";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { chaveAtributo, chaveCategoria, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, useAutoSalvarDadosProduto } from "@/hooks/useAutoSalvarDadosProduto";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CartaoDadosProduto, { CAMPOS_EMBALAGEM, type AtributoCategoriaCard, type CampoEmbalagem, type DadosFiscais, fiscalDoProduto, pendenciasFiscais, semUnidade } from "@/components/Products/CartaoDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
+import { CLASSE_CAMPO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { cn } from "@/lib/utils";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
 
 
@@ -173,7 +177,7 @@ function GaleriaImagens({ imagens, setImagens, enviar, aoAlterar, vazio, compact
 }
 
 const Configurar = () => {
-  const { selecaoCriacao, setCurrentStep, setDadosCriacao, enviarImagemAnuncio, validarAnuncio } = useAnuncioContext();
+  const { selecaoCriacao, currentStep, setCurrentStep, setDadosCriacao, enviarImagemAnuncio, validarAnuncio } = useAnuncioContext();
   const { setDirty } = useUnsavedChanges();
 
   const nome = selecaoCriacao?.tipo === "produto" ? selecaoCriacao.produto.nome_produto : selecaoCriacao?.familia.familia.nome_familia ?? "";
@@ -451,6 +455,48 @@ const Configurar = () => {
       ? selecaoCriacao.produto.sku_produto ?? ""
       : selecaoCriacao.familia.produtos.find((p) => p.id_produto === idProduto)?.sku_produto ?? "";
 
+  // O que falta nos dados fiscais, por produto — serve ao aviso no avanço de etapa e ao painel de
+  // status da lateral (as duas precisam do mesmo dado para não divergirem).
+  const semFiscal = produtosAlvo
+    .map((p) => ({ nome: p.nome_produto, faltando: pendenciasFiscais(fiscais[p.id_produto]) }))
+    .filter((p) => p.faltando.length > 0);
+
+  // Itens do painel "Status da publicação" da etapa "Dados do Produto": as checagens que a etapa
+  // cobra com o estado de cada uma. O painel substitui os banners que antes empilhavam avisos no
+  // topo da página, e por ficar fixo na lateral acompanha a rolagem da ficha.
+  const statusPublicacao: StatusPublicacaoItem[] = [];
+  {
+    const totalObrigatorios = atributosObrigatorios.filter((a) => a.codigo_atributo_ml).length;
+    statusPublicacao.push({
+      rotulo: "Atributos obrigatórios",
+      ok: faltantes.length === 0,
+      detalhe:
+        faltantes.length === 0
+          ? totalObrigatorios > 0
+            ? `${totalObrigatorios} preenchidos`
+            : "Nenhum a preencher"
+          : `Falta: ${faltantes.join(", ")}.`,
+    });
+    statusPublicacao.push({
+      rotulo: "Dados fiscais (NCM e origem)",
+      ok: semFiscal.length === 0,
+      detalhe:
+        semFiscal.length === 0
+          ? "Prontos para a nota da primeira venda"
+          : semFiscal.map((p) => `${p.nome}: ${p.faltando.join(" e ")}`).join("; "),
+    });
+    if (exigeGrade) {
+      const semLinha = produtosAlvo.some((p) => !linhaDoProduto(p.id_produto));
+      statusPublicacao.push({
+        rotulo: "Tabela de medidas",
+        ok: (situacaoGrade?.filtros_faltando.length ?? 0) === 0 && !!gradeSelecionada && !semLinha,
+        detalhe: gradeSelecionada
+          ? gradesDisponiveis.find((g) => g.codigo_grade_ml === gradeSelecionada)?.nome_grade ?? "Tabela escolhida"
+          : "Escolha a tabela do anúncio.",
+      });
+    }
+  }
+
   // ── Conferência da família ─────────────────────────────────────────────────────────────────
   // Duas coisas fazem o ML publicar a família em pedaços, sem erro nenhum: produto em outra
   // categoria (esse nem dá para publicar junto — o anúncio é montado com uma categoria só) e
@@ -674,32 +720,29 @@ const Configurar = () => {
         custo: numeroOuNulo(custos[p.id_produto]) ?? p.custo_produto ?? null,
       }));
 
-  // `aceitarSeparados` vem da conferência: o estado ainda não atualizou quando ela chama avancar.
-  async function avancar(aceitarSeparados = separadosAceitos) {
+  // Prévia ao vivo da etapa "Dados do Anúncio": reage ao que está sendo digitado (reaproveita os
+  // mesmos campos que a análise financeira lê, para os números nunca divergirem).
+  const precosDeVenda = selecaoCriacao.tipo === "produto"
+    ? [numeroOuNulo(preco) ?? 0]
+    : selecaoCriacao.familia.produtos.map((p) => numeroOuNulo(itensFamilia[p.id_produto]?.preco) ?? 0);
+  const precoMinPrevia = Math.min(...precosDeVenda);
+  const precoMaxPrevia = Math.max(...precosDeVenda);
+  const quantidadeTotalPrevia = selecaoCriacao.tipo === "produto"
+    ? quantidade
+    : selecaoCriacao.familia.produtos.reduce((acc, p) => acc + (itensFamilia[p.id_produto]?.quantidade ?? 0), 0);
+
+  // ── Etapa "Dados do Produto" → "Dados do Anúncio" ─────────────────────────────────────────
+  // As checagens aqui são as do produto em si: atributos obrigatórios, dados fiscais e, em moda,
+  // a tabela de medidas. Vencê-las libera a próxima etapa, onde o Mercado Livre entra de fato.
+  // `aceitarSeparados` vem da conferência: o estado ainda não atualizou quando ela chama avancarProduto.
+  async function avancarProduto(aceitarSeparados = separadosAceitos) {
     if (!selecaoCriacao) return;
 
-    // Quem digita um atributo e clica em "Avançar" no mesmo segundo ainda tem gravação no debounce.
-    // Sem esperar aqui, a validação de obrigatórios passaria com um valor que o banco não tem e o
-    // anúncio iria ao ML sem ele.
+    // Quem digita um atributo e clica em "Continuar" no mesmo segundo ainda tem gravação no
+    // debounce. Sem esperar aqui, a validação de obrigatórios passaria com um valor que o banco
+    // não tem e o anúncio iria ao ML sem ele.
     await descarregar();
 
-    if (!titulo.trim()) {
-      toast.error("Informe o nome do anúncio.");
-      return;
-    }
-    // Família não tem fotos do anúncio: o ML não guarda galeria no nível da família (cada variação é
-    // um MLB com a sua), então cada variação precisa das próprias.
-    if (selecaoCriacao.tipo === "produto" && imagens.length === 0) {
-      toast.error("Adicione ao menos uma imagem.");
-      return;
-    }
-    if (selecaoCriacao.tipo === "familia") {
-      const semFoto = selecaoCriacao.familia.produtos.filter((p) => (imagensProduto[p.id_produto] ?? []).length === 0);
-      if (semFoto.length > 0) {
-        toast.error(`Adicione fotos para: ${semFoto.map((p) => p.nome_produto).join(", ")}.`);
-        return;
-      }
-    }
     if (categoriaDivergente || ((diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && !aceitarSeparados)) {
       setConferenciaAberta(true);
       return;
@@ -712,9 +755,6 @@ const Configurar = () => {
       toast.error(`Preencha os atributos obrigatórios em "Dados do Produto": ${faltantes.join(", ")}.`);
       return;
     }
-    const semFiscal = produtosAlvo
-      .map((p) => ({ nome: p.nome_produto, faltando: pendenciasFiscais(fiscais[p.id_produto]) }))
-      .filter((p) => p.faltando.length > 0);
     if (semFiscal.length > 0) {
       toast.error(`Preencha os dados fiscais em "Dados do Produto": ${semFiscal.map((p) => `${p.nome} (${p.faltando.join(" e ")})`).join("; ")}.`);
       return;
@@ -734,6 +774,34 @@ const Configurar = () => {
       const semLinha = produtosAlvo.filter((p) => !linhaDoProduto(p.id_produto));
       if (semLinha.length > 0) {
         toast.error(`Escolha a linha da tabela de medidas para: ${semLinha.map((p) => p.nome_produto).join(", ")}.`);
+        return;
+      }
+    }
+
+    setCurrentStep(3);
+  }
+
+  // ── Etapa "Dados do Anúncio" → revisão ─────────────────────────────────────────────────────
+  // Aqui o anúncio é montado e o Mercado Livre entra: as checagens acima são as que dá para fazer
+  // aqui, e esta é a única que sabe o que a categoria realmente exige. Rodá-la antes da revisão
+  // (e não na publicação) faz o erro aparecer com o formulário ainda aberto.
+  async function avancarAnuncio() {
+    if (!selecaoCriacao) return;
+
+    if (!titulo.trim()) {
+      toast.error("Informe o nome do anúncio.");
+      return;
+    }
+    // Família não tem fotos do anúncio: o ML não guarda galeria no nível da família (cada variação é
+    // um MLB com a sua), então cada variação precisa das próprias.
+    if (selecaoCriacao.tipo === "produto" && imagens.length === 0) {
+      toast.error("Adicione ao menos uma imagem.");
+      return;
+    }
+    if (selecaoCriacao.tipo === "familia") {
+      const semFoto = selecaoCriacao.familia.produtos.filter((p) => (imagensProduto[p.id_produto] ?? []).length === 0);
+      if (semFoto.length > 0) {
+        toast.error(`Adicione fotos para: ${semFoto.map((p) => p.nome_produto).join(", ")}.`);
         return;
       }
     }
@@ -807,14 +875,10 @@ const Configurar = () => {
         itens,
         imagens: imagensPayload,
         codigo_grade_ml: exigeGrade ? gradeSelecionada : null,
-        permitir_variacoes_separadas: (diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && aceitarSeparados,
+        permitir_variacoes_separadas: (diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && separadosAceitos,
       };
     }
 
-    // Só agora o Mercado Livre entra: as checagens acima são as que dá para fazer aqui, e esta é a
-    // única que sabe o que a categoria realmente exige. Rodá-la antes da revisão (e não na
-    // publicação) faz o erro aparecer com o formulário ainda aberto — antes era preciso avançar,
-    // tentar publicar, falhar e voltar.
     setValidando(true);
     const toastId = toast.loading("Validando no Mercado Livre...");
     try {
@@ -825,7 +889,7 @@ const Configurar = () => {
       mostrarAvisosML(avisos, 10000);
 
       setDadosCriacao(dados);
-      setCurrentStep(3);
+      setCurrentStep(4);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "O Mercado Livre recusou o anúncio.", { id: toastId, duration: 12000 });
     } finally {
@@ -981,7 +1045,7 @@ const Configurar = () => {
                   onClick={() => {
                     setSeparadosAceitos(true);
                     setConferenciaAberta(false);
-                    avancar(true);
+                    avancarProduto(true);
                   }}
                 >
                   Publicar separados
@@ -991,7 +1055,7 @@ const Configurar = () => {
                 disabled={categoriaDivergente || diferencasFixas.length > 0 || diferencasEmbalagem.length > 0}
                 onClick={() => {
                   setConferenciaAberta(false);
-                  avancar();
+                  avancarProduto();
                 }}
               >
                 Continuar
@@ -1012,25 +1076,12 @@ const Configurar = () => {
         <button type="button" onClick={() => setCurrentStep(1)} className="text-xs font-semibold text-primary hover:underline flex-shrink-0">Trocar</button>
       </div>
 
-      {atributosSemCodigoML.length > 0 && !carregandoCategoria && (
-        <div className="mb-5 rounded-xl border border-destructive/25 bg-destructive/10 p-4 text-sm">
-          <p className="font-bold mb-1 text-destructive">Atributos da categoria sem código do Mercado Livre</p>
-          <p className="text-xs leading-relaxed text-foreground/80">
-            {atributosSemCodigoML.join(", ")} {atributosSemCodigoML.length === 1 ? "é obrigatório" : "são obrigatórios"} na categoria
-            "{nomeCategoria}", mas {atributosSemCodigoML.length === 1 ? "não tem" : "não têm"} código do ML — não adianta preencher no
-            produto, o valor não tem para onde ir. Corrija na <strong>categoria</strong>, importando os atributos do Mercado Livre.
-          </p>
-        </div>
-      )}
-
-      {faltantes.length > 0 && !carregandoCategoria && (
-        <div className="mb-5 rounded-xl border border-warning-foreground/25 bg-warning p-4 text-sm text-warning-foreground">
-          <p className="font-bold mb-1">Atributos obrigatórios pendentes</p>
-          <p className="text-xs leading-relaxed">
-            Falta preencher: {faltantes.join(", ")}. Dá para completar aqui mesmo, no cartão "Dados do Produto" abaixo.
-          </p>
-        </div>
-      )}
+      {/* Etapa "Dados do Produto": a ficha do produto e, ao lado, o painel de status. Os avisos que
+          antes empilhavam banners no topo (atributos pendentes, dados fiscais, tabela de medidas)
+          hoje moram no painel "Status da publicação", que acompanha a rolagem. */}
+      {currentStep === 2 && (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 flex flex-col">
 
       {/* Dados do produto - editaveis aqui para ajustar ao ML sem sair do fluxo do anuncio. */}
       {/* Aparece mesmo sem atributos de categoria: GTIN, embalagem e fiscais valem para qualquer
@@ -1227,7 +1278,23 @@ const Configurar = () => {
           </div>
         </div>
       )}
+        </div>
 
+        <div className="lg:col-span-4">
+          <PainelStatusPublicacao
+            carregandoCategoria={carregandoCategoria}
+            nomeCategoria={nomeCategoria}
+            bloqueio={atributosSemCodigoML}
+            itens={statusPublicacao}
+          />
+        </div>
+      </div>
+      )}
+
+      {/* Etapa "Dados do Anúncio": as informações da publicação e, ao lado, a prévia ao vivo. */}
+      {currentStep === 3 && (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8">
       {/* Form card */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
         <div className="px-5 py-4 border-b border-border">
@@ -1238,7 +1305,7 @@ const Configurar = () => {
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+            <label className={`block mb-1.5 ${CLASSE_ROTULO}`}>
               Nome do Anúncio <span className="text-destructive">*</span>
             </label>
             <input
@@ -1246,7 +1313,7 @@ const Configurar = () => {
               value={titulo}
               onChange={(e) => setTitulo(e.target.value)}
               maxLength={60}
-              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+              className={CLASSE_CAMPO}
             />
             <div className="flex justify-between mt-1">
               <p className="text-xs text-muted-foreground">
@@ -1259,12 +1326,12 @@ const Configurar = () => {
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-bold text-foreground/80 mb-1.5">Descrição Detalhada</label>
+            <label className={`block mb-1.5 ${CLASSE_ROTULO}`}>Descrição Detalhada</label>
             <textarea
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
               rows={4}
-              className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all resize-none"
+              className={`${CLASSE_CAMPO} resize-none`}
               placeholder="Descrição do anúncio..."
             />
           </div>
@@ -1273,7 +1340,7 @@ const Configurar = () => {
           {selecaoCriacao.tipo === "produto" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+                <label className={`block mb-1.5 ${CLASSE_ROTULO}`}>
                   Valor de Venda (R$) <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
@@ -1283,7 +1350,7 @@ const Configurar = () => {
                     value={preco}
                     onChange={(e) => setPreco(e.target.value)}
                     placeholder="0,00"
-                    className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                    className={cn(CLASSE_CAMPO, "pl-9")}
                   />
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
@@ -1291,7 +1358,7 @@ const Configurar = () => {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-foreground/80 mb-1.5">
+                <label className={`block mb-1.5 ${CLASSE_ROTULO}`}>
                   Quantidade a Anunciar <span className="text-destructive">*</span>
                 </label>
                 <input
@@ -1300,7 +1367,7 @@ const Configurar = () => {
                   max={selecaoCriacao.produto.quantidade_produto}
                   value={quantidade}
                   onChange={(e) => setQuantidade(Number(e.target.value))}
-                  className="w-full px-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                  className={cn(CLASSE_CAMPO, SEM_SPINNER)}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   Estoque disponível: <span className="font-semibold text-muted-foreground">{selecaoCriacao.produto.quantidade_produto}</span> un.
@@ -1312,7 +1379,7 @@ const Configurar = () => {
           {/* Preço + Qty por variação (família) */}
           {selecaoCriacao.tipo === "familia" && (
             <div>
-              <label className="block text-xs font-bold text-foreground/80 mb-2">Preço e estoque por variação</label>
+              <label className={`block mb-2 ${CLASSE_ROTULO}`}>Preço e estoque por variação</label>
               <div className="flex flex-col gap-2">
                 {selecaoCriacao.familia.produtos.map((p) => (
                   <div key={p.id_produto} className="flex items-center gap-3 rounded-lg border border-border p-3">
@@ -1349,7 +1416,7 @@ const Configurar = () => {
 
           {/* Ad type */}
           <div>
-            <label className="block text-xs font-bold text-foreground/80 mb-2">
+            <label className={`block mb-2 ${CLASSE_ROTULO}`}>
               Tipo de Anúncio <span className="text-destructive">*</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1383,7 +1450,7 @@ const Configurar = () => {
           {/* Imagens — só no produto individual; na família ficam por variação, acima. */}
           {selecaoCriacao.tipo === "produto" && (
           <div>
-            <label className="block text-xs font-bold text-foreground/80">
+            <label className={`block ${CLASSE_ROTULO}`}>
               Imagens <span className="text-destructive">*</span>
             </label>
             <p className="text-xs text-muted-foreground mb-1">
@@ -1401,17 +1468,36 @@ const Configurar = () => {
 
         </div>
       </div>
+        </div>
 
-      <AnaliseFinanceira itens={itensAnalise} tipoAnuncio={tipoAnuncio} idCategoria={idCategoria} />
+        <div className="lg:col-span-4">
+          <PreviaAnuncio
+            imagens={imagens}
+            titulo={titulo}
+            descricao={descricao}
+            tipoAnuncio={tipoAnuncio}
+            precoMin={precoMinPrevia}
+            precoMax={precoMaxPrevia}
+            quantidadeTotal={quantidadeTotalPrevia}
+            ehFamilia={selecaoCriacao.tipo === "familia"}
+            quantidadeItens={selecaoCriacao.tipo === "familia" ? selecaoCriacao.familia.produtos.length : 0}
+          />
+        </div>
+
+        <div className="lg:col-span-12">
+          <AnaliseFinanceira itens={itensAnalise} tipoAnuncio={tipoAnuncio} idCategoria={idCategoria} />
+        </div>
+      </div>
+      )}
 
       {/* Navigation */}
       <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={() => setCurrentStep(1)} disabled={validando} className="px-5">
+        <Button variant="outline" onClick={() => setCurrentStep(currentStep === 2 ? 1 : 2)} disabled={validando} className="px-5">
           <ArrowLeft data-icon="inline-start" />
           Voltar
         </Button>
-        <Button onClick={() => avancar()} disabled={validando} className="px-6">
-          {validando ? "Validando..." : "Próximo"}
+        <Button onClick={() => (currentStep === 2 ? avancarProduto() : avancarAnuncio())} disabled={validando} className="px-6">
+          {validando ? "Validando..." : currentStep === 2 ? "Continuar" : "Revisar"}
           {validando
             ? <ArrowClockwise data-icon="inline-end" className="animate-spin" />
             : <ArrowRight data-icon="inline-end" />}

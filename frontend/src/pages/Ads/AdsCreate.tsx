@@ -9,7 +9,7 @@ import Configurar from "../../components/AdsCreate/Configurar";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import BotaoVoltar from "@/components/BotaoVoltar";
 
-const STEPS = ["Selecionar", "Configurar", "Revisar", "Concluído"];
+const STEPS = ["Selecionar", "Dados do Produto", "Dados do Anúncio", "Revisar", "Concluído"];
 
 const AdsCreate = () => {
   const { currentStep, resetCriacao, atualizarModoHomologacao } = useAnuncioContext();
@@ -36,13 +36,13 @@ const AdsCreate = () => {
       {/* Escondido, não desmontado, enquanto a revisão está na tela: o formulário guarda o anúncio
           inteiro (fotos enviadas, preços, tabela de medidas) em estado local, e desmontá-lo fazia
           "Voltar e Editar" devolver a tela em branco. */}
-      {(currentStep === 2 || currentStep === 3) && (
-        <div className={currentStep === 2 ? undefined : "hidden"}>
+      {(currentStep === 2 || currentStep === 3 || currentStep === 4) && (
+        <div className={currentStep === 4 ? "hidden" : undefined}>
           <Configurar />
         </div>
       )}
-      {currentStep === 3 && <Step3 />}
-      {currentStep === 4 && <Step4 />}
+      {currentStep === 4 && <Step3 />}
+      {currentStep === 5 && <Step4 />}
     </div>
   );
 };

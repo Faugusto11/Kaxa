@@ -12,6 +12,7 @@ package-lock.json
 tailwind-compiled.css
 .codex
 .playwright-cli/
+.claude/
 
 # Logs
 logs
