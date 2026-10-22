@@ -158,13 +158,21 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
               )}
             </div>
             <div className="flex items-center justify-between py-3">
-              <span className="text-xs font-medium text-muted-foreground">Margem líquida</span>
-              {unico.margem != null && unico.margemPct != null ? (
+              <span className="text-xs font-medium text-muted-foreground">Ganho por venda</span>
+              {unico.margem != null ? (
                 <span className={`text-sm font-black ${unico.margem > 0 ? "text-primary" : "text-destructive"}`}>
-                  {fmt(unico.margem)} ({unico.margemPct.toFixed(1)}%)
+                  {fmt(unico.margem)}
                 </span>
               ) : (
                 <span className="text-xs text-muted-foreground">informe o custo unitário</span>
+              )}
+            </div>
+            <div className="flex items-center justify-between py-3">
+              <span className="text-xs font-medium text-muted-foreground">Margem</span>
+              {unico.margemPct != null ? (
+                <span className="text-sm font-bold text-foreground">{unico.margemPct.toFixed(1)}%</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
               )}
             </div>
           </div>
@@ -210,10 +218,10 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
                   <span>Tarifa {fmt(l.tarifa ?? 0)}</span>
                   {l.margem != null && l.margemPct != null ? (
                     <span className={`font-bold ${l.margem > 0 ? "text-primary" : "text-destructive"}`}>
-                      Margem {fmt(l.margem)} ({l.margemPct.toFixed(1)}%)
+                      Ganho {fmt(l.margem)} ({l.margemPct.toFixed(1)}%)
                     </span>
                   ) : (
-                    <span className="font-semibold">Margem — informe o custo unitário</span>
+                    <span className="font-semibold">Ganho — informe o custo unitário</span>
                   )}
                 </div>
               </div>
