@@ -310,6 +310,17 @@ tira o seletor de variação do comprador. `validarAtributosComunsFamilia()` pas
 quatro medidas entre os produtos do grupo (também na edição), e a tela de criação mostra a
 divergência na conferência, com o campo para igualar.
 
+**Igualar a embalagem não basta: a cor também pertence à identidade do User Product (21/10/2026,
+conta real).** Com as medidas igualadas (8 × 20 × 30 cm / 600 g nos dois produtos) e os PARENT_PK
+iguais (MODEL Basica, GENDER Feminino, BRAND Sawary, MAIN_MATERIAL Jeans, PANT_TYPE Flare), a
+família `6352005783006928` foi republicada: o "Azul 44" **reutilizou** o User Product antigo
+(`MLBU5376200201`) e o "Vermelho 42" **abriu um UP novo** (`MLBU5601231301`) — os dois com as
+mesmas medidas e a mesma tabela (`10357822`). O que os distingue é a **cor** (`COLOR` Azul ×
+Vermelho); o `SELLER_SKU` também difere (78643 × 123123), mas ele está na lista `allow_variations`
+da categoria — não foi isolado qual dos dois separa. Na prática cada cor é uma página própria e o ML
+**não oferece seletor entre UPs**: o comprador abre a variação como **produto individual** (visto no
+navegador em 21/10). Detalhes e consequências na seção 10.
+
 **Tipo de anúncio (`listing_type_id`) no MLB** — `GET /sites/MLB/listing_types`, 06/10/2026:
 `gold_special` = **Clássico**, `gold_pro` = **Premium** (há ainda `gold_premium` "Diamante" e os
 legados `gold`/`silver`/`bronze`/`free`). Até essa data `normalizarTipoAnuncio()` lia `gold_special`
@@ -320,6 +331,13 @@ atividade (comprar, perguntar, publicar); nenhum recurso lista os criados nem re
 a resposta do POST precisa ser guardada na hora. Só negociam entre si. Não existe API de comprador
 para gerar pedido: para ter venda de teste, um segundo usuário de teste compra o anúncio pelo
 checkout do site, e o pedido chega ao sistema pelo `orders_v2` como qualquer outro.
+
+**Cota esgotada e sem como liberar vaga (21/10/2026, conta real).** A conta está no limite (10/10):
+`POST /users/test_user` responde `403 "maximum quantity of test user reached for the specified
+client owner"`. Não há API de exclusão: `DELETE /users/test_user/{id}` responde `405 Not Allowed`
+(rota inexistente), e não há pedidos na conta que revelem os ids dos usuários de teste já criados.
+Só sobra vaga com o expurgo por inatividade (60 dias) — ou pedindo à equipe do ML. Única credencial
+guardada no projeto: a da produção (`TESTUSER2172080626929607234` / id `3733781054`).
 
 **A validação roda sempre, não só em homologação (03/09/2026).** `criarAnuncioProduto` e
 `criarAnuncioFamilia` chamam `validarAnuncioMercadoLivre()` antes do `POST /items` em qualquer modo.
@@ -427,6 +445,20 @@ no mesmo `family_id` (`6352005783006928`), mas em User Products distintos (`MLBU
 `MLBU5599240043`), e o motivo foram as **medidas da embalagem** diferentes, que são atributo de
 nível de UP (seção 6). Corrigir isso exige que os produtos tenham as mesmas medidas (e os anúncios
 já publicados precisariam ser republicados: o ML não junta User Products que já existem).
+
+**A cor participa da identidade do UP — igualar a embalagem não foi suficiente (21/10/2026, conta
+real).** Igualadas as medidas (8 × 20 × 30 cm / 600 g) e republicada a família, o "Azul 44"
+**reentrou** no UP antigo (`MLBU5376200201`) e o "Vermelho 42" **abriu UP novo**
+(`MLBU5601231301`): os dois UPs com os PARENT_PK iguais (MODEL Basica, GENDER Feminino, BRAND
+Sawary, MAIN_MATERIAL Jeans, PANT_TYPE Flare), as mesmas medidas e a mesma tabela (`10357822`). As
+únicas diferenças entre os dois UPs são a cor (`COLOR` Azul × Vermelho) e o `SELLER_SKU` (78643 ×
+123123 — que está na lista `allow_variations` da categoria). Ou seja: **cor diferente = User
+Product diferente**, mesmo com todo o resto igual. Verificado no navegador (21/10): a página de
+produto abre **sem nenhum seletor**, como um produto individual — cada UP tem uma variação ativa
+só, e o ML não cruza UPs na navegação. Para o seletor aparecer, as variações têm de estar no
+**mesmo UP** (na prática, o menu de tamanhos da mesma cor; cores distintas nunca aparecem juntas na
+mesma página). Não isolado: não se testou se um `SELLER_SKU` distinto, sozinho, também separa UPs
+(o teste controlado seria dois tamanhos da mesma cor com o mesmo SKU).
 
 ### Família = N anúncios, não um anúncio com variações
 
@@ -787,6 +819,59 @@ ignora venda com `status_venda = 'cancelado'`).
 `venda` grava os dois em colunas separadas (`nome_comprador_venda`, `apelido_comprador_venda`) em
 vez de compor um único "nome" — a tela de detalhe da venda cai para o nickname quando o nome
 completo não vem. **Também não verificado contra um pedido real ainda.**
+
+**Cancelar uma venda não entregue: `POST /orders/{id}/feedback` com `fulfilled: false`
+(21/10/2026, testado e confirmado na conta real).** Não existe rota de cancelamento direta
+(`POST /orders/{id}/cancel` → `404`; `PUT /orders/{id}` vazio → `403 not_owned_order`). O caminho
+oficial do vendedor para cancelar uma venda que ainda não foi entregue é o **feedback de "operação
+não concretada"**:
+
+```json
+POST https://api.mercadolibre.com/orders/{order_id}/feedback
+{
+  "fulfilled": false,
+  "rating": "neutral",
+  "message": "Operação não concretada",
+  "reason": "OTHER_MY_RESPONSIBILITY",
+  "restock_item": false
+}
+```
+
+Efeitos confirmados em 21/10/2026 (pedidos `2000019108245174` e `2000018835494132`, venda de
+teste R$ 167,90 e R$ 300): retorna `201` com o feedback (`status: "hidden"`), o `payments`
+correspondente passa a `refunded` (o pagamento é estornado automaticamente) e o pedido muda para
+`status: "cancelled"` com `cancel_detail.requested_by = "seller"`. Como `sincronizarVendasML` busca
+só `paid` e `cancelled` (acima), o pedido deixa de chegar como pago e a venda local não renasce
+como faturamento — exatamente o que impede o "apagar no banco sem cancelar no ML" de voltar a
+nascer na sincronização seguinte.
+
+Regras do payload (documentação oficial de feedback sobre a venda):
+
+- `fulfilled` (obrigatório): `true`/`false`. Com `false` o vendedor qualifica a operação como não
+  concretada e o ML devolve o pagamento ao comprador.
+- `rating` (obrigatório): `negative` ou `neutral` quando `fulfilled: false`; `positive` quando
+  `true`.
+- `message` (obrigatório): texto curto (até 160 caracteres).
+- `reason` (obrigatório só com `fulfilled: false`): motivos do vendedor — `OUT_OF_STOCK`,
+  `SELLER_REGRETS`, `BUYER_REGRETS`, `BUYER_DID_NOT_ANSWER`, `UNAVAILABLE_PRODUCT`,
+  `OTHER_MY_RESPONSIBILITY`, `OTHER_THEIR_RESPONSIBILITY`, entre outros (lista completa na doc de
+  "Feedback de una venta").
+- `restock_item` (só vendedor, com `fulfilled: false`): `true` repõe o item; a única restrição é o
+  item não estar `closed`.
+- Feedback só pode ser dado **uma vez** por pedido; depois o POST responde `400`. Depois que o
+  pedido expira também não dá mais (erro `not_fulfilled_feedback_in_order_expired`).
+
+**A funcionalidade não existe no sistema — deve ser implementada.** Hoje o sistema **não** tem
+nenhuma forma de o usuário cancelar uma venda do ML que ainda não foi entregue: `cancelarVendaManual`
+restringe a venda manual (`origem_venda = 'manual'`), porque venda do ML é só leitura localmente
+(sincroniza o que o ML informa). Não há chamada ao `POST /orders/{id}/feedback` em lugar nenhum.
+O que existe é o **sentido oposto**: quando o pedido chega `cancelled` pelo webhook/sync,
+`processarPedidoVenda()` grava `status_venda = 'cancelado'` e reverte o estoque
+(`reverterBaixaEstoque`) — ou seja, o sistema *reflete* cancelamentos feitos fora dele, não os
+*causa*. Fica como próxima feature: um botão/ação "Cancelar venda não entregue" na tela de detalhe
+da venda (ML) que chame `POST /orders/{id}/feedback` com `fulfilled: false` + motivo e depois
+reespere o reflexo do `orders_v2` (o mesmo caminho de `processarPedidoVenda`), em vez de editar a
+venda localmente à mão.
 
 **Custo por item de venda** (`venda_item.custo_venda_item`) é `produto.custo_produto × quantidade`
 no momento do sync — não é recalculado depois se o custo do produto mudar. Item cujo `id_produto`
