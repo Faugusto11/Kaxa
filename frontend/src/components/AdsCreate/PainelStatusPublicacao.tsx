@@ -21,7 +21,7 @@ type Props = {
 
 const PainelStatusPublicacao = ({ carregandoCategoria, nomeCategoria, bloqueio, itens }: Props) => {
   return (
-    <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden lg:sticky lg:top-6 mb-5">
+    <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
       <div className="px-5 py-4 border-b border-border">
         <div className="text-sm font-bold text-foreground">Status da publicação</div>
         <div className="text-xs text-muted-foreground mt-0.5">O que falta para este anúncio</div>

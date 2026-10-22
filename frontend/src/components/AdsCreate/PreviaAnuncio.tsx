@@ -34,7 +34,7 @@ const PreviaAnuncio = ({
   const temPreco = precoMax > 0;
 
   return (
-    <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden lg:sticky lg:top-6 mb-5">
+    <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
       <div className="px-5 py-4 border-b border-border">
         <div className="text-sm font-bold text-foreground">Prévia do anúncio</div>
         <div className="text-xs text-muted-foreground mt-0.5">Como vai aparecer no Mercado Livre</div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { mostrarAvisosML } from "@/lib/avisosML";
-import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, ArrowLeft, ArrowRight, Package, Ruler } from "@phosphor-icons/react";
+import { UploadSimple, Star, CaretLeft, CaretRight, Trash, ArrowClockwise, ArrowLeft, ArrowRight, Package, Ruler, CheckCircle } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
@@ -1281,12 +1281,51 @@ const Configurar = () => {
         </div>
 
         <div className="lg:col-span-4">
-          <PainelStatusPublicacao
-            carregandoCategoria={carregandoCategoria}
-            nomeCategoria={nomeCategoria}
-            bloqueio={atributosSemCodigoML}
-            itens={statusPublicacao}
-          />
+          {/* Trilho lateral fixo: acompanha a rolagem e, com o cartão de dicas abaixo do status,
+              preenche a coluna em vez de sobrar espaço em branco embaixo do card menor. */}
+          <div className="lg:sticky lg:top-6 flex flex-col gap-5">
+            <PainelStatusPublicacao
+              carregandoCategoria={carregandoCategoria}
+              nomeCategoria={nomeCategoria}
+              bloqueio={atributosSemCodigoML}
+              itens={statusPublicacao}
+            />
+
+            <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-border">
+                <div className="text-sm font-bold text-foreground">Como funciona esta etapa</div>
+              </div>
+              <ul className="p-5 flex flex-col gap-3 text-xs text-muted-foreground leading-relaxed">
+                <li className="flex gap-2">
+                  <CheckCircle weight="fill" size={15} className="text-primary flex-shrink-0 mt-0.5" />
+                  <span>
+                    Os campos gravam <strong className="text-foreground/80">sozinhos</strong> no cadastro do produto,
+                    campo a campo — não há botão salvar.
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <CheckCircle weight="fill" size={15} className="text-primary flex-shrink-0 mt-0.5" />
+                  <span>
+                    Atributos obrigatórios da categoria: o Mercado Livre recusa a publicação sem eles.
+                  </span>
+                </li>
+                {exigeGrade && (
+                  <li className="flex gap-2">
+                    <CheckCircle weight="fill" size={15} className="text-primary flex-shrink-0 mt-0.5" />
+                    <span>
+                      Em moda a tabela de medidas é obrigatória — escolha a modelagem certa desta peça.
+                    </span>
+                  </li>
+                )}
+                <li className="flex gap-2">
+                  <CheckCircle weight="fill" size={15} className="text-primary flex-shrink-0 mt-0.5" />
+                  <span>
+                    Dados fiscais (NCM e origem) são exigidos para emitir a nota da primeira venda.
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
       )}
@@ -1471,21 +1510,27 @@ const Configurar = () => {
         </div>
 
         <div className="lg:col-span-4">
-          <PreviaAnuncio
-            imagens={imagens}
-            titulo={titulo}
-            descricao={descricao}
-            tipoAnuncio={tipoAnuncio}
-            precoMin={precoMinPrevia}
-            precoMax={precoMaxPrevia}
-            quantidadeTotal={quantidadeTotalPrevia}
-            ehFamilia={selecaoCriacao.tipo === "familia"}
-            quantidadeItens={selecaoCriacao.tipo === "familia" ? selecaoCriacao.familia.produtos.length : 0}
-          />
-        </div>
-
-        <div className="lg:col-span-12">
-          <AnaliseFinanceira itens={itensAnalise} tipoAnuncio={tipoAnuncio} idCategoria={idCategoria} />
+          {/* Trilho lateral fixo: a prévia ao vivo e, abaixo, a análise de lucro em tempo real —
+              a margem e o desconto do ML respondem ao preço digitado ao lado. */}
+          <div className="lg:sticky lg:top-6 flex flex-col gap-5">
+            <PreviaAnuncio
+              imagens={imagens}
+              titulo={titulo}
+              descricao={descricao}
+              tipoAnuncio={tipoAnuncio}
+              precoMin={precoMinPrevia}
+              precoMax={precoMaxPrevia}
+              quantidadeTotal={quantidadeTotalPrevia}
+              ehFamilia={selecaoCriacao.tipo === "familia"}
+              quantidadeItens={selecaoCriacao.tipo === "familia" ? selecaoCriacao.familia.produtos.length : 0}
+            />
+            <AnaliseFinanceira
+              compacta
+              itens={itensAnalise}
+              tipoAnuncio={tipoAnuncio}
+              idCategoria={idCategoria}
+            />
+          </div>
         </div>
       </div>
       )}
