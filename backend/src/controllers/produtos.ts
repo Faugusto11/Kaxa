@@ -88,7 +88,10 @@ export const cadastrarProduto = async (req: Request, res: Response) => {
   try {
     const { produtos } = req.body;
     const { status, message } = await serviceCadastrarProdutoManual(produtos);
-    res.status(status).json(message);
+    // message é string (pode ser a mensagem real da validação de lista). Devolver só a string
+    // faz o front cair no fallback genérico ("Erro ao cadastrar produtos."); embrulhar em
+    // { error } preserva a causa na tela.
+    res.status(status).json(status >= 400 ? { error: message } : { message });
   } catch (error) {
     console.error(error);
     return res.status(StatusCode.serverError).json({ error: "Erro interno" });
@@ -316,7 +319,9 @@ export const editarProduto = async (req: Request, res: Response) => {
   try {
     const { produto } = req.body;
     const { status, message } = await serviceEditarProduto(produto);
-    res.status(status).json(message);
+    // Idem cadastrarProduto: embrulhar em { error } para a mensagem real ("Natura não é um
+    // valor aceito...") chegar à tela em vez do fallback genérico.
+    res.status(status).json(status >= 400 ? { error: message } : { message });
   } catch (error) {
     console.error(error);
     return res.status(StatusCode.serverError).json({ error: "Erro interno" });
