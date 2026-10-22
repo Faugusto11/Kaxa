@@ -63,10 +63,6 @@ const PainelStatusPublicacao = ({ carregandoCategoria, nomeCategoria, bloqueio, 
                 )}
               </div>
             ))}
-
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Os campos desta etapa gravam sozinhos no cadastro do produto, campo a campo.
-            </p>
           </>
         )}
       </div>
