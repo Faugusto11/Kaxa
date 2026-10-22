@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Protótipo — status e unidades na edição de anúncio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Josefin+Sans:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Tema copiado de frontend/src/index.css (oklch literal) para o protótipo reproduzir o app. */
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.148 0.004 228.8);
+    --card: oklch(0.984 0.0015 80);
+    --primary: oklch(0.527 0.154 150.069);
+    --muted: oklch(0.955 0.003 80);
+    --muted-foreground: oklch(0.50 0.015 150);
+    --border: oklch(0.88 0.004 80);
+    --borda-campo: oklch(0.65 0.004 80);
+    --ring: oklch(0.527 0.154 150.069);
+    --warning: oklch(0.94 0.08 85);
+    --warning-foreground: oklch(0.42 0.13 65);
+    --radius: 0.3125rem;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 24px 64px;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+  .topo h1 { font-family: 'Josefin Sans', sans-serif; font-size: 24px; font-weight: 700; margin: 0 0 6px; }
+  .topo p { color: var(--muted-foreground); margin: 0; font-size: 13px; }
+
+  .bloco { display: flex; flex-direction: column; gap: 10px; }
+  .etiqueta {
+    display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
+    border: 1px solid var(--border); background: var(--card);
+    border-radius: calc(var(--radius) * 0.5); padding: 5px 10px;
+    font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  }
+  .etiqueta b { color: var(--primary); }
+  .etiqueta .grupo { color: var(--muted-foreground); font-weight: 500; }
+  .nota { color: var(--muted-foreground); font-size: 12px; line-height: 1.5; margin: -2px 0 0; padding-left: 2px; max-width: 720px; }
+
+  /* Card da seção Editar anúncio, como no app */
+  .card {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card-head .icone {
+    width: 30px; height: 30px; border-radius: calc(var(--radius) * 0.75);
+    background: color-mix(in oklch, var(--primary) 10%, transparent);
+    display: grid; place-items: center; color: var(--primary); font-size: 15px; font-weight: 700;
+  }
+  .card-head .titulo-linha { font-size: 15px; font-weight: 700; }
+  .card-head .sub-titulo { font-size: 13px; color: var(--muted-foreground); margin-top: 2px; }
+  .corpo { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .secao-h { font-size: 13px; font-weight: 700; margin: 0 0 14px; }
+
+  .rotulo {
+    display: block; font-size: 12px; font-weight: 600; letter-spacing: .045em;
+    text-transform: uppercase; color: color-mix(in oklch, var(--foreground) 70%, transparent);
+    margin-bottom: 6px;
+  }
+  .obrig { color: oklch(0.577 0.245 27.325); }
+  .campo {
+    width: 100%; height: 36px; padding: 6px 12px; font: inherit; font-size: 14px;
+    border: 1px solid var(--borda-campo); border-radius: calc(var(--radius) * 0.5);
+    background: #fff; color: var(--foreground);
+  }
+  select.campo { appearance: auto; }
+  .linha-inferior {
+    margin-top: 6px; font-size: 12px; color: var(--muted-foreground);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .linha-inferior .dica { text-align: right; }
+
+  .unidades { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
+  .unidades b { color: var(--foreground); font-weight: 600; }
+  .selo-zerado {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    background: var(--warning); color: var(--warning-foreground);
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+
+  .chip {
+    display: inline-flex; align-items: center;
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .chip-ativo { background: var(--primary-soft, oklch(0.94 0.05 150)); color: oklch(0.42 0.12 150); }
+  .chip-pausado { background: var(--warning); color: var(--warning-foreground); }
+  .chip-encerrado { background: var(--muted); color: var(--muted-foreground); }
+
+  /* Opção 4: a coluna de status inteira centrada horizontalmente no vão à direita do nome */
+  .coluna-status-centro { display: flex; flex-direction: column; align-items: center; text-align: center; align-self: stretch; }
+  .coluna-status-centro .campo { width: auto; min-width: 9.5rem; /* select abraça o conteúdo, centrado */ }
+  .coluna-status-centro .rotulo { margin-bottom: 6px; }
+
+  /* Opção 2: a coluna de status distribui o conteúdo ao longo da altura da coluna do nome */
+  .coluna-status-estica { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topo">
+    <h1>Status e unidades na edição de anúncio</h1>
+    <p>Três montagens para a mesma seção — mesmo dado, mesmas cores e métrica do app real (tema <i>oklch</i> de <code>index.css</code>). Compare o bloco "Como está hoje" com cada proposta.</p>
+  </div>
+
+  <!-- ══════════════════ Referência:como está hoje ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><span class="grupo">Referência</span> — como está hoje</span>
+    <p class="nota">O que você descreveu: o selo de status fica sozinho na coluna da direita, com a linha de unidades colada nele e um vão vazio embaixo — enquanto o campo Nome desce até a linha do contador.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome, status, descrição, preço, estoque e imagens.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px;">
+            <div>
+              <label class="rotulo">Nome <span class="obrig">*</span></label>
+              <input class="campo" value="Calça Jeans Escura" readonly />
+              <div class="linha-inferior">
+                <span>17/60</span>
+                <span class="dica">O Mercado Livre monta o título a partir dele.</span>
+              </div>
+            </div>
+            <div>
+              <label class="rotulo">Status</label>
+              <select class="campo"><option>Ativo</option><option>Pausado</option><option>Encerrado</option></select>
+              <div class="unidades" style="margin-top:6px;"><b>24</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Opção 1 — status + unidades na linha de baixo, full width ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><b>Opção 1</b> <span class="grupo">— campo Nome em largura total (1₃/₃); linha de baixo espalha status à esquerda e unidades à extrema direita (justify-between)</span></span>
+    <p class="nota">Resolve de vez o vão da direita: o Nome respira mais largo e o que sobra na linha de baixo se reparte dos dois lados. O status fica mais longe do contador do nome — quem editar os dois caminha mais.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome, status, descrição, preço, estoque e imagens.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div>
+            <label class="rotulo">Nome <span class="obrig">*</span></label>
+            <input class="campo" value="Calça Jeans Escura" readonly style="max-width:60ch;" />
+            <div class="linha-inferior" style="max-width:60ch;">
+              <span>17/60</span>
+              <span class="dica">O Mercado Livre monta o título a partir dele.</span>
+            </div>
+          </div>
+          <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:flex-end; gap:24px;">
+            <div style="min-width:220px;">
+              <label class="rotulo">Status</label>
+              <select class="campo"><option>Ativo</option><option>Pausado</option><option>Encerrado</option></select>
+            </div>
+            <div class="unidades" style="padding-bottom:9px;"><b>24</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Opção 2 — coluna de status esticada (space-between vertical) ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><b>Opção 2</b> <span class="grupo">— mesma divisão 2/3 + 1/3; a coluna de Status distribui o próprio conteúdo na altura do campo Nome: select no topo, unidades ancorado embaixo, alinhado na mesma régua do contador</span></span>
+    <p class="nota">Mudança menor — só a distribuição vertical. As duas colunas terminam na mesma linha de chão, o que some com o vão vazio sem mexer em mais nada. É o ajuste mais barato e mais "natural" tipograficamente.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome, status, descrição, preço, estoque e imagens.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px;">
+            <div style="display:flex; flex-direction:column;">
+              <div style="flex:1;">
+                <label class="rotulo">Nome <span class="obrig">*</span></label>
+                <input class="campo" value="Calça Jeans Escura" readonly />
+              </div>
+              <div class="linha-inferior">
+                <span>17/60</span>
+                <span class="dica">O Mercado Livre monta o título a partir dele.</span>
+              </div>
+            </div>
+            <div class="coluna-status-estica">
+              <div>
+                <label class="rotulo">Status</label>
+                <select class="campo"><option>Ativo</option><option>Pausado</option><option>Encerrado</option></select>
+              </div>
+              <div class="unidades"><b>24</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Opção 3 — unidades na linha do contador do nome ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><b>Opção 3</b> <span class="grupo">— a linha de unidades muda para a extrema direita da linha do contador do nome (space-between com o 17/60); a coluna de Status fica só com o select</span></span>
+    <p class="nota">A linha de baixo passa a dizer as duas coisas que importam: quanto do nome foi usado e quanto dá pra vender. Custo escondido: a dica "O Mercado Livre monta o título a partir dele." sai dessa linha — iria para o tooltip do campo ou do badge.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome, status, descrição, preço, estoque e imagens.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px; align-items:end;">
+            <div>
+              <label class="rotulo">Nome <span class="obrig">*</span></label>
+              <input class="campo" value="Calça Jeans Escura" readonly />
+              <div class="linha-inferior">
+                <span>17/60</span>
+                <div class="unidades" style="margin-top:0;"><b>24</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+              </div>
+            </div>
+            <div>
+              <label class="rotulo">Status</label>
+              <select class="campo"><option>Ativo</option><option>Pausado</option><option>Encerrado</option></select>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Referência família — como está hoje ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><span class="grupo">Referência</span> — com variações (família), como está hoje</span>
+    <p class="nota">Na família o select é substituído pelos chips de resumo (X ativo, Y pausada…) — e a linha de unidades fica colada neles, com o mesmo vão vazio embaixo.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome e descrição valem para todas as variações.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px;">
+            <div>
+              <label class="rotulo">Nome <span class="obrig">*</span></label>
+              <input class="campo" value="Calça Escura" readonly />
+              <div class="linha-inferior">
+                <span>13/60</span>
+                <span class="dica">Sem cor nem tamanho, que o Mercado Livre acrescenta.</span>
+              </div>
+            </div>
+            <div>
+              <label class="rotulo">Status</label>
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:36px;">
+                <span class="chip chip-ativo">3 ativo</span>
+                <span class="chip chip-pausado">1 pausado</span>
+                <span class="chip chip-encerrado">1 encerrado</span>
+              </div>
+              <div class="unidades" style="margin-top:6px;"><b>12</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+          <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:14px; font-size:12px; color:var(--muted-foreground);">
+            <em>Abaixo segue a seção "Variações" — uma linha por variação, cada uma com o seu status. É por isso que os chips aqui em cima são só resumo.</em>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Opção 2 família — coluna esticada ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><b>Opção 2</b> <span class="grupo">— com variações (família): chips no topo, unidades ancorado no fundo, na régua do contador do nome</span></span>
+    <p class="nota">Mesma mecânica do bloco individual: a coluna de status vira flex com distribute entre topos e fundos — chips no topo e a linha de unidades no chão comum das duas colunas, alinhada à régua do contador.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome e descrição valem para todas as variações.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px;">
+            <div style="display:flex; flex-direction:column;">
+              <div style="flex:1;">
+                <label class="rotulo">Nome <span class="obrig">*</span></label>
+                <input class="campo" value="Calça Escura" readonly />
+              </div>
+              <div class="linha-inferior">
+                <span>13/60</span>
+                <span class="dica">Sem cor nem tamanho, que o Mercado Livre acrescenta.</span>
+              </div>
+            </div>
+            <div class="coluna-status-estica">
+              <div>
+                <label class="rotulo">Status</label>
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:36px;">
+                  <span class="chip chip-ativo">3 ativo</span>
+                  <span class="chip chip-pausado">1 pausado</span>
+                  <span class="chip chip-encerrado">1 encerrado</span>
+                </div>
+              </div>
+              <div class="unidades"><b>12</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Opção 4 — coluna de status centrada horizontalmente ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><b>Opção 4</b> <span class="grupo">— individual: a coluna de status inteira (rótulo, select e unidades) centrada horizontal no vão à direita do Nome; o select abraça o conteúdo e o que sobra fica igual dos dois lados</span></span>
+    <p class="nota">É a leitura literal do que você pediu: o espaço da direita e o da esquerda do conteúdo da coluna ficam iguais. O select deixa de esticar até a borda e passa a abraçar o texto ("Ativo"), centrado — as unidades idem, centradas sob ele.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome, status, descrição, preço, estoque e imagens.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px; align-items:start;">
+            <div>
+              <label class="rotulo">Nome <span class="obrig">*</span></label>
+              <input class="campo" value="Calça Jeans Escura" readonly />
+              <div class="linha-inferior">
+                <span>17/60</span>
+                <span class="dica">O Mercado Livre monta o título a partir dele.</span>
+              </div>
+            </div>
+            <div class="coluna-status-centro">
+              <label class="rotulo">Status</label>
+              <select class="campo"><option>Ativo</option><option>Pausado</option><option>Encerrado</option></select>
+              <div class="unidades" style="margin-top:6px;"><b>24</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════ Opção 4 família — coluna centrada ══════════════════ -->
+  <div class="bloco">
+    <span class="etiqueta"><b>Opção 4</b> <span class="grupo">— com variações (família): chips de resumo centrados no vão da direita, com as unidades centradas sob eles</span></span>
+    <p class="nota">Aqui a centralização cai bem de primeira: os chips já abraçam o próprio conteúdo e passam a ficar com o mesmo respiro dos dois lados — com a linha de unidades centrada sob eles.</p>
+    <div class="card">
+      <div class="card-head">
+        <div class="icone">📢</div>
+        <div>
+          <div class="titulo-linha">Editar anúncio</div>
+          <div class="sub-titulo">Nome e descrição valem para todas as variações.</div>
+        </div>
+      </div>
+      <div class="corpo">
+        <section>
+          <h2 class="secao-h">Informações gerais</h2>
+          <div style="display:grid; grid-template-columns: 2fr 1fr; gap:16px; align-items:start;">
+            <div>
+              <label class="rotulo">Nome <span class="obrig">*</span></label>
+              <input class="campo" value="Calça Escura" readonly />
+              <div class="linha-inferior">
+                <span>13/60</span>
+                <span class="dica">Sem cor nem tamanho, que o Mercado Livre acrescenta.</span>
+              </div>
+            </div>
+            <div class="coluna-status-centro">
+              <label class="rotulo">Status</label>
+              <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px; min-height:36px;">
+                <span class="chip chip-ativo">3 ativo</span>
+                <span class="chip chip-pausado">1 pausado</span>
+                <span class="chip chip-encerrado">1 encerrado</span>
+              </div>
+              <div class="unidades" style="margin-top:6px;"><b>12</b> un. à venda <span class="selo-zerado">2 sem estoque</span></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;">
+            <label class="rotulo">Descrição</label>
+            <textarea class="campo" rows="4" readonly style="height:auto; resize:none;">Calça modelagem reta, tecido resistente...</textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="topo">
+    <p><b>Como decidir:</b> opção 1 é a mudança grande (reorganiza os blocos); opção 2 é a mínima (mesmo grid, conteúdo esticado); opção 3 troca o lugar da informação (unidades deixa de morar sob o status); opção 4 centra o bloco de status no vão da direita. Para variações, os blocos de família estão no fim da página.</p>
+  </div>
+
+</div>
+</body>
+</html>
