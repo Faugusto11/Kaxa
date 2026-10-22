@@ -1103,7 +1103,7 @@ const Configurar = () => {
           onMedida={definirMedida}
           onFiscal={definirFiscal}
           conteudoExtra={(prod) => (
-            <div>
+            <div className={selecaoCriacao.tipo === "familia" ? "mt-5 border-t border-border pt-5" : undefined}>
               {/* Fotos da variacao: no modelo User Products cada variacao e um anuncio proprio no
                   ML, com galeria propria. Sem isso, quem escolhia "Azul" via a foto da vermelha. */}
               {selecaoCriacao.tipo === "familia" && (

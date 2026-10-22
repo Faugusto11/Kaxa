@@ -115,6 +115,14 @@ const EtiquetaML = ({ children }: { children: ReactNode }) => {
     );
 };
 
+// Rótulo de grupo dentro do cartão "Dados do Produto": separa visualmente os blocos (atributos,
+// identificação e custo, embalagem, dados fiscais) que antes ficavam colados um no outro.
+const RotuloSecao = ({ children }: { children: ReactNode }) => (
+    <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {children}
+    </p>
+);
+
 // Campos que são de cada produto: código de barras, SKU, custo e medidas da embalagem. Vêm
 // exportados porque os dois usos são diferentes — na criação, dentro do cartão "Dados do
 // Produto"; na edição, no cartão de cada variação, porque GTIN e embalagem são atributos de cada
@@ -141,7 +149,10 @@ export function CamposDoProduto({
     onMedida: (idProduto: number, campo: CampoEmbalagem, valor: string) => void;
 }) {
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-5">
+            <div>
+                <RotuloSecao>Identificação e custo</RotuloSecao>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                         <span>Código de barras (GTIN/EAN)</span>
@@ -194,7 +205,12 @@ export function CamposDoProduto({
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">Opcional. Não vai para o Mercado Livre — serve ao cálculo de lucro.</p>
                 </div>
+                </div>
+            </div>
 
+            <div className="border-t border-border pt-5">
+                <RotuloSecao>Embalagem para envio</RotuloSecao>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {CAMPOS_EMBALAGEM.map(({ campo, rotulo, unidade }) => (
                     <div key={campo}>
                         <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
@@ -216,7 +232,9 @@ export function CamposDoProduto({
                             </span>
                         </div>
                     </div>
-                ))}
+                            ))}
+                </div>
+            </div>
         </div>
     );
 }
@@ -257,14 +275,16 @@ export default function CartaoDadosProduto({
                 </div>
             </div>
 
-            <div className="p-6 flex flex-col gap-6">
+            <div className="p-6 flex flex-col">
                 {alvos.map((prod) => (
-                    <div key={prod.id_produto} className="flex flex-col gap-4">
+                    <div key={prod.id_produto} className="flex flex-col">
                         {!modoEdicao && produtos.length > 1 && (
-                            <div className="text-xs font-bold text-foreground/80 border-b border-border pb-2">{prod.nome_produto}</div>
+                            <div className="pb-4 text-xs font-bold text-foreground/80">{prod.nome_produto}</div>
                         )}
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <section className="py-5 border-t border-border first:border-t-0 first:pt-0">
+                            <RotuloSecao>Atributos da categoria</RotuloSecao>
+                            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             {atributosVisiveis.map((attr) => (
                                 <div key={attr.id_atributo}>
                                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
@@ -329,14 +349,16 @@ export default function CartaoDadosProduto({
                                     )}
                                 </div>
                             ))}
-
-                        </div>
+                            </div>
+                        </section>
 
                         {/* Na edição do anúncio os campos fixos ficam aqui, num bloco para o grupo
                             inteiro; na criação eles vêm do CamposDoProduto logo abaixo — sem separar
                             os dois, GTIN, custo e embalagem apareceriam em dobro na tela de criar. */}
                         {modoEdicao && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <section className="py-5 border-t border-border">
+                            <RotuloSecao>Identificação e embalagem</RotuloSecao>
+                            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     <span>Código de barras (GTIN/EAN)</span>
@@ -430,12 +452,14 @@ export default function CartaoDadosProduto({
                                     </div>
                                 </div>
                             ))}
-                        </div>
+                            </div>
+                        </section>
                         )}
 
                         {/* Na edição do anúncio os campos de cada produto ficam no cartão de cada
                             variação (ver CartaoVariacao): GTIN e embalagem são de cada variação. */}
                         {!modoEdicao && (
+                            <section className="py-5 border-t border-border">
                             <CamposDoProduto
                                 prod={prod}
                                 gtins={gtins}
@@ -447,17 +471,18 @@ export default function CartaoDadosProduto({
                                 onCusto={onCusto}
                                 onMedida={onMedida}
                             />
+                            </section>
                         )}
 
                         {/* Dados fiscais: exigidos para anunciar (#61). Na tela de edição quem cuida
                             deles é o modal de dados fiscais, que também manda ao ML. */}
                         {!modoEdicao && (
-                            <div>
-                                <p className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
+                            <section className="py-5 border-t border-border">
+                                <RotuloSecao>
                                     Dados fiscais
                                     <EtiquetaML>nota fiscal</EtiquetaML>
-                                </p>
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                </RotuloSecao>
+                                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     {([
                                         ["ncm", "NCM", "8 dígitos", 10],
                                         ["cest", "CEST (opcional)", "7 dígitos", 9],
@@ -499,7 +524,7 @@ export default function CartaoDadosProduto({
                                         Obrigatório para anunciar: falta {pendenciasFiscais(fiscais[prod.id_produto]).join(" e ")}.
                                     </p>
                                 )}
-                            </div>
+                            </section>
                         )}
 
                         {conteudoExtra?.(prod)}
