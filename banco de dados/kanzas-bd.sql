@@ -137,6 +137,10 @@ create table unidade (
 create table atributo (
     id_atributo int auto_increment primary key,
     codigo_atributo_ml varchar(40) null,
+    -- value_type do atributo no ML ("list" = lista fechada; "string"/"number_unit" = valor com
+    -- sugestões, aceita valor fora delas). Gravado na importação/vínculo da categoria: é o que
+    -- decide se validarValoresDeLista fecha ou não a lista no cadastro.
+    value_type_ml varchar(30) null,
     nome_atributo varchar(120) not null,
     id_unidade int null,
 

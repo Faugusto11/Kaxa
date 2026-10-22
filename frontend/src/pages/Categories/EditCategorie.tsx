@@ -77,6 +77,7 @@ const EditCategorie = () => {
             id_unidade: a.id_unidade ?? null,
             nome_unidade: a.nome_unidade ?? "",
             codigo_atributo_ml: a.codigo_atributo_ml ?? null,
+            value_type_ml: a.value_type_ml ?? null,
             permite_variacao: !!a.permite_variacao_categoria_atributo,
             variante: !!a.variante_categoria_atributo,
             obrigatorio: !!a.obrigatorio_categoria_atributo,
@@ -102,7 +103,7 @@ const EditCategorie = () => {
   function addAtributoRow() {
     setDirty(true);
     const rowId = Date.now();
-    setAtributos((prev) => [...prev, { rowId, id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] }]);
+    setAtributos((prev) => [...prev, { rowId, id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, value_type_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] }]);
     setColapsados((prev) => ({ ...prev, [rowId]: false }));
     setSecoesAbertas((prev) => ({ ...prev, locais: true }));
   }
@@ -150,6 +151,7 @@ const EditCategorie = () => {
           id_unidade: val.id_unidade ?? a.id_unidade,
           nome_unidade: val.nome_unidade ?? a.nome_unidade,
           codigo_atributo_ml: atributoCompleto?.codigo_atributo_ml ?? (val.id_atributo ? a.codigo_atributo_ml : null),
+          value_type_ml: atributoCompleto?.value_type_ml ?? (val.id_atributo ? a.value_type_ml : null),
           ...(atributoCompleto?.opcoes?.length
             ? { opcoes: atributoCompleto.opcoes.map((o, i) => ({ rowId: i, valor: o.valor_atributo_opcao })) }
             : {}),
@@ -183,7 +185,7 @@ const EditCategorie = () => {
         return;
       }
 
-      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; permite_variacao: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
+      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; value_type: string; obrigatorio: boolean; permite_variacao: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
       if (atributosML.length === 0) return;
 
       setAtributos((prev) => {
@@ -199,6 +201,7 @@ const EditCategorie = () => {
             id_unidade: a.unidade_ml ? null : local?.id_unidade ?? null,
             nome_unidade: a.unidade_ml ?? local?.nome_unidade ?? "",
             codigo_atributo_ml: a.codigo_atributo_ml,
+            value_type_ml: a.value_type,
             // "variante" nunca vem marcado do ML — preserva o que já foi escolhido manualmente
             // se o usuário reimportar (ex: trocar a categoria vinculada e importar de novo).
             permite_variacao: a.permite_variacao,
@@ -233,6 +236,7 @@ const EditCategorie = () => {
         id_unidade: a.id_unidade,
         nome_unidade: a.nome_unidade || null,
         codigo_atributo_ml: a.codigo_atributo_ml,
+        value_type_ml: a.value_type_ml,
         permite_variacao: a.permite_variacao,
         variante: a.variante,
         obrigatorio: a.obrigatorio,

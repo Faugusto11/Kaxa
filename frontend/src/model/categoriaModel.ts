@@ -17,6 +17,7 @@ export interface AtributoModel {
   id_atributo: number;
   nome_atributo: string;
   codigo_atributo_ml: string | null;
+  value_type_ml?: string | null;
   id_unidade: number | null;
   nome_unidade: string | null;
   obrigatorio_categoria_atributo?: boolean;
@@ -34,6 +35,9 @@ export interface AtributoInput {
   id_unidade?: number | null;
   nome_unidade?: string | null;
   codigo_atributo_ml?: string | null;
+  // value_type do atributo no ML ("list" = lista fechada; "string"/"number_unit" = opções são só
+  // sugestão). Persistido em atributo.value_type_ml e usado por validarValoresDeLista.
+  value_type_ml?: string | null;
   // Se o Mercado Livre aceita este atributo variando na categoria (tag allow_variations). Vem do
   // ML, não é escolha do usuário — "variante" só pode ser marcado onde isto é verdadeiro.
   permite_variacao: boolean;
@@ -45,6 +49,7 @@ export interface AtributoInput {
 export interface AtributoMLImportado {
   nome_atributo: string;
   codigo_atributo_ml: string;
+  value_type: string;
   obrigatorio: boolean;
   permite_variacao: boolean;
   variante: boolean;

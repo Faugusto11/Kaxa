@@ -110,6 +110,12 @@ export const buscarAtributosCategoriaML = async (req: Request, res: Response) =>
     const atributos = relevantes.map((a) => ({
       nome_atributo: a.name,
       codigo_atributo_ml: a.id,
+      // value_type do ML: "list" é lista FECHADA (validarValoresDeLista valida contra ela);
+      // "string"/"number_unit" tem opções só como sugestão e aceita valor fora delas (ex.:
+      // BRAND traz marcas sugeridas, mas uma marca real fora da lista é aceita na publicação).
+      // Gravar esse tipo no atributo é o que impede o cadastro de fechar uma lista que o ML
+      // não fecha — ver value_type_ml na tabela atributo.
+      value_type: a.value_type,
       obrigatorio: !!a.tags?.required,
       // allow_variations é a resposta do ML para "este atributo pode variar nesta categoria?".
       // Guardar isso separado do "variante" escolhido à mão é o que impede marcar como variação um
@@ -152,7 +158,7 @@ export const buscarCategoria = async (req: Request, res: Response) => {
     }
 
     const atributos = await conn.query(
-      `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, a.id_unidade, u.nome_unidade,
+      `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, a.value_type_ml, a.id_unidade, u.nome_unidade,
               ca.obrigatorio_categoria_atributo, ca.permite_variacao_categoria_atributo,
               ca.variante_categoria_atributo, ca.ordem_categoria_atributo
        FROM categoria_atributo ca
@@ -248,12 +254,20 @@ export const importarAtributosMercadoLivre = async (req: Request, res: Response)
         atualizados++;
       } else {
         const inserido = (await conn.query(
-          `INSERT INTO atributo (nome_atributo, codigo_atributo_ml) VALUES (?, ?)`,
-          [attrML.name, attrML.id],
+          `INSERT INTO atributo (nome_atributo, codigo_atributo_ml, value_type_ml) VALUES (?, ?, ?)`,
+          [attrML.name, attrML.id, attrML.value_type],
         )) as { insertId: number };
         idAtributo = Number(inserido.insertId);
         importados++;
       }
+
+      // Reimportação também atualiza o tipo do atributo no ML ("list" fecha a lista no cadastro;
+      // string/number_unit aceitam valor fora das opções). Sem isso, um BRAND que um dia ganhou
+      // opções importadas continuaria "fechado" mesmo depois de o ML deixar de tratá-lo como list.
+      await conn.query(
+        `UPDATE atributo SET value_type_ml = ? WHERE id_atributo = ?`,
+        [attrML.value_type, idAtributo],
+      );
 
       const obrigatorio = !!attrML.tags?.required;
       const permiteVariacao = !!attrML.tags?.allow_variations;
@@ -364,6 +378,7 @@ export const cadastrarCategoria = async (req: Request, res: Response) => {
         id_unidade?: number | null;
         nome_unidade?: string | null;
         codigo_atributo_ml?: string | null;
+        value_type_ml?: string | null;
         permite_variacao?: boolean;
         variante?: boolean;
         obrigatorio?: boolean;
@@ -478,6 +493,7 @@ export const editarCategoria = async (req: Request, res: Response) => {
         id_unidade?: number | null;
         nome_unidade?: string | null;
         codigo_atributo_ml?: string | null;
+        value_type_ml?: string | null;
         permite_variacao?: boolean;
         variante?: boolean;
         obrigatorio?: boolean;
@@ -652,14 +668,16 @@ async function resolverAtributo(
     id_unidade?: number | null;
     nome_unidade?: string | null;
     codigo_atributo_ml?: string | null;
+    value_type_ml?: string | null;
   },
 ): Promise<number> {
   const idUnidade = await resolverUnidade(conn, attr.id_unidade ?? null, attr.nome_unidade ?? null);
 
   if (attr.id_atributo) {
     await conn.query(
-      `UPDATE atributo SET id_unidade = COALESCE(?, id_unidade), codigo_atributo_ml = COALESCE(?, codigo_atributo_ml) WHERE id_atributo = ?`,
-      [idUnidade, attr.codigo_atributo_ml || null, attr.id_atributo],
+      `UPDATE atributo SET id_unidade = COALESCE(?, id_unidade), codigo_atributo_ml = COALESCE(?, codigo_atributo_ml),
+       value_type_ml = COALESCE(?, value_type_ml) WHERE id_atributo = ?`,
+      [idUnidade, attr.codigo_atributo_ml || null, attr.value_type_ml || null, attr.id_atributo],
     );
     return attr.id_atributo;
   }
@@ -682,16 +700,16 @@ async function resolverAtributo(
     const idAtributo = Number(existing[0].id_atributo);
     if (attr.codigo_atributo_ml) {
       await conn.query(
-        `UPDATE atributo SET codigo_atributo_ml = ? WHERE id_atributo = ?`,
-        [attr.codigo_atributo_ml, idAtributo],
+        `UPDATE atributo SET codigo_atributo_ml = ?, value_type_ml = COALESCE(?, value_type_ml) WHERE id_atributo = ?`,
+        [attr.codigo_atributo_ml, attr.value_type_ml || null, idAtributo],
       );
     }
     return idAtributo;
   }
 
   const attrResult = (await conn.query(
-    `INSERT INTO atributo (nome_atributo, id_unidade, codigo_atributo_ml) VALUES (?, ?, ?)`,
-    [attr.nome_atributo.trim(), idUnidade, attr.codigo_atributo_ml || null],
+    `INSERT INTO atributo (nome_atributo, id_unidade, codigo_atributo_ml, value_type_ml) VALUES (?, ?, ?, ?)`,
+    [attr.nome_atributo.trim(), idUnidade, attr.codigo_atributo_ml || null, attr.value_type_ml || null],
   )) as any;
   return Number(attrResult.insertId);
 }

@@ -61,7 +61,7 @@ const CreateCategorie = () => {
     const rowId = Date.now();
     setAtributos((prev) => [
       ...prev,
-      { rowId, id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] },
+      { rowId, id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, value_type_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] },
     ]);
     // Atributo recém-criado entra aberto, dentro de "Criados aqui", pronto pra digitar.
     setColapsados((prev) => ({ ...prev, [rowId]: false }));
@@ -122,6 +122,7 @@ const CreateCategorie = () => {
           id_unidade: val.id_unidade ?? a.id_unidade,
           nome_unidade: val.nome_unidade ?? a.nome_unidade,
           codigo_atributo_ml: atributoCompleto?.codigo_atributo_ml ?? (val.id_atributo ? a.codigo_atributo_ml : null),
+          value_type_ml: atributoCompleto?.value_type_ml ?? (val.id_atributo ? a.value_type_ml : null),
           ...(atributoCompleto?.opcoes?.length
             ? { opcoes: atributoCompleto.opcoes.map((o, i) => ({ rowId: i, valor: o.valor_atributo_opcao })) }
             : {}),
@@ -161,7 +162,7 @@ const CreateCategorie = () => {
         return;
       }
 
-      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; obrigatorio: boolean; permite_variacao: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
+      const atributosML: { nome_atributo: string; codigo_atributo_ml: string; value_type: string; obrigatorio: boolean; permite_variacao: boolean; variante: boolean; opcoes: string[]; unidade_ml: string | null }[] = data.atributos ?? [];
 
       setAtributos((prev) => {
         // Trocou de categoria (ex.: Calça → Perfume): os atributos importados da categoria
@@ -180,6 +181,7 @@ const CreateCategorie = () => {
             id_unidade: a.unidade_ml ? null : local?.id_unidade ?? null,
             nome_unidade: a.unidade_ml ?? local?.nome_unidade ?? "",
             codigo_atributo_ml: a.codigo_atributo_ml,
+            value_type_ml: a.value_type,
             // "variante" nunca vem marcado do ML — preserva o que já foi escolhido manualmente
             // se o usuário reimportar (ex: trocar a categoria vinculada e importar de novo).
             permite_variacao: a.permite_variacao,
@@ -225,6 +227,7 @@ const CreateCategorie = () => {
         id_unidade: a.id_unidade,
         nome_unidade: a.nome_unidade || null,
         codigo_atributo_ml: a.codigo_atributo_ml,
+        value_type_ml: a.value_type_ml,
         permite_variacao: a.permite_variacao,
         variante: a.variante,
         obrigatorio: a.obrigatorio,

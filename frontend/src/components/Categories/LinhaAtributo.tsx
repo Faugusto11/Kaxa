@@ -15,6 +15,8 @@ export type AtributoRow = {
   id_unidade: number | null;
   nome_unidade: string;
   codigo_atributo_ml: string | null;
+  // value_type do ML: "list" fecha a lista no cadastro; os demais aceitam valor fora das opções.
+  value_type_ml: string | null;
   permite_variacao: boolean;
   variante: boolean;
   obrigatorio: boolean;

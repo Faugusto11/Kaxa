@@ -257,6 +257,12 @@ export async function buscarAtributosProdutoML(idProduto: number): Promise<Atrib
 // frente, na hora de anunciar. Por isso a lista é fechada já no cadastro: atributo que tem código
 // do ML e ao menos uma opção importada da categoria não aceita valor fora dela. Atributo local
 // (sem codigo_atributo_ml) continua livre, e atributo do ML sem opção nenhuma é texto/número livre.
+// value_type_ml vem da importação/vínculo da categoria. Só atributo do tipo "list" tem lista
+// FECHADA no ML (GENDER, SIZE, COLOR...): valor fora é recusado na publicação. Os demais ("string",
+// "number_unit" — BRAND, PERFUME_NAME, MODEL...) trazem opções apenas como SUGESTÃO, e o ML aceita
+// valor fora delas (ex.: marca real "Natura" que não está na lista sugerida). Fechar a lista desses
+// era o que barrava o cadastro/edição com valor legítimo. Atributo sem value_type_ml (pré-migração
+// ou local) também não é fechado: a publicação ainda valida contra o ML (POST /items/validate).
 export async function validarValoresDeLista(
   exec: Pick<typeof db, "query">,
   atributos: { id_atributo: number; valor: string }[],
@@ -266,7 +272,7 @@ export async function validarValoresDeLista(
 
   const ids = [...new Set(preenchidos.map((a) => a.id_atributo))];
   const linhas = (await exec.query(
-    `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, ao.valor_atributo_opcao
+    `SELECT a.id_atributo, a.nome_atributo, a.codigo_atributo_ml, a.value_type_ml, ao.valor_atributo_opcao
      FROM atributo a
      LEFT JOIN atributo_opcao ao ON ao.id_atributo = a.id_atributo
      WHERE a.id_atributo IN (${ids.map(() => "?").join(",")})`,
@@ -275,21 +281,22 @@ export async function validarValoresDeLista(
     id_atributo: number;
     nome_atributo: string;
     codigo_atributo_ml: string | null;
+    value_type_ml: string | null;
     valor_atributo_opcao: string | null;
   }[];
 
-  const porAtributo = new Map<number, { nome: string; ml: boolean; opcoes: string[] }>();
+  const porAtributo = new Map<number, { nome: string; ml: boolean; tipo: string | null; opcoes: string[] }>();
   for (const l of linhas) {
     const id = Number(l.id_atributo);
     if (!porAtributo.has(id)) {
-      porAtributo.set(id, { nome: l.nome_atributo, ml: !!l.codigo_atributo_ml, opcoes: [] });
+      porAtributo.set(id, { nome: l.nome_atributo, ml: !!l.codigo_atributo_ml, tipo: l.value_type_ml, opcoes: [] });
     }
     if (l.valor_atributo_opcao) porAtributo.get(id)!.opcoes.push(l.valor_atributo_opcao);
   }
 
   for (const attr of preenchidos) {
     const info = porAtributo.get(Number(attr.id_atributo));
-    if (!info || !info.ml || info.opcoes.length === 0) continue;
+    if (!info || !info.ml || info.tipo !== "list" || info.opcoes.length === 0) continue;
 
     const valor = attr.valor.trim();
     const aceito = info.opcoes.some((o) => o.trim().toLowerCase() === valor.toLowerCase());
