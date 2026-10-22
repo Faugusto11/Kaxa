@@ -102,6 +102,9 @@ const RotuloSalvamento = ({ chave, status }: { chave: string; status: Record<str
 // Selo verde "ML: ..." que mostra o código interno do Mercado Livre para o campo (GTIN,
 // SELLER_SKU, o atributo da categoria...). No modo apresentação ele some: é nomenclatura técnica
 // interna, ruído diante da banca — o campo continua o mesmo.
+// Exceção deliberada: as telas de Categorias MANTÊM os selos (LinhaAtributo e a listagem em
+// Categories.tsx não passam por aqui nem têm ocultação própria) — não propagar esta lógica para
+// componentes compartilhados com elas.
 const EtiquetaML = ({ children }: { children: ReactNode }) => {
     const { demoMode } = useDemoMode();
     if (demoMode) return null;
