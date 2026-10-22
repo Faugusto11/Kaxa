@@ -52,7 +52,8 @@ const Step3 = () => {
       mostrarAvisosML(resultado.avisos ?? [], 10000);
 
       setDirty(false);
-      setCurrentStep(4);
+      // "Concluído" é o 5º passo do wizard (o 4º é a própria revisão, onde este botão está).
+      setCurrentStep(5);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao publicar anúncio.", { id: toastId });
     } finally {
