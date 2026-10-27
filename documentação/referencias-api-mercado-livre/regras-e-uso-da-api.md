@@ -470,11 +470,25 @@ Fora isso, o grupo está como o modelo pede: mesmo `family_id`, mesmos atributos
 `GET /sites/MLB/user-products-families/6352005783006928` lista os UPs da família (inclusive o
 `MLBU5599240043`, que só tem o item encerrado `MLB7862228164`). **Um UP por combinação de cor e
 tamanho é o normal no modelo User Products, não é defeito**: segundo a documentação do ML, o seletor
-de variação da página é montado a partir da família, não de dentro de um único UP. A falta de seletor
-vista em 21/10 é, portanto, efeito provável de anúncio de usuário de teste (fica fora da busca e
-da montagem pública da página; a página pede login/verificação até para abrir), e não do código.
-Não confirmado: só dá para fechar publicando uma família de duas cores na conta real. Até lá, não
-mexer no cadastro nem na publicação de família por causa disso.
+de variação da página é montado a partir da família, não de dentro de um único UP.
+
+**Causa medida (27/10/2026, navegador logado como comprador de teste): falta de Mercado Envios no
+vendedor.** A página do UP (`www.mercadolivre.com.br/<slug>/up/MLBU...`) **tem** o seletor "Cor",
+mas lista só a própria cor e mostra "Este produto está indisponível" (`no_stock_status`,
+`has_stock:false`, `NOT_WINNER`) — o seletor esconde as opções sem oferta comprável, e nenhuma é.
+Motivo: o vendedor de teste tem `status.mercadoenvios: "not_accepted"` e só os modos `custom` e
+`not_specified` em `/users/{id}/shipping_preferences`, enquanto o MLB exige `me2`
+(`mandatory_settings.mode`). Os itens ficam com `shipping.tags: ["adoption_required"]` e sem cobertura
+(`/items/{id}/shipping_options` → 404 `no_coverage_options_found`). A página antiga do item (link
+`produto.`) ainda aceita a compra com "Entrega a combinar" — foi por ela que o Azul vendeu em
+21/10 —, mas a página do UP, que é a que agrupa as cores, não conta essas ofertas. Testado:
+`PUT shipping.mode: "custom"` fez a página oscilar e voltar a "indisponível"; `mode: "me2"` responde
+200 mas o ML grava `not_specified` de novo. Não há API para o vendedor aderir ao Mercado Envios: é no
+painel do vendedor, logado como ele, e a senha do vendedor de teste não foi guardada.
+Consequência: **nesta conta de teste o seletor de cor não tem como aparecer**; o código não manda
+`shipping` (o ML usa o padrão da conta), então na conta real, que tem Mercado Envios, os itens saem
+com `me2` e entram na página do UP. Para conferir de novo: `GET /items/{id}` → `shipping.mode` deve
+ser `me2` e sem `adoption_required`.
 
 ### Família = N anúncios, não um anúncio com variações
 
