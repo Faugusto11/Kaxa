@@ -310,7 +310,8 @@ tira o seletor de variação do comprador. `validarAtributosComunsFamilia()` pas
 quatro medidas entre os produtos do grupo (também na edição), e a tela de criação mostra a
 divergência na conferência, com o campo para igualar.
 
-**Igualar a embalagem não basta: a cor também pertence à identidade do User Product (21/10/2026,
+(Ver a correção de 27/10/2026 no fim da seção 10: os testes abaixo foram na conta de teste, e a
+falta de seletor provavelmente vem dela.) **Igualar a embalagem não basta: a cor também pertence à identidade do User Product (21/10/2026,
 conta real).** Com as medidas igualadas (8 × 20 × 30 cm / 600 g nos dois produtos) e os PARENT_PK
 iguais (MODEL Basica, GENDER Feminino, BRAND Sawary, MAIN_MATERIAL Jeans, PANT_TYPE Flare), a
 família `6352005783006928` foi republicada: o "Azul 44" **reutilizou** o User Product antigo
@@ -459,6 +460,21 @@ só, e o ML não cruza UPs na navegação. Para o seletor aparecer, as variaçõ
 **mesmo UP** (na prática, o menu de tamanhos da mesma cor; cores distintas nunca aparecem juntas na
 mesma página). Não isolado: não se testou se um `SELLER_SKU` distinto, sozinho, também separa UPs
 (o teste controlado seria dois tamanhos da mesma cor com o mesmo SKU).
+
+**Correção (27/10/2026): a família está certa; o que falta é testar fora da conta de teste.**
+Reconferido pela API no servidor: a conta conectada é o usuário de teste `3733781054`
+(`TESTUSER2172080626929607234`, tag `test_user`) — não a conta real, como dizia o parágrafo acima — e
+os dois MLBs ativos (`MLB5441058369` Azul 44, `MLB5441069855` Vermelho 42) têm a tag `test_item`.
+Fora isso, o grupo está como o modelo pede: mesmo `family_id`, mesmos atributos fixos e embalagem,
+`COLOR` com `value_id` da lista (52028 × 51993), e
+`GET /sites/MLB/user-products-families/6352005783006928` lista os UPs da família (inclusive o
+`MLBU5599240043`, que só tem o item encerrado `MLB7862228164`). **Um UP por combinação de cor e
+tamanho é o normal no modelo User Products, não é defeito**: segundo a documentação do ML, o seletor
+de variação da página é montado a partir da família, não de dentro de um único UP. A falta de seletor
+vista em 21/10 é, portanto, efeito provável de anúncio de usuário de teste (fica fora da busca e
+da montagem pública da página; a página pede login/verificação até para abrir), e não do código.
+Não confirmado: só dá para fechar publicando uma família de duas cores na conta real. Até lá, não
+mexer no cadastro nem na publicação de família por causa disso.
 
 ### Família = N anúncios, não um anúncio com variações
 
