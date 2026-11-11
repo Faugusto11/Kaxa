@@ -8,7 +8,7 @@ export interface AnuncioModel {
   titulo_anuncio: string;
   tipo_anuncio: "classico" | "premium";
   descricao_anuncio: string;
-  status_anuncio: "rascunho" | "ativo" | "pausado" | "encerrado";
+  status_anuncio: "rascunho" | "ativo" | "pausado" | "em_analise" | "encerrado";
   permalink_anuncio: string;
 }
 
@@ -31,7 +31,7 @@ export interface Imagem {
   ordem_exibicao_imagem: number;
 }
 
-export type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
+export type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "em_analise" | "encerrado";
 
 export interface ImagemAnuncioModel {
   id_imagem: number;

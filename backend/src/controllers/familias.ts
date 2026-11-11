@@ -209,7 +209,7 @@ export const deletarFamilia = async (req: Request, res: Response) => {
     const anunciosAtivos = (await db.query(
       `select id_anuncio from anuncio
        where id_familia = ? and tipo_origem_anuncio = 'familia'
-         and status_anuncio in ('rascunho', 'ativo', 'pausado')`,
+         and status_anuncio in ('rascunho', 'ativo', 'pausado', 'em_analise')`,
       [id],
     )) as { id_anuncio: number }[];
 

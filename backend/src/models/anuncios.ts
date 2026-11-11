@@ -1,3 +1,10 @@
+// Status local do anúncio. "em_analise" é o anúncio publicado que o ML ainda não liberou
+// (status "under_review"): continua no sistema e visível na listagem, mas não está em venda.
+export type StatusAnuncioLocal = "rascunho" | "ativo" | "pausado" | "em_analise" | "encerrado";
+
+// Status local do item (variação/membro de família). Mesma ideia do status do anúncio.
+export type StatusAnuncioItemLocal = "ativo" | "pausado" | "em_analise" | "encerrado";
+
 export type Anuncio = {
     id_anuncio: number;
     tipo_origem_anuncio: "produto" | "familia" | "importado";
@@ -7,7 +14,7 @@ export type Anuncio = {
     titulo_anuncio: string;
     tipo_anuncio: "classico" | "premium";
     descricao_anuncio: string | null;
-    status_anuncio: "rascunho" | "ativo" | "pausado" | "encerrado";
+    status_anuncio: StatusAnuncioLocal;
     permalink_anuncio: string | null;
 };
 
@@ -25,7 +32,7 @@ export type AnuncioItem = {
     nome_anuncio_item: string | null;
     valor_venda_anuncio_item: number;
     quantidade_anuncio_item: number;
-    status_anuncio_item: "ativo" | "pausado" | "encerrado";
+    status_anuncio_item: StatusAnuncioItemLocal;
     atributos_anuncio_item: Record<string, string> | null;
     // Link público do MLB (como o comprador vê), devolvido pela API em "permalink". Null em item
     // ainda não publicado (rascunho) ou sincronizado antes dessa coluna existir.
@@ -58,7 +65,7 @@ export type EdicaoAnuncioItem = {
     quantidade_anuncio_item: number;
     // Status individual do item (variação/MLB membro). Em anúncio de família cada membro pode ter
     // um status independente no ML; quando ausente, cai no status_anuncio geral (ver editarAnuncio).
-    status_anuncio_item?: "ativo" | "pausado" | "encerrado";
+    status_anuncio_item?: StatusAnuncioItemLocal;
     // Galeria própria do item. Ausente = não mexe nas fotos desse item.
     imagens?: EdicaoImagem[];
     // Atributos de variação deste item (cor, tamanho, desenho...), por id_atributo local. Ausente =
@@ -71,7 +78,7 @@ export type EdicaoAnuncioItem = {
 export type EdicaoAnuncio = {
     titulo_anuncio?: string;
     descricao_anuncio?: string | null;
-    status_anuncio?: "rascunho" | "ativo" | "pausado" | "encerrado";
+    status_anuncio?: StatusAnuncioLocal;
     // Tabela de medidas (guia de tamanhos) do anúncio. Trocar a tabela muda o id que cada variação
     // aponta (SIZE_GRID_ROW_ID) — por isso cada item da edição tem de trazer a linha correspondente
     // da nova tabela.
@@ -137,7 +144,7 @@ export type AnuncioListagem = {
     codigo_anuncio: string;
     titulo_anuncio: string;
     tipo_anuncio: "classico" | "premium";
-    status_anuncio: "rascunho" | "ativo" | "pausado" | "encerrado";
+    status_anuncio: StatusAnuncioLocal;
     permalink_anuncio: string | null;
     tipo_origem_anuncio: "produto" | "familia" | "importado";
     id_familia: number | null;

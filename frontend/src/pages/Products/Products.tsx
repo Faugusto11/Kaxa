@@ -44,7 +44,7 @@ type DependentesExclusao = {
   variacoes_anuncio: { id_anuncio: number; titulo_anuncio: string; status_anuncio: string }[];
 };
 
-const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado"];
+const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado", "em_analise"];
 
 const Products = () => {
   const { allProducts, carregandoProdutos, deletarProduto, buscaTodosProdutos } = useProductContext();

@@ -440,7 +440,7 @@ export const deletarProduto = async (req: Request, res: Response) => {
     const anunciosAtivos = (await conn.query(
       `SELECT id_anuncio FROM anuncio
        WHERE id_produto = ? AND tipo_origem_anuncio = 'produto'
-         AND status_anuncio IN ('rascunho', 'ativo', 'pausado')`,
+         AND status_anuncio IN ('rascunho', 'ativo', 'pausado', 'em_analise')`,
       [id],
     )) as any[];
 

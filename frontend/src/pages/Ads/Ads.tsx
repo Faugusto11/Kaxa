@@ -41,7 +41,7 @@ import VerNoMercadoLivre from "@/components/Ads/VerNoMercadoLivre";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import { CAMPANHAS_ATIVAS } from "@/model/promocaoModel";
 
-type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
+type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "em_analise" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
 
 type AnuncioListagem = {
@@ -87,6 +87,7 @@ const STATUS_LABEL: Record<StatusAnuncio, string> = {
   rascunho: "Rascunho",
   ativo: "Ativo",
   pausado: "Pausado",
+  em_analise: "Em análise",
   encerrado: "Encerrado",
 };
 
@@ -94,6 +95,7 @@ const STATUS_CLASS: Record<StatusAnuncio, string> = {
   rascunho: "bg-muted text-muted-foreground",
   ativo: "bg-primary-soft text-primary-soft-foreground",
   pausado: "bg-warning text-warning-foreground",
+  em_analise: "bg-info/15 text-info-foreground",
   encerrado: "bg-muted text-muted-foreground",
 };
 
@@ -105,9 +107,10 @@ const TIPO_ANUNCIO_LABEL: Record<"classico" | "premium", string> = {
 // Prioridade de exibição padrão: ativos antes de pausados, depois rascunhos e encerrados por último.
 const STATUS_PESO: Record<StatusAnuncio, number> = {
   ativo: 0,
-  pausado: 1,
-  rascunho: 2,
-  encerrado: 3,
+  em_analise: 1,
+  pausado: 2,
+  rascunho: 3,
+  encerrado: 4,
 };
 
 const formatarPreco = (valor: number | null) => {
@@ -633,8 +636,11 @@ const Ads = () => {
   // apareciam em card nenhum, deixando a soma bem menor que o total exibido ao lado.
   const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
   const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
+  const totalEmAnalise = anuncios.filter((a) => a.status_anuncio === "em_analise").length;
   const totalSemEstoqueOuEncerrado = anuncios.filter(
-    (a) => a.status_anuncio !== "ativo" && !(a.status_anuncio === "pausado" && a.quantidade_total > 0),
+    (a) => a.status_anuncio !== "ativo"
+      && a.status_anuncio !== "em_analise"
+      && !(a.status_anuncio === "pausado" && a.quantidade_total > 0),
   ).length;
 
   return (
@@ -647,6 +653,7 @@ const Ads = () => {
             { label: "Total", valor: anuncios.length, cor: "text-foreground", bg: "bg-card border-border" },
             { label: "Ativos", valor: totalAtivos, cor: "text-primary", bg: "bg-card border-border" },
             { label: "Pausados", valor: totalPausadosComEstoque, cor: "text-warning-foreground", bg: "bg-card border-border" },
+            { label: "Em análise", valor: totalEmAnalise, cor: "text-info-foreground", bg: "bg-card border-border" },
             { label: "Sem estoque/Encerrado", valor: totalSemEstoqueOuEncerrado, cor: "text-destructive", bg: "bg-card border-border" },
           ].map(({ label, valor, cor, bg }) => (
             <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-muted transition-colors ${bg}`}>
@@ -695,6 +702,7 @@ const Ads = () => {
                 <option value="pausado">Pausados</option>
                 <option value="encerrado">Encerrados</option>
                 <option value="rascunho">Rascunhos</option>
+                <option value="em_analise">Em análise</option>
               </select>
               {filtroStatus ? (
                 <button

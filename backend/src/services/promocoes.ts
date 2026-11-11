@@ -157,7 +157,7 @@ export const sincronizarPromocoesConta = (): Promise<void> => {
             `select distinct ai.codigo_anuncio_item
              from anuncio_item ai
              join anuncio a on a.id_anuncio = ai.id_anuncio
-             where a.status_anuncio in ('ativo', 'pausado')`,
+             where a.status_anuncio in ('ativo', 'pausado', 'em_analise')`,
         )) as { codigo_anuncio_item: string }[];
         const codigos = [...new Set(linhas.map((l) => codigoMLBDoItem(l.codigo_anuncio_item)).filter((c): c is string => !!c))];
 

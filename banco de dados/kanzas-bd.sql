@@ -269,7 +269,7 @@ create table anuncio (
     titulo_anuncio varchar(255) not null,
     tipo_anuncio enum('classico', 'premium') not null,
     descricao_anuncio text null,
-    status_anuncio enum('rascunho', 'ativo', 'pausado', 'encerrado') not null default 'rascunho',
+    status_anuncio enum('rascunho', 'ativo', 'pausado', 'em_analise', 'encerrado') not null default 'rascunho',
     permalink_anuncio varchar(500) null,
     -- Anúncio excluído do ML (botão de excluir ou descarte do próprio ML) que tinha venda
     -- registrada: a linha não sai do banco — venda_item aponta para anuncio_item com on delete
@@ -304,7 +304,7 @@ create table anuncio_item (
     nome_anuncio_item varchar(255) null,
     valor_venda_anuncio_item decimal(10,2) not null,
     quantidade_anuncio_item int not null default 0,
-    status_anuncio_item enum('ativo', 'pausado', 'encerrado') not null default 'ativo',
+    status_anuncio_item enum('ativo', 'pausado', 'em_analise', 'encerrado') not null default 'ativo',
     atributos_anuncio_item json null,
     -- Link público do MLB no Mercado Livre (como o comprador vê), devolvido pela própria API em
     -- "permalink". Cada MLB tem o seu — inclusive dentro da mesma família — por isso é por item,

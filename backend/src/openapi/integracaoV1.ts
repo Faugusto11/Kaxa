@@ -114,7 +114,7 @@ export const openapiIntegracaoV1 = {
             "Lista anúncios do Mercado Livre",
             "Anúncios publicados ou importados: código (MLB ou FAM- para grupo de variações), título, tipo (classico ou premium), status, link público, faixa de preço e quantidade anunciada. Exige a área anuncios.",
             [
-                consulta("status", "Filtra por status do anúncio.", { type: "string", enum: ["rascunho", "ativo", "pausado", "encerrado"] }),
+                consulta("status", "Filtra por status do anúncio.", { type: "string", enum: ["rascunho", "ativo", "pausado", "em_analise", "encerrado"] }),
                 consulta("busca", "Trecho do título do anúncio."),
                 ...PAGINACAO,
             ],

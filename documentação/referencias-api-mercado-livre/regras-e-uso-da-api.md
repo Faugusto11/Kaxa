@@ -679,6 +679,40 @@ durante uma renovação espera a mesma (#56). Isso cobre um processo só, que é
 
 ---
 
+## 7.1. Status do item: `under_review` é o anúncio publicado que o ML ainda não liberou (11/11/2026)
+
+Regra observada na conta de teste ao publicar um anúncio novo: o `POST /items` responde 200 e o
+item é criado, mas o status devolvido é **`under_review`** — o ML segura o anúncio para análise
+(anúncio novo, conta nova, categoria ou atributo com pendência). Não é erro e não é recusa: o
+item existe, com preço, quantidade, título e permalink, e aparece para o comprador quando a
+aprovação sair.
+
+**O que o projeto fazia:** todo status fora de `active`/`paused` era gravado como "encerrado"
+(`normalizarStatusML` em `backend/src/services/anuncios.ts`). Efeito observado na tela: o anúncio
+publicado sumia da listagem logo depois de criado, o indicador contava-o em "Sem estoque/Encerrado"
+e o vendedor via "Encerrado" num anúncio que acabara de publicar — a impressão de que a publicação
+tinha falhado. Confirmado ao vivo em 11/11/2026 na conta de teste (anúncio `MLB5545428635` criado
+com status `under_review` no ML e "Encerrado" no sistema).
+
+**O que passa a valer (11/11/2026):**
+
+| Status do ML | Status local | Quando |
+|---|---|---|
+| `active` | `ativo` | em venda |
+| `paused` | `pausado` | pausado pelo vendedor |
+| `under_review` | `em_analise` | publicado, aguardando aprovação do ML |
+| qualquer outro (`inactive`, `payment_required`, `closed`) | `encerrado` | fora de venda |
+
+- "em_analise" é estado que **só o ML produz**: a tela não o envia e o backend nunca o manda no
+  payload do `PUT /items` (não existe no vocabulário de status do ML).
+- O anúncio em análise continua visível na listagem, entra no card "Em análise" e pode ser
+  encerrado ou editado.
+- Anúncio em análise **bloqueia** novo anúncio do mesmo produto/família, como ativo e pausado
+  bloqueiam — o item já foi publicado, mesmo que ainda em análise.
+- Mudança de schema: `anuncio.status_anuncio` e `anuncio_item.status_anuncio_item` ganharam o
+  valor `em_analise` (ver `banco de dados/kanzas-bd.sql`).
+
+
 ## 8. `value_type` dos atributos da categoria
 
 `GET /categories/{id}/attributes` devolve, para cada atributo, um `value_type` que define como o

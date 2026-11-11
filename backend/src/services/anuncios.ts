@@ -27,7 +27,7 @@ import {
     AnuncioML,
     AvisoMercadoLivre,
 } from "../utils/mercadoLivre.js";
-import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, EdicaoImagem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao } from "../models/anuncios.js";
+import { Anuncio, AnuncioComItens, AnuncioItem, AnuncioListagem, CriacaoAnuncioFamilia, CriacaoAnuncioProduto, EdicaoAnuncio, EdicaoAnuncioItem, EdicaoImagem, ImagemAnuncio, ResultadoEdicaoAnuncio, ResultadoSincronizacao, StatusAnuncioItemLocal, StatusAnuncioLocal } from "../models/anuncios.js";
 import { ErroController } from "../models/utils.js";
 import { atualizarDadosParaAnuncio, buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 import { exigirDadosFiscais } from "./fiscal.js";
@@ -119,10 +119,11 @@ const juntarAtributos = (...listas: AtributoPayloadML[][]): AtributoPayloadML[] 
 };
 
 // Status do anúncio-pai derivado dos membros: ativo se algum ativo, senão pausado se algum pausado.
-const statusAgregadoFamilia = (membros: AnuncioML[]): "ativo" | "pausado" | "encerrado" => {
+const statusAgregadoFamilia = (membros: AnuncioML[]): StatusAnuncioLocal => {
     const statuses = membros.map((m) => normalizarStatusML(m.status));
     if (statuses.includes("ativo")) return "ativo";
     if (statuses.includes("pausado")) return "pausado";
+    if (statuses.includes("em_analise")) return "em_analise";
     return "encerrado";
 };
 
@@ -173,10 +174,23 @@ const escolherCanonico = (membros: AnuncioML[]): AnuncioML => {
     })[0];
 };
 
-const normalizarStatusML = (status: string): "ativo" | "pausado" | "encerrado" => {
+// O ML tem mais status do que a tela mostra: "under_review" é o anúncio recém-publicado que a
+// plataforma ainda não liberou (conta nova, conta de teste, item com pendência). Tratar isso como
+// "encerrado" — o que acontecia antes — sumia o anúncio da listagem logo depois de publicado, e o
+// vendedor acreditava que a publicação tinha falhado. Agora vira "em_analise": continua visível na
+// listagem e pode ser encerrado.
+// Os demais (inactive, payment_required) realmente não são anúncios em venda: encerrado.
+const normalizarStatusML = (status: string): StatusAnuncioLocal => {
     if (status === "active") return "ativo";
     if (status === "paused") return "pausado";
+    if (status === "under_review") return "em_analise";
     return "encerrado";
+};
+
+// Versão para o item (variação/membro): o item nunca é "rascunho" — só nasce publicado.
+const normalizarStatusItemML = (status: string): StatusAnuncioItemLocal => {
+    const normalizado = normalizarStatusML(status);
+    return normalizado === "rascunho" ? "ativo" : normalizado;
 };
 
 // Mapeia status local para o valor aceito pela API do ML (lowercase, case sensitive).
@@ -392,7 +406,7 @@ const upsertAnuncioItem = async (
     nomeItem: string | null,
     valor: number,
     quantidade: number,
-    status: "ativo" | "pausado" | "encerrado",
+    status: StatusAnuncioItemLocal,
     atributos: Record<string, string> | null,
     permalink: string | null,
     // Guia de tamanhos que o anúncio usa no ML. Anúncio importado não tem produto nem família aqui,
@@ -453,7 +467,7 @@ const upsertAnuncio = async (
     codigoAnuncio: string,
     titulo: string,
     tipo: "classico" | "premium",
-    status: "ativo" | "pausado" | "encerrado",
+    status: StatusAnuncioLocal,
     permalink: string | null,
     descricao: string | null,
 ): Promise<{ idAnuncio: number; inserido: boolean }> => {
@@ -500,7 +514,7 @@ const persistirAnuncioComVariacoes = async (accessToken: string, anuncio: Anunci
         // Formato com "variations": a grade é do anúncio, e a linha de cada variação não vem nesta
         // resposta — fica só o código da tabela, que já é o que a tela precisa mostrar.
         const idItem = await upsertAnuncioItem(
-            idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, status, null, anuncio.permalink,
+            idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, normalizarStatusItemML(anuncio.status), null, anuncio.permalink,
             { codigo_grade_ml: gradePublicadaML(anuncio).codigo_grade_ml, codigo_linha_grade_ml: null },
         );
         if (idItem) await sincronizarImagensItem(idItem, fotos);
@@ -530,7 +544,7 @@ const persistirAnuncioFamilia = async (accessToken: string, familyId: string, me
         codigos.push(membro.id);
         const idItem = await upsertAnuncioItem(
             idAnuncio, membro.id, montarNomeVariacaoFamilia(membro),
-            membro.price, membro.available_quantity, normalizarStatusML(membro.status),
+            membro.price, membro.available_quantity, normalizarStatusItemML(membro.status),
             montarAtributosVariacao(membro), membro.permalink, gradePublicadaML(membro),
         );
         if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(membro));
@@ -550,7 +564,8 @@ const persistirAnuncioAvulso = async (accessToken: string, anuncio: AnuncioML) =
 
     const codigoItem = `${anuncio.id}-UNICO`;
     const idItem = await upsertAnuncioItem(
-        idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity, status, null, anuncio.permalink,
+        idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity,
+        normalizarStatusItemML(anuncio.status), null, anuncio.permalink,
         gradePublicadaML(anuncio),
     );
     if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(anuncio));
@@ -1178,7 +1193,7 @@ const estoqueDisponivelProduto = async (idProduto: number, quantidadeTotal: numb
         `select coalesce(sum(ai.quantidade_anuncio_item), 0) as reservado
          from anuncio_item ai
          join anuncio a on a.id_anuncio = ai.id_anuncio
-         where ai.id_produto = ? and a.status_anuncio in ('ativo', 'pausado')
+         where ai.id_produto = ? and a.status_anuncio in ('ativo', 'pausado', 'em_analise')
            and ai.status_anuncio_item <> 'encerrado'`,
         [idProduto],
     )) as { reservado: number }[];
@@ -1199,7 +1214,7 @@ export const limitarEstoqueAnunciadoAoProduto = async (idsProdutos: number[]): P
              from anuncio_item ai
              join anuncio a on a.id_anuncio = ai.id_anuncio
              join produto p on p.id_produto = ai.id_produto
-             where ai.id_produto in (?) and a.status_anuncio in ('ativo', 'pausado')
+             where ai.id_produto in (?) and a.status_anuncio in ('ativo', 'pausado', 'em_analise')
                and ai.status_anuncio_item <> 'encerrado'
                and ai.quantidade_anuncio_item > p.quantidade_produto
                and ai.codigo_anuncio_item not like '%-VAR-%'`,
@@ -1234,7 +1249,7 @@ export const limitarEstoqueAnunciadoAoProduto = async (idsProdutos: number[]): P
 const SQL_ANUNCIO_DO_PRODUTO = `
     select a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio
     from anuncio a
-    where a.status_anuncio in ('ativo', 'pausado')
+    where a.status_anuncio in ('ativo', 'pausado', 'em_analise')
       and a.id_anuncio <> ?
       and (
           a.id_produto = ?
@@ -1278,7 +1293,7 @@ export const listarItensEmUso = async () => {
              select p.id_produto, a3.id_anuncio from anuncio a3 join produto p on p.id_familia = a3.id_familia
          ) x
          join anuncio a on a.id_anuncio = x.id_anuncio
-         where a.status_anuncio in ('ativo', 'pausado')`,
+         where a.status_anuncio in ('ativo', 'pausado', 'em_analise')`,
     )) as { id_produto: number; id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string }[];
 
     const porProduto: Record<number, { id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string }> = {};
@@ -2536,7 +2551,7 @@ export const listarProdutosDisponiveisParaVariacao = async (idAnuncio: number) =
          where p.id_familia = ?
            and not exists (
                select 1 from anuncio_item ai join anuncio a on a.id_anuncio = ai.id_anuncio
-               where ai.id_produto = p.id_produto and a.status_anuncio in ('ativo', 'pausado')
+               where ai.id_produto = p.id_produto and a.status_anuncio in ('ativo', 'pausado', 'em_analise')
                  and ai.status_anuncio_item <> 'encerrado'
            )
          order by p.nome_produto`,
@@ -3274,8 +3289,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     if (isAnuncioFamilia(detalhe.codigo_anuncio)) {
         const accessToken = await obterTokenAcessoMercadoLivre();
         const novoStatusML =
-            dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio
-                ? STATUS_LOCAL_PARA_ML[dados.status_anuncio]
+            dados.status_anuncio !== undefined
+                && dados.status_anuncio !== "rascunho"
+                && dados.status_anuncio !== "em_analise"
+                && dados.status_anuncio !== detalhe.status_anuncio
+                ? STATUS_LOCAL_PARA_ML[dados.status_anuncio as "ativo" | "pausado" | "encerrado"]
                 : undefined;
 
         // O nome é da família User Product, não de um anúncio: o ML replica para os irmãos da
@@ -3392,8 +3410,13 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
             // Status por item tem prioridade: cada membro da família pode ficar num status
             // diferente no ML (ex.: pausar só a cor que não vende). Sem override por item, cai no
             // status geral enviado pra tela toda (compatibilidade com o toggle em massa antigo).
-            if (recebido?.status_anuncio_item && recebido.status_anuncio_item !== item.status_anuncio_item) {
-                payloadItem.status = STATUS_LOCAL_PARA_ML[recebido.status_anuncio_item];
+            const statusItemRecebido = recebido?.status_anuncio_item;
+            if (
+                statusItemRecebido
+                && statusItemRecebido !== "em_analise"
+                && statusItemRecebido !== item.status_anuncio_item
+            ) {
+                payloadItem.status = STATUS_LOCAL_PARA_ML[statusItemRecebido as "ativo" | "pausado" | "encerrado"];
             } else if (novoStatusML) {
                 payloadItem.status = novoStatusML;
             }
@@ -3493,8 +3516,15 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     const novoNome =
         dados.titulo_anuncio !== undefined && dados.titulo_anuncio !== detalhe.titulo_anuncio ? dados.titulo_anuncio : undefined;
 
-    if (dados.status_anuncio !== undefined && dados.status_anuncio !== "rascunho" && dados.status_anuncio !== detalhe.status_anuncio) {
-        payload.status = STATUS_LOCAL_PARA_ML[dados.status_anuncio];
+    // "em_analise" é estado que só o ML produz (anúncio publicado que ele ainda não liberou):
+    // não existe no vocabulário de status que a tela envia, então nunca entra no payload.
+    if (
+        dados.status_anuncio !== undefined
+        && dados.status_anuncio !== "rascunho"
+        && dados.status_anuncio !== "em_analise"
+        && dados.status_anuncio !== detalhe.status_anuncio
+    ) {
+        payload.status = STATUS_LOCAL_PARA_ML[dados.status_anuncio as "ativo" | "pausado" | "encerrado"];
     }
 
     const temVariacoes = detalhe.itens.some((i) => extrairIdVariacaoML(i.codigo_anuncio_item) !== null);
@@ -3722,7 +3752,7 @@ export const alterarStatusAnuncio = async (
         // derem certo são gravados no banco, e o status do pai reflete o estado REAL resultante,
         // nunca o solicitado às cegas, para o banco não divergir do que ficou no ML.
         const accessToken = await obterTokenAcessoMercadoLivre();
-        const statusFinal = new Map<number, "ativo" | "pausado" | "encerrado">();
+        const statusFinal = new Map<number, StatusAnuncioItemLocal>();
         const falhas: string[] = [];
 
         for (const item of detalhe.itens) {
@@ -3744,7 +3774,7 @@ export const alterarStatusAnuncio = async (
             }
         }
 
-        const agregado: "ativo" | "pausado" | "encerrado" = statusFinal.size === 0
+        const agregado: StatusAnuncioItemLocal = statusFinal.size === 0
             ? status
             : [...statusFinal.values()].includes("ativo")
                 ? "ativo"
