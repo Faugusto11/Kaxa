@@ -1427,11 +1427,21 @@ const statusCriadoNoML = async (
         const normalizado = normalizarStatusML(statusDaResposta);
         if (normalizado !== "ativo") return normalizado;
     }
-    try {
-        const item = await buscarAnuncioMercadoLivre(accessToken, codigo);
-        if (item?.status) return normalizarStatusML(item.status);
-    } catch {
-        // Sem releitura não há como saber: segue com o que a resposta do POST disse.
+
+    // O ML responde "active" no POST e passa o item para "under_review" na sequência (medido em
+    // 11/11/2026: o item já estava em análise segundos depois da resposta). Uma releitura
+    // imediata ainda pega "active", então a publicação espera um pouco e pergunta de novo — few
+    // segundos de espera é o preço de o vendedor ver o estado certo na tela.
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+        if (tentativa > 0) await new Promise((r) => setTimeout(r, 3000));
+        try {
+            const item = await buscarAnuncioMercadoLivre(accessToken, codigo);
+            if (!item?.status) continue;
+            const normalizado = normalizarStatusML(item.status);
+            if (normalizado !== "ativo") return normalizado;
+        } catch {
+            // Sem releitura não há como saber: tenta de novo ou segue com o que o POST disse.
+        }
     }
     return normalizarStatusML(statusDaResposta ?? "active");
 };
