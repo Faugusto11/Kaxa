@@ -709,6 +709,16 @@ com status `under_review` no ML e "Encerrado" no sistema).
   encerrado ou editado.
 - Anúncio em análise **bloqueia** novo anúncio do mesmo produto/família, como ativo e pausado
   bloqueiam — o item já foi publicado, mesmo que ainda em análise.
+- **A transição acontece DEPOIS do `POST /items`:** a resposta do POST vem com o status `active`
+  e o item passa para `under_review` na sequência (confirmado em 11/11/2026: `MLB7979943196` foi
+  criado como "active" e já estava em `under_review` quando o anúncio foi conferido, segundos
+  depois). Por isso a publicação **rele o item no ML** (`GET /items/{id}`) antes de gravar o status
+  local (`statusCriadoNoML`, em `backend/src/services/anuncios.ts`). Gravar o status da resposta do
+  POST deixaria o anúncio "ativo" no sistema enquanto o ML o segura para revisão.
+- Como a busca do ML não devolve item em análise, **a sincronização não alcança esse estado**: o
+  status de um anúncio que entra em análise depois de publicado só é corrigido pelo sync individual
+  (`POST /api/anuncios/:id/sincronizar`) ou pelo webhook de `items`, quando o app do ML estiver
+  apontando para a URL de notificações.
 - Mudança de schema: `anuncio.status_anuncio` e `anuncio_item.status_anuncio_item` ganharam o
   valor `em_analise` (ver `banco de dados/kanzas-bd.sql`).
 

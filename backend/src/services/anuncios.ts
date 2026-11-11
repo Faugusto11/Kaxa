@@ -1412,6 +1412,30 @@ const sufixoAvisosValidacao = (avisos: AvisoMercadoLivre[]): string => {
 const avisosParaTela = (avisos: AvisoMercadoLivre[]): string[] =>
     [...new Set(avisos.map((a) => `Mercado Livre: ${a.mensagem}`))];
 
+
+// Status do anúncio logo depois de criado: o ML responde "active" no POST /items e pode passar o
+// item para "under_review" na sequência (anúncio novo, marca de catálogo, conta de teste). A
+// busca do ML não devolve item em análise, então a sincronização não alcança esse estado depois —
+// é a própria publicação que precisa guardar o que o ML disse. Sem isso, o anúncio ficaria
+// "ativo" no sistema enquanto o ML o segura para revisão.
+const statusCriadoNoML = async (
+    accessToken: string,
+    codigo: string,
+    statusDaResposta?: string,
+): Promise<StatusAnuncioLocal> => {
+    if (statusDaResposta) {
+        const normalizado = normalizarStatusML(statusDaResposta);
+        if (normalizado !== "ativo") return normalizado;
+    }
+    try {
+        const item = await buscarAnuncioMercadoLivre(accessToken, codigo);
+        if (item?.status) return normalizarStatusML(item.status);
+    } catch {
+        // Sem releitura não há como saber: segue com o que a resposta do POST disse.
+    }
+    return normalizarStatusML(statusDaResposta ?? "active");
+};
+
 // ==================== TABELA DE MEDIDAS (GUIA DE TAMANHOS) ====================
 //
 // Categoria de moda não publica sem apontar para uma tabela de medidas da conta: SIZE_GRID_ID no
@@ -2160,7 +2184,7 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         };
     }
 
-    const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as { id: string; permalink: string; title?: string };
+    const criado = (await criarAnuncioMercadoLivre(accessToken, payload)) as { id: string; permalink: string; title?: string; status?: string };
 
     // Reenvia as fotos logo na sequência: no User Products o ML pode reencaixar o item num User
     // Product antigo (mesma chave de atributos, mesmo de anúncio excluído) e ignorar as fotos do
@@ -2181,6 +2205,9 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
     // tela mostrando um título que não é o do anúncio, e a primeira sincronização o sobrescreveria.
     const tituloPublicado = criado.title || dados.titulo_anuncio;
 
+    // O status vem do ML: item novo pode nascer em "under_review" (aguardando aprovação).
+    const statusCriado = await statusCriadoNoML(accessToken, criado.id, criado.status);
+
     if (dados.descricao_anuncio) {
         await atualizarDescricaoMercadoLivre(accessToken, criado.id, dados.descricao_anuncio);
     }
@@ -2189,8 +2216,8 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         `insert into anuncio (
             tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
             titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
-        ) values ('produto', null, ?, ?, ?, ?, 'ativo', ?, ?)`,
-        [produto.id_produto, criado.id, tituloPublicado, dados.tipo_anuncio, criado.permalink, dados.descricao_anuncio ?? null],
+        ) values ('produto', null, ?, ?, ?, ?, ?, ?, ?)`,
+        [produto.id_produto, criado.id, tituloPublicado, dados.tipo_anuncio, statusCriado, criado.permalink, dados.descricao_anuncio ?? null],
     )) as { insertId: number };
     const idAnuncio = resultado.insertId;
 
@@ -2199,8 +2226,8 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
             id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
             valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
             permalink_anuncio_item, codigo_grade_ml, codigo_linha_grade_ml
-        ) values (?, ?, ?, null, ?, ?, 'ativo', null, ?, ?, ?)`,
-        [idAnuncio, produto.id_produto, `${criado.id}-UNICO`, dados.valor_venda_anuncio_item, dados.quantidade_anuncio_item, criado.permalink,
+        ) values (?, ?, ?, null, ?, ?, ?, null, ?, ?, ?)`,
+        [idAnuncio, produto.id_produto, `${criado.id}-UNICO`, dados.valor_venda_anuncio_item, dados.quantidade_anuncio_item, statusCriado, criado.permalink,
          gradeDoProduto?.codigo_grade_ml ?? null, gradeDoProduto?.codigo_linha_grade_ml ?? null],
     )) as { insertId: number };
 
@@ -2369,7 +2396,7 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
         };
     }
 
-    type MembroPublicado = { membro: typeof membros[number]; id: string; permalink: string; familyId: string | null };
+    type MembroPublicado = { membro: typeof membros[number]; id: string; permalink: string; familyId: string | null; status: StatusAnuncioLocal };
     const publicados: MembroPublicado[] = [];
 
     try {
@@ -2378,12 +2405,14 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
                 id: string;
                 permalink: string;
                 family_id?: number | string | null;
+                status?: string;
             };
             publicados.push({
                 membro: m,
                 id: criado.id,
                 permalink: criado.permalink,
                 familyId: criado.family_id != null ? String(criado.family_id) : null,
+                status: await statusCriadoNoML(accessToken, criado.id, criado.status),
             });
 
             if (dados.descricao_anuncio) {
@@ -2455,16 +2484,26 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
 
     const paiVivo = existentes[0] && !existentes[0].arquivado_anuncio ? existentes[0] : null;
 
+    // Status do pai: o que o ML disse dos membros. Se algum membro estiver ativo, o anúncio está
+    // em venda; se todos estiverem em análise (item novo aguardando aprovação), o pai também está.
+    const statusDoPai: StatusAnuncioLocal = publicados.some((p) => p.status === "ativo")
+        ? "ativo"
+        : publicados.some((p) => p.status === "pausado")
+            ? "pausado"
+            : publicados.some((p) => p.status === "em_analise")
+                ? "em_analise"
+                : "encerrado";
+
     let idAnuncio: number;
     if (paiVivo) {
         idAnuncio = paiVivo.id_anuncio;
         await db.query(
             `update anuncio set
                 tipo_origem_anuncio = 'familia', id_familia = ?, titulo_anuncio = ?, tipo_anuncio = ?,
-                status_anuncio = 'ativo', permalink_anuncio = ?, descricao_anuncio = ?
+                status_anuncio = ?, permalink_anuncio = ?, descricao_anuncio = ?
              where id_anuncio = ?`,
             [
-                dados.id_familia, nomeFamilia, dados.tipo_anuncio,
+                dados.id_familia, nomeFamilia, dados.tipo_anuncio, statusDoPai,
                 publicados[0].permalink, dados.descricao_anuncio ?? null, idAnuncio,
             ],
         );
@@ -2473,8 +2512,8 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
             `insert into anuncio (
                 tipo_origem_anuncio, id_familia, id_produto, codigo_anuncio,
                 titulo_anuncio, tipo_anuncio, status_anuncio, permalink_anuncio, descricao_anuncio
-            ) values ('familia', ?, null, ?, ?, ?, 'ativo', ?, ?)`,
-            [dados.id_familia, codigoAnuncio, nomeFamilia, dados.tipo_anuncio, publicados[0].permalink, dados.descricao_anuncio ?? null],
+            ) values ('familia', ?, null, ?, ?, ?, ?, ?, ?)`,
+            [dados.id_familia, codigoAnuncio, nomeFamilia, dados.tipo_anuncio, statusDoPai, publicados[0].permalink, dados.descricao_anuncio ?? null],
         )) as { insertId: number };
         idAnuncio = resultado.insertId;
     }
@@ -2752,11 +2791,15 @@ export const adicionarVariacoesAnuncio = async (
         throw { status: 200, message: `Modo homologação: ${membros.length} variação(ões) passariam na validação do Mercado Livre. Nada foi publicado.` };
     }
 
-    const publicados: { m: typeof membros[number]; id: string; permalink: string }[] = [];
+    const publicados: { m: typeof membros[number]; id: string; permalink: string; status: StatusAnuncioItemLocal }[] = [];
     try {
         for (const m of membros) {
-            const criado = (await criarAnuncioMercadoLivre(accessToken, montarPayload(m))) as { id: string; permalink: string };
-            publicados.push({ m, id: criado.id, permalink: criado.permalink });
+            const criado = (await criarAnuncioMercadoLivre(accessToken, montarPayload(m))) as { id: string; permalink: string; status?: string };
+            const statusItem = await statusCriadoNoML(accessToken, criado.id, criado.status);
+            publicados.push({
+                m, id: criado.id, permalink: criado.permalink,
+                status: statusItem === "rascunho" ? "ativo" : statusItem,
+            });
             if (detalhe.descricao_anuncio) await atualizarDescricaoMercadoLivre(accessToken, criado.id, detalhe.descricao_anuncio);
         }
     } catch (erro) {
@@ -2776,10 +2819,10 @@ export const adicionarVariacoesAnuncio = async (
                 id_anuncio, id_produto, codigo_anuncio_item, nome_anuncio_item,
                 valor_venda_anuncio_item, quantidade_anuncio_item, status_anuncio_item, atributos_anuncio_item,
                 permalink_anuncio_item, codigo_grade_ml, codigo_linha_grade_ml
-            ) values (?, ?, ?, ?, ?, ?, 'ativo', ?, ?, ?, ?)`,
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 idAnuncio, p.m.produto.id_produto, p.id, p.m.produto.nome_produto,
-                p.m.item.valor_venda_anuncio_item, p.m.item.quantidade_anuncio_item,
+                p.m.item.valor_venda_anuncio_item, p.m.item.quantidade_anuncio_item, p.status,
                 Object.keys(variante).length > 0 ? JSON.stringify(variante) : null,
                 p.permalink, grade?.codigo_grade_ml ?? null, grade?.codigo_linha_grade_ml ?? null,
             ],
