@@ -679,7 +679,7 @@ export const buscarAnuncioMercadoLivre = async (
 
 // Atualiza um anúncio existente no Mercado Livre. PUT /items/{id} aceita title, price,
 // available_quantity, status e variations. ML exige enviar TODOS os ids de variação no array,
-// senão as ausentes são removidas. Sucesso retorna {} com status 200.
+// senão as ausentes são removidas. Sucesso retorna o item atualizado (title, attributes, warnings).
 // Renomeia a família User Products direto no recurso da família (testes de 02/10/2026): em
 // conta de teste o PUT /items com family_name foi recusado sempre ("The field family name is
 // invalid"), e este recurso aceitou. É o segundo caminho, tentado só quando o primeiro recusa.

@@ -259,3 +259,15 @@ export const tokenPermite = (
     dominio: DominioIntegracao,
     nivel: Exclude<NivelAcessoIntegracao, "nenhum">,
 ) => ORDEM_NIVEL[token.escopo[dominio]] >= ORDEM_NIVEL[nivel];
+
+// Últimas chamadas de um token na API de integração (#47), para o admin ver o que ele fez.
+export const listarUsoTokenIntegracao = async (id: number, limite = 100) =>
+    db.query(
+        `select metodo_uso_token_integracao_externa as metodo, rota_uso_token_integracao_externa as rota,
+                status_uso_token_integracao_externa as status, data_uso_token_integracao_externa as data
+         from uso_token_integracao_externa
+         where id_token_integracao_externa = ?
+         order by id_uso_token_integracao_externa desc
+         limit ?`,
+        [id, limite],
+    );

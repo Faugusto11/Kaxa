@@ -6,6 +6,7 @@ import {
     tokenPermite,
 } from "../services/tokensIntegracao.js";
 import { DominioIntegracao, NivelAcessoIntegracao, TokenIntegracaoAutenticado } from "../models/tokensIntegracao.js";
+import { db } from "../utils/banco.js";
 
 // Middleware à parte do `exigirAutenticacao`, de propósito (#46/#47): o 401 de sessão carrega
 // `codigo: "SESSAO_INVALIDA"`, que faz o frontend derrubar a sessão do admin. Um token de
@@ -62,3 +63,42 @@ export const exigirEscopo =
 
         next();
     };
+
+// Limite por token, não por IP (o consumidor é uma máquina só), e registro de cada chamada: qual
+// token, qual rota, quando e com que resultado (#47). Vem depois de `exigirTokenIntegracao`.
+// O 429 tem código próprio — nunca "SESSAO_INVALIDA", que derrubaria a sessão do admin no frontend.
+// shortcut: contador em memória, zera ao reiniciar o backend; basta para um processo só.
+export const CODIGO_LIMITE_INTEGRACAO = "LIMITE_DE_REQUISICOES";
+const LIMITE_POR_MINUTO = 60;
+const janelas = new Map<number, { janela: number; total: number }>();
+
+export const limitarEAuditarToken = (req: Request, res: Response, next: NextFunction) => {
+    const token = obterTokenIntegracao(res);
+    // Sem a query string: ela pode levar termo de busca, que não é dado de auditoria.
+    const rota = `${req.baseUrl}${req.path}`;
+
+    res.on("finish", () => {
+        db.query(
+            `insert into uso_token_integracao_externa (
+                id_token_integracao_externa, metodo_uso_token_integracao_externa,
+                rota_uso_token_integracao_externa, status_uso_token_integracao_externa
+            ) values (?, ?, ?, ?)`,
+            [token.id, req.method, rota.slice(0, 255), res.statusCode],
+        ).catch((error) => console.error("Falha ao registrar uso do token de integração:", error));
+    });
+
+    const janela = Math.floor(Date.now() / 60_000);
+    const atual = janelas.get(token.id);
+    const total = atual?.janela === janela ? atual.total + 1 : 1;
+    janelas.set(token.id, { janela, total });
+
+    if (total > LIMITE_POR_MINUTO) {
+        res.setHeader("Retry-After", "60");
+        return res.status(429).json({
+            error: `Limite de ${LIMITE_POR_MINUTO} requisições por minuto atingido. Tente de novo em um minuto.`,
+            codigo: CODIGO_LIMITE_INTEGRACAO,
+        });
+    }
+
+    next();
+};

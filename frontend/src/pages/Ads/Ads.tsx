@@ -39,6 +39,7 @@ import { chaveTarifa } from "@/lib/tarifa";
 import ModalDadosFiscais from "@/components/Ads/ModalDadosFiscais";
 import VerNoMercadoLivre from "@/components/Ads/VerNoMercadoLivre";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { CAMPANHAS_ATIVAS } from "@/model/promocaoModel";
 
 type StatusAnuncio = "rascunho" | "ativo" | "pausado" | "encerrado";
 type TipoOrigem = "produto" | "familia" | "importado";
@@ -713,7 +714,7 @@ const Ads = () => {
 
             {/* O w-full do botão é relativo ao wrapper, não à barra de filtros: sem ele o botão
                 desabilitado (que não tem o Link em volta) se esticava por toda a linha. */}
-            <div className="w-full md:w-auto">
+            <div className={CAMPANHAS_ATIVAS ? "w-full md:w-auto" : "hidden"}>
               {mlIndisponivel ? (
                 <Button variant="outline" className="py-5 w-full" disabled title={semML}>
                   <Tag size={18} />
@@ -1170,7 +1171,7 @@ const Ads = () => {
                               <PencilSimple size={14} />
                               Editar
                             </DropdownMenuItem>
-                            {anuncio.status_anuncio === "ativo" && (
+                            {CAMPANHAS_ATIVAS && anuncio.status_anuncio === "ativo" && (
                               <DropdownMenuItem
                                 className="gap-2 cursor-pointer"
                                 disabled={mlIndisponivel}

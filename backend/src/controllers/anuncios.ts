@@ -15,6 +15,7 @@ import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosF
 import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, contarFamiliasUserProduct, isAnuncioFamilia, isCodigoMLB, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { sincronizarPromocoesConta } from "../services/promocoes.js";
+import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
 import { CriacaoAnuncio, EdicaoAnuncio } from "../models/anuncios.js";
 import type { ComboTarifa } from "../services/anuncios.js";
 import type { ResultadoCriacaoAnuncio } from "../services/anuncios.js";
@@ -94,7 +95,7 @@ export const autenticarMercadoLivre = async (req: Request, res: Response) => {
         // Promoções (#51) dependem dos anúncios já gravados localmente, então vêm depois deles.
         sincronizarAnunciosML()
             .catch((err) => console.error("Falha na sincronização automática de anúncios após conectar o Mercado Livre:", err))
-            .then(() => sincronizarPromocoesConta())
+            .then(() => (CAMPANHAS_ATIVAS ? sincronizarPromocoesConta() : undefined))
             .catch((err) => console.error("Falha na sincronização automática de promoções após conectar o Mercado Livre:", err));
         sincronizarVendasML().catch((err) => console.error("Falha na sincronização automática de vendas após conectar o Mercado Livre:", err));
 

@@ -12,7 +12,7 @@ import {
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
-import { importarAnuncioVendidoML } from "./anuncios.js";
+import { importarAnuncioVendidoML, limitarEstoqueAnunciadoAoProduto } from "./anuncios.js";
 import { DadosVendaManual, FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
 
@@ -51,11 +51,16 @@ const nomeCompradorDoPedido = (pedido: PedidoMercadoLivre): string | null => {
 const upsertVenda = async (
     pedido: PedidoMercadoLivre,
     status: "pago" | "cancelado",
-): Promise<{ idVenda: number; inserida: boolean }> => {
+): Promise<{ idVenda: number; inserida: boolean; status: "pago" | "cancelado" }> => {
     const existente = (await db.query(
-        "select id_venda from venda where cod_venda = ?",
+        "select id_venda, status_venda from venda where cod_venda = ?",
         [String(pedido.id)],
-    )) as { id_venda: number }[];
+    )) as { id_venda: number; status_venda: "pago" | "cancelado" }[];
+
+    // Cancelada não volta a "pago": o ML não desfaz cancelamento, mas um pedido estornado (tópico
+    // payments) pode continuar "paid" em orders — sem isto a sincronização seguinte reabria a venda
+    // e baixava o estoque de novo.
+    if (existente[0]?.status_venda === "cancelado") status = "cancelado";
 
     const estado = extrairUF(pedido.shipping?.receiver_address?.state?.id);
     const cidade = pedido.shipping?.receiver_address?.city?.name ?? null;
@@ -75,7 +80,7 @@ const upsertVenda = async (
              where id_venda = ?`,
             [estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador, existente[0].id_venda],
         );
-        return { idVenda: existente[0].id_venda, inserida: false };
+        return { idVenda: existente[0].id_venda, inserida: false, status };
     }
 
     const resultado = await db.query(
@@ -85,7 +90,7 @@ const upsertVenda = async (
          ) values (?, ?, ?, ?, ?, ?, ?, ?)`,
         [String(pedido.id), estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador],
     );
-    return { idVenda: Number(resultado.insertId), inserida: true };
+    return { idVenda: Number(resultado.insertId), inserida: true, status };
 };
 
 type ItemDaBaixa = { quantidade_venda_item: number; id_produto: number | null; id_anuncio_item: number | null };
@@ -224,11 +229,11 @@ export type ResultadoPedidoVenda = {
 // gravado — nem a venda — para não aparecer no financeiro algo que pode nunca virar venda. Quando
 // ele for pago, a notificação seguinte do orders_v2 traz o pedido de novo e aí ele entra.
 export const processarPedidoVenda = async (pedido: PedidoMercadoLivre): Promise<ResultadoPedidoVenda | null> => {
-    const status = statusVendaDoPedido(pedido);
-    if (!status) return null;
+    const statusDoPedido = statusVendaDoPedido(pedido);
+    if (!statusDoPedido) return null;
 
     const avisos: string[] = [];
-    const { idVenda, inserida } = await upsertVenda(pedido, status);
+    const { idVenda, inserida, status } = await upsertVenda(pedido, statusDoPedido);
 
     for (const itemPedido of pedido.order_items ?? []) {
         const codigos = codigosPossiveisDoItem(itemPedido);
@@ -265,7 +270,9 @@ export const processarPedidoVenda = async (pedido: PedidoMercadoLivre): Promise<
              on duplicate key update
                 quantidade_venda_item = values(quantidade_venda_item),
                 valor_venda_item = values(valor_venda_item),
-                custo_venda_item = values(custo_venda_item)`,
+                -- Custo já gravado é o da época da venda (ou o estimado no Financeiro): reprocessar
+                -- o pedido só preenche o que ainda está vazio.
+                custo_venda_item = coalesce(custo_venda_item, values(custo_venda_item))`,
             [idVenda, anuncioItem.id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
         );
     }
@@ -618,6 +625,7 @@ export const registrarVendaManual = async (dados: DadosVendaManual): Promise<Ven
         return id;
     });
 
+    await limitarEstoqueAnunciadoAoProduto(venda.itens.map((i) => i.id_produto));
     return buscarVendaDetalhe(idVenda);
 };
 
@@ -661,6 +669,7 @@ export const editarVendaManual = async (idVenda: number, dados: DadosVendaManual
         await ajustarEstoqueDaVenda(idVenda, -1, conn);
     });
 
+    await limitarEstoqueAnunciadoAoProduto(venda.itens.map((i) => i.id_produto));
     return buscarVendaDetalhe(idVenda);
 };
 

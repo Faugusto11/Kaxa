@@ -1,5 +1,8 @@
 // Campanhas e promoções do Mercado Livre (#51) — espelha backend/src/models/promocoes.ts.
 
+// Campanhas ficam fora do TCC: rota e atalhos ocultos por esta chave (o backend tem a mesma).
+export const CAMPANHAS_ATIVAS = false;
+
 export type StatusPromocao = "candidato" | "programado" | "ativo";
 
 export interface PromocaoLocalModel {

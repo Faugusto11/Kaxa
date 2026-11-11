@@ -145,6 +145,11 @@ type GrupoDaLinha = {
     individual: boolean;
 };
 
+// "AAAA-MM-DD" no relógio do servidor. toISOString() converteria para UTC e jogaria no dia seguinte
+// a venda das 21h às 24h (horário de Brasília), enquanto o agrupamento por mês já usava hora local.
+const diaLocal = (data: Date) =>
+    `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
+
 const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLinha => {
     const data = new Date(linha.data_venda);
     // Item vendido por um anúncio sem produto do sistema vinculado. Numa visão por produto ou por
@@ -190,7 +195,7 @@ const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLin
             const inicioSemana = new Date(data);
             const diaSemana = (inicioSemana.getDay() + 6) % 7; // 0 = segunda
             inicioSemana.setDate(inicioSemana.getDate() - diaSemana);
-            const chave = inicioSemana.toISOString().slice(0, 10);
+            const chave = diaLocal(inicioSemana);
             return { chave, rotulo: `Semana de ${chave}`, idAnuncio: null, individual: false };
         }
         case "mes": {
@@ -199,7 +204,7 @@ const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLin
         }
         case "dia":
         default: {
-            const chave = data.toISOString().slice(0, 10);
+            const chave = diaLocal(data);
             return { chave, rotulo: chave, idAnuncio: null, individual: false };
         }
     }

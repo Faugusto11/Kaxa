@@ -4,6 +4,7 @@ import {
   excluirTokenIntegracao,
   listarTokensIntegracao,
   revogarTokenIntegracao,
+  listarUsoTokenIntegracao,
 } from "../services/tokensIntegracao.js";
 import { obterTokenIntegracao } from "../middlewares/tokenIntegracao.js";
 import { DadosCriacaoTokenIntegracao } from "../models/tokensIntegracao.js";
@@ -58,6 +59,14 @@ export const excluir = async (req: Request, res: Response) => {
   try {
     await excluirTokenIntegracao(lerId(req));
     return res.json({ message: "Token excluído." });
+  } catch (error) {
+    return responderErro(res, error);
+  }
+};
+
+export const uso = async (req: Request, res: Response) => {
+  try {
+    return res.json({ chamadas: await listarUsoTokenIntegracao(lerId(req)) });
   } catch (error) {
     return responderErro(res, error);
   }

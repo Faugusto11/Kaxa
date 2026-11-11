@@ -11,7 +11,7 @@ import {
     buscarContaML,
 } from "../controllers/config.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
-import { criar as criarTokenIntegracao, excluir as excluirTokenIntegracao, listar as listarTokensIntegracao, revogar as revogarTokenIntegracao } from "../controllers/tokensIntegracao.js";
+import { criar as criarTokenIntegracao, excluir as excluirTokenIntegracao, listar as listarTokensIntegracao, revogar as revogarTokenIntegracao, uso as usoTokenIntegracao } from "../controllers/tokensIntegracao.js";
 
 const route = Router();
 
@@ -31,5 +31,6 @@ route.get("/tokens-integracao", exigirAutenticacao, listarTokensIntegracao);
 route.post("/tokens-integracao", exigirAutenticacao, criarTokenIntegracao);
 route.patch("/tokens-integracao/:id/revogar", exigirAutenticacao, revogarTokenIntegracao);
 route.delete("/tokens-integracao/:id", exigirAutenticacao, excluirTokenIntegracao);
+route.get("/tokens-integracao/:id/uso", exigirAutenticacao, usoTokenIntegracao);
 
 export default route;

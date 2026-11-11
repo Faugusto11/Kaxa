@@ -1,3 +1,4 @@
+import { CAMPANHAS_ATIVAS } from "./model/promocaoModel";
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
@@ -115,7 +116,7 @@ function AuthenticatedLayout() {
                 <Route path="/anuncios/criar" element={<AdsCreate />} />
                 <Route path="/anuncios/editar/:id" element={<AdsEdit />} />
                 <Route path="/anuncios/tabelas-medidas" element={<SizeCharts />} />
-                <Route path="/anuncios/campanhas" element={<Promotions />} />
+                {CAMPANHAS_ATIVAS && <Route path="/anuncios/campanhas" element={<Promotions />} />}
               </Route>
 
               {/* Anúncios e Financeiro mostram o acervo trazido do ML. Só fecham para quem já

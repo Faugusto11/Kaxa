@@ -392,7 +392,7 @@ const TokensIntegracao = () => {
                     <input
                       id="nome-token"
                       className={CLASSE_CAMPO}
-                      placeholder="Ex: Vitrine da loja"
+                      placeholder="Ex: Assistente de IA"
                       value={nome}
                       maxLength={100}
                       onChange={(e) => setNome(e.target.value)}

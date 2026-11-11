@@ -1,5 +1,9 @@
 // Campanhas e promoções do Mercado Livre (#51). Ver services/promocoes.ts.
 
+// Campanhas ficam fora do TCC: tela, rotas, webhook e varredura desligados por esta chave. O código
+// e a tabela promocao_anuncio continuam, para a funcionalidade ser retomada depois.
+export const CAMPANHAS_ATIVAS = false;
+
 export type StatusPromocao = "candidato" | "programado" | "ativo";
 
 // Uma linha de promocao_anuncio, já com o custo do produto vinculado para a tela avaliar a margem.

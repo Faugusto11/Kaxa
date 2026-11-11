@@ -645,3 +645,22 @@ create table token_integracao_externa (
     unique key uk_token_integracao_externa_hash (hash_token_integracao_externa),
     unique key uk_token_integracao_externa_prefixo (prefixo_token_integracao_externa)
 );
+
+-- Registro de uso da API de integração (#47): qual token chamou qual rota, quando e com que
+-- resultado. Expurgado com 90 dias, junto com as notificações do ML.
+create table uso_token_integracao_externa (
+    id_uso_token_integracao_externa bigint auto_increment primary key,
+    id_token_integracao_externa int not null,
+    metodo_uso_token_integracao_externa varchar(10) not null,
+    rota_uso_token_integracao_externa varchar(255) not null,
+    status_uso_token_integracao_externa smallint not null,
+    data_uso_token_integracao_externa datetime not null default current_timestamp,
+
+    key idx_uso_token_integracao_externa (id_token_integracao_externa, data_uso_token_integracao_externa),
+
+    constraint fk_uso_token_integracao_externa_token
+        foreign key (id_token_integracao_externa)
+        references token_integracao_externa(id_token_integracao_externa)
+        on delete cascade
+        on update cascade
+);

@@ -913,6 +913,33 @@ vai ter produto do sistema vinculado, o aviso pode ser dispensado por anúncio
 — por anúncio e não por linha de venda, porque o mesmo MLB reaparece em dezenas de pedidos. Dispensar
 não altera número nenhum: o item continua no faturamento e no lucro com custo zero.
 
+**Correções de 11/11/2026 (auditoria por leitura de código, sem conferência contra a API):**
+
+- **Custo gravado não é reescrito.** Reprocessar um pedido só preenche `custo_venda_item` que está
+  nulo (`coalesce` no upsert de `processarPedidoVenda`). Antes cada sincronização trocava o custo
+  histórico pelo custo atual do produto e apagava o custo estimado no Financeiro.
+- **Venda cancelada não volta a "pago".** O estorno chega pelo tópico `payments` e cancela a venda;
+  se o pedido continuar `paid` em `/orders`, a sincronização seguinte reabria a venda e baixava o
+  estoque de novo. `upsertVenda()` agora mantém `cancelado`.
+- **Custo e estoque seguem `anuncio_item.id_produto`**, não `anuncio.id_produto`. "Vincular" um
+  anúncio importado de item único grava o produto também no item e preenche o custo das vendas sem
+  custo (`vincularAnuncio()`); com mais de um item o vínculo fica só na raiz.
+- **Venda manual limita o anunciado.** Depois de registrar ou editar venda manual,
+  `limitarEstoqueAnunciadoAoProduto()` manda `available_quantity` = estoque do produto para os
+  anúncios dele que anunciavam mais do que sobrou (0 faz o ML pausar o item).
+- **A edição só manda preço e estoque que mudaram** (`precoEEstoqueAlterados()`): reenviar o estoque
+  local numa edição de descrição sobrescrevia o estoque real do ML. Preço alterado ainda leva a
+  quantidade junto, pela regra da automação de preços (seção 3).
+- **Sincronização completa respeita o agrupamento local.** Como `/items/search` não devolve
+  encerrados, família criada aqui com um membro só no ar era reclassificada como avulso e duplicada.
+  Agora família local é ressincronizada pelos próprios itens e avulso local nunca entra em família.
+  Item que sumiu da resposta e tem venda vira `encerrado` em vez de ser apagado.
+- **Item excluído no ML só com `404` ou `sub_status` `deleted`** no `GET /items/{id}` — o multiget
+  descarta qualquer resposta diferente de 200, e um erro passageiro apagava o registro local.
+
+O que continua em aberto (tarifa no lucro, endereço do pedido, fuso, entre outros) está na nota
+"Pendências da integração com o Mercado Livre" do vault do projeto.
+
 ---
 
 ## 11. Notificações (webhooks) — `orders_v2`, `items`, `items_prices`, `payments`, `shipments` (#43, #44)

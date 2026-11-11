@@ -16,14 +16,15 @@ import {
 } from "./vendas.js";
 import { buscarConfiguracaoSistema } from "./configuracao.js";
 import { NotificacaoMercadoLivre, NotificacaoMercadoLivreLog } from "../models/mercadoLivre.js";
+import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
 
 // Tópicos aceitos hoje (#43, #44). "shipments" é recebido e auditado, mas ainda não processado: o
 // sistema não tem nenhum campo de status de envio para atualizar — ver
 // documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
 // "public_offers" e "public_candidates" são as promoções (#51): oferta criada ou mudou de status, e
 // item convidado para uma campanha.
-const TOPICOS_PROCESSADOS = new Set(["orders_v2", "items", "items_prices", "payments", "public_offers", "public_candidates"]);
-const TOPICOS_PROMOCAO = new Set(["public_offers", "public_candidates"]);
+const TOPICOS_PROMOCAO = new Set(CAMPANHAS_ATIVAS ? ["public_offers", "public_candidates"] : []);
+const TOPICOS_PROCESSADOS = new Set(["orders_v2", "items", "items_prices", "payments", ...TOPICOS_PROMOCAO]);
 
 // Só o resultado final de uma disputa devolve mercadoria ao estoque. "in_mediation" é o meio do
 // caminho — a mediação pode terminar sem estorno — e por isso é auditado sem reverter nada.
@@ -91,6 +92,7 @@ const processarItem = async (notificacao: NotificacaoMercadoLivre): Promise<stri
     // Mudança de preço é o sinal mais confiável de promoção: começar, terminar ou cair (aumentar o
     // preço derruba o desconto) mexem no preço do item. Falhar aqui não desfaz a ressincronização.
     let promocoes = "";
+    if (!CAMPANHAS_ATIVAS) return `Anúncio local #${idAnuncio} ressincronizado a partir do item ${codigoItemML}.`;
     try {
         const total = await sincronizarPromocoesItem(await obterTokenAcessoMercadoLivre(), codigoItemML);
         promocoes = total > 0 ? ` ${total} promoção(ões) atualizada(s).` : "";
@@ -241,6 +243,11 @@ const expurgarNotificacoesAntigas = async () => {
         );
         const apagadas = Number(resultado.affectedRows ?? 0);
         if (apagadas > 0) console.log(`Auditoria do ML: ${apagadas} notificações com mais de ${DIAS_AUDITORIA_NOTIFICACOES} dias apagadas.`);
+        // Mesmo prazo para o registro de uso dos tokens de integração (#47).
+        await db.query(
+            `delete from uso_token_integracao_externa where data_uso_token_integracao_externa < now() - interval ? day`,
+            [DIAS_AUDITORIA_NOTIFICACOES],
+        );
     } catch (erro) {
         console.error("Falha ao expurgar notificações antigas do Mercado Livre:", erro);
     }

@@ -2,6 +2,7 @@ import { db } from "../utils/banco.js";
 import { GradeMercadoLivre, LinhaGradeMercadoLivre } from "../models/mercadoLivre.js";
 import {
     atualizarAnuncioMercadoLivre,
+    buscarAnuncioMercadoLivre,
     renomearFamiliaUserProductsML,
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
@@ -31,6 +32,7 @@ import { ErroController } from "../models/utils.js";
 import { atualizarDadosParaAnuncio, buscarAtributosProdutoML, buscarProdutoParaAnuncio } from "./produtos.js";
 import { exigirDadosFiscais } from "./fiscal.js";
 import { obterModoHomologacaoML } from "./configuracao.js";
+import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
 
 // Em modo homologação a criação não produz anúncio nenhum — nem no ML nem no banco —, então não
 // há AnuncioComItens para devolver. A união obriga quem chama a decidir o que fazer nos dois casos,
@@ -308,7 +310,7 @@ export const listarAnunciosLocais = async (): Promise<AnuncioListagem[]> => {
         left join (
             select codigo_item_ml, min(preco_promocao_anuncio) as preco_promocional
             from promocao_anuncio
-            where status_promocao_anuncio = 'ativo' and preco_promocao_anuncio is not null
+            where status_promocao_anuncio = 'ativo' and preco_promocao_anuncio is not null and ${CAMPANHAS_ATIVAS}
             group by codigo_item_ml
         ) promo on promo.codigo_item_ml = regexp_substr(ai.codigo_anuncio_item, '^MLB[0-9]+')
         -- Arquivados (excluídos do ML com venda registrada) são histórico: aparecem no financeiro
@@ -357,6 +359,29 @@ export const vincularAnuncio = async (
     }
     if (Number(resultado.affectedRows) === 0) {
         throw { status: 404, message: "Anúncio não encontrado" };
+    }
+
+    // Custo da venda e baixa de estoque chegam ao produto por anuncio_item.id_produto, não pela
+    // raiz do anúncio. Anúncio importado de item único acompanha o vínculo; com mais de um item não
+    // há como saber qual produto é de qual variação, e o vínculo segue só na raiz.
+    const itens = (await db.query(
+        `select ai.id_anuncio_item from anuncio_item ai
+         join anuncio a on a.id_anuncio = ai.id_anuncio
+         where a.id_anuncio = ? and a.tipo_origem_anuncio = 'importado'`,
+        [idAnuncio],
+    )) as { id_anuncio_item: number }[];
+    if (itens.length !== 1) return;
+
+    const idProduto = tipo === "produto" ? idVinculo : null;
+    await db.query(`update anuncio_item set id_produto = ? where id_anuncio_item = ?`, [idProduto, itens[0].id_anuncio_item]);
+    if (idProduto) {
+        // Vendas antigas sem custo passam a ter o do produto (0 = nunca informado, não preenche).
+        await db.query(
+            `update venda_item vi join produto p on p.id_produto = ?
+             set vi.custo_venda_item = round(p.custo_produto * vi.quantidade_venda_item, 2)
+             where vi.id_anuncio_item = ? and vi.custo_venda_item is null and p.custo_produto > 0`,
+            [idProduto, itens[0].id_anuncio_item],
+        );
     }
 };
 
@@ -408,8 +433,16 @@ const upsertAnuncioItem = async (
 const removerItensOrfaos = async (idAnuncio: number, codigosAtuais: string[]) => {
     if (codigosAtuais.length === 0) return;
     const placeholders = codigosAtuais.map(() => "?").join(", ");
+    // Item com venda fica (venda_item aponta para ele com on delete restrict — o delete abortava a
+    // sincronização inteira) e passa a encerrado.
     await db.query(
-        `delete from anuncio_item where id_anuncio = ? and codigo_anuncio_item not in (${placeholders})`,
+        `delete from anuncio_item where id_anuncio = ? and codigo_anuncio_item not in (${placeholders})
+           and not exists (select 1 from venda_item vi where vi.id_anuncio_item = anuncio_item.id_anuncio_item)`,
+        [idAnuncio, ...codigosAtuais],
+    );
+    await db.query(
+        `update anuncio_item set status_anuncio_item = 'encerrado', quantidade_anuncio_item = 0
+         where id_anuncio = ? and codigo_anuncio_item not in (${placeholders})`,
         [idAnuncio, ...codigosAtuais],
     );
 };
@@ -548,15 +581,35 @@ export const sincronizarAnunciosML = async (
 
     // Separa quem tem variação NATIVA do ML (tratado individualmente, item "-VAR-id") de quem é
     // candidato a agrupamento por family_id (variações publicadas como MLBs separados).
+    // Anúncio criado aqui mantém o agrupamento local. A busca não devolve encerrados, então uma
+    // família que ficou com um membro só no ar seria reclassificada como avulso e nasceria um
+    // segundo registro (importado, sem produto) para o mesmo MLB. Família local é ressincronizada
+    // pelos próprios itens, e avulso local nunca entra em família.
+    const locais = (await db.query(
+        `select a.id_anuncio, a.codigo_anuncio, ai.codigo_anuncio_item
+         from anuncio a left join anuncio_item ai on ai.id_anuncio = a.id_anuncio
+         where a.tipo_origem_anuncio <> 'importado' and a.arquivado_anuncio = false`,
+    )) as { id_anuncio: number; codigo_anuncio: string; codigo_anuncio_item: string | null }[];
+    const familiasLocais = new Set<number>();
+    const mlbsDeFamiliaLocal = new Set<string>();
+    const avulsosLocais = new Set<string>();
+    for (const l of locais) {
+        if (!isAnuncioFamilia(l.codigo_anuncio)) avulsosLocais.add(l.codigo_anuncio);
+        else if (l.codigo_anuncio_item && isCodigoMLB(l.codigo_anuncio_item)) {
+            familiasLocais.add(l.id_anuncio);
+            mlbsDeFamiliaLocal.add(l.codigo_anuncio_item);
+        }
+    }
+
     const comVariacaoNativa = anuncios.filter((a) => a.variations && a.variations.length > 0);
-    const semVariacaoNativa = anuncios.filter((a) => !a.variations || a.variations.length === 0);
+    const semVariacaoNativa = anuncios.filter((a) => (!a.variations || a.variations.length === 0) && !mlbsDeFamiliaLocal.has(a.id));
 
     // Agrupa por family_id. Nem toda família é variação: o ML usa o mesmo family_id para
     // republicações/duplicatas do mesmo produto (mesmo SKU/catálogo, sem SIZE/COLOR distinto).
     const porFamilyId = new Map<string, AnuncioML[]>();
     const avulsos: AnuncioML[] = [];
     for (const anuncio of semVariacaoNativa) {
-        const familyId = anuncio.family_id != null ? String(anuncio.family_id) : null;
+        const familyId = anuncio.family_id != null && !avulsosLocais.has(anuncio.id) ? String(anuncio.family_id) : null;
         if (familyId) {
             const grupo = porFamilyId.get(familyId);
             if (grupo) grupo.push(anuncio);
@@ -619,6 +672,16 @@ export const sincronizarAnunciosML = async (
         const { inserido } = await persistirAnuncioAvulso(accessToken, anuncio);
         contabilizar(inserido);
         await avancar();
+    }
+
+    // 4) Famílias criadas aqui: pelos MLBs que o registro local já tem (inclusive os encerrados).
+    for (const idAnuncio of familiasLocais) {
+        try {
+            await sincronizarAnuncioIndividual(idAnuncio);
+            atualizados++;
+        } catch (erro) {
+            console.error(`Falha ao ressincronizar a família local #${idAnuncio}:`, erro);
+        }
     }
 
     // Remove anúncios importados obsoletos: encerrados no ML ou que mudaram de forma de agrupamento
@@ -1121,6 +1184,46 @@ const estoqueDisponivelProduto = async (idProduto: number, quantidadeTotal: numb
     )) as { reservado: number }[];
 
     return quantidadeTotal - Number(reservado[0]?.reservado ?? 0);
+};
+
+// Baixa de estoque feita fora do ML (venda manual): o que está anunciado não pode passar do que o
+// produto tem, senão o ML continua vendendo a peça que já saiu no balcão. Falha aqui não desfaz a
+// venda — fica no log.
+// shortcut: variação nativa ("-VAR-") fica de fora, porque o PUT dela exige o array inteiro de
+// variações; anúncio criado aqui nunca é desse formato. Tratar se um importado assim for vinculado.
+export const limitarEstoqueAnunciadoAoProduto = async (idsProdutos: number[]): Promise<void> => {
+    if (idsProdutos.length === 0) return;
+    try {
+        const itens = (await db.query(
+            `select ai.id_anuncio_item, ai.codigo_anuncio_item, p.quantidade_produto
+             from anuncio_item ai
+             join anuncio a on a.id_anuncio = ai.id_anuncio
+             join produto p on p.id_produto = ai.id_produto
+             where ai.id_produto in (?) and a.status_anuncio in ('ativo', 'pausado')
+               and ai.status_anuncio_item <> 'encerrado'
+               and ai.quantidade_anuncio_item > p.quantidade_produto
+               and ai.codigo_anuncio_item not like '%-VAR-%'`,
+            [idsProdutos],
+        )) as { id_anuncio_item: number; codigo_anuncio_item: string; quantidade_produto: number }[];
+        if (itens.length === 0) return;
+
+        const accessToken = await obterTokenAcessoMercadoLivre();
+        for (const item of itens) {
+            const mlb = item.codigo_anuncio_item.match(/^MLB\d+/i)?.[0];
+            if (!mlb) continue;
+            try {
+                await atualizarAnuncioMercadoLivre(accessToken, mlb, { available_quantity: item.quantidade_produto });
+                await db.query(`update anuncio_item set quantidade_anuncio_item = ? where id_anuncio_item = ?`, [
+                    item.quantidade_produto,
+                    item.id_anuncio_item,
+                ]);
+            } catch (erro) {
+                console.error(`Estoque de ${mlb} não foi reduzido no Mercado Livre:`, erro);
+            }
+        }
+    } catch (erro) {
+        console.error("Falha ao limitar o estoque anunciado ao estoque do produto:", erro);
+    }
 };
 
 // Onde um produto já está anunciado (anúncio ativo ou pausado), considerando os três vínculos:
@@ -3111,6 +3214,43 @@ const prepararTrocaTabela = async (
     return linhaPorItem;
 };
 
+// Só vai ao ML o que mudou: reenviar o estoque local numa edição de descrição sobrescrevia o estoque
+// real do ML quando os dois divergiam (webhook perdido). Preço alterado leva a quantidade junto —
+// sozinho, o ML responde 400 em anúncio com automação de preços, em vez do 200 com aviso que
+// extrairAvisosMercadoLivre trata.
+const precoEEstoqueAlterados = (
+    item: AnuncioItem,
+    recebido: EdicaoAnuncioItem | undefined,
+): { price?: number; available_quantity?: number } => {
+    if (!recebido) return {};
+    const preco = Number(recebido.valor_venda_anuncio_item);
+    const quantidade = Number(recebido.quantidade_anuncio_item);
+    if (preco !== Number(item.valor_venda_anuncio_item)) return { price: preco, available_quantity: quantidade };
+    return quantidade !== Number(item.quantidade_anuncio_item) ? { available_quantity: quantidade } : {};
+};
+
+// Mesma regra da criação: não anunciar mais do que o produto tem. Só confere quem aumentou.
+const validarEstoqueDaEdicao = async (detalhe: AnuncioComItens, recebidos: Map<number, EdicaoAnuncioItem>) => {
+    const reservaConta = detalhe.status_anuncio === "ativo" || detalhe.status_anuncio === "pausado";
+    for (const item of detalhe.itens) {
+        const nova = Number(recebidos.get(item.id_anuncio_item)?.quantidade_anuncio_item);
+        if (!item.id_produto || !(nova > Number(item.quantidade_anuncio_item))) continue;
+
+        const [produto] = (await db.query(
+            `select nome_produto, quantidade_produto from produto where id_produto = ?`,
+            [item.id_produto],
+        )) as { nome_produto: string; quantidade_produto: number }[];
+        if (!produto) continue;
+
+        // O próprio item já está na conta do reservado: volta a ficar disponível para ele.
+        const proprio = reservaConta && item.status_anuncio_item !== "encerrado" ? Number(item.quantidade_anuncio_item) : 0;
+        const disponivel = (await estoqueDisponivelProduto(item.id_produto, produto.quantidade_produto)) + proprio;
+        if (nova > disponivel) {
+            throw { status: 400, message: `${produto.nome_produto}: quantidade anunciada (${nova}) maior que o estoque disponível (${disponivel})` };
+        }
+    }
+};
+
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
@@ -3125,6 +3265,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
 
     // Mapeia itens recebidos por id para casar com os itens persistidos.
     const itensRecebidos = new Map((dados.itens ?? []).map((i) => [i.id_anuncio_item, i]));
+    await validarEstoqueDaEdicao(detalhe, itensRecebidos);
 
     // Anúncio-pai de família: cada item é um MLB separado. Não existe um único MLB a editar — então
     // preço/quantidade/status/galeria vão por PUT individual em cada membro, e a descrição também
@@ -3247,11 +3388,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 }
             }
             const recebido = itensRecebidos.get(item.id_anuncio_item);
-            const payloadItem: Record<string, unknown> = {};
-            if (recebido) {
-                payloadItem.price = Number(recebido.valor_venda_anuncio_item);
-                payloadItem.available_quantity = Number(recebido.quantidade_anuncio_item);
-            }
+            const payloadItem: Record<string, unknown> = { ...precoEEstoqueAlterados(item, recebido) };
             // Status por item tem prioridade: cada membro da família pode ficar num status
             // diferente no ML (ex.: pausar só a cor que não vende). Sem override por item, cai no
             // status geral enviado pra tela toda (compatibilidade com o toggle em massa antigo).
@@ -3367,19 +3504,15 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     let itensParaPersistir = dados.itens;
 
     if (temVariacoes) {
-        // ML exige enviar TODAS as variações; ausências são apagadas. Usa valor recebido ou o atual.
-        payload.variations = detalhe.itens
+        // ML exige enviar TODAS as variações; ausências são apagadas. Quem não mudou vai só com o id.
+        const variacoes = detalhe.itens
             .map((item) => {
                 const idVar = extrairIdVariacaoML(item.codigo_anuncio_item);
                 if (idVar === null) return null;
-                const recebido = itensRecebidos.get(item.id_anuncio_item);
-                return {
-                    id: idVar,
-                    price: Number(recebido?.valor_venda_anuncio_item ?? item.valor_venda_anuncio_item),
-                    available_quantity: Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item),
-                };
+                return { id: idVar, ...precoEEstoqueAlterados(item, itensRecebidos.get(item.id_anuncio_item)) };
             })
             .filter((v) => v !== null);
+        if (variacoes.some((v) => Object.keys(v).length > 1)) payload.variations = variacoes;
 
         // Variação NATIVA do ML é um único MLB com sub-variações: as fotos são do anúncio como um
         // todo, não por variação (ver persistirAnuncioComVariacoes). Pega a galeria que qualquer
@@ -3400,8 +3533,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         // Item único: preço, quantidade e galeria vão no nível raiz do anúncio (só existe um MLB).
         const item = detalhe.itens[0];
         const recebido = itensRecebidos.get(item.id_anuncio_item);
-        payload.price = Number(recebido?.valor_venda_anuncio_item ?? item.valor_venda_anuncio_item);
-        payload.available_quantity = Number(recebido?.quantidade_anuncio_item ?? item.quantidade_anuncio_item);
+        Object.assign(payload, precoEEstoqueAlterados(item, recebido));
         if (galeriaMudou(recebido?.imagens, item.imagens)) {
             payload.pictures = montarPicturesML(recebido!.imagens!);
         }
@@ -3415,6 +3547,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
     // Atributos de variação do item único (cor, tamanho): preenchidos no PUT e gravados no
     // cadastro do produto só depois que o ML aceita.
     let variacaoItem: VariacaoDoItem | undefined;
+    let linhaTabelaNova: string | null = null;
 
     if (publicadoNoML) {
         const accessToken = await obterTokenAcessoMercadoLivre();
@@ -3456,6 +3589,7 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
                 );
                 const linha = linhaPorItem.get(itemUnicoAnuncio.id_anuncio_item);
                 if (linha) {
+                    linhaTabelaNova = linha.linha;
                     payload.attributes = juntarAtributos(
                         (payload.attributes ?? []) as AtributoPayloadML[],
                         [
@@ -3493,14 +3627,11 @@ export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Pr
         }
 
         // A tabela nova só passa a valer localmente depois que o ML aceitou.
-        if (variacaoItem && itemUnicoAnuncio && dados.codigo_grade_ml) {
-            const linha = (dados.itens ?? []).find((i) => i.id_anuncio_item === itemUnicoAnuncio.id_anuncio_item)?.codigo_linha_grade_ml;
-            if (linha) {
-                await db.query(
-                    `update anuncio_item set codigo_grade_ml = ?, codigo_linha_grade_ml = ? where id_anuncio_item = ?`,
-                    [dados.codigo_grade_ml, linha, itemUnicoAnuncio.id_anuncio_item],
-                );
-            }
+        if (linhaTabelaNova && itemUnicoAnuncio) {
+            await db.query(
+                `update anuncio_item set codigo_grade_ml = ?, codigo_linha_grade_ml = ? where id_anuncio_item = ?`,
+                [dados.codigo_grade_ml, linhaTabelaNova, itemUnicoAnuncio.id_anuncio_item],
+            );
         }
 
         if (dados.descricao_anuncio !== undefined && dados.descricao_anuncio !== detalhe.descricao_anuncio) {
@@ -3834,7 +3965,14 @@ export const removerAnuncioExcluidoNoML = async (
     codigoItemML: string,
 ): Promise<boolean> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
-    const [item] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoItemML]);
+    // GET direto, não o multiget: ele descarta todo item que não respondeu 200, e um erro
+    // passageiro do ML seria lido como "item excluído", apagando o registro local.
+    let item: AnuncioML | undefined;
+    try {
+        item = await buscarAnuncioMercadoLivre(accessToken, codigoItemML);
+    } catch (erro) {
+        if ((erro as ErroController)?.status !== 404) throw erro;
+    }
 
     const saiuDoML = !item || (item.sub_status ?? []).includes("deleted");
     if (!saiuDoML) return false;
