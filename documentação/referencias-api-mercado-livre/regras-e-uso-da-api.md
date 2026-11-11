@@ -719,6 +719,10 @@ com status `under_review` no ML e "Encerrado" no sistema).
   status de um anúncio que entra em análise depois de publicado só é corrigido pelo sync individual
   (`POST /api/anuncios/:id/sincronizar`) ou pelo webhook de `items`, quando o app do ML estiver
   apontando para a URL de notificações.
+- **A releitura logo depois do POST ainda pega "active"**: a transição leva alguns segundos. Por
+  isso a publicação pergunta de novo (até três vezes, com 3s de intervalo) antes de gravar o
+  status local — `statusCriadoNoML`, em `backend/src/services/anuncios.ts`. Se o ML não responder,
+  o que a resposta do POST disse fica valendo.
 - Mudança de schema: `anuncio.status_anuncio` e `anuncio_item.status_anuncio_item` ganharam o
   valor `em_analise` (ver `banco de dados/kanzas-bd.sql`).
 
