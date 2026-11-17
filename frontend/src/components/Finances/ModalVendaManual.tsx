@@ -271,8 +271,8 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
               const q = numero(item.quantidade);
               const acima = !!item.id_produto && Number.isFinite(q) && q > disponivel(item.id_produto);
               return (
-                <div key={item.chave} className="grid grid-cols-[1fr_5rem_7rem_2.25rem] gap-2 items-start">
-                  <div>
+                <div key={item.chave} className="grid grid-cols-[1fr_1fr_2.25rem] sm:grid-cols-[1fr_5rem_7rem_2.25rem] gap-2 items-start">
+                  <div className="col-span-3 sm:col-span-1">
                     <ProdutoCombobox
                       produtos={allProducts}
                       valor={produto}

@@ -64,7 +64,7 @@ export default function SinoNotificacoes() {
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[380px] max-w-[calc(100vw-24px)] p-0 rounded-xl overflow-hidden">
+      <PopoverContent collisionPadding={12} className="w-[380px] max-w-[calc(100vw-24px)] p-0 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold">Notificações</h2>

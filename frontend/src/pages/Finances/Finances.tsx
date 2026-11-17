@@ -283,13 +283,13 @@ export default function FaturamentoLucro() {
               />
             </div>
             <div className="overflow-x-auto w-full">
-              <table className="w-full text-left border-collapse min-w-[760px] md:min-w-0">
+              <table className="w-full text-left border-collapse">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fornecedor</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Origem</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Data</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Itens</th>
+                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Origem</th>
+                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Data</th>
+                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Itens</th>
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Valor total</th>
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
                   </tr>
@@ -307,18 +307,21 @@ export default function FaturamentoLucro() {
                   ) : (
                     comprasDaPagina.map((compra) => (
                       <tr key={compra.id_entrada_estoque} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground max-w-[200px] truncate">
+                        <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground lg:max-w-[200px] lg:truncate">
                           {compra.fornecedor_entrada_estoque}
+                          <span className="lg:hidden block text-xs font-normal text-muted-foreground mt-0.5">
+                            {formatarData(compra.data_entrada_estoque)} · {resumoItens(compra.itens.length, quantidadeTotalCompra(compra))}
+                          </span>
                         </td>
-                        <td className="px-4 md:px-6 py-4">
+                        <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
                           <Badge className="bg-muted text-muted-foreground">
                             {ORIGEM_COMPRA_LABEL[compra.origem_entrada_estoque]}
                           </Badge>
                         </td>
-                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
+                        <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden lg:table-cell">
                           {formatarData(compra.data_entrada_estoque)}
                         </td>
-                        <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap">
+                        <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap hidden lg:table-cell">
                           <button
                             onClick={() => setCompraNoModal(compra)}
                             className="text-muted-foreground hover:text-primary hover:underline cursor-pointer"
@@ -428,15 +431,15 @@ export default function FaturamentoLucro() {
           </div>
 
           <div className="overflow-x-auto w-full">
-            <table className="w-full text-left border-collapse min-w-[820px] md:min-w-0">
+            <table className="w-full text-left border-collapse">
               <thead className="bg-muted/50 border-b border-border">
                 <tr>
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Pedido</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Data</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Cidade/UF</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Itens</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Data</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">Cidade/UF</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Itens</th>
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Valor</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Status</th>
+                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Status</th>
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
                 </tr>
               </thead>
@@ -455,14 +458,15 @@ export default function FaturamentoLucro() {
                             Manual{venda.canal_venda ? ` · ${venda.canal_venda}` : ""}
                           </span>
                         )}
+                        <span className="lg:hidden block text-[11px] font-normal text-muted-foreground">{formatarData(venda.data_venda)}</span>
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">{formatarData(venda.data_venda)}</td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap">
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden lg:table-cell">{formatarData(venda.data_venda)}</td>
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden xl:table-cell">
                         {venda.cidade_venda && venda.estado_venda
                           ? `${venda.cidade_venda}/${venda.estado_venda}`
                           : "—"}
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap">
+                      <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap hidden lg:table-cell">
                         <button
                           onClick={() => setVendaNoModal(venda)}
                           className="text-muted-foreground hover:text-primary hover:underline cursor-pointer"
@@ -473,8 +477,11 @@ export default function FaturamentoLucro() {
                       </td>
                       <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
                         {formatarPreco(valorVenda(venda))}
+                        <Badge className={`lg:hidden flex mt-1 ${STATUS_VENDA_CLASS[venda.status_venda]}`}>
+                          {STATUS_VENDA_LABEL[venda.status_venda]}
+                        </Badge>
                       </td>
-                      <td className="px-4 md:px-6 py-4">
+                      <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
                         <Badge className={STATUS_VENDA_CLASS[venda.status_venda]}>
                           {STATUS_VENDA_LABEL[venda.status_venda]}
                         </Badge>

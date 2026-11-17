@@ -384,7 +384,7 @@ const Config = () => {
               {theme === "dark" ? <Moon size={18} className="text-modamym-green" /> : <Sun size={18} className="text-modamym-green" />}
               Aparência
             </h2>
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div>
                 <p className="text-sm font-medium text-foreground">Tema</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Escolha entre o tema claro, o escuro ou o do sistema.</p>

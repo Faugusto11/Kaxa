@@ -204,22 +204,22 @@ const Products = () => {
 
       <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[500px] md:min-w-0">
+          <table className="w-full text-left border-collapse">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Produto
                 </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">
                   SKU
                 </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">
                   Categoria
                 </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">
                   Preço
                 </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">
                   Qtd.
                 </th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
@@ -252,28 +252,33 @@ const Products = () => {
                   <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0">
-                        <h3 className="text-[13px] md:text-sm font-semibold text-foreground truncate max-w-[120px] md:max-w-[200px]">
+                        <h3 className="text-[13px] md:text-sm font-semibold text-foreground line-clamp-2 sm:truncate sm:max-w-[200px]">
                           {product.nome_produto}
                         </h3>
+                        <p className="sm:hidden text-[12px] text-muted-foreground mt-0.5">
+                          <b className="font-semibold text-foreground">{product.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</b>
+                          {" · "}
+                          <span className={product.quantidade_produto === 0 ? "text-destructive" : undefined}>{product.quantidade_produto} un.</span>
+                        </p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 md:px-6 py-4 hidden md:table-cell">
+                  <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
                     <span className="font-mono text-[12px] text-muted-foreground">
                       <Redacted>{product.sku_produto}</Redacted>
                     </span>
                   </td>
-                  <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
+                  <td className="px-4 md:px-6 py-4 hidden xl:table-cell">
                     <span className="text-[12px] text-muted-foreground">
                       {allCategories.find((c) => c.id_categoria === product.id_categoria)?.nome_categoria}
                     </span>
                   </td>
-                  <td className="px-4 md:px-6 py-4 text-right">
+                  <td className="px-4 md:px-6 py-4 text-right hidden sm:table-cell">
                     <span className="text-[13px] md:text-sm font-bold text-foreground">
                       {product.custo_produto.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </td>
-                  <td className="px-4 md:px-6 py-4 text-center">
+                  <td className="px-4 md:px-6 py-4 text-center hidden sm:table-cell">
                     <span className={`text-sm font-medium ${product.quantidade_produto === 0 ? "text-destructive" : "text-muted-foreground"}`}>
                       {product.quantidade_produto} un.
                     </span>

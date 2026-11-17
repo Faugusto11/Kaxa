@@ -44,7 +44,7 @@ const GaleriaVariacao = ({ imagens, rotulo, enviando, onAdicionar, onRemover, on
               </span>
             )}
 
-            <div className="absolute inset-0 flex flex-col justify-between p-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-black/30">
+            <div className="absolute inset-0 flex flex-col justify-between p-0.5 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-within:opacity-100 transition-opacity bg-black/30">
               <div className="flex justify-end">
                 <button type="button" onClick={() => onRemover(i)} title="Remover" className="p-1 rounded bg-card/90 text-destructive hover:bg-card">
                   <Trash size={11} />

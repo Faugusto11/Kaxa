@@ -117,17 +117,17 @@ function EditarNF() {
     <div onChangeCapture={() => setDirty(true)}>
       {/* Informações da nota */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
-        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
-          <div>
+        <div className="px-4 sm:px-6 py-4 flex flex-col-reverse sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-border">
+          <div className="min-w-0">
             <div className="text-base font-bold text-foreground">Informações da Nota</div>
-            <div className="text-sm text-muted-foreground mt-0.5">Chave: <Redacted>{notaNFe?.codigo_nfe}</Redacted></div>
+            <div className="text-sm text-muted-foreground mt-0.5 break-all">Chave: <Redacted>{notaNFe?.codigo_nfe}</Redacted></div>
           </div>
           <span className="inline-flex items-center gap-1.5 bg-primary-soft text-primary-soft-foreground rounded-full px-2.5 py-1 text-xs font-bold">
             <Check size={12} /> Nota Válida
           </span>
         </div>
-        <div className="p-6">
-          <div className="grid grid-cols-3 gap-3.5">
+        <div className="p-4 sm:p-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
             {[
               { label: "Razão Social do Fornecedor", val: notaNFe?.fornecedor ?? "—", redact: true },
               { label: "CNPJ Emissor", val: notaNFe?.cnpj_fornecedor ?? "—", mono: true, redact: true },
@@ -138,7 +138,7 @@ function EditarNF() {
             ].map(({ label, val, mono, green, redact }) => (
               <div key={label} className="bg-muted rounded-[10px] px-4 py-3.5">
                 <div className="text-xs text-muted-foreground font-medium uppercase tracking-[0.4px] mb-1">{label}</div>
-                <div className={`text-sm font-bold leading-snug ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}>
+                <div className={`text-sm font-bold leading-snug break-words ${green ? "text-primary" : "text-foreground"} ${mono ? "font-mono tracking-[0.3px]" : ""}`}>
                   {redact ? <Redacted>{val}</Redacted> : val}
                 </div>
               </div>
@@ -149,7 +149,7 @@ function EditarNF() {
 
       {/* Tabela de itens */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
-        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
+        <div className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-border">
           <div>
             <div className="text-base font-bold text-foreground">Itens da Nota</div>
             <div className="text-sm text-muted-foreground mt-0.5">
@@ -355,7 +355,7 @@ function EditarNF() {
               </div>
             ))}
           </div>
-          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-col-reverse justify-between sm:justify-between gap-2">
             <Button variant="ghost" onClick={() => setAtributosModalIdx(null)}>Cancelar</Button>
             <Button onClick={salvarAtributosModal} className="bg-primary text-primary-foreground hover:bg-primary/90">
               Salvar atributos

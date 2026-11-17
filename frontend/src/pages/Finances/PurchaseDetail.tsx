@@ -101,13 +101,13 @@ export default function PurchaseDetail() {
               </h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[600px]">
+              <table className="w-full text-left border-collapse">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
                     <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Dados fiscais</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
+                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Dados fiscais</th>
+                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">Qtd.</th>
+                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Custo unit.</th>
                     <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Subtotal</th>
                   </tr>
                 </thead>
@@ -129,21 +129,25 @@ export default function PurchaseDetail() {
                             {item.sku_produto}
                           </Link>
                         )}
+                        <p className="sm:hidden text-[11px] text-muted-foreground mt-0.5">NCM: {item.ncm_produto || "—"}</p>
                       </td>
-                      <td className="px-4 py-3 text-[11px] text-muted-foreground space-y-0.5">
+                      <td className="px-4 py-3 text-[11px] text-muted-foreground space-y-0.5 hidden sm:table-cell">
                         <p>GTIN: {item.gtin_produto || "—"}</p>
                         <p>NCM: {item.ncm_produto || "—"}</p>
                         <p>CEST: {item.cest_produto || "—"}</p>
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center hidden sm:table-cell">
                         <span className="text-sm font-semibold text-foreground">{item.quantidade_entrada_estoque_item}</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right hidden sm:table-cell">
                         <span className="text-sm text-foreground">{formatarPreco(item.custo_unitario_entrada_item)}</span>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="text-sm font-semibold text-foreground">
                           {formatarPreco(item.quantidade_entrada_estoque_item * item.custo_unitario_entrada_item)}
+                        </span>
+                        <span className="sm:hidden block text-[11px] text-muted-foreground whitespace-nowrap">
+                          {item.quantidade_entrada_estoque_item} × {formatarPreco(item.custo_unitario_entrada_item)}
                         </span>
                       </td>
                     </tr>

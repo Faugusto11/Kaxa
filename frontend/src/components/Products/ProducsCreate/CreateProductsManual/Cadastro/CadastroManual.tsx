@@ -63,7 +63,7 @@ function CadastroManual() {
       {/* ── Card principal ── */}
       <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden mb-5">
         {/* Header — mesmo padrão do CadastroNF */}
-        <div className="px-6 py-4 flex items-center justify-between border-b border-border">
+        <div className="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 border-b border-border">
           <div>
             <div className="text-base font-bold text-foreground">
               Cadastro Manual de Produtos
@@ -111,7 +111,7 @@ function CadastroManual() {
                 ].map(({ label, align }, i) => (
                   <th
                     key={i}
-                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-2" : ""}`}
+                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-2" : ""} ${i === 0 || i === 3 ? "hidden sm:table-cell" : i >= 4 && i <= 6 ? "hidden md:table-cell" : ""}`}
                   >
                     {label}
                   </th>
@@ -127,11 +127,13 @@ function CadastroManual() {
                   {/* Linha de total */}
                   <tr className="bg-muted border-t-2 border-border">
                     <td
-                      colSpan={7}
+                      colSpan={3}
                       className="px-3.5 py-2.5 text-xs font-bold text-muted-foreground uppercase tracking-wide text-right"
                     >
                       Total geral
                     </td>
+                    <td className="hidden sm:table-cell" />
+                    <td colSpan={3} className="hidden md:table-cell" />
                     <td className="pr-2 py-2.5 text-sm font-bold text-primary text-right whitespace-nowrap">
                       {totalGeral.toLocaleString("pt-BR", {
                         style: "currency",
@@ -153,11 +155,11 @@ function CadastroManual() {
         </div>
 
         {/* Footer — mesmo padrão do CadastroNF */}
-        <div className="px-6 py-3 border-t border-border bg-muted flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3 border-t border-border bg-muted flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <p className="text-sm text-muted-foreground">
             Adicione ao menos 1 produto para avançar para a próxima etapa
           </p>
-          <p className="text-sm text-muted-foreground whitespace-nowrap ml-4">
+          <p className="text-sm text-muted-foreground whitespace-nowrap sm:ml-4">
             Possui um arquivo XML?{" "}
             <Link
               to={"/produtos/criar/xml"}

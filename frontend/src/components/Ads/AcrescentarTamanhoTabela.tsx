@@ -164,7 +164,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
           )}
         </div>
 
-        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-col-reverse justify-between sm:justify-between gap-2">
           <Button variant="ghost" onClick={onFechar} disabled={salvando}>Cancelar</Button>
           <Button onClick={salvar} disabled={salvando || !modelo}>
             {salvando ? "Acrescentando..." : "Acrescentar tamanho"}

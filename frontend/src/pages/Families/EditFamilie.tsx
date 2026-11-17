@@ -282,12 +282,12 @@ const EditFamilie = () => {
         </div>
 
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
+          <table className="w-full text-left border-collapse">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Quantidade</th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
+                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Custo unit.</th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Ações</th>
               </tr>
             </thead>
@@ -303,11 +303,11 @@ const EditFamilie = () => {
                 <tr key={product.id_produto} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
                     <Link to={`/produtos/view/${product.id_produto}`} className="flex items-center gap-3 group w-fit">
-                      <div className="h-9 w-9 rounded-lg bg-muted border border-border flex items-center justify-center flex-shrink-0">
+                      <div className="h-9 w-9 rounded-lg bg-muted border border-border hidden sm:flex items-center justify-center flex-shrink-0">
                         <Package size={16} className="text-muted-foreground" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-foreground truncate group-hover:text-primary group-hover:underline transition-colors">
+                        <h3 className="text-sm font-semibold text-foreground line-clamp-2 group-hover:text-primary group-hover:underline transition-colors">
                           {product.nome_produto}
                         </h3>
                         <p className="text-[11px] text-muted-foreground mt-0.5">SKU: <Redacted>{product.sku_produto}</Redacted></p>
@@ -323,7 +323,7 @@ const EditFamilie = () => {
                       {product.quantidade_produto}
                     </span>
                   </td>
-                  <td className="px-4 md:px-6 py-4 text-right">
+                  <td className="px-4 md:px-6 py-4 text-right hidden sm:table-cell">
                     <span className="text-sm font-bold text-foreground">
                       {Number(product.custo_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>

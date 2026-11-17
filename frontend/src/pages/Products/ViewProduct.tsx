@@ -220,20 +220,20 @@ const ViewProduct = () => {
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[500px]">
+                <table className="w-full text-left border-collapse">
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Origem</th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fornecedor</th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Data</th>
+                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Origem</th>
+                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fornecedor</th>
+                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
+                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
+                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Data</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {entradas.map((e) => (
                       <tr key={e.id_entrada_estoque} className="hover:bg-muted/50 transition-colors">
-                        <td className="px-4 py-3">
+                        <td className="px-3 sm:px-4 py-3 hidden sm:table-cell">
                           <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                             e.origem_entrada_estoque === "NFE"
                               ? "bg-info text-info-foreground"
@@ -242,11 +242,14 @@ const ViewProduct = () => {
                             {e.origem_entrada_estoque === "NFE" ? "NF-e" : "Manual"}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
-                          <p className="text-sm text-foreground truncate max-w-[180px]">{e.fornecedor_entrada_estoque}</p>
+                        <td className="px-3 sm:px-4 py-3">
+                          <p className="text-sm text-foreground truncate max-w-[100px] min-[400px]:max-w-[140px] sm:max-w-[180px]">{e.fornecedor_entrada_estoque}</p>
+                          <p className="sm:hidden text-[11px] text-muted-foreground mt-0.5">
+                            {e.origem_entrada_estoque === "NFE" ? "NF-e" : "Manual"} · {formatarData(e.data_entrada_estoque)}
+                          </p>
                           {e.chave_nfe_entrada_estoque && (
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[150px]" title={e.chave_nfe_entrada_estoque}>
+                              <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[100px] sm:max-w-[150px]" title={e.chave_nfe_entrada_estoque}>
                                 <Redacted>{e.chave_nfe_entrada_estoque}</Redacted>
                               </p>
                               <button
@@ -262,15 +265,15 @@ const ViewProduct = () => {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-3 sm:px-4 py-3 text-center">
                           <span className="text-sm font-semibold text-foreground">{e.quantidade_entrada_estoque_item}</span>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-3 sm:px-4 py-3 text-right">
                           <span className="text-sm font-semibold text-foreground">
                             {Number(e.custo_unitario_entrada_item).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-3 sm:px-4 py-3 text-right hidden sm:table-cell">
                           <span className="text-[12px] text-muted-foreground">{formatarData(e.data_entrada_estoque)}</span>
                         </td>
                       </tr>

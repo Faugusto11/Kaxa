@@ -176,7 +176,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
         {/* Form body */}
         <div className="px-6 py-5 space-y-4">
           {/* Row 1: Nome + SKU */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className={CLASSE_ROTULO}>
                 Nome do Produto <span className="text-destructive">*</span>
@@ -243,7 +243,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
             </div>
           </div>
           {/* Row 3: GTIN / EAN + NCM + CEST */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 GTIN / EAN
@@ -313,7 +313,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
 
           {/* Row 3.5: Embalagem — o pacote pronto para envio (caixa, saco ou envelope), pedido pelo
               Mercado Envios ao publicar. Em pacote achatado, a altura é a espessura. */}
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {([
               ["altura", "Altura", "cm"],
               ["largura", "Largura", "cm"],
@@ -342,7 +342,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
           </div>
 
           {/* Row 4: Família + Categoria */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1 min-h-5">
                 Família
@@ -400,7 +400,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <p className="text-xs font-bold text-foreground/70 uppercase tracking-wide mb-3">
                   Atributos da categoria
                 </p>
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {atributos.map((a) => (
                     <div key={a.id_atributo} className="space-y-1.5">
                       <Label className={CLASSE_ROTULO}>
@@ -447,7 +447,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
         </div>
 
         {/* Footer */}
-        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-col-reverse justify-between sm:justify-between gap-2">
           
           <Button
             variant="ghost"

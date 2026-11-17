@@ -132,14 +132,14 @@ export default function LinhaAtributo({
           onClick={onAlternarColapsado}
           aria-expanded={false}
           title="Expandir"
-          className="flex items-center gap-2 p-1 -ml-1 min-w-0 flex-1 rounded text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-2 p-1 -ml-1 min-w-24 flex-1 rounded text-muted-foreground hover:text-foreground transition-colors"
         >
           <CaretDown size={14} className={`transition-transform flex-shrink-0 ${colapsado ? "-rotate-90" : ""}`} />
           <span className="text-sm font-medium text-foreground truncate">
             {atributo.nome_atributo || "Novo atributo"}
           </span>
         </button>
-        <div className="flex items-center justify-end gap-1.5 flex-wrap flex-shrink-0">
+        <div className="flex items-center justify-end gap-1.5 flex-wrap min-w-0 sm:shrink-0">
           {atributo.codigo_atributo_ml ? (
             <span className={etiqueta}>ML: {atributo.codigo_atributo_ml}</span>
           ) : (

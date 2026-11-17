@@ -290,7 +290,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                           <div key={url + i} className={`group relative aspect-square rounded-lg overflow-hidden border-[1.5px] ${i === 0 ? "border-primary" : "border-border"}`}>
                             <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                             <button type="button" title="Remover" onClick={() => atualizar(p.id_produto, { imagens: r.imagens.filter((_, k) => k !== i) })}
-                              className="absolute top-0.5 right-0.5 p-1 rounded bg-card/90 text-destructive opacity-0 group-hover:opacity-100"><Trash size={11} /></button>
+                              className="absolute top-0.5 right-0.5 p-1 rounded bg-card/90 text-destructive pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"><Trash size={11} /></button>
                           </div>
                         ))}
                       </div>

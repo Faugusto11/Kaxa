@@ -34,7 +34,7 @@ export const Stepper = ({ steps, step }: { steps: string[]; step: number }) => {
   const getState = (n: number): StepState => (n < step ? "done" : n === step ? "active" : "pending");
 
   return (
-    <div className="flex items-center bg-card border-[1.5px] border-border rounded-2xl px-6 py-[18px] mb-6 overflow-x-auto">
+    <div className="flex items-center bg-card border-[1.5px] border-border rounded-2xl px-4 sm:px-6 py-[18px] mb-6 gap-2 overflow-x-auto">
       {steps.map((label, i) => {
         const n = i + 1;
         const isLast = i === steps.length - 1;
@@ -44,7 +44,8 @@ export const Stepper = ({ steps, step }: { steps: string[]; step: number }) => {
           <div key={label} className="flex items-center shrink-0" style={isLast ? {} : { flex: 1 }}>
             <div className="flex items-center gap-2.5" style={isLast ? {} : { flex: 1 }}>
               <StepBubble n={n} state={getState(n)} />
-              <div className={`text-[13px] whitespace-nowrap font-bold ${labelColor}`}>{label}</div>
+              {/* No celular só a etapa atual mostra o nome; as outras ficam no número. */}
+              <div className={`text-[13px] whitespace-nowrap font-bold ${labelColor} ${getState(n) === "active" ? "" : "hidden lg:block"}`}>{label}</div>
             </div>
           </div>
         );

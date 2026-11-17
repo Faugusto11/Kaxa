@@ -113,7 +113,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
         {/* Form body */}
         <div className="px-6 py-5 space-y-4">
           {/* Row 1: Nome + SKU */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className={CLASSE_ROTULO}>
                 Nome do Produto <span className="text-destructive">*</span>
@@ -182,7 +182,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
           </div>
 
           {/* Row 3: GTIN / EAN + NCM + CEST */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 GTIN / EAN
@@ -258,7 +258,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
           </div>
 
           {/* Row 4: Família + Categoria */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1">
                 Família
@@ -319,7 +319,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
         </div>
 
         {/* Footer */}
-        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-between sm:justify-between gap-2">
+        <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-col-reverse justify-between sm:justify-between gap-2">
           <Button
             variant="ghost"
             onClick={fechaDialogoEdicao}

@@ -17,6 +17,7 @@ const routeTitles: Record<string, string> = {
   "/categorias/criar": "Nova Categoria",
   "/anuncios": "Anúncios",
   "/anuncios/criar": "Criar Anúncio",
+  "/anuncios/tabelas-medidas": "Tabelas de Medidas",
   "/financeiro": "Financeiro",
   "/familias": "Famílias",
   "/familias/criar": "Nova Família",
@@ -32,6 +33,8 @@ const routePrefixTitles: [string, string][] = [
   ["/categorias/editar/", "Editar Categoria"],
   ["/anuncios/editar/", "Editar Anúncio"],
   ["/familias/editar/", "Editar Família"],
+  ["/financeiro/vendas/", "Detalhe da Venda"],
+  ["/financeiro/compras/", "Detalhe da Compra"],
 ];
 
 const getTitle = (pathname: string): string => {
@@ -55,7 +58,7 @@ const Header = () => {
         <SidebarSimple size={20} weight={isPinned ? "fill" : "regular"} />
       </button>
       <h1
-        className="absolute left-1/2 -translate-x-1/2 text-[24px] text-foreground truncate pointer-events-none"
+        className="absolute left-1/2 -translate-x-1/2 max-w-[calc(100%-11rem)] md:max-w-[calc(100%-16rem)] text-[20px] sm:text-[24px] text-foreground truncate pointer-events-none"
         style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
       >
         {title}

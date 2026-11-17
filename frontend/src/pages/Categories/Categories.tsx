@@ -250,7 +250,7 @@ const Categories = () => {
 
       <div className="bg-card rounded-xl shadow-sm border border-border w-full overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[620px] md:min-w-0">
+          <table className="w-full text-left border-collapse">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Categoria</th>
@@ -272,7 +272,7 @@ const Categories = () => {
                 <tr key={category.id_categoria} className="hover:bg-muted/50 transition-colors">
                   <td className="px-4 md:px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20 flex-shrink-0">
+                      <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary hidden sm:flex items-center justify-center border border-primary/20 flex-shrink-0">
                         <Tag size={18} />
                       </div>
                       <div className="min-w-0">

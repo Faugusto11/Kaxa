@@ -761,11 +761,11 @@ const Ads = () => {
       <TooltipProvider delayDuration={200}>
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[800px] md:min-w-0">
+          <table className="w-full text-left border-collapse">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 {/* Anúncio — sort por nome */}
-                <th className="px-4 md:px-6 py-4">
+                <th className="px-3 sm:px-4 md:px-6 py-4">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
@@ -780,7 +780,7 @@ const Ads = () => {
                   </DropdownMenu>
                 </th>
                 {/* Vínculo interno (família, produto ou nenhum) — sort por nome */}
-                <th className="px-4 md:px-6 py-4 hidden md:table-cell">
+                <th className="px-3 sm:px-4 md:px-6 py-4 hidden xl:table-cell">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
@@ -795,7 +795,7 @@ const Ads = () => {
                   </DropdownMenu>
                 </th>
                 {/* Tipo — filtro + sort */}
-                <th className="px-4 md:px-6 py-4">
+                <th className="px-3 sm:px-4 md:px-6 py-4 hidden xl:table-cell">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
@@ -814,7 +814,7 @@ const Ads = () => {
                   </DropdownMenu>
                 </th>
                 {/* Preço — sort numérico */}
-                <th className="px-4 md:px-6 py-4 text-right">
+                <th className="px-3 sm:px-4 md:px-6 py-4 text-right hidden lg:table-cell">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors ml-auto">
@@ -830,7 +830,7 @@ const Ads = () => {
                 </th>
                 {/* Status + estoque — filtro de status e as duas ordenações, já que a coluna
                     passou a carregar as duas informações. */}
-                <th className="px-4 md:px-6 py-4 text-center">
+                <th className="px-3 sm:px-4 md:px-6 py-4 text-center hidden lg:table-cell">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors mx-auto">
@@ -853,7 +853,7 @@ const Ads = () => {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </th>
-                <th className="px-4 md:px-6 py-4">
+                <th className="px-3 sm:px-4 md:px-6 py-4">
                   <span className="block text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">Ações</span>
                 </th>
               </tr>
@@ -889,9 +889,9 @@ const Ads = () => {
                     {/* Anúncio — miniatura na altura da linha, como na listagem do próprio ML.
                         object-contain para a foto não sair cortada nem esticada quando não for
                         quadrada; o padding dá a folga entre a imagem e a borda do quadro. */}
-                    <td className="px-4 md:px-6 py-2">
-                      <div className="flex items-center gap-3.5">
-                        <div className="h-21 w-21 rounded-xl bg-background border border-border flex-shrink-0 overflow-hidden p-1">
+                    <td className="px-3 sm:px-4 md:px-6 py-2">
+                      <div className="flex items-center gap-2.5 sm:gap-3.5">
+                        <div className="h-14 w-14 sm:h-21 sm:w-21 rounded-xl bg-background border border-border flex-shrink-0 overflow-hidden p-1">
                           {anuncio.thumbnail ? (
                             <img
                               decoding="async"
@@ -911,12 +911,12 @@ const Ads = () => {
                         </div>
                         <div className="min-w-0 flex flex-col gap-0.5">
                           <p
-                            className="text-sm font-semibold text-foreground leading-snug line-clamp-2 max-w-[200px] md:max-w-[320px]"
+                            className="text-sm font-semibold text-foreground leading-snug line-clamp-2 max-w-[150px] min-[400px]:max-w-[180px] sm:max-w-[200px] md:max-w-[320px]"
                             title={anuncio.titulo_anuncio}
                           >
                             {anuncio.titulo_anuncio}
                           </p>
-                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
                             <span className="font-mono tracking-tight">{anuncio.codigo_anuncio}</span>
                             {anuncio.total_variacoes > 0 && (
                               <span className="inline-flex items-center gap-1 font-medium text-primary">
@@ -925,14 +925,26 @@ const Ads = () => {
                               </span>
                             )}
                           </div>
+                          {/* No celular, preço e status saem das colunas e vêm para cá. */}
+                          <div className="lg:hidden flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                            <span className="font-bold text-foreground">
+                              {faixaPreco(precosVigentes(anuncio).minimo, precosVigentes(anuncio).maximo)}
+                            </span>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_CLASS[anuncio.status_anuncio]}`}>
+                              {STATUS_LABEL[anuncio.status_anuncio]}
+                            </span>
+                            <span className={`text-[11px] font-semibold ${anuncio.quantidade_total === 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                              {anuncio.quantidade_total === 0 ? "sem estoque" : `${anuncio.quantidade_total} un.`}
+                            </span>
+                          </div>
                           {anuncio.itens_fiscal_pendente > 0 && (
                             <button
                               type="button"
                               onClick={() => setFiscalAnuncio(anuncio)}
                               title="Sem NCM ou origem, o Faturador do Mercado Livre não emite a nota da venda. Clique para preencher."
-                              className="inline-flex items-center gap-1 w-fit text-[11px] font-medium text-destructive hover:underline"
+                              className="inline-flex items-start gap-1 w-fit text-left text-[11px] font-medium text-destructive hover:underline"
                             >
-                              <Warning size={11} />
+                              <Warning size={11} className="shrink-0 mt-0.5" />
                               Dados fiscais incompletos
                             </button>
                           )}
@@ -945,7 +957,7 @@ const Ads = () => {
                         exige id_produto/id_familia no banco) e o "—" é só para quem não tem nenhum. O
                         botão de alterar/vincular fica restrito aos importados, porque lá o vínculo é
                         manual e pode mudar; no local ele define a natureza do anúncio. */}
-                    <td className="px-4 md:px-6 py-2 hidden md:table-cell">
+                    <td className="px-3 sm:px-4 md:px-6 py-2 hidden xl:table-cell">
                       {anuncio.nome_familia ? (
                         <div className="flex items-center gap-1.5">
                           {/* Selo é link para a família na listagem delas — o vínculo diz qual família
@@ -1006,14 +1018,14 @@ const Ads = () => {
                     </td>
 
                     {/* Tipo */}
-                    <td className="px-4 md:px-6 py-2">
+                    <td className="px-3 sm:px-4 md:px-6 py-2 hidden xl:table-cell">
                       <span className={`text-[12px] font-medium ${anuncio.tipo_anuncio === "premium" ? "text-warning-foreground" : "text-muted-foreground"}`}>
                         {TIPO_ANUNCIO_LABEL[anuncio.tipo_anuncio]}
                       </span>
                     </td>
 
                     {/* Preço — com custo e margem embaixo quando o anúncio tem produto vinculado */}
-                    <td className="px-4 md:px-6 py-2 text-right">
+                    <td className="px-3 sm:px-4 md:px-6 py-2 text-right hidden lg:table-cell">
                       <div className="flex flex-col items-end gap-0.5">
                         {anuncio.itens_em_promocao > 0 ? (
                           <>
@@ -1126,7 +1138,7 @@ const Ads = () => {
 
                     {/* Status + estoque na mesma célula: são a mesma pergunta ("dá para vender
                         isso agora?") e ocupavam duas colunas para dizer uma coisa só. */}
-                    <td className="px-4 md:px-6 py-2 text-center">
+                    <td className="px-3 sm:px-4 md:px-6 py-2 text-center hidden lg:table-cell">
                       <div className="flex flex-col items-center gap-1">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CLASS[anuncio.status_anuncio]}`}>
                           {STATUS_LABEL[anuncio.status_anuncio]}
@@ -1138,7 +1150,7 @@ const Ads = () => {
                     </td>
 
                     {/* Ações */}
-                    <td className="px-4 md:px-6 py-2 text-right">
+                    <td className="px-3 sm:px-4 md:px-6 py-2 text-right">
                       <div className="flex justify-end items-center gap-1.5">
                         <VerNoMercadoLivre
                           idAnuncio={anuncio.id_anuncio}

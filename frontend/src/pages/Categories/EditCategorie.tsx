@@ -288,7 +288,7 @@ const EditCategorie = () => {
               <div className="text-base font-bold text-foreground">Informações da Categoria</div>
               <div className="text-sm text-muted-foreground">Altere o nome da categoria.</div>
             </div>
-            <div className="px-6 py-5 space-y-4">
+            <div className="px-4 sm:px-6 py-5 space-y-4">
               {/* A categoria ML vem antes do nome (mesma ordem da criação); na edição o nome não é preenchido de novo. */}
               <div className="space-y-1.5 max-w-md">
                 <Label className={CLASSE_ROTULO}>
@@ -319,12 +319,12 @@ const EditCategorie = () => {
           </div>
 
           <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
-            <div className="px-6 py-4 flex items-center justify-between border-b border-border">
+            <div className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
               <div>
                 <div className="text-base font-bold text-foreground">Atributos</div>
                 <div className="text-sm text-muted-foreground mt-0.5">Atributos removidos perdem o vínculo com a categoria.</div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {atributos.length > 0 && (
                   <Button type="button" variant="outline" onClick={alternarTodosAtributos}>
                     {atributos.every((a) => colapsados[a.rowId] ?? true) ? "Expandir todos" : "Recolher todos"}
@@ -337,7 +337,7 @@ const EditCategorie = () => {
               </div>
             </div>
 
-            <div className="px-6 py-5 space-y-4">
+            <div className="px-4 sm:px-6 py-5 space-y-4">
               {atributos.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">Nenhum atributo vinculado.</p>
               )}

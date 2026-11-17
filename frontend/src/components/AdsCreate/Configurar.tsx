@@ -148,7 +148,7 @@ function GaleriaImagens({ imagens, setImagens, enviar, aoAlterar, vazio, compact
                   <Star size={10} weight="fill" /> Capa
                 </span>
               )}
-              <div className="absolute inset-0 flex flex-col justify-between p-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/30">
+              <div className="absolute inset-0 flex flex-col justify-between p-1 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 transition-opacity bg-black/30">
                 <div className="flex justify-end">
                   <button type="button" onClick={() => remover(i)} title="Remover" className="p-1 rounded bg-card/90 text-destructive hover:bg-card">
                     <Trash size={13} />
@@ -1034,7 +1034,7 @@ const Configurar = () => {
             )}
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-wrap justify-between sm:justify-between gap-2">
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex flex-col-reverse flex-wrap justify-between sm:justify-between gap-2">
             <Button variant="ghost" onClick={() => setConferenciaAberta(false)}>Cancelar</Button>
             <div className="flex gap-2">
               {(diferencasFixas.length > 0 || diferencasEmbalagem.length > 0) && (

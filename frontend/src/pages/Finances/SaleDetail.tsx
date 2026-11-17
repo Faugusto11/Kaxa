@@ -234,13 +234,13 @@ export default function SaleDetail() {
               </h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[680px]">
+              <table className="w-full text-left border-collapse">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
                     <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Anúncio</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Valor unit.</th>
+                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Anúncio</th>
+                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">Qtd.</th>
+                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Valor unit.</th>
                     <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Subtotal</th>
                   </tr>
                 </thead>
@@ -282,8 +282,16 @@ export default function SaleDetail() {
                             <Calculator size={11} /> Custo estimado por regra
                           </p>
                         )}
+                        {item.id_anuncio !== null && (
+                          <Link
+                            to={`/anuncios/editar/${item.id_anuncio}`}
+                            className="sm:hidden block text-[11px] text-muted-foreground font-mono mt-0.5 hover:text-primary hover:underline w-fit"
+                          >
+                            {item.codigo_anuncio_item}
+                          </Link>
+                        )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 hidden sm:table-cell">
                         {item.id_anuncio !== null ? (
                           <Link
                             to={`/anuncios/editar/${item.id_anuncio}`}
@@ -296,15 +304,18 @@ export default function SaleDetail() {
                           <span className="text-[11px] text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center hidden sm:table-cell">
                         <span className="text-sm font-semibold text-foreground">{item.quantidade_venda_item}</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right hidden sm:table-cell">
                         <span className="text-sm text-foreground">{formatarPreco(item.valor_venda_item)}</span>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="text-sm font-semibold text-foreground">
                           {formatarPreco(item.valor_venda_item * item.quantidade_venda_item)}
+                        </span>
+                        <span className="sm:hidden block text-[11px] text-muted-foreground whitespace-nowrap">
+                          {item.quantidade_venda_item} × {formatarPreco(item.valor_venda_item)}
                         </span>
                       </td>
                     </tr>
