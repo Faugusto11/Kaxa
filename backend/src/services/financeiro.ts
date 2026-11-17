@@ -12,6 +12,9 @@ type LinhaBase = {
     valor_venda_item: number;
     quantidade_venda_item: number;
     custo_venda_item: number | null;
+    tarifa_venda_item: number | null;
+    // Frete da venda dividido entre os itens pelo valor de cada um.
+    frete_rateado: number | null;
     // Nulos em item de venda manual, que não passa por anúncio (#50).
     codigo_anuncio_item: string | null;
     id_anuncio_item: number | null;
@@ -57,6 +60,10 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
         `select
             v.id_venda, v.cod_venda, v.data_venda, v.origem_venda,
             vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
+            vi.tarifa_venda_item,
+            v.frete_venda * vi.valor_venda_item * vi.quantidade_venda_item / nullif(
+                (select sum(vi2.valor_venda_item * vi2.quantidade_venda_item) from venda_item vi2 where vi2.id_venda = v.id_venda), 0
+            ) as frete_rateado,
             ai.codigo_anuncio_item, coalesce(vi.id_produto, ai.id_produto) as id_produto, vi.id_anuncio_item,
             ai.ignorar_custo_anuncio_item,
             a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio, a.tipo_anuncio,
@@ -88,6 +95,9 @@ const faturamentoDaLinha = (linha: LinhaBase) => linha.valor_venda_item * linha.
 const custoAusenteVisivel = (linha: LinhaBase) =>
     linha.custo_venda_item === null && !linha.ignorar_custo_anuncio_item;
 const custoDaLinha = (linha: LinhaBase) => linha.custo_venda_item ?? 0;
+// Tarifa de venda e frete que o ML desconta do repasse: saem do lucro e do caixa.
+const tarifasMLDaLinha = (linha: LinhaBase) => (linha.tarifa_venda_item ?? 0) + (linha.frete_rateado ?? 0);
+const lucroDaLinha = (linha: LinhaBase) => faturamentoDaLinha(linha) - custoDaLinha(linha) - tarifasMLDaLinha(linha);
 
 // Gasto com reposição de estoque no período — todas as compras, tenham ou não sido vendidas. É o
 // lado das saídas do fluxo de caixa, e não se confunde com o CMV calculado a partir das vendas.
@@ -124,15 +134,17 @@ export const resumoFinanceiro = async (filtros: FiltroFinanceiro): Promise<Resum
 
     const faturamento = linhas.reduce((soma, linha) => soma + faturamentoDaLinha(linha), 0);
     const custo = linhas.reduce((soma, linha) => soma + custoDaLinha(linha), 0);
+    const tarifasML = linhas.reduce((soma, linha) => soma + tarifasMLDaLinha(linha), 0);
     const totalVendas = new Set(linhas.map((linha) => linha.id_venda)).size;
     const itensComCustoAusente = linhas.filter(custoAusenteVisivel).length;
 
     return {
         faturamento: Number(faturamento.toFixed(2)),
         custo: Number(custo.toFixed(2)),
-        lucro: Number((faturamento - custo).toFixed(2)),
+        tarifas_ml: Number(tarifasML.toFixed(2)),
+        lucro: Number((faturamento - custo - tarifasML).toFixed(2)),
         custo_compras: Number(compras.valor.toFixed(2)),
-        resultado_caixa: Number((faturamento - compras.valor).toFixed(2)),
+        resultado_caixa: Number((faturamento - tarifasML - compras.valor).toFixed(2)),
         total_vendas: totalVendas,
         total_compras: compras.total,
         itens_com_custo_ausente: itensComCustoAusente,
@@ -251,6 +263,7 @@ export const lucroPorAgrupamento = async (
             individual,
             faturamento: 0,
             custo: 0,
+            tarifas_ml: 0,
             lucro: 0,
             itens_com_custo_ausente: 0,
             quantidade_vendida: 0,
@@ -278,7 +291,8 @@ export const lucroPorAgrupamento = async (
 
         grupo.faturamento += faturamentoDaLinha(linha);
         grupo.custo += custoDaLinha(linha);
-        grupo.lucro = grupo.faturamento - grupo.custo;
+        grupo.tarifas_ml += tarifasMLDaLinha(linha);
+        grupo.lucro += lucroDaLinha(linha);
         grupo.quantidade_vendida += linha.quantidade_venda_item;
         if (custoAusenteVisivel(linha)) grupo.itens_com_custo_ausente++;
         if (linha.custo_venda_item !== null) {
@@ -304,6 +318,7 @@ export const lucroPorAgrupamento = async (
             ...grupo,
             faturamento: Number(grupo.faturamento.toFixed(2)),
             custo: Number(grupo.custo.toFixed(2)),
+            tarifas_ml: Number(grupo.tarifas_ml.toFixed(2)),
             lucro: Number(grupo.lucro.toFixed(2)),
             preco_medio_unitario: grupo.quantidade_vendida
                 ? Number((grupo.faturamento / grupo.quantidade_vendida).toFixed(2))
@@ -378,7 +393,7 @@ const somarNaSerie = (linhas: LinhaBase[], total: number, indice: (data: Date) =
         const ponto = pontos[indice(new Date(linha.data_venda))];
         if (!ponto) continue;
         ponto.faturamento += faturamentoDaLinha(linha);
-        ponto.lucro += faturamentoDaLinha(linha) - custoDaLinha(linha);
+        ponto.lucro += lucroDaLinha(linha);
         ponto.unidades += linha.quantidade_venda_item;
         ponto.vendas.add(linha.id_venda);
     }
@@ -392,7 +407,7 @@ const somarNaSerie = (linhas: LinhaBase[], total: number, indice: (data: Date) =
 
 const totaisDasLinhas = (linhas: LinhaBase[]): TotaisVisaoGeral => {
     const faturamento = linhas.reduce((soma, l) => soma + faturamentoDaLinha(l), 0);
-    const lucro = linhas.reduce((soma, l) => soma + faturamentoDaLinha(l) - custoDaLinha(l), 0);
+    const lucro = linhas.reduce((soma, l) => soma + lucroDaLinha(l), 0);
     const vendas = new Set(linhas.map((l) => l.id_venda)).size;
     return {
         faturamento: Number(faturamento.toFixed(2)),

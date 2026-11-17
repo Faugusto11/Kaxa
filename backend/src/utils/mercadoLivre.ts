@@ -505,6 +505,20 @@ export const buscarEnvioMercadoLivre = async (accessToken: string, idEnvio: stri
   }
 };
 
+// Quanto o vendedor pagou pelo envio (frete grátis bancado por ele, já com o subsídio do ML).
+// Devolve null quando a resposta não traz o remetente.
+export const buscarCustoEnvioVendedorML = async (accessToken: string, idEnvio: string | number): Promise<number | null> => {
+  try {
+    const resposta = await axios.get<{ senders?: { cost?: number }[] }>(`${mercadoLivreApiUrl}/shipments/${idEnvio}/costs`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const custo = resposta.data.senders?.[0]?.cost;
+    return typeof custo === "number" ? custo : null;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // PDF da etiqueta. Atenção: baixar a etiqueta é o que o ML entende como "impressa" — pode mudar o
 // substatus do envio de ready_to_print para printed. Só chamar a pedido do usuário.
 export const baixarEtiquetaMercadoLivre = async (accessToken: string, idEnvio: string | number): Promise<Buffer> => {

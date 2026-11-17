@@ -16,6 +16,8 @@ export type FiltroFinanceiro = {
 export type ResumoFinanceiro = {
     faturamento: number;
     custo: number;
+    // Tarifa de venda e frete cobrados pelo ML; o lucro e o caixa já vêm com eles descontados.
+    tarifas_ml: number;
     lucro: number;
     custo_compras: number;
     resultado_caixa: number;
@@ -62,6 +64,7 @@ export type LinhaRankingLucro = {
     individual: boolean;
     faturamento: number;
     custo: number;
+    tarifas_ml: number;
     lucro: number;
     itens_com_custo_ausente: number;
     // Unidades vendidas, não pedidos: o que interessa por anúncio é quanto saiu, e um pedido de 3

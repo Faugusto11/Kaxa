@@ -30,7 +30,9 @@ export interface ResumoFinanceiroModel {
   faturamento: number;
   // Custo da mercadoria vendida: só o custo do que saiu em venda paga.
   custo: number;
-  // faturamento - custo: a margem do que foi vendido.
+  // Tarifa de venda e frete cobrados pelo Mercado Livre.
+  tarifas_ml: number;
+  // faturamento - custo - tarifas_ml: a margem do que foi vendido.
   lucro: number;
   // Tudo que foi gasto em entrada de estoque no período, vendido ou não.
   custo_compras: number;
@@ -50,6 +52,7 @@ export interface LinhaRankingLucroModel {
   individual: boolean;
   faturamento: number;
   custo: number;
+  tarifas_ml: number;
   lucro: number;
   itens_com_custo_ausente: number;
   // Unidades vendidas em vendas pagas (canceladas não entram), não número de pedidos.

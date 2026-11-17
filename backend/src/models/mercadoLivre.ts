@@ -88,6 +88,8 @@ export type PedidoMercadoLivre = {
     item: { id: string; title?: string; variation_id?: number | string | null };
     quantity: number;
     unit_price: number;
+    // Tarifa de venda do ML por unidade (já com a parcela fixa), em reais.
+    sale_fee?: number | null;
   }[];
   shipping?: {
     // Id do envio no Mercado Envios: é por ele que se chega ao status e à etiqueta (#45).

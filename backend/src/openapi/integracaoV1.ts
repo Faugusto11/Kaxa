@@ -149,7 +149,7 @@ export const openapiIntegracaoV1 = {
             "resumoFinanceiro",
             "Financeiro",
             "Totais do período",
-            "Faturamento, custo das mercadorias vendidas, lucro (faturamento menos custo; não desconta tarifa nem frete do Mercado Livre), gasto com compras de estoque, número de vendas e quantos itens vendidos estão sem custo. Só vendas pagas. Sem período, soma tudo. Exige a área financeiro.",
+            "Faturamento, custo das mercadorias vendidas, tarifa de venda e frete pagos ao Mercado Livre, lucro (faturamento menos custo, tarifa e frete), gasto com compras de estoque, número de vendas e quantos itens vendidos estão sem custo. Só vendas pagas. Sem período, soma tudo. Exige a área financeiro.",
             [...PERIODO, idDe("id_anuncio", "Só este anúncio."), idDe("id_produto", "Só este produto."), idDe("id_familia", "Só esta família.")],
             false,
         ),

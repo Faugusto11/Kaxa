@@ -5,6 +5,7 @@ import {
     baixarArquivoMercadoLivre,
     baixarEtiquetaMercadoLivre,
     buscarConfiguracaoMercadoLivre,
+    buscarCustoEnvioVendedorML,
     buscarEnvioMercadoLivre,
     buscarNotaFiscalPedidoMercadoLivre,
     buscarPedidoMercadoLivrePorId,
@@ -225,6 +226,19 @@ export type ResultadoPedidoVenda = {
     avisos: string[];
 };
 
+// O custo do envio vem de outra rota do ML: consulta uma vez por venda, e a sincronização seguinte
+// tenta de novo se falhar. Sem ele o lucro fica sem o frete, não errado de outro jeito.
+const gravarFreteDaVenda = async (idVenda: number, idEnvio: number) => {
+    const [venda] = (await db.query("select frete_venda from venda where id_venda = ?", [idVenda])) as { frete_venda: number | null }[];
+    if (venda?.frete_venda != null) return;
+    try {
+        const frete = await buscarCustoEnvioVendedorML(await obterTokenAcessoMercadoLivre(), idEnvio);
+        if (frete !== null) await db.query("update venda set frete_venda = ? where id_venda = ?", [frete, idVenda]);
+    } catch (erro) {
+        console.error(`Falha ao consultar o frete do envio ${idEnvio}`, erro);
+    }
+};
+
 // Devolve null quando o pedido ainda não está pago nem cancelado (ver statusVendaDoPedido): nada é
 // gravado — nem a venda — para não aparecer no financeiro algo que pode nunca virar venda. Quando
 // ele for pago, a notificação seguinte do orders_v2 traz o pedido de novo e aí ele entra.
@@ -265,17 +279,27 @@ export const processarPedidoVenda = async (pedido: PedidoMercadoLivre): Promise<
                 : null;
 
         await db.query(
-            `insert into venda_item (id_venda, id_anuncio_item, quantidade_venda_item, valor_venda_item, custo_venda_item)
-             values (?, ?, ?, ?, ?)
+            `insert into venda_item (id_venda, id_anuncio_item, quantidade_venda_item, valor_venda_item, custo_venda_item, tarifa_venda_item)
+             values (?, ?, ?, ?, ?, ?)
              on duplicate key update
                 quantidade_venda_item = values(quantidade_venda_item),
                 valor_venda_item = values(valor_venda_item),
+                tarifa_venda_item = coalesce(values(tarifa_venda_item), tarifa_venda_item),
                 -- Custo já gravado é o da época da venda (ou o estimado no Financeiro): reprocessar
                 -- o pedido só preenche o que ainda está vazio.
                 custo_venda_item = coalesce(custo_venda_item, values(custo_venda_item))`,
-            [idVenda, anuncioItem.id_anuncio_item, itemPedido.quantity, itemPedido.unit_price, custo],
+            [
+                idVenda,
+                anuncioItem.id_anuncio_item,
+                itemPedido.quantity,
+                itemPedido.unit_price,
+                custo,
+                typeof itemPedido.sale_fee === "number" ? Number((itemPedido.sale_fee * itemPedido.quantity).toFixed(2)) : null,
+            ],
         );
     }
+
+    if (status === "pago" && pedido.shipping?.id) await gravarFreteDaVenda(idVenda, pedido.shipping.id);
 
     // Cancelamento devolve o que a venda tinha baixado: o tópico payments só cobre estorno de
     // pagamento, e um pedido cancelado sem estorno (ex.: cancelado pelo vendedor) só chega por aqui.

@@ -533,6 +533,9 @@ create table venda (
     cidade_venda varchar(100) null,
     data_venda datetime not null,
     valor_total_venda decimal(10,2) not null,
+    -- O que o vendedor pagou pelo envio no ML (/shipments/{id}/costs). Nulo em venda manual, em
+    -- pedido sem Mercado Envios ou enquanto não foi consultado; no lucro entra rateado pelos itens.
+    frete_venda decimal(10,2) null,
     status_venda enum('pago', 'cancelado') not null default 'pago',
     baixa_estoque_aplicada_venda boolean not null default false,
     -- Comprador do pedido: nickname é público e quase sempre vem; nome completo depende do
@@ -567,6 +570,8 @@ create table venda_item (
     quantidade_venda_item int not null,
     valor_venda_item decimal(10,2) not null,
     custo_venda_item decimal(10,2) null,
+    -- Tarifa de venda que o ML cobrou pela linha (sale_fee do pedido × quantidade). Nula em venda manual.
+    tarifa_venda_item decimal(10,2) null,
 
     -- Evita duplicar o item ao rodar o sync de novo sobre o mesmo pedido.
     unique key uk_venda_item_venda_anuncio_item (id_venda, id_anuncio_item),

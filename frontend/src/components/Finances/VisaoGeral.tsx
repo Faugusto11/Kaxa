@@ -644,7 +644,7 @@ export default function VisaoGeral({
           <section className="rounded-xl border border-border bg-card p-4 md:p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold leading-tight">Resultado de caixa</h2>
-              <span title="Faturamento − custo total das compras do período">
+              <span title="Faturamento − tarifa e frete do ML − compras de estoque do período">
                 <Info size={16} className="text-muted-foreground" />
               </span>
             </div>
@@ -660,6 +660,10 @@ export default function VisaoGeral({
                 <div className="h-1.5 rounded-full bg-muted mt-1.5">
                   <div className="h-full rounded-full bg-primary" style={{ width: resumo.faturamento ? "100%" : "0%" }} />
                 </div>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Tarifa e frete ML</span>
+                <span className="tabular-nums font-medium">− {formatarMoeda(resumo.tarifas_ml)}</span>
               </div>
               <div>
                 <div className="flex justify-between">

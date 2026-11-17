@@ -31,7 +31,7 @@ const filtroDaLinha = (linha: LinhaRankingLucroModel, periodo: PeriodoModel): Fi
   return linha.id_anuncio !== null ? { ...datas, id_anuncio: linha.id_anuncio } : null;
 };
 
-type ChaveColuna = "quantidade_vendida" | "preco_medio_unitario" | "faturamento" | "custo" | "lucro" | "margem";
+type ChaveColuna = "quantidade_vendida" | "preco_medio_unitario" | "faturamento" | "custo" | "tarifas_ml" | "lucro" | "margem";
 type ChaveOrdenacao = ChaveColuna | "rotulo";
 type Ordenacao = { coluna: ChaveOrdenacao; direcao: "asc" | "desc" };
 
@@ -101,6 +101,12 @@ const COLUNAS: Coluna[] = [
     formatar: (l) => formatarPreco(l.custo),
   },
   {
+    chave: "tarifas_ml",
+    label: "Tarifa e frete ML",
+    valor: (l) => l.tarifas_ml,
+    formatar: (l) => formatarPreco(l.tarifas_ml),
+  },
+  {
     chave: "lucro",
     label: "Lucro",
     dependeDeCusto: true,
@@ -118,7 +124,7 @@ const COLUNAS: Coluna[] = [
   },
 ];
 
-const COLUNAS_PADRAO: ChaveColuna[] = ["quantidade_vendida", "preco_medio_unitario", "faturamento", "custo", "lucro"];
+const COLUNAS_PADRAO: ChaveColuna[] = ["quantidade_vendida", "preco_medio_unitario", "faturamento", "custo", "tarifas_ml", "lucro"];
 const ORDENACAO_PADRAO: Ordenacao = { coluna: "faturamento", direcao: "desc" };
 const CHAVE_PREFERENCIAS = "financeiro:desempenho";
 
