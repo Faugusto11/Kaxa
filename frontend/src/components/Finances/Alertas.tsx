@@ -67,7 +67,7 @@ export function ModalListaAlertas({
           <DialogTitle className="text-base font-semibold text-foreground">Alertas</DialogTitle>
           <p className="text-xs text-muted-foreground">Botão direito no gráfico cria um alerta no ponto clicado.</p>
         </DialogHeader>
-        <ul className="divide-y divide-border px-6 max-h-[50vh] overflow-y-auto">
+        <ul className="divide-y divide-border px-6">
           {alertas.length === 0 && <li className="py-10 text-center text-sm text-muted-foreground">Nenhum alerta ainda.</li>}
           {alertas.map((alerta) => (
             <li key={alerta.id} className="flex items-center gap-3 py-3 text-sm">
@@ -160,7 +160,7 @@ export function ModalFormAlerta({
             <DialogTitle className="text-base font-semibold text-foreground">{r.id ? "Editar alerta" : "Novo alerta"}</DialogTitle>
           </DialogHeader>
 
-          <div className="px-6 py-5 space-y-4 max-h-[65vh] overflow-y-auto">
+          <div className="px-6 py-5 space-y-4">
             <label className="block space-y-1.5">
               <span className={CLASSE_ROTULO}>Indicador</span>
               <select

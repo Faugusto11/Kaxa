@@ -94,7 +94,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => !v && !salvando && onFechar()}>
-      <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <DialogTitle className="text-base font-semibold">Acrescentar tamanho à tabela</DialogTitle>
           <DialogDescription className="text-xs">
@@ -102,7 +102,7 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
           </DialogDescription>
         </DialogHeader>
 
-        <div className="px-6 py-5 space-y-4 overflow-y-auto">
+        <div className="px-6 py-5 space-y-4">
           <p className="flex items-start gap-1.5 text-[11px] text-warning-foreground bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
             <WarningCircle size={14} weight="fill" className="flex-shrink-0 mt-px" />
             O tamanho não pode ser apagado nem renomeado depois.

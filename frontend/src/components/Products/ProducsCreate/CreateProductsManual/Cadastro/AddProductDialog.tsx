@@ -158,7 +158,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0 flex flex-col max-h-[90vh]"
+        tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0"
         onPointerDownOutside={(e) => e.preventDefault()}
       >
         {/* Dialog header */}
@@ -174,7 +174,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
         </DialogHeader>
 
         {/* Form body */}
-        <div className="px-6 py-5 space-y-4 overflow-y-auto">
+        <div className="px-6 py-5 space-y-4">
           {/* Row 1: Nome + SKU */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">

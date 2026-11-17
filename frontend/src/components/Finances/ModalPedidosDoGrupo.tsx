@@ -88,7 +88,7 @@ const ModalPedidosDoGrupo = ({ aberto, onOpenChange, titulo, filtro }: Props) =>
           </p>
         </DialogHeader>
 
-        <div className="px-6 py-3 max-h-96 overflow-y-auto">
+        <div className="px-6 py-3">
           {erro ? (
             <p className="text-sm text-muted-foreground py-6 text-center">{erro}</p>
           ) : carregando ? (

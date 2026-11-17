@@ -126,7 +126,7 @@ export default function ModalDadosFiscais({
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !salvando) onFechar(); }}>
-      <DialogContent tamanho="medio" className="max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
+      <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 pr-14 border-b border-border min-w-0">
           <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <Receipt size={16} className="text-primary" />
@@ -139,7 +139,7 @@ export default function ModalDadosFiscais({
           </p>
         </DialogHeader>
 
-        <div className="px-6 py-4 flex-1 min-h-0 overflow-y-auto space-y-4">
+        <div className="px-6 py-4 space-y-4">
           {!itens ? (
             <p className="text-sm text-muted-foreground py-6 text-center">Consultando o Mercado Livre...</p>
           ) : itens.length === 0 ? (

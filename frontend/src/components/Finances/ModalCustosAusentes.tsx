@@ -252,7 +252,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
   return (
     <Dialog open={aberto} onOpenChange={(v) => { if (!aplicando) onOpenChange(v); }}>
-      <DialogContent tamanho="grande" className="max-h-[90vh] rounded-2xl p-0 overflow-hidden gap-0 flex flex-col">
+      <DialogContent tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 pr-14 border-b border-border">
           <DialogTitle className="text-base font-semibold text-foreground">
             {etapa === "selecao" ? "Vendas sem custo cadastrado" : "Como calcular o custo"}
@@ -275,7 +275,7 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
 
         {etapa === "selecao" ? (
           <>
-            <div className="px-6 pt-5 pb-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="shrink-0 px-6 pt-5 pb-3 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />

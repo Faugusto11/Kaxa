@@ -155,7 +155,7 @@ export function OnboardingML() {
         tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0"
       >
         {/* Barra de progresso */}
-        <div className="flex h-1.5 bg-muted">
+        <div className="flex h-1.5 shrink-0 bg-muted">
           {PASSOS.map((_, i) => (
             <div
               key={i}

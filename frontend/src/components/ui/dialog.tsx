@@ -50,6 +50,8 @@ function DialogOverlay({
 //   pequeno — confirmações, avisos e formulários curtos
 //   medio   — formulários e revisões (publicar anúncio, dados fiscais, tabela de medidas)
 //   grande  — formulários longos e tabelas (cadastro de produto, venda manual, custos ausentes)
+// A altura máxima também vem só daqui (#67): o cabeçalho e o rodapé ficam fixos e o corpo rola
+// (regra em index.css). Quem usa não escreve max-h-* nem flex no className.
 const LARGURA_DIALOG = {
   pequeno: "sm:max-w-md",
   medio: "sm:max-w-2xl",
@@ -74,7 +76,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-4xl bg-popover p-6 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/5 duration-100 outline-none dark:ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 flex flex-col w-full max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-4xl bg-popover p-6 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/5 duration-100 outline-none dark:ring-foreground/10 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className,
           LARGURA_DIALOG[tamanho]
         )}

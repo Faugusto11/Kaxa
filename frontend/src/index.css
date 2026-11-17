@@ -283,3 +283,19 @@ html[data-modo-leve] *::after {
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
 }
+
+/* Modal (#67): o DialogContent tem altura máxima e é flex em coluna. Cabeçalho e rodapé ficam fixos;
+   o que estiver entre eles (direto no modal ou dentro de um <form>) encolhe e rola, para os botões
+   nunca saírem da tela. Em @layer components: uma classe no próprio modal ainda vence. */
+@layer components {
+  [data-slot="dialog-content"] > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  [data-slot="dialog-content"] > :not([data-slot="dialog-header"], [data-slot="dialog-footer"]),
+  [data-slot="dialog-content"] > form > :not([data-slot="dialog-header"], [data-slot="dialog-footer"]) {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

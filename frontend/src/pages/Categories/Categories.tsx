@@ -375,7 +375,7 @@ const Categories = () => {
               Atributos — {atributosCategoriaAtual?.nome_categoria}
             </DialogTitle>
           </DialogHeader>
-          <div className="px-6 py-5 max-h-[60vh] overflow-y-auto">
+          <div className="px-6 py-5">
             {!carregandoAtributos && (
               atributosCategoriaAtual?.codigo_categoria_ml ? (
                 <Button
@@ -441,7 +441,7 @@ const Categories = () => {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="px-6 py-5 space-y-4 max-h-[60vh] overflow-y-auto">
+          <div className="px-6 py-5 space-y-4">
             {carregandoDeps ? (
               <div className="flex items-center justify-center py-8">
                 <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />

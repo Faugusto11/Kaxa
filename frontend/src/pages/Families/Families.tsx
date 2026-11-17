@@ -297,7 +297,7 @@ const Families = () => {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="px-6 pt-4">
+          <div className="shrink-0 px-6 pt-4">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
@@ -320,7 +320,7 @@ const Families = () => {
             </div>
           </div>
 
-          <div className="px-6 py-4 max-h-[50vh] overflow-y-auto">
+          <div className="px-6 py-4">
             {carregandoProdutos ? (
               <div className="flex items-center justify-center py-8">
                 <div className="h-6 w-6 animate-spin rounded-full border-4 border-primary border-t-transparent" />

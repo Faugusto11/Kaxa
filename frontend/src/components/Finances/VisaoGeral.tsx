@@ -907,11 +907,11 @@ export default function VisaoGeral({
       </Dialog>
 
       <Dialog open={tabelaAberta} onOpenChange={setTabelaAberta}>
-        <DialogContent tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0 max-h-[88vh] flex flex-col">
+        <DialogContent tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0">
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground">Desempenho no período</DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto px-4 md:px-6 py-5">
+          <div className="px-4 md:px-6 py-5">
             <TabelaDesempenho
               linhas={linhasTabela}
               carregando={carregandoTabela}

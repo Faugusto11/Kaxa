@@ -518,7 +518,7 @@ export default function FaturamentoLucro() {
                 <p className="text-xs text-muted-foreground">{formatarData(compraNoModal.data_entrada_estoque)}</p>
               </DialogHeader>
 
-              <div className="px-6 py-4 max-h-96 overflow-y-auto">
+              <div className="px-6 py-4">
                 <ul className="divide-y divide-border">
                   {compraNoModal.itens.map((item) => (
                     <li key={item.id_entrada_estoque_item} className="py-3">
@@ -552,7 +552,7 @@ export default function FaturamentoLucro() {
                 </ul>
               </div>
 
-              <div className="px-6 py-3 border-t border-border bg-muted flex justify-end">
+              <div className="shrink-0 px-6 py-3 border-t border-border bg-muted flex justify-end">
                 <Link
                   to={`/financeiro/compras/${compraNoModal.id_entrada_estoque}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
@@ -582,7 +582,7 @@ export default function FaturamentoLucro() {
                 <p className="text-xs text-muted-foreground">{formatarData(vendaNoModal.data_venda)}</p>
               </DialogHeader>
 
-              <div className="px-6 py-4 max-h-96 overflow-y-auto">
+              <div className="px-6 py-4">
                 <ul className="divide-y divide-border">
                   {vendaNoModal.itens.map((item) => (
                     <li key={item.id_venda_item} className="py-3">
@@ -624,7 +624,7 @@ export default function FaturamentoLucro() {
                 </ul>
               </div>
 
-              <div className="px-6 py-3 border-t border-border bg-muted flex justify-end">
+              <div className="shrink-0 px-6 py-3 border-t border-border bg-muted flex justify-end">
                 <Link
                   to={`/financeiro/vendas/${vendaNoModal.id_venda}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
