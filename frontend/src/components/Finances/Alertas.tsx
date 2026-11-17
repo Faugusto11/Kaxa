@@ -26,10 +26,10 @@ const CONDICOES: { valor: CondicaoAlerta; icone: typeof Target; rotulo: string; 
 ];
 
 const MODELOS: { rotulo: string; dados: Partial<RascunhoAlerta> }[] = [
-  // Teto do MEI em 2026. Conferir o valor vigente a cada ano.
+  // O teto do MEI é o usuário quem informa: o modelo traz só a forma do alerta e deixa o valor vazio.
   {
     rotulo: "Limite do MEI",
-    dados: { nome: "Limite do MEI", indicador: "faturamento", valor: 81000, condicao: "acima", janela: "ano", aviso_percentual: 80 },
+    dados: { nome: "Limite do MEI", indicador: "faturamento", valor: Number.NaN, condicao: "acima", janela: "ano", aviso_percentual: 80 },
   },
   { rotulo: "Meta de faturamento do mês", dados: { nome: null, indicador: "faturamento", valor: 8000, condicao: "meta", janela: "mes" } },
   { rotulo: "Dia sem vendas", dados: { nome: "Dia sem vendas", indicador: "vendas", valor: 1, condicao: "abaixo", janela: "dia" } },
