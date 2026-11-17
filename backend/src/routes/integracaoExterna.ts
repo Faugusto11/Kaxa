@@ -186,7 +186,7 @@ const filtrosFinanceiro = (req: Request) => ({
 
 route.get("/financeiro/resumo", exigirEscopo("financeiro", "leitura"), responder((req) => resumoFinanceiro(filtrosFinanceiro(req))));
 
-const AGRUPAMENTOS: AgrupamentoLucro[] = ["produto", "familia", "anuncio", "dia", "semana", "mes"];
+const AGRUPAMENTOS: AgrupamentoLucro[] = ["produto", "familia", "anuncio", "categoria", "dia", "semana", "mes"];
 
 route.get("/financeiro/lucro", exigirEscopo("financeiro", "leitura"), responder(async (req) => {
     const agruparPor = (texto(req.query.agrupar_por) ?? "produto") as AgrupamentoLucro;

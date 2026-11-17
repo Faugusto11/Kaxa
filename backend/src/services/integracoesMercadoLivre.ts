@@ -9,11 +9,14 @@ import {
 import { sincronizarPromocoesItem } from "./promocoes.js";
 import { buscarIdAnuncioPorCodigoItemML, removerAnuncioExcluidoNoML, sincronizarAnuncioIndividual } from "./anuncios.js";
 import {
+    buscarVendaDetalhe,
     buscarVendaPorCodigo,
     marcarVendaCancelada,
     processarPedidoVenda,
     reverterBaixaEstoque,
 } from "./vendas.js";
+import { criarNotificacao } from "./notificacoes.js";
+import { verificarAlertas } from "./alertas.js";
 import { buscarConfiguracaoSistema } from "./configuracao.js";
 import { NotificacaoMercadoLivre, NotificacaoMercadoLivreLog } from "../models/mercadoLivre.js";
 import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
@@ -52,6 +55,19 @@ const validarNotificacaoDaContaConectada = async (
     );
 };
 
+const brl = (valor: number) => valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// "Vestido Midi Floral · 2 un. · R$ 259,80" — o que foi vendido, para a notificação.
+const resumoDaVenda = async (idVenda: number) => {
+    const venda = await buscarVendaDetalhe(idVenda);
+    const [primeiro] = venda.itens;
+    const nome = primeiro?.nome_produto ?? primeiro?.titulo_anuncio ?? `Pedido ${venda.cod_venda}`;
+    const unidades = venda.itens.reduce((soma, i) => soma + i.quantidade_venda_item, 0);
+    const total = venda.itens.reduce((soma, i) => soma + i.valor_venda_item * i.quantidade_venda_item, 0);
+    const outros = venda.itens.length > 1 ? ` + ${venda.itens.length - 1}` : "";
+    return `${nome}${outros}${unidades > 1 ? ` · ${unidades} un.` : ""} · ${brl(total)}`;
+};
+
 const processarPedido = async (notificacao: NotificacaoMercadoLivre): Promise<string> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const idPedido = extrairIdDoRecurso(notificacao.resource);
@@ -65,7 +81,33 @@ const processarPedido = async (notificacao: NotificacaoMercadoLivre): Promise<st
         };
     }
 
-    const { inserida, baixaEstoqueAplicada, estoqueDevolvido, avisos } = processado;
+    const { idVenda, inserida, baixaEstoqueAplicada, estoqueDevolvido, avisos } = processado;
+
+    // A chave é a venda, não a notificação do ML: o mesmo pedido chega em vários eventos.
+    if (inserida && !estoqueDevolvido) {
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "vendas",
+            tipo: "nova_venda",
+            titulo: "Nova venda",
+            texto: await resumoDaVenda(idVenda),
+            link: `/financeiro/vendas/${idVenda}`,
+            chave: `venda-nova:${idVenda}`,
+        });
+    }
+    if (estoqueDevolvido) {
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "vendas",
+            tipo: "venda_cancelada",
+            titulo: "Venda cancelada",
+            texto: `#${pedido.id} · ${await resumoDaVenda(idVenda)}`,
+            link: `/financeiro/vendas/${idVenda}`,
+            chave: `venda-cancelada:${idVenda}`,
+        });
+    }
+    void verificarAlertas();
+
     const partes = [inserida ? "venda inserida" : "venda atualizada"];
     if (baixaEstoqueAplicada) partes.push("baixa de estoque aplicada");
     if (estoqueDevolvido) partes.push("pedido cancelado, estoque devolvido");
@@ -80,6 +122,7 @@ const processarItem = async (notificacao: NotificacaoMercadoLivre): Promise<stri
     if (!idAnuncio) {
         throw { ignorada: true, motivo: `Item ${codigoItemML} ainda não foi sincronizado localmente.` };
     }
+    const antes = await estadoDoAnuncio(idAnuncio);
 
     // Exclusão vem antes da ressincronização: um item apagado no ML não tem estado para copiar, e
     // insistir em ressincronizá-lo deixaria o registro local encalhado como encerrado para sempre.
@@ -88,6 +131,9 @@ const processarItem = async (notificacao: NotificacaoMercadoLivre): Promise<stri
     }
 
     await sincronizarAnuncioIndividual(idAnuncio);
+    // Edição feita pelo próprio sistema já gravou o estado novo antes do webhook: aí antes e depois
+    // são iguais e nada é notificado. Só o que mudou do lado do ML vira notificação.
+    await notificarMudancaDoAnuncio(idAnuncio, antes, await estadoDoAnuncio(idAnuncio));
 
     // Mudança de preço é o sinal mais confiável de promoção: começar, terminar ou cair (aumentar o
     // preço derruba o desconto) mexem no preço do item. Falhar aqui não desfaz a ressincronização.
@@ -101,6 +147,52 @@ const processarItem = async (notificacao: NotificacaoMercadoLivre): Promise<stri
         promocoes = " Promoções não atualizadas (erro na consulta).";
     }
     return `Anúncio local #${idAnuncio} ressincronizado a partir do item ${codigoItemML}.${promocoes}`;
+};
+
+type EstadoAnuncio = { status: string; titulo: string; preco: number | null } | null;
+
+const estadoDoAnuncio = async (idAnuncio: number): Promise<EstadoAnuncio> => {
+    const [linha] = (await db.query(
+        `select a.status_anuncio as status, a.titulo_anuncio as titulo, min(ai.valor_venda_anuncio_item) as preco
+         from anuncio a left join anuncio_item ai on ai.id_anuncio = a.id_anuncio
+         where a.id_anuncio = ? group by a.id_anuncio`,
+        [idAnuncio],
+    )) as { status: string; titulo: string; preco: number | string | null }[];
+    return linha ? { status: linha.status, titulo: linha.titulo, preco: linha.preco === null ? null : Number(linha.preco) } : null;
+};
+
+const ROTULO_STATUS_NOTIFICADO: Record<string, string> = {
+    pausado: "Anúncio pausado no Mercado Livre",
+    encerrado: "Anúncio encerrado no Mercado Livre",
+    em_analise: "Anúncio em análise no Mercado Livre",
+    ativo: "Anúncio reativado no Mercado Livre",
+};
+
+const notificarMudancaDoAnuncio = async (idAnuncio: number, antes: EstadoAnuncio, depois: EstadoAnuncio) => {
+    if (!antes || !depois) return;
+    const momento = Date.now();
+    if (antes.status !== depois.status && ROTULO_STATUS_NOTIFICADO[depois.status]) {
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "geral",
+            tipo: `anuncio_${depois.status}`,
+            titulo: ROTULO_STATUS_NOTIFICADO[depois.status],
+            texto: depois.titulo,
+            link: `/anuncios/editar/${idAnuncio}`,
+            chave: `anuncio-status:${idAnuncio}:${depois.status}:${momento}`,
+        });
+    }
+    if (antes.preco !== null && depois.preco !== null && antes.preco !== depois.preco) {
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "geral",
+            tipo: "preco_alterado",
+            titulo: "Preço alterado no Mercado Livre",
+            texto: `${depois.titulo} · ${brl(antes.preco)} → ${brl(depois.preco)}`,
+            link: `/anuncios/editar/${idAnuncio}`,
+            chave: `anuncio-preco:${idAnuncio}:${momento}`,
+        });
+    }
 };
 
 // Oferta ou convite de promoção mudou. O recurso não diz o item: busca a oferta para achá-lo e
@@ -164,6 +256,16 @@ const processarPagamento = async (notificacao: NotificacaoMercadoLivre): Promise
 
     const estoqueRevertido = await reverterBaixaEstoque(venda.id_venda);
     await marcarVendaCancelada(venda.id_venda);
+    await criarNotificacao({
+        origem: "mercado_livre",
+        grupo: "vendas",
+        tipo: "estorno",
+        titulo: pagamento.status === "charged_back" ? "Contestação no cartão" : "Pagamento estornado",
+        texto: `#${codVenda} · ${await resumoDaVenda(venda.id_venda)}`,
+        link: `/financeiro/vendas/${venda.id_venda}`,
+        chave: `estorno:${idPagamento}`,
+    });
+    void verificarAlertas();
 
     const detalhe = `Pagamento ${idPagamento} (${pagamento.status}${
         pagamento.status_detail ? `/${pagamento.status_detail}` : ""

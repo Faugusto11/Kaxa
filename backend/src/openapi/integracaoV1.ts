@@ -157,11 +157,11 @@ export const openapiIntegracaoV1 = {
             "lucroPorAgrupamento",
             "Financeiro",
             "Faturamento e lucro agrupados",
-            "Ranking por faturamento, com custo, lucro e quantidade vendida de cada grupo. Use agrupar_por para escolher a visão: por produto, família ou anúncio, ou a evolução por dia, semana ou mês. Exige a área financeiro.",
+            "Ranking por faturamento, com custo, lucro e quantidade vendida de cada grupo. Use agrupar_por para escolher a visão: por produto, família, anúncio ou categoria, ou a evolução por dia, semana ou mês. Exige a área financeiro.",
             [
                 consulta("agrupar_por", "Como agrupar as vendas. Padrão: produto.", {
                     type: "string",
-                    enum: ["produto", "familia", "anuncio", "dia", "semana", "mes"],
+                    enum: ["produto", "familia", "anuncio", "categoria", "dia", "semana", "mes"],
                     default: "produto",
                 }),
                 ...PERIODO,

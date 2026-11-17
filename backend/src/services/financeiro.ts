@@ -1,6 +1,6 @@
 import { db } from "../utils/banco.js";
 import { filtrarPeriodo } from "../utils/periodo.js";
-import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, ItemCustoAusente, LinhaRankingLucro, RegraCustoEstimado, ResumoFinanceiro } from "../models/financeiro.js";
+import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, GraoSerie, ItemCustoAusente, LinhaRankingLucro, PontoSerie, RegraCustoEstimado, ResumoFinanceiro, TotaisVisaoGeral, VisaoGeralFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
 import { consultarTarifasEmLote } from "./anuncios.js";
 
@@ -26,6 +26,9 @@ type LinhaBase = {
     sku_produto: string | null;
     id_familia: number | null;
     nome_familia: string | null;
+    nome_categoria: string | null;
+    origem_venda: "mercado_livre" | "manual";
+    imagem_anuncio: string | null;
 };
 
 // Base de todo o módulo financeiro: uma linha por item vendido, só de vendas "pago" (venda
@@ -52,20 +55,25 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
     // Item do ML chega ao produto pelo anúncio; item de venda manual aponta direto para ele (#50).
     return (await db.query(
         `select
-            v.id_venda, v.cod_venda, v.data_venda,
+            v.id_venda, v.cod_venda, v.data_venda, v.origem_venda,
             vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
             ai.codigo_anuncio_item, coalesce(vi.id_produto, ai.id_produto) as id_produto, vi.id_anuncio_item,
             ai.ignorar_custo_anuncio_item,
             a.id_anuncio, a.codigo_anuncio, a.titulo_anuncio, a.tipo_anuncio,
             p.id_categoria,
             p.nome_produto, p.sku_produto, p.id_familia,
-            f.nome_familia
+            f.nome_familia, c.nome_categoria,
+            (select im.url_imagem from imagem im
+               join anuncio_item ai2 on ai2.id_anuncio_item = im.id_anuncio_item
+              where ai2.id_anuncio = a.id_anuncio
+              order by im.ordem_exibicao_imagem, im.id_imagem limit 1) as imagem_anuncio
          from venda v
          join venda_item vi on vi.id_venda = v.id_venda
          left join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
          left join anuncio a on a.id_anuncio = ai.id_anuncio
          left join produto p on p.id_produto = coalesce(vi.id_produto, ai.id_produto)
          left join familia f on f.id_familia = p.id_familia
+         left join categoria c on c.id_categoria = p.id_categoria
          where ${condicoes.join(" and ")}
          order by v.data_venda desc`,
         parametros,
@@ -183,6 +191,14 @@ const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLin
                 idAnuncio: null,
                 individual: true,
             };
+        case "categoria":
+            if (!linha.id_produto) return semVinculo;
+            return {
+                chave: `categoria-${linha.id_categoria}`,
+                rotulo: linha.nome_categoria ?? "Sem categoria",
+                idAnuncio: null,
+                individual: false,
+            };
         case "anuncio":
             // Venda manual não tem anúncio: todas entram numa linha própria, em vez de sumirem do
             // ranking ou se misturarem com um anúncio.
@@ -213,9 +229,14 @@ const chaveRotulo = (linha: LinhaBase, agruparPor: AgrupamentoLucro): GrupoDaLin
 export const lucroPorAgrupamento = async (
     filtros: FiltroFinanceiro,
     agruparPor: AgrupamentoLucro,
+    grao?: GraoSerie,
 ): Promise<LinhaRankingLucro[]> => {
     const linhas = await buscarLinhasFinanceiro(filtros);
     const grupos = new Map<string, LinhaRankingLucro>();
+    // Mesmos baldes da visão geral, para a série de cada grupo bater com o gráfico principal.
+    const baldes = grao ? montarBaldes(filtros, grao, linhas) : null;
+    // Unidades vendidas por foto em cada grupo: a imagem do grupo é a do anúncio que mais vendeu.
+    const imagensDoGrupo = new Map<string, Map<string, number>>();
     // Fora da linha do grupo porque são conjuntos de deduplicação, não números somáveis: o mesmo
     // SKU e o mesmo anúncio se repetem a cada venda do grupo.
     const skusDoGrupo = new Map<string, Set<string>>();
@@ -238,7 +259,22 @@ export const lucroPorAgrupamento = async (
             possui_custo: false,
             custo_estimado: false,
             skus: [],
+            imagem: null,
+            ...(baldes ? { serie: baldes.inicios.map(() => ({ unidades: 0, faturamento: 0 })) } : {}),
         };
+
+        if (baldes && grupo.serie) {
+            const ponto = grupo.serie[baldes.indice(new Date(linha.data_venda))];
+            if (ponto) {
+                ponto.unidades += linha.quantidade_venda_item;
+                ponto.faturamento += faturamentoDaLinha(linha);
+            }
+        }
+        if (linha.imagem_anuncio) {
+            const imagens = imagensDoGrupo.get(chave) ?? new Map<string, number>();
+            imagens.set(linha.imagem_anuncio, (imagens.get(linha.imagem_anuncio) ?? 0) + linha.quantidade_venda_item);
+            imagensDoGrupo.set(chave, imagens);
+        }
 
         grupo.faturamento += faturamentoDaLinha(linha);
         grupo.custo += custoDaLinha(linha);
@@ -274,11 +310,165 @@ export const lucroPorAgrupamento = async (
                 : 0,
             total_anuncios: anunciosDoGrupo.get(grupo.chave)?.size ?? 0,
             skus: [...(skusDoGrupo.get(grupo.chave) ?? [])].sort(),
+            imagem: [...(imagensDoGrupo.get(grupo.chave) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+            ...(grupo.serie
+                ? { serie: grupo.serie.map((p) => ({ unidades: p.unidades, faturamento: Number(p.faturamento.toFixed(2)) })) }
+                : {}),
         }))
         // Ordena por faturamento, não por lucro: sem custo gravado, o lucro
         // desses grupos seria igual ao faturamento — o que os jogaria para o topo por falta de dado
         // em vez de por desempenho.
         .sort((a, b) => b.faturamento - a.faturamento);
+};
+
+// ---------- Visão geral (#69) ----------
+
+const dataLocal = (iso: string) => {
+    const [ano, mes, dia] = iso.split("-").map(Number);
+    return new Date(ano, mes - 1, dia);
+};
+
+const inicioDoGrao = (data: Date, grao: GraoSerie) =>
+    grao === "mes"
+        ? new Date(data.getFullYear(), data.getMonth(), 1)
+        : grao === "dia"
+          ? new Date(data.getFullYear(), data.getMonth(), data.getDate())
+          : new Date(data.getFullYear(), data.getMonth(), data.getDate(), data.getHours() - (data.getHours() % 2));
+
+const avancarGrao = (data: Date, grao: GraoSerie) => {
+    if (grao === "mes") data.setMonth(data.getMonth() + 1);
+    else if (grao === "dia") data.setDate(data.getDate() + 1);
+    else data.setHours(data.getHours() + 2);
+};
+
+const LIMITE_BALDES = 400;
+
+// Pontos do gráfico do período: do início do filtro (ou da venda mais antiga, em "Todo o período")
+// até o fim do filtro (ou hoje). `indice` devolve -1 para data fora do intervalo.
+const montarBaldes = (filtros: FiltroFinanceiro, grao: GraoSerie, linhas: LinhaBase[]) => {
+    const hoje = new Date();
+    const maisAntiga = linhas.reduce(
+        (min, l) => Math.min(min, new Date(l.data_venda).getTime()),
+        hoje.getTime(),
+    );
+    const de = inicioDoGrao(filtros.data_de ? dataLocal(filtros.data_de) : new Date(maisAntiga), grao);
+    const ateExclusivo = filtros.data_ate ? dataLocal(filtros.data_ate) : new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    ateExclusivo.setDate(ateExclusivo.getDate() + 1);
+
+    const inicios: Date[] = [];
+    for (const d = new Date(de); d < ateExclusivo && inicios.length < LIMITE_BALDES; avancarGrao(d, grao)) {
+        inicios.push(new Date(d));
+    }
+    const posicao = new Map(inicios.map((d, i) => [d.getTime(), i]));
+    return {
+        de,
+        ateExclusivo,
+        inicios,
+        indice: (data: Date) => posicao.get(inicioDoGrao(data, grao).getTime()) ?? -1,
+    };
+};
+
+const formatarBalde = (data: Date) =>
+    `${diaLocal(data)} ${String(data.getHours()).padStart(2, "0")}:${String(data.getMinutes()).padStart(2, "0")}`;
+
+// Soma as linhas nos pontos. Vendas são pedidos distintos por ponto, não itens.
+const somarNaSerie = (linhas: LinhaBase[], total: number, indice: (data: Date) => number): PontoSerie[] => {
+    const pontos = Array.from({ length: total }, () => ({ faturamento: 0, vendas: new Set<number>(), unidades: 0, lucro: 0 }));
+    for (const linha of linhas) {
+        const ponto = pontos[indice(new Date(linha.data_venda))];
+        if (!ponto) continue;
+        ponto.faturamento += faturamentoDaLinha(linha);
+        ponto.lucro += faturamentoDaLinha(linha) - custoDaLinha(linha);
+        ponto.unidades += linha.quantidade_venda_item;
+        ponto.vendas.add(linha.id_venda);
+    }
+    return pontos.map((p) => ({
+        faturamento: Number(p.faturamento.toFixed(2)),
+        vendas: p.vendas.size,
+        unidades: p.unidades,
+        lucro: Number(p.lucro.toFixed(2)),
+    }));
+};
+
+const totaisDasLinhas = (linhas: LinhaBase[]): TotaisVisaoGeral => {
+    const faturamento = linhas.reduce((soma, l) => soma + faturamentoDaLinha(l), 0);
+    const lucro = linhas.reduce((soma, l) => soma + faturamentoDaLinha(l) - custoDaLinha(l), 0);
+    const vendas = new Set(linhas.map((l) => l.id_venda)).size;
+    return {
+        faturamento: Number(faturamento.toFixed(2)),
+        vendas,
+        unidades: linhas.reduce((soma, l) => soma + l.quantidade_venda_item, 0),
+        lucro: Number(lucro.toFixed(2)),
+        // Ticket é razão do período (faturamento ÷ vendas), não média dos tickets de cada ponto.
+        ticket: vendas ? Number((faturamento / vendas).toFixed(2)) : 0,
+    };
+};
+
+// Totais de um intervalo qualquer: é o que os alertas avaliam em cada janela.
+export const totaisDoPeriodo = async (filtros: FiltroFinanceiro) => totaisDasLinhas(await buscarLinhasFinanceiro(filtros));
+
+const contarVendasCanceladas = async (filtros: FiltroFinanceiro) => {
+    const condicoes = ["status_venda = 'cancelado'"];
+    const parametros: (string | number)[] = [];
+    filtrarPeriodo("data_venda", filtros, condicoes, parametros);
+    const [linha] = (await db.query(
+        `select count(*) as total from venda where ${condicoes.join(" and ")}`,
+        parametros,
+    )) as { total: number }[];
+    return Number(linha?.total ?? 0);
+};
+
+export const visaoGeralFinanceiro = async (filtros: FiltroFinanceiro, grao: GraoSerie): Promise<VisaoGeralFinanceiro> => {
+    const [linhas, vendasCanceladas] = await Promise.all([
+        buscarLinhasFinanceiro(filtros),
+        contarVendasCanceladas(filtros),
+    ]);
+    const baldes = montarBaldes(filtros, grao, linhas);
+
+    // Período anterior do mesmo tamanho, encostado no atual. Cada venda dele cai no ponto que ocupa
+    // a mesma posição, deslocando a data pelo tamanho do período.
+    let anterior: PontoSerie[] | null = null;
+    let totaisAnterior: TotaisVisaoGeral | null = null;
+    if (filtros.data_de) {
+        const duracao = baldes.ateExclusivo.getTime() - baldes.de.getTime();
+        const deAnterior = new Date(baldes.de.getTime() - duracao);
+        const ateAnterior = new Date(baldes.de.getTime() - 1);
+        const linhasAnteriores = await buscarLinhasFinanceiro({
+            ...filtros,
+            data_de: diaLocal(deAnterior),
+            data_ate: diaLocal(ateAnterior),
+        });
+        // shortcut: no grão "mes" o deslocamento é em milissegundos e pode errar a borda do mês; só
+        // vale para período personalizado longo, já que "Todo o período" não tem anterior.
+        anterior = somarNaSerie(linhasAnteriores, baldes.inicios.length, (d) => baldes.indice(new Date(d.getTime() + duracao)));
+        totaisAnterior = totaisDasLinhas(linhasAnteriores);
+    }
+
+    const origem = { mercado_livre: { faturamento: 0, vendas: 0 }, manual: { faturamento: 0, vendas: 0 } };
+    for (const chave of ["mercado_livre", "manual"] as const) {
+        const daOrigem = linhas.filter((l) => l.origem_venda === chave);
+        origem[chave] = {
+            faturamento: Number(daOrigem.reduce((soma, l) => soma + faturamentoDaLinha(l), 0).toFixed(2)),
+            vendas: new Set(daOrigem.map((l) => l.id_venda)).size,
+        };
+    }
+
+    return {
+        grao,
+        baldes: baldes.inicios.map(formatarBalde),
+        atual: somarNaSerie(linhas, baldes.inicios.length, baldes.indice),
+        anterior,
+        totais: totaisDasLinhas(linhas),
+        totais_anterior: totaisAnterior,
+        origem,
+        atencao: {
+            itens_com_custo_ausente: linhas.filter(custoAusenteVisivel).length,
+            anuncios_sem_vinculo: new Set(
+                linhas.filter((l) => l.id_anuncio !== null && !l.id_produto).map((l) => l.id_anuncio),
+            ).size,
+            vendas_canceladas: vendasCanceladas,
+        },
+    };
 };
 
 type LinhaCompra = {

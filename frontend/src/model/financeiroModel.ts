@@ -1,4 +1,30 @@
-export type AgrupamentoLucroModel = "produto" | "familia" | "anuncio" | "dia" | "semana" | "mes";
+export type AgrupamentoLucroModel = "produto" | "familia" | "anuncio" | "categoria" | "dia" | "semana" | "mes";
+
+// Tamanho de cada ponto dos gráficos da visão geral (#69).
+export type GraoSerieModel = "hora2" | "dia" | "mes";
+
+export interface PontoSerieModel {
+  faturamento: number;
+  vendas: number;
+  unidades: number;
+  lucro: number;
+}
+
+export interface TotaisVisaoGeralModel extends PontoSerieModel {
+  ticket: number;
+}
+
+export interface VisaoGeralModel {
+  grao: GraoSerieModel;
+  // Início de cada ponto, "AAAA-MM-DD HH:mm".
+  baldes: string[];
+  atual: PontoSerieModel[];
+  anterior: PontoSerieModel[] | null;
+  totais: TotaisVisaoGeralModel;
+  totais_anterior: TotaisVisaoGeralModel | null;
+  origem: Record<"mercado_livre" | "manual", { faturamento: number; vendas: number }>;
+  atencao: { itens_com_custo_ausente: number; anuncios_sem_vinculo: number; vendas_canceladas: number };
+}
 
 export interface ResumoFinanceiroModel {
   faturamento: number;
@@ -39,6 +65,10 @@ export interface LinhaRankingLucroModel {
   custo_estimado: boolean;
   // Vazio = nenhum produto do sistema vinculado.
   skus: string[];
+  // Foto do anúncio que mais vendeu no grupo; nula em venda manual (a tela usa a imagem padrão).
+  imagem: string | null;
+  // Unidades e faturamento por ponto, alinhados aos baldes da visão geral. Só quando pedido com grao.
+  serie?: { unidades: number; faturamento: number }[];
 }
 
 export interface ItemCustoAusenteModel {

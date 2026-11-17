@@ -17,6 +17,8 @@ import routerIntegracoesMercadoLivre from "./routes/integracoesMercadoLivre.js";
 import routerPromocoes from "./routes/promocoes.js";
 import { CAMPANHAS_ATIVAS } from "./models/promocoes.js";
 import routerIntegracaoExterna from "./routes/integracaoExterna.js";
+import routerAlertas from "./routes/alertas.js";
+import routerNotificacoes from "./routes/notificacoes.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -92,6 +94,8 @@ const createApp = () => {
   app.use("/api/vendas", routerVendas);
   app.use("/api/financeiro", routerFinancas);
   app.use("/api/configuracoes", routerConfiguracoes);
+  app.use("/api/alertas", routerAlertas);
+  app.use("/api/notificacoes", routerNotificacoes);
   app.use("/api/integracoes/mercado-livre", routerIntegracoesMercadoLivre);
   if (CAMPANHAS_ATIVAS) app.use("/api/promocoes", routerPromocoes);
   app.use("/api/integracao/v1", routerIntegracaoExterna);

@@ -26,6 +26,7 @@ import {
 } from "./components/MercadoLivreDesconectado";
 import { UnsavedChangesProvider } from "./Context/UnsavedChangesContext";
 import { ConfirmacaoProvider } from "./Context/ConfirmacaoContext";
+import { NotificacoesProvider } from "./Context/NotificacoesContext";
 
 // Cada tela vira um arquivo à parte, baixado só quando é aberta: quem só usa Vendas não baixa o
 // código de Anúncios, e o primeiro carregamento (login) fica leve em aparelho fraco. Login e troca
@@ -51,6 +52,7 @@ const Families = lazy(() => import("./pages/Families/Families"));
 const CreateFamilie = lazy(() => import("./pages/Families/CreateFamilie"));
 const EditFamilie = lazy(() => import("./pages/Families/EditFamilie"));
 const Config = lazy(() => import("./pages/Config/Config"));
+const Notificacoes = lazy(() => import("./pages/Notificacoes/Notificacoes"));
 
 function CarregandoTela() {
   return (
@@ -83,6 +85,7 @@ function AuthenticatedLayout() {
   return (
     <UnsavedChangesProvider>
     <ConfirmacaoProvider>
+    <NotificacoesProvider>
     <div className="bg-background text-foreground flex h-screen overflow-hidden">
       <Sidebar />
       <main
@@ -134,6 +137,7 @@ function AuthenticatedLayout() {
               <Route path="/familias/editar/:id" element={<EditFamilie />} />
 
               <Route path="/configuracoes" element={<Config />} />
+              <Route path="/notificacoes" element={<Notificacoes />} />
             </Route>
 
             <Route
@@ -147,6 +151,7 @@ function AuthenticatedLayout() {
         </div>
       </main>
     </div>
+    </NotificacoesProvider>
     </ConfirmacaoProvider>
     </UnsavedChangesProvider>
   );

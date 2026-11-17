@@ -6,9 +6,10 @@ import {
     listarCompras,
     lucroPorAgrupamento,
     resumoFinanceiro,
+    visaoGeralFinanceiro,
 } from "../services/financeiro.js";
 import { listarVendas } from "../services/vendas.js";
-import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro, RegraCustoEstimado } from "../models/financeiro.js";
+import { AgrupamentoLucro, FiltroCompras, FiltroFinanceiro, GraoSerie, RegraCustoEstimado } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -17,7 +18,11 @@ const responderErro = (res: Response, error: unknown) => {
     return res.status(erro.status || 500).json({ error: erro.message || "Erro interno", details: erro.details });
 };
 
-const AGRUPAMENTOS_VALIDOS: AgrupamentoLucro[] = ["produto", "familia", "anuncio", "dia", "semana", "mes"];
+const AGRUPAMENTOS_VALIDOS: AgrupamentoLucro[] = ["produto", "familia", "anuncio", "categoria", "dia", "semana", "mes"];
+const GRAOS_VALIDOS: GraoSerie[] = ["hora2", "dia", "mes"];
+
+const graoDaQuery = (req: Request): GraoSerie | undefined =>
+    GRAOS_VALIDOS.includes(req.query.grao as GraoSerie) ? (req.query.grao as GraoSerie) : undefined;
 
 const filtrosDaQuery = (req: Request): FiltroFinanceiro => ({
     data_de: typeof req.query.data_de === "string" ? req.query.data_de : undefined,
@@ -62,8 +67,16 @@ export const lucro = async (req: Request, res: Response) => {
             ? (agruparPorQuery as AgrupamentoLucro)
             : "produto";
 
-        const dados = await lucroPorAgrupamento(filtrosDaQuery(req), agruparPor);
+        const dados = await lucroPorAgrupamento(filtrosDaQuery(req), agruparPor, graoDaQuery(req));
         return res.json({ agrupado_por: agruparPor, linhas: dados });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+export const visaoGeral = async (req: Request, res: Response) => {
+    try {
+        return res.json(await visaoGeralFinanceiro(filtrosDaQuery(req), graoDaQuery(req) ?? "dia"));
     } catch (error) {
         return responderErro(res, error);
     }

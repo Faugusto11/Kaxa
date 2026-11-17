@@ -27,7 +27,29 @@ export type ResumoFinanceiro = {
     itens_com_custo_ausente: number;
 };
 
-export type AgrupamentoLucro = "produto" | "familia" | "anuncio" | "dia" | "semana" | "mes";
+export type AgrupamentoLucro = "produto" | "familia" | "anuncio" | "categoria" | "dia" | "semana" | "mes";
+
+// Tamanho de cada ponto dos gráficos da visão geral (#69): 2 horas no último dia, dia na semana e
+// no mês, mês em "Todo o período".
+export type GraoSerie = "hora2" | "dia" | "mes";
+
+export type PontoSerie = { faturamento: number; vendas: number; unidades: number; lucro: number };
+
+export type TotaisVisaoGeral = PontoSerie & { ticket: number };
+
+export type VisaoGeralFinanceiro = {
+    grao: GraoSerie;
+    // Início de cada ponto, "AAAA-MM-DD HH:mm" no relógio local.
+    baldes: string[];
+    atual: PontoSerie[];
+    // Período de mesmo tamanho imediatamente antes; nulo em "Todo o período".
+    anterior: PontoSerie[] | null;
+    totais: TotaisVisaoGeral;
+    totais_anterior: TotaisVisaoGeral | null;
+    origem: Record<"mercado_livre" | "manual", { faturamento: number; vendas: number }>;
+    // O que distorce os números do período, para a faixa de atenção.
+    atencao: { itens_com_custo_ausente: number; anuncios_sem_vinculo: number; vendas_canceladas: number };
+};
 
 export type LinhaRankingLucro = {
     chave: string;
@@ -60,6 +82,11 @@ export type LinhaRankingLucro = {
     // SKUs internos dos produtos vinculados ao grupo. Vazio significa nenhum vínculo; o custo pode
     // existir mesmo assim, estimado no modal de custos (ver possui_custo/custo_estimado).
     skus: string[];
+    // Foto do anúncio que mais vendeu no grupo. Nula em venda manual e produto sem anúncio: a tela
+    // usa a imagem padrão.
+    imagem: string | null;
+    // Unidades e faturamento por ponto, alinhados aos baldes da visão geral. Só com `grao`.
+    serie?: { unidades: number; faturamento: number }[];
 };
 
 // Um item de venda sem custo_produto cadastrado no momento da venda — usado para sinalizar dados

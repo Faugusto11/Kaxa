@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowRight, ArrowSquareOut, ChartLineUp, MagnifyingGlass, Package, PlugsConnected, Plus, Receipt, Warning, X } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, BellSimple, MagnifyingGlass, Package, Plus, Receipt, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import PaginacaoTabela from "@/components/ui/table-pagination";
 import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
-import TabelaDesempenho from "@/components/Finances/TabelaDesempenho";
-import ModalCustosAusentes from "@/components/Finances/ModalCustosAusentes";
+import VisaoGeral from "@/components/Finances/VisaoGeral";
 import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
-import type { AgrupamentoLucroModel, CompraDetalheModel, ItemCustoAusenteModel, LinhaRankingLucroModel, ResumoFinanceiroModel } from "@/model/financeiroModel";
+import type { CompraDetalheModel } from "@/model/financeiroModel";
 import type { OrigemVenda, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
@@ -128,14 +127,14 @@ export default function FaturamentoLucro() {
   const aba: Aba = ABAS.some((a) => a.chave === abaUrl) ? (abaUrl as Aba) : "geral";
   const setAba = setAbaUrl;
 
-  const [resumo, setResumo] = useState<ResumoFinanceiroModel | null>(null);
-  const [ranking, setRanking] = useState<LinhaRankingLucroModel[]>([]);
   const [vendas, setVendas] = useState<VendaDetalheModel[]>([]);
   const [compras, setCompras] = useState<CompraDetalheModel[]>([]);
-  const [itensCustoAusente, setItensCustoAusente] = useState<ItemCustoAusenteModel[]>([]);
 
   const [carregando, setCarregando] = useState(true);
-  const [agrupamento, setAgrupamento] = useState<AgrupamentoLucroModel>("anuncio");
+  // Lista de alertas aberta (?alertas=1, vindo do sino) e alerta a abrir (?alerta=ID, vindo de uma
+  // notificação de alerta).
+  const [alertasUrl, setAlertasUrl] = useParametroUrl("alertas");
+  const [alertaUrl, setAlertaUrl] = useParametroUrl("alerta");
   const [presetPeriodo, setPresetPeriodo] = useParametroUrl("periodo", PERIODO_PADRAO.preset);
   const [periodoDe, setPeriodoDe] = useParametroUrl("de", PERIODO_PADRAO.de);
   const [periodoAte, setPeriodoAte] = useParametroUrl("ate", PERIODO_PADRAO.ate);
@@ -158,7 +157,6 @@ export default function FaturamentoLucro() {
 
   const [vendaNoModal, setVendaNoModal] = useState<VendaDetalheModel | null>(null);
   const [compraNoModal, setCompraNoModal] = useState<CompraDetalheModel | null>(null);
-  const [modalCustoAusenteAberto, setModalCustoAusenteAberto] = useState(false);
   const [paginaCompras, setPaginaCompras] = useParametroUrlNumero("pagina_compras");
   const [comprasPorPagina, setComprasPorPagina] = useState("20");
   const [paginaVendas, setPaginaVendas] = useParametroUrlNumero("pagina_vendas");
@@ -184,42 +182,33 @@ export default function FaturamentoLucro() {
       const paramsCompras = new URLSearchParams(paramsBase);
       if (buscaCompras.trim()) paramsCompras.set("busca", buscaCompras.trim());
 
-      const [resResumo, resLucro, resVendas, resCompras, resCustos] = await Promise.all([
-        fetch(`/api/financeiro/resumo?${paramsBase.toString()}`, { credentials: "include" }),
-        fetch(`/api/financeiro/lucro?${paramsBase.toString()}&agrupar_por=${agrupamento}`, { credentials: "include" }),
+      // A Visão geral carrega os próprios dados (VisaoGeral.tsx); aqui ficam as abas Compras e Vendas.
+      const [resVendas, resCompras] = await Promise.all([
         fetch(`/api/vendas?${paramsVendas.toString()}`, { credentials: "include" }),
         fetch(`/api/financeiro/compras?${paramsCompras.toString()}`, { credentials: "include" }),
-        fetch(`/api/financeiro/custos?${paramsBase.toString()}`, { credentials: "include" }),
       ]);
-      const dadosResumo = await resResumo.json();
-      const dadosLucro = await resLucro.json();
       const dadosVendas = await resVendas.json();
       const dadosCompras = await resCompras.json();
-      const dadosCustos = await resCustos.json();
       if (carga !== ultimaCarga.current) return;
-      if (!resResumo.ok) throw new Error(dadosResumo.error || "Erro ao carregar resumo financeiro.");
-      if (!resLucro.ok) throw new Error(dadosLucro.error || "Erro ao carregar ranking de lucro.");
       if (!resVendas.ok) throw new Error(dadosVendas.error || "Erro ao carregar vendas.");
       if (!resCompras.ok) throw new Error(dadosCompras.error || "Erro ao carregar compras.");
-      if (!resCustos.ok) throw new Error(dadosCustos.error || "Erro ao carregar itens sem custo.");
 
-      setResumo(dadosResumo as ResumoFinanceiroModel);
-      setRanking((dadosLucro.linhas ?? []) as LinhaRankingLucroModel[]);
       setVendas((dadosVendas.vendas ?? []) as VendaDetalheModel[]);
       setCompras((dadosCompras.compras ?? []) as CompraDetalheModel[]);
-      setItensCustoAusente((dadosCustos.itens_com_custo_ausente ?? []) as ItemCustoAusenteModel[]);
     } catch (err) {
       if (carga !== ultimaCarga.current) return;
       toast.error(err instanceof Error ? err.message : "Erro ao carregar dados financeiros.");
     } finally {
       if (carga === ultimaCarga.current) setCarregando(false);
     }
-  }, [periodo.de, periodo.ate, agrupamento, filtroStatusVenda, filtroOrigemVenda, buscaVendas, buscaCompras]);
+  }, [periodo.de, periodo.ate, filtroStatusVenda, filtroOrigemVenda, buscaVendas, buscaCompras]);
 
   useEffect(() => {
     const timeout = setTimeout(carregar, 300);
     return () => clearTimeout(timeout);
   }, [carregar]);
+
+  const limparAlertaUrl = useCallback(() => setAlertaUrl(""), [setAlertaUrl]);
 
   const totalGastoCompras = compras.reduce((soma, c) => soma + c.valor_total_entrada, 0);
 
@@ -251,125 +240,26 @@ export default function FaturamentoLucro() {
           onChange={setAba}
           opcoes={ABAS.map((tab) => ({ valor: tab.chave, rotulo: tab.label }))}
         />
-        <FiltroPeriodo periodo={periodo} onChange={alterarPeriodo} />
+        <div className="flex items-center gap-2">
+          {aba === "geral" && (
+            <Button onClick={() => setAlertasUrl("1")}>
+              <BellSimple size={17} />
+              Alertas
+            </Button>
+          )}
+          <FiltroPeriodo periodo={periodo} onChange={alterarPeriodo} />
+        </div>
       </div>
 
       {aba === "geral" && (
-        <>
-          {!carregando && resumo?.total_vendas === 0 && resumo?.total_compras === 0 ? (
-            <div className="min-h-[50vh] flex flex-col items-center justify-center text-center gap-4">
-              <div className="bg-muted text-muted-foreground p-5 rounded-full">
-                <ChartLineUp size={32} />
-              </div>
-              <div className="space-y-1.5">
-                <h2 className="text-lg font-bold text-foreground">
-                  {mlConectado === false ? "Conecte a conta do Mercado Livre" : "Ainda não há vendas registradas"}
-                </h2>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  {mlConectado === false
-                    ? "As vendas vêm da conta do Mercado Livre. Conecte a conta em Configurações para ver os dados de venda aqui."
-                    : "Os indicadores de faturamento, custos e lucro aparecem aqui assim que houver vendas."}
-                </p>
-              </div>
-              {mlConectado === false && (
-                <Link to="/configuracoes?aba=conexoes">
-                  <Button>
-                    <PlugsConnected size={17} />
-                    Ir para Configurações
-                  </Button>
-                </Link>
-              )}
-            </div>
-          ) : (
-            <>
-              {resumo && (
-                <>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                    <CardMetrica
-                      label="Faturamento"
-                      valor={formatarPreco(resumo.faturamento)}
-                      detalhe={`${resumo.total_vendas} ${resumo.total_vendas === 1 ? "venda paga" : "vendas pagas"} no período`}
-                    />
-                    <CardMetrica
-                      label="Custo das vendas"
-                      valor={formatarPreco(resumo.custo)}
-                      detalhe="Custo só do que foi vendido"
-                    />
-                    <CardMetrica
-                      label="Custo total (compras)"
-                      valor={formatarPreco(resumo.custo_compras)}
-                      detalhe={`Tudo que entrou em estoque · ${resumo.total_compras} ${resumo.total_compras === 1 ? "compra" : "compras"}`}
-                    />
-                    <CardMetrica
-                      label="Lucro das vendas"
-                      valor={formatarPreco(resumo.lucro)}
-                      detalhe="Faturamento − custo das vendas"
-                      cor={resumo.lucro >= 0 ? "text-primary" : "text-destructive"}
-                    />
-                  </div>
-
-                  {/* O resultado de caixa fica separado dos indicadores de venda porque mede outra
-                      coisa: um mês de reposição grande fecha negativo aqui mesmo com lucro positivo
-                      em cada venda, e juntar os dois números na mesma fileira confundiria os dois. */}
-                  <div className="rounded-xl shadow-sm border border-border bg-card p-4 mb-6">
-                    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-                      <div>
-                        <p className="text-xs text-muted-foreground font-medium">Resultado de caixa</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Faturamento − custo total das compras do período
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-6 md:gap-8 flex-wrap">
-                        <div>
-                          <p className="text-[11px] text-muted-foreground">Faturamento</p>
-                          <p className="text-base font-semibold text-foreground">{formatarPreco(resumo.faturamento)}</p>
-                        </div>
-                        <div>
-                          <p className="text-[11px] text-muted-foreground">Gastos</p>
-                          <p className="text-base font-semibold text-foreground">− {formatarPreco(resumo.custo_compras)}</p>
-                        </div>
-                        <div className="pl-6 md:pl-8 border-l border-border">
-                          <p className="text-[11px] text-muted-foreground">Resultado</p>
-                          <p
-                            className={`text-xl font-bold ${
-                              resumo.resultado_caixa >= 0 ? "text-primary" : "text-destructive"
-                            }`}
-                          >
-                            {formatarPreco(resumo.resultado_caixa)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {resumo && resumo.itens_com_custo_ausente > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setModalCustoAusenteAberto(true)}
-                  className="flex items-start gap-3 rounded-xl border border-warning bg-warning/10 p-4 mb-6 w-full text-left cursor-pointer hover:bg-warning/15 transition-colors"
-                >
-                  <Warning className="h-5 w-5 text-warning-foreground shrink-0 mt-0.5" />
-                  <p className="text-sm text-warning-foreground">
-                    {resumo.itens_com_custo_ausente} item(ns) vendido(s) no período não tinham custo de produto
-                    cadastrado — o lucro acima está subestimado para eles (tratados como custo zero). Cadastre o
-                    custo do produto para corrigir o cálculo.{" "}
-                    <span className="underline whitespace-nowrap">Ver itens</span>
-                  </p>
-                </button>
-              )}
-
-              <TabelaDesempenho
-                linhas={ranking}
-                carregando={carregando}
-                agrupamento={agrupamento}
-                onAgrupamentoChange={setAgrupamento}
-                periodo={periodo}
-              />
-            </>
-          )}
-        </>
+        <VisaoGeral
+          periodo={periodo}
+          mlConectado={mlConectado}
+          listaAlertasAberta={alertasUrl === "1"}
+          onListaAlertas={(aberta) => setAlertasUrl(aberta ? "1" : "")}
+          alertaParaAbrir={alertaUrl ? Number(alertaUrl) : null}
+          onAlertaAberto={limparAlertaUrl}
+        />
       )}
 
       {aba === "compras" && (
@@ -675,13 +565,6 @@ export default function FaturamentoLucro() {
           )}
         </DialogContent>
       </Dialog>
-
-      <ModalCustosAusentes
-        aberto={modalCustoAusenteAberto}
-        onOpenChange={setModalCustoAusenteAberto}
-        itens={itensCustoAusente}
-        onAplicado={carregar}
-      />
 
       {/* Montado só quando aberto: o formulário nasce limpo a cada registro. */}
       {registrandoVenda && (

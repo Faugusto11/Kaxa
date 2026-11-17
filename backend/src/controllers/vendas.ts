@@ -12,6 +12,7 @@ import {
     sincronizarVendasML,
 } from "../services/vendas.js";
 import { FiltroVendas } from "../models/vendas.js";
+import { verificarAlertas } from "../services/alertas.js";
 import { ErroController } from "../models/utils.js";
 
 const responderErro = (res: Response, error: unknown) => {
@@ -65,7 +66,9 @@ const idDaRota = (req: Request) => {
 
 export const registrarManual = async (req: Request, res: Response) => {
     try {
-        return res.status(201).json(await registrarVendaManual(req.body));
+        const venda = await registrarVendaManual(req.body);
+        void verificarAlertas();
+        return res.status(201).json(venda);
     } catch (error) {
         return responderErro(res, error);
     }
@@ -73,7 +76,9 @@ export const registrarManual = async (req: Request, res: Response) => {
 
 export const editarManual = async (req: Request, res: Response) => {
     try {
-        return res.json(await editarVendaManual(idDaRota(req), req.body));
+        const venda = await editarVendaManual(idDaRota(req), req.body);
+        void verificarAlertas();
+        return res.json(venda);
     } catch (error) {
         return responderErro(res, error);
     }
@@ -81,7 +86,9 @@ export const editarManual = async (req: Request, res: Response) => {
 
 export const cancelarManual = async (req: Request, res: Response) => {
     try {
-        return res.json(await cancelarVendaManual(idDaRota(req)));
+        const venda = await cancelarVendaManual(idDaRota(req));
+        void verificarAlertas();
+        return res.json(venda);
     } catch (error) {
         return responderErro(res, error);
     }
@@ -90,6 +97,7 @@ export const cancelarManual = async (req: Request, res: Response) => {
 export const excluirManual = async (req: Request, res: Response) => {
     try {
         await excluirVendaManual(idDaRota(req));
+        void verificarAlertas();
         return res.status(204).send();
     } catch (error) {
         return responderErro(res, error);

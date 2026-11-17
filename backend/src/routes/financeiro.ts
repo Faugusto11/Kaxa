@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { aplicarCustos, compraDetalhe, compras, custos, lucro, resumo, vendas } from "../controllers/financeiro.js";
+import { aplicarCustos, compraDetalhe, compras, custos, lucro, resumo, vendas, visaoGeral } from "../controllers/financeiro.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 import { exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
 
@@ -13,6 +13,7 @@ const route = Router();
 route.get("/resumo", exigirML, resumo);
 route.get("/vendas", exigirML, vendas);
 route.get("/lucro", exigirML, lucro);
+route.get("/visao-geral", exigirML, visaoGeral);
 route.get("/custos", exigirML, custos);
 route.post("/custos/aplicar", exigirML, aplicarCustos);
 route.get("/compras", exigirML, compras);

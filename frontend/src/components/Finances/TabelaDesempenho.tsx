@@ -51,6 +51,7 @@ const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
   produto: "Produto",
   familia: "Família",
   anuncio: "Anúncio",
+  categoria: "Categoria",
   dia: "Dia",
   semana: "Semana",
   mes: "Mês",
@@ -59,7 +60,7 @@ const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
 // Só os três agrupamentos que descrevem "o que foi vendido". Dia/semana/mês continuam existindo na
 // API (/financeiro/lucro?agrupar_por=), mas não cabem nesta tabela: preço por unidade e quantidade
 // vendida respondem por anúncio ou produto, não por fatia de calendário.
-const AGRUPAMENTOS: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia"];
+const AGRUPAMENTOS: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia", "categoria"];
 
 // Sem acentos e em minúsculas dos dois lados: quem procura "colonia" espera achar "Colônia", e
 // digitar o acento certo não pode ser condição para encontrar o próprio anúncio.

@@ -8,6 +8,7 @@ import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import logoMercadoLivre from "@/assets/mercado-livre.png";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import TokensIntegracao from "@/components/Config/TokensIntegracao";
+import PreferenciasNotificacoes from "@/components/Config/PreferenciasNotificacoes";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 
 const IconeMercadoLivre = () => (
@@ -428,6 +429,8 @@ const Config = () => {
               </button>
             </div>
           </section>
+
+          <PreferenciasNotificacoes />
 
           {/* Alterar senha */}
           <section className="bg-card rounded-xl shadow-sm border border-border p-6">

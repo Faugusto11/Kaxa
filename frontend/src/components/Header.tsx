@@ -2,6 +2,10 @@ import { SidebarSimple, Eye, EyeSlash } from "@phosphor-icons/react";
 import { useLocation } from "react-router-dom";
 import { useSidebar } from "@/Context/SidebarContext";
 import { useDemoMode } from "@/Context/DemoModeContext";
+import { lazy, Suspense } from "react";
+
+// Sob demanda: o painel traz o Popover (Radix + floating-ui), que pesaria no pacote inicial.
+const SinoNotificacoes = lazy(() => import("@/components/Notificacoes/SinoNotificacoes"));
 
 // Títulos por rota exata. Rotas com parâmetro (:id) entram em routePrefixTitles.
 const routeTitles: Record<string, string> = {
@@ -17,6 +21,7 @@ const routeTitles: Record<string, string> = {
   "/familias": "Famílias",
   "/familias/criar": "Nova Família",
   "/configuracoes": "Configurações",
+  "/notificacoes": "Notificações",
 };
 
 // Rotas com parâmetro, casadas por prefixo. Da mais específica para a mais genérica, porque
@@ -56,6 +61,9 @@ const Header = () => {
         {title}
       </h1>
       <div className="ml-auto flex items-center gap-2">
+        <Suspense fallback={<span className="w-9 h-9" />}>
+          <SinoNotificacoes />
+        </Suspense>
         <button
           onClick={toggleDemoMode}
           title={demoMode ? "Desativar modo apresentação" : "Ativar modo apresentação"}
