@@ -47,7 +47,7 @@ type DependentesExclusao = {
 const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado", "em_analise"];
 
 const Products = () => {
-  const { allProducts, carregandoProdutos, deletarProduto, buscaTodosProdutos } = useProductContext();
+  const { allProducts, carregandoProdutos, erroProdutos, deletarProduto, buscaTodosProdutos } = useProductContext();
   const { allCategories } = useCategorieContext();
 
   // Busca, categoria e página na URL (#64): voltar de um produto devolve a lista como estava.
@@ -231,7 +231,15 @@ const Products = () => {
               {carregandoProdutos && (
                 <TableLoadingRow colSpan={6} texto="Carregando produtos..." />
               )}
-              {!carregandoProdutos && produtosPesquisados.length === 0 && (
+              {!carregandoProdutos && erroProdutos && (
+                <TableEmptyRow
+                  colSpan={6}
+                  icone={Package}
+                  titulo="Não foi possível carregar os produtos"
+                  acao={<Button variant="outline" size="sm" onClick={buscaTodosProdutos}>Tentar de novo</Button>}
+                />
+              )}
+              {!carregandoProdutos && !erroProdutos && produtosPesquisados.length === 0 && (
                 <TableEmptyRow
                   colSpan={6}
                   icone={Package}
@@ -256,14 +264,9 @@ const Products = () => {
                     </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
-                    {allCategories.map(
-                      (c) =>
-                        product.id_categoria === c.id_categoria && (
-                          <span className="text-[12px] text-muted-foreground">
-                            {c.nome_categoria}
-                          </span>
-                        ),
-                    )}
+                    <span className="text-[12px] text-muted-foreground">
+                      {allCategories.find((c) => c.id_categoria === product.id_categoria)?.nome_categoria}
+                    </span>
                   </td>
                   <td className="px-4 md:px-6 py-4 text-right">
                     <span className="text-[13px] md:text-sm font-bold text-foreground">

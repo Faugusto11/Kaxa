@@ -35,8 +35,8 @@ export const verificaCodigoRecuperacao = async (req: Request, res: Response) => 
   try {
     verificarRateLimit(ip);
 
-    const { codigoRecuperacao, id } = req.body;
-    const { status, message } = await verificaCodigo(codigoRecuperacao, id);
+    const { codigoRecuperacao } = req.body as { codigoRecuperacao?: string };
+    const { status, corpo } = await verificaCodigo(codigoRecuperacao?.trim() ?? "");
 
     if (status === 200) {
       registrarSucesso(ip);
@@ -44,7 +44,7 @@ export const verificaCodigoRecuperacao = async (req: Request, res: Response) => 
       registrarFalha(ip);
     }
 
-    return res.status(status).json(message);
+    return res.status(status).json(corpo);
   } catch (error) {
     return responderErro(res, error);
   }

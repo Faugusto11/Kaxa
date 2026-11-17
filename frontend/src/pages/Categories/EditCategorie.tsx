@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import BotaoVoltar from "@/components/BotaoVoltar";
 import { useVoltar } from "@/lib/useVoltar";
+import { useConfirmar } from "@/Context/ConfirmacaoContext";
 import CategoriaMLCombobox from "@/components/Categories/CategoriaMLCombobox";
 import LinhaAtributo, {
   CabecalhoSecaoAtributos,
@@ -24,6 +25,7 @@ import {
 } from "@/components/Categories/LinhaAtributo";
 
 const EditCategorie = () => {
+  const confirmar = useConfirmar();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const voltar = useVoltar("/categorias");
@@ -128,7 +130,18 @@ const EditCategorie = () => {
     );
   }
 
-  function removeAtributoRow(rowId: number) {
+  async function removeAtributoRow(rowId: number) {
+    const row = atributos.find((a) => a.rowId === rowId);
+    // Ao salvar, o backend apaga os valores desse atributo nos produtos da categoria (DEF-20/23).
+    if (row?.id_atributo) {
+      const remover = await confirmar({
+        titulo: `Remover "${row.nome_atributo}"`,
+        mensagem: "Ao salvar, os produtos desta categoria podem perder esse valor.",
+        rotuloConfirmar: "Remover",
+        destrutivo: true,
+      });
+      if (!remover) return;
+    }
     setDirty(true);
     setAtributos((prev) => prev.filter((a) => a.rowId !== rowId));
   }

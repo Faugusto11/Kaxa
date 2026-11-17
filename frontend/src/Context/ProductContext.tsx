@@ -51,6 +51,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [allProducts, setAllProducts] = useState<ProductModel[]>([]);
   // Ver comentário equivalente em FamiliesContext: começa true para não piscar o estado vazio.
   const [carregandoProdutos, setCarregandoProdutos] = useState(true);
+  const [erroProdutos, setErroProdutos] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [produtosEmCadastro, setProdutosEmCadastro] = useState<ProductModel[]>([]);
   const [currentStep, setCurrentStep] = useState(1);
@@ -208,11 +209,13 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   async function buscaTodosProdutos() {
     try {
       setCarregandoProdutos(true);
+      setErroProdutos(false);
       const res = await fetch("/api/produtos", { credentials: "include" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setAllProducts(data.produtos ?? []);
     } catch {
+      setErroProdutos(true);
       toast.error("Erro ao carregar produtos.");
     } finally {
       setCarregandoProdutos(false);
@@ -237,6 +240,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     resetFluxoNFe,
     allProducts,
     carregandoProdutos,
+    erroProdutos,
     setAllProducts,
     setDialogOpen,
     dialogOpen,

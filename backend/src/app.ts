@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import routerProdutos from "./routes/produtos.js";
 import routerFamilias from "./routes/familias.js";
 import routerCategorias from "./routes/categorias.js";
@@ -18,6 +19,27 @@ import { CAMPANHAS_ATIVAS } from "./models/promocoes.js";
 import routerIntegracaoExterna from "./routes/integracaoExterna.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Commit em execução (DEF-24). Local, o .git é o da raiz do repositório; no contêiner o compose
+// monta o .git em /.git, que é o mesmo ../../.git visto de /app/src.
+const pastaGit = join(__dirname, "../../.git");
+const obterCommit = () => {
+  try {
+    const head = readFileSync(join(pastaGit, "HEAD"), "utf8").trim();
+    if (!head.startsWith("ref: ")) return head.slice(0, 7);
+    const ref = head.slice(5);
+    try {
+      return readFileSync(join(pastaGit, ref), "utf8").trim().slice(0, 7);
+    } catch {
+      const linha = readFileSync(join(pastaGit, "packed-refs"), "utf8")
+        .split("\n")
+        .find((l) => l.endsWith(` ${ref}`));
+      return linha ? linha.slice(0, 7) : null;
+    }
+  } catch {
+    return null;
+  }
+};
 
 // Origens aceitas pelo CORS: a URL do frontend configurada no .env, mais a
 // variante localhost/127.0.0.1 equivalente — o navegador trata as duas como
@@ -76,7 +98,7 @@ const createApp = () => {
 
   // Status Check
   app.get("/api/status", (req, res) => {
-    res.json({ status: "ok", message: "Modamym API is running" });
+    res.json({ status: "ok", message: "Modamym API is running", commit: obterCommit() });
   });
 
   return app;

@@ -180,6 +180,14 @@ const Config = () => {
     carregarConfiguracoes(); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
 
+  const [commit, setCommit] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/status")
+      .then((res) => res.json())
+      .then((data) => setCommit(data.commit ?? null))
+      .catch(() => {});
+  }, []);
+
   const alternarModoHomologacao = async (ativo: boolean) => {
     setSalvandoHomologacao(true);
     try {
@@ -848,6 +856,8 @@ const Config = () => {
           </div>
         </div>
       )}
+
+      {commit && <p className="mt-8 text-center text-xs text-muted-foreground">Versão {commit}</p>}
     </div>
   );
 };

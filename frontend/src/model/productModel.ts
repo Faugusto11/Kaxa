@@ -37,6 +37,7 @@ export interface ProductContextModel {
   resultadoNFe: ResultadoNFeModel | null;
   allProducts: ProductModel[],
   carregandoProdutos: boolean,
+  erroProdutos: boolean,
   setAllProducts: React.Dispatch<React.SetStateAction<ProductModel[]>>,
   setDialogOpen: React.Dispatch<React.SetStateAction<boolean>>,
   dialogOpen: boolean,

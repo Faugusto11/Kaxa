@@ -47,6 +47,8 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
+      # Só leitura: o /api/status lê dali o commit em execução.
+      - ./.git:/.git:ro
 
   frontend:
     build:

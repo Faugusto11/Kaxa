@@ -6,8 +6,7 @@ import {
   PayloadAutenticacao,
   UsuarioAutenticado,
 } from "../models/autenticacao.js";
-import { garantirConfiguracaoSistema } from "./configuracao.js";
-import { db } from "../utils/banco.js";
+import { buscarConfiguracaoSistema, garantirConfiguracaoSistema } from "./configuracao.js";
 
 const tempoExpiracaoToken = process.env.JWT_EXPIRES_IN || "8h";
 
@@ -93,42 +92,15 @@ export const validarTokenAutenticacao = async (token?: string) => {
   };
 };
 
-export const verificaCodigo = async (codigoRecuperacao: string, id: number) => {
-  let status = 0;
-  let message = "";
-  try {
-    const query = `SELECT *
-    FROM configuracao_sistema
-    WHERE id_configuracao_sistema = ?`;
+// O sistema tem um administrador só, então o código é conferido contra a configuração única. Quem
+// recupera a senha não tem sessão, e o id que vinha do sessionStorage só existia depois de um login.
+export const verificaCodigo = async (codigoRecuperacao: string) => {
+  const configuracao = await buscarConfiguracaoSistema();
+  const hash = configuracao.codigo_recuperacao_configuracao_sistema;
 
-    const values = [id];
-
-    const result = await db.query(query, values);
-
-    if (result.length === 0) {
-      message = "Esse código de recuperação não existe";
-      status = 400;
-      return { status, message };
-    }
-
-    const hashCodigoRecuperacao =
-      result[0].codigo_recuperacao_configuracao_sistema;
-
-    const valido = await argon2.verify(
-      hashCodigoRecuperacao,
-      codigoRecuperacao,
-    );
-
-    if (valido) {
-      status = 200;
-      message = "Código de recuperação encontrado";
-    } else {
-      status = 400;
-      message = "O Código informado não foi encontrado";
-    }
-    return { status, message };
-  } catch (error) {
-    console.log(error);
-    throw error;
+  if (!hash || !codigoRecuperacao || !(await argon2.verify(hash, codigoRecuperacao))) {
+    return { status: 400, corpo: { error: "Código de recuperação inválido." } };
   }
+
+  return { status: 200, corpo: { message: "Código verificado." } };
 };

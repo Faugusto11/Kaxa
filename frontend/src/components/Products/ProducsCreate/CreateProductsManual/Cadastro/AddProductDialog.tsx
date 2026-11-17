@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -101,20 +102,20 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
     e.preventDefault();
 
-    if (
-      nome === "" ||
-      quantidade === undefined ||
-      custoUnit === undefined ||
-      SKU === "" ||
-      categoria === ""
-    ) {
+    const camposFaltando = [
+      nome === "" && "Nome",
+      SKU === "" && "SKU",
+      quantidade === undefined && "Quantidade",
+      custoUnit === undefined && "Custo",
+      categoria === "" && "Categoria",
+      ...atributos
+        .filter((a) => a.obrigatorio_categoria_atributo && !valoresAtributos[a.id_atributo]?.trim())
+        .map((a) => a.nome_atributo),
+    ].filter(Boolean);
+    if (camposFaltando.length > 0 || quantidade === undefined || custoUnit === undefined) {
+      toast.error(`Preencha: ${camposFaltando.join(", ")}.`);
       return;
     }
-
-    const atributosFaltando = atributos
-      .filter((a) => a.obrigatorio_categoria_atributo)
-      .some((a) => !valoresAtributos[a.id_atributo]?.trim());
-    if (atributosFaltando) return;
 
     const product: ProductModel = {
       id_produto: produtosEmCadastro.length,

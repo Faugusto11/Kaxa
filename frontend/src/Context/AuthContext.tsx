@@ -177,8 +177,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           return;
         }
 
-        sessionStorage.setItem("id", data.usuario.id);
-
         sessaoExpiradaTratadaRef.current = false;
 
         if (data.codigoRecuperacao !== null) {
@@ -223,13 +221,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   async function verificaCodigoRecuperacao(codigoRecuperacao: string, e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    const id = sessionStorage.getItem("id") || "";
-
     const requestOptions: RequestInit = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ codigoRecuperacao, id }),
+      body: JSON.stringify({ codigoRecuperacao }),
     };
 
     fetch("/api/autenticacao/verifica-codigo", requestOptions)
