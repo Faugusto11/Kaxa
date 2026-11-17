@@ -662,7 +662,7 @@ export const aplicarCustoEstimado = async (
     }
 
     const linhas = (await db.query(
-        `select vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item,
+        `select vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item, vi.tarifa_venda_item,
                 ai.id_anuncio_item, a.tipo_anuncio, p.id_categoria
          from venda_item vi
          join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
@@ -674,6 +674,7 @@ export const aplicarCustoEstimado = async (
         id_venda_item: number;
         valor_venda_item: number;
         quantidade_venda_item: number;
+        tarifa_venda_item: number | null;
         id_anuncio_item: number;
         tipo_anuncio: "classico" | "premium";
         id_categoria: number | null;
@@ -683,13 +684,14 @@ export const aplicarCustoEstimado = async (
         throw { status: 404, message: "Nenhuma das vendas selecionadas está sem custo" } as ErroController;
     }
 
-    // Tarifas de uma vez só, e apenas quando a regra precisa delas. Falha aqui não derruba a
-    // aplicação: cai no caminho sem tarifa, que é o combinado.
+    // A tarifa que o pedido trouxe vale mais que a de hoje; só as linhas sem ela consultam o ML, de
+    // uma vez só. Falha aqui não derruba a aplicação: cai no caminho sem tarifa, que é o combinado.
     let tarifas = new Map<string, number>();
-    if (regra.tipo === "lucro") {
+    const semTarifaGravada = linhas.filter((linha) => linha.tarifa_venda_item === null);
+    if (regra.tipo === "lucro" && semTarifaGravada.length) {
         try {
             const consultadas = await consultarTarifasEmLote(
-                linhas.map((linha) => ({
+                semTarifaGravada.map((linha) => ({
                     preco: linha.valor_venda_item,
                     tipo_anuncio: linha.tipo_anuncio,
                     id_categoria: linha.id_categoria,
@@ -705,7 +707,8 @@ export const aplicarCustoEstimado = async (
 
     for (const linha of linhas) {
         const chave = `${linha.valor_venda_item}|${linha.tipo_anuncio}|${linha.id_categoria ?? ""}`;
-        const tarifa = regra.tipo === "lucro" ? tarifas.get(chave) ?? null : null;
+        const tarifaGravada = linha.tarifa_venda_item !== null ? linha.tarifa_venda_item / linha.quantidade_venda_item : null;
+        const tarifa = regra.tipo === "lucro" ? tarifaGravada ?? tarifas.get(chave) ?? null : null;
         if (regra.tipo === "lucro" && tarifa === null) semTarifa++;
 
         const unitario = custoUnitarioPelaRegra(linha.valor_venda_item, regra, tarifa);
