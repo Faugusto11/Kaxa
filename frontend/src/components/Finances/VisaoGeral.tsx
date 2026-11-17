@@ -467,12 +467,9 @@ export default function VisaoGeral({
 
   const abrirNovoAlerta = (parcial?: Partial<RascunhoAlerta>) => {
     onListaAlertas(false);
-    const base: RascunhoAlerta = { nome: null, indicador: kpi, condicao: "meta", valor: 0, janela: "mes", aviso_percentual: 100, ...parcial };
-    if (!base.valor) {
-      const atual = valores?.[base.janela === "dia" ? "dia" : base.janela]?.[base.indicador] ?? 0;
-      base.valor = arredondarSugestao(atual * 1.1) || 1;
-    }
-    setRascunho(base);
+    // Sem valor sugerido: quem define a meta ou o limite é o usuário. Só o botão direito no gráfico
+    // traz o valor do ponto que ele mesmo clicou.
+    setRascunho({ nome: null, indicador: kpi, condicao: "meta", valor: Number.NaN, janela: "mes", aviso_percentual: 100, ...parcial });
   };
 
   const abrirMenu = useCallback((valor: number, e: MouseEvent) => {

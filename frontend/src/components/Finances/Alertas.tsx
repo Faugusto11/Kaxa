@@ -25,16 +25,6 @@ const CONDICOES: { valor: CondicaoAlerta; icone: typeof Target; rotulo: string; 
   { valor: "abaixo", icone: TrendDown, rotulo: "Cair abaixo de", dica: "Piso: avisa quando o valor ficar abaixo." },
 ];
 
-const MODELOS: { rotulo: string; dados: Partial<RascunhoAlerta> }[] = [
-  // O teto do MEI é o usuário quem informa: o modelo traz só a forma do alerta e deixa o valor vazio.
-  {
-    rotulo: "Limite do MEI",
-    dados: { nome: "Limite do MEI", indicador: "faturamento", valor: Number.NaN, condicao: "acima", janela: "ano", aviso_percentual: 80 },
-  },
-  { rotulo: "Meta de faturamento do mês", dados: { nome: null, indicador: "faturamento", valor: 8000, condicao: "meta", janela: "mes" } },
-  { rotulo: "Dia sem vendas", dados: { nome: "Dia sem vendas", indicador: "vendas", valor: 1, condicao: "abaixo", janela: "dia" } },
-];
-
 const IconeCondicao = ({ alerta }: { alerta: DadosAlertaModel }) => {
   const Icone = alerta.condicao === "meta" ? Target : alerta.condicao === "abaixo" ? TrendDown : TrendUp;
   return <Icone size={16} />;
@@ -171,20 +161,6 @@ export function ModalFormAlerta({
           </DialogHeader>
 
           <div className="px-6 py-5 space-y-4 max-h-[65vh] overflow-y-auto">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground mr-0.5">Modelos</span>
-              {MODELOS.map((m) => (
-                <button
-                  key={m.rotulo}
-                  type="button"
-                  onClick={() => atualizar({ aviso_percentual: 100, ...m.dados })}
-                  className="px-2.5 py-1 rounded-full border border-border hover:bg-muted cursor-pointer"
-                >
-                  {m.rotulo}
-                </button>
-              ))}
-            </div>
-
             <label className="block space-y-1.5">
               <span className={CLASSE_ROTULO}>Indicador</span>
               <select
