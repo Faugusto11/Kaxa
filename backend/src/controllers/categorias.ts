@@ -547,6 +547,17 @@ export const editarCategoria = async (req: Request, res: Response) => {
           }
         }
       }
+
+      // Atributo tirado da categoria some dos produtos dela (DEF-20). Antes só sumia quando ficava
+      // órfão em todas as categorias; nos outros casos o valor seguia no anúncio, porque
+      // buscarAtributosProdutoML não filtra por categoria. A tela avisa antes de salvar (DEF-23).
+      await conn.query(
+        `DELETE pao FROM produto_atributo_opcao pao
+         JOIN produto p ON p.id_produto = pao.id_produto
+         WHERE p.id_categoria = ?
+           AND pao.id_atributo NOT IN (SELECT id_atributo FROM categoria_atributo WHERE id_categoria = ?)`,
+        [id, id],
+      );
     }
 
     await limparAtributosOrfaos(conn);

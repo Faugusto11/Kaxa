@@ -136,7 +136,7 @@ const EditCategorie = () => {
     if (row?.id_atributo) {
       const remover = await confirmar({
         titulo: `Remover "${row.nome_atributo}"`,
-        mensagem: "Ao salvar, os produtos desta categoria podem perder esse valor.",
+        mensagem: "Ao salvar, os produtos desta categoria perdem esse valor.",
         rotuloConfirmar: "Remover",
         destrutivo: true,
       });
