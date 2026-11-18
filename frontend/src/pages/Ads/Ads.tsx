@@ -634,9 +634,9 @@ const Ads = () => {
   // definido como "tudo o que não está ativo nem pausado com estoque" justamente por isso — antes
   // ele contava só os pausados sem estoque, e os encerrados (a maior fatia do acervo) não
   // apareciam em card nenhum, deixando a soma bem menor que o total exibido ao lado.
-  const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo").length;
+  // Em análise é anúncio já publicado aguardando o ML liberar: conta como ativo.
+  const totalAtivos = anuncios.filter((a) => a.status_anuncio === "ativo" || a.status_anuncio === "em_analise").length;
   const totalPausadosComEstoque = anuncios.filter((a) => a.status_anuncio === "pausado" && a.quantidade_total > 0).length;
-  const totalEmAnalise = anuncios.filter((a) => a.status_anuncio === "em_analise").length;
   const totalSemEstoqueOuEncerrado = anuncios.filter(
     (a) => a.status_anuncio !== "ativo"
       && a.status_anuncio !== "em_analise"
@@ -653,7 +653,6 @@ const Ads = () => {
             { label: "Total", valor: anuncios.length, cor: "text-foreground", bg: "bg-card border-border" },
             { label: "Ativos", valor: totalAtivos, cor: "text-primary", bg: "bg-card border-border" },
             { label: "Pausados", valor: totalPausadosComEstoque, cor: "text-warning-foreground", bg: "bg-card border-border" },
-            { label: "Em análise", valor: totalEmAnalise, cor: "text-info-foreground", bg: "bg-card border-border" },
             { label: "Sem estoque/Encerrado", valor: totalSemEstoqueOuEncerrado, cor: "text-destructive", bg: "bg-card border-border" },
           ].map(({ label, valor, cor, bg }) => (
             <div key={label} className={`rounded-xl shadow-sm border p-4 shrink-0 hover:bg-muted transition-colors ${bg}`}>
