@@ -566,7 +566,6 @@ export default function VisaoGeral({
             >
               <span className="flex items-center justify-between gap-2">
                 <span className={cn("text-xs font-medium", ativo ? "text-primary-soft-foreground" : "text-muted-foreground")}>{ind.rotulo}</span>
-                {ativo && <ChartLineUp size={14} weight="fill" className="text-primary" />}
               </span>
               <span className={cn("tabular-nums text-xl md:text-2xl font-bold mt-2", lucro && (valor >= 0 ? "text-primary" : "text-destructive"))}>
                 {formatarIndicador(ind.chave, valor)}

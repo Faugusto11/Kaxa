@@ -242,7 +242,7 @@ export default function FaturamentoLucro() {
         />
         <div className="flex items-center gap-2">
           {aba === "geral" && (
-            <Button onClick={() => setAlertasUrl("1")}>
+            <Button onClick={() => setAlertasUrl("1")} className="h-auto py-2.5">
               <BellSimple size={17} />
               Alertas
             </Button>
