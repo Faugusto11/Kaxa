@@ -95,7 +95,7 @@ const COLUNAS: Coluna[] = [
   },
   {
     chave: "custo",
-    label: "Custo",
+    label: "Custo do produto",
     dependeDeCusto: true,
     valor: (l) => l.custo,
     formatar: (l) => formatarPreco(l.custo),
