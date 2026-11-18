@@ -607,7 +607,7 @@ const AdsEdit = () => {
               <p className="text-xs font-bold text-foreground/80 mb-1">Categoria</p>
               <p className="text-sm text-muted-foreground">{produtos[0]?.nome_categoria ?? "—"}</p>
             </div>
-            <div>
+            <div className="space-y-1.5">
               <Label htmlFor="tabela-medidas" className={CLASSE_ROTULO}>
                 Tabela de medidas
               </Label>
