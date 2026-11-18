@@ -442,6 +442,11 @@ const Configurar = () => {
     ? [{ id_produto: selecaoCriacao.produto.id_produto, nome_produto: selecaoCriacao.produto.nome_produto }]
     : selecaoCriacao.familia.produtos.map((p) => ({ id_produto: p.id_produto, nome_produto: p.nome_produto }));
 
+  // Família não tem galeria própria: o anúncio (e a prévia) usam as fotos da primeira variação.
+  const imagensBase = selecaoCriacao.tipo === "familia"
+    ? imagensProduto[selecaoCriacao.familia.produtos[0]?.id_produto] ?? []
+    : imagens;
+
   // Família: em "Dados do Produto" cada variação é uma sub-etapa (Continuar/Voltar andam entre elas).
   const emVariacoes = currentStep === 2 && produtosAlvo.length > 1;
   const indiceVariacao = Math.min(variacaoAtual, produtosAlvo.length - 1);
@@ -821,9 +826,6 @@ const Configurar = () => {
     }
 
     // Na família, a capa da revisão (e o campo imagens, que o backend exige) vem da primeira variação.
-    const imagensBase = selecaoCriacao.tipo === "familia"
-      ? imagensProduto[selecaoCriacao.familia.produtos[0]?.id_produto] ?? []
-      : imagens;
     const imagensPayload = imagensBase.map((url_imagem, i) => ({ url_imagem, ordem_exibicao_imagem: i }));
 
     let dados: CriacaoAnuncioModel;
@@ -1494,7 +1496,7 @@ const Configurar = () => {
               a margem e o desconto do ML respondem ao preço digitado ao lado. */}
           <div className="lg:sticky lg:top-6 flex flex-col gap-5">
             <PreviaAnuncio
-              imagens={imagens}
+              imagens={imagensBase}
               titulo={titulo}
               descricao={descricao}
               tipoAnuncio={tipoAnuncio}
