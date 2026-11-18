@@ -259,6 +259,9 @@ export interface AnunciosContextModel {
   setAllAnuncios: React.Dispatch<React.SetStateAction<AnuncioModel[]>>;
   currentStep: number;
   setCurrentStep: React.Dispatch<React.SetStateAction<number>>;
+  // Sub-etapa de "Dados do Produto" no cadastro de família: índice da variação na tela.
+  variacaoAtual: number;
+  setVariacaoAtual: React.Dispatch<React.SetStateAction<number>>;
   selecaoCriacao: SelecaoCriacaoAnuncio | null;
   setSelecaoCriacao: React.Dispatch<React.SetStateAction<SelecaoCriacaoAnuncio | null>>;
   dadosCriacao: CriacaoAnuncioModel | null;

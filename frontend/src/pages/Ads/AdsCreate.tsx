@@ -12,7 +12,8 @@ import BotaoVoltar from "@/components/BotaoVoltar";
 const STEPS = ["Selecionar", "Dados do Produto", "Dados do Anúncio", "Revisar", "Concluído"];
 
 const AdsCreate = () => {
-  const { currentStep, resetCriacao, atualizarModoHomologacao } = useAnuncioContext();
+  const { currentStep, variacaoAtual, selecaoCriacao, resetCriacao, atualizarModoHomologacao } = useAnuncioContext();
+  const variacoes = selecaoCriacao?.tipo === "familia" ? selecaoCriacao.familia.produtos : [];
   const { setDirty } = useUnsavedChanges();
 
   useEffect(() => {
@@ -30,7 +31,13 @@ const AdsCreate = () => {
         <BotaoVoltar rotaReserva="/anuncios" />
       </div>
 
-      <Stepper steps={STEPS} step={currentStep} />
+      <Stepper
+        steps={STEPS}
+        step={currentStep}
+        subetapas={currentStep === 2 && variacoes.length > 1
+          ? { rotulos: variacoes.map((p) => p.nome_produto), atual: Math.min(variacaoAtual, variacoes.length - 1) }
+          : undefined}
+      />
 
       {currentStep === 1 && <Selecionar />}
       {/* Escondido, não desmontado, enquanto a revisão está na tela: o formulário guarda o anúncio

@@ -40,12 +40,14 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
     // Vem do backend junto da listagem: com ele ligado, criar anúncio só valida no ML.
     const [modoHomologacao, setModoHomologacao] = useState(false);
     const [currentStep, setCurrentStep] = useState(1);
+    const [variacaoAtual, setVariacaoAtual] = useState(0);
     const [selecaoCriacao, setSelecaoCriacao] = useState<SelecaoCriacaoAnuncio | null>(null);
     const [dadosCriacao, setDadosCriacao] = useState<CriacaoAnuncioModel | null>(null);
     const [anuncioCriado, setAnuncioCriado] = useState<AnuncioDetalheModel | null>(null);
 
     function resetCriacao() {
         setCurrentStep(1);
+        setVariacaoAtual(0);
         setSelecaoCriacao(null);
         setDadosCriacao(null);
         setAnuncioCriado(null);
@@ -197,6 +199,8 @@ export const AnuncioProvider = ({ children }: AnuncioProviderProps) => {
         setAllAnuncios,
         currentStep,
         setCurrentStep,
+        variacaoAtual,
+        setVariacaoAtual,
         selecaoCriacao,
         setSelecaoCriacao,
         dadosCriacao,

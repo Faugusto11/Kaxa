@@ -177,7 +177,7 @@ function GaleriaImagens({ imagens, setImagens, enviar, aoAlterar, vazio, compact
 }
 
 const Configurar = () => {
-  const { selecaoCriacao, currentStep, setCurrentStep, setDadosCriacao, enviarImagemAnuncio, validarAnuncio } = useAnuncioContext();
+  const { selecaoCriacao, currentStep, setCurrentStep, variacaoAtual, setVariacaoAtual, setDadosCriacao, enviarImagemAnuncio, validarAnuncio } = useAnuncioContext();
   const { setDirty } = useUnsavedChanges();
 
   const nome = selecaoCriacao?.tipo === "produto" ? selecaoCriacao.produto.nome_produto : selecaoCriacao?.familia.familia.nome_familia ?? "";
@@ -298,6 +298,11 @@ const Configurar = () => {
       // sugestões seguem com a lista anterior — o valor já foi gravado no produto
     }
   });
+
+  // Outra família ou outro produto escolhido: as sub-etapas recomeçam da primeira variação.
+  useEffect(() => {
+    setVariacaoAtual(0);
+  }, [selecaoCriacao, setVariacaoAtual]);
 
   // Pergunta ao backend se esta categoria usa guia de tamanhos e, se usar, quais tabelas a conta já
   // tem para a Marca/Gênero destes produtos. Um erro aqui não trava a tela: a publicação ainda
@@ -436,6 +441,15 @@ const Configurar = () => {
   const produtosAlvo = selecaoCriacao.tipo === "produto"
     ? [{ id_produto: selecaoCriacao.produto.id_produto, nome_produto: selecaoCriacao.produto.nome_produto }]
     : selecaoCriacao.familia.produtos.map((p) => ({ id_produto: p.id_produto, nome_produto: p.nome_produto }));
+
+  // Família: em "Dados do Produto" cada variação é uma sub-etapa (Continuar/Voltar andam entre elas).
+  const emVariacoes = currentStep === 2 && produtosAlvo.length > 1;
+  const indiceVariacao = Math.min(variacaoAtual, produtosAlvo.length - 1);
+  const ultimaVariacao = !emVariacoes || indiceVariacao === produtosAlvo.length - 1;
+  function irParaVariacao(i: number) {
+    setVariacaoAtual(i);
+    window.scrollTo({ top: 0 });
+  }
 
   // Lê do estado editável, não do que veio da API: assim o aviso some assim que o campo é
   // preenchido e salvo, sem precisar recarregar a tela.
@@ -1089,6 +1103,7 @@ const Configurar = () => {
       {!carregandoCategoria && (
         <CartaoDadosProduto
           produtos={produtosAlvo}
+          indiceVisivel={emVariacoes ? indiceVariacao : undefined}
           atributosCategoria={(atributosCategoria ?? []) as AtributoCategoriaCard[]}
           valoresAtributos={valoresAtributos}
           gtins={gtins}
@@ -1151,7 +1166,8 @@ const Configurar = () => {
 
       {/* Tabela de medidas: só existe em categoria de moda, onde o Mercado Livre recusa a
           publicação sem ela. A tabela é criada na conta do Mercado Livre; aqui só se escolhe. */}
-      {exigeGrade && (
+      {/* Em família, a tabela de medidas (uma linha por variação) fecha a última sub-etapa. */}
+      {exigeGrade && ultimaVariacao && (
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
             <div>
@@ -1501,12 +1517,21 @@ const Configurar = () => {
 
       {/* Navigation */}
       <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={() => setCurrentStep(currentStep === 2 ? 1 : 2)} disabled={validando} className="px-5">
+        <Button
+          variant="outline"
+          onClick={() => (emVariacoes && indiceVariacao > 0 ? irParaVariacao(indiceVariacao - 1) : setCurrentStep(currentStep === 2 ? 1 : 2))}
+          disabled={validando}
+          className="px-5"
+        >
           <ArrowLeft data-icon="inline-start" />
           Voltar
         </Button>
-        <Button onClick={() => (currentStep === 2 ? avancarProduto() : avancarAnuncio())} disabled={validando} className="px-6">
-          {validando ? "Validando..." : currentStep === 2 ? "Continuar" : "Revisar"}
+        <Button
+          onClick={() => (!ultimaVariacao ? irParaVariacao(indiceVariacao + 1) : currentStep === 2 ? avancarProduto() : avancarAnuncio())}
+          disabled={validando}
+          className="px-6"
+        >
+          {validando ? "Validando..." : !ultimaVariacao ? "Próxima variação" : currentStep === 2 ? "Continuar" : "Revisar"}
           {validando
             ? <ArrowClockwise data-icon="inline-end" className="animate-spin" />
             : <ArrowRight data-icon="inline-end" />}
