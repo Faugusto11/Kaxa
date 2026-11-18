@@ -175,11 +175,11 @@ export default function ModalDadosFiscais({
                         <SelectOrigem className={CLASSE_CAMPO} valor={e?.origem} onChange={(v) => atualizar(item.id_produto, { origem: v })} />
                       </div>
                     </div>
-                    <p className={`text-[11px] rounded-lg px-3 py-2 ${!ml ? "bg-destructive/10 text-destructive" : diverge ? "bg-warning/20 text-warning-foreground" : "bg-muted text-muted-foreground"}`}>
-                      {!ml
-                        ? "No Mercado Livre: nada cadastrado para este item — a nota da primeira venda não sairia."
-                        : `No Mercado Livre${ml.sku !== item.sku_produto ? ` (SKU ${ml.sku})` : ""}: NCM ${ml.ncm ?? "—"} · CEST ${ml.cest ?? "—"} · origem ${rotuloOrigem(ml.origem === null ? null : Number(ml.origem)) ?? "—"}${diverge ? " — diferente do que está acima; salvar substitui." : ""}`}
-                    </p>
+                    {ml && (
+                      <p className={`text-[11px] rounded-lg px-3 py-2 ${diverge ? "bg-warning/20 text-warning-foreground" : "bg-muted text-muted-foreground"}`}>
+                        {`No Mercado Livre${ml.sku !== item.sku_produto ? ` (SKU ${ml.sku})` : ""}: NCM ${ml.ncm ?? "—"} · CEST ${ml.cest ?? "—"} · origem ${rotuloOrigem(ml.origem === null ? null : Number(ml.origem)) ?? "—"}${diverge ? " — diferente do que está acima; salvar substitui." : ""}`}
+                      </p>
+                    )}
                   </div>
                 );
               })}
