@@ -665,7 +665,7 @@ export default function VisaoGeral({
                 </div>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Tarifa e frete ML</span>
+                <span className="text-muted-foreground">Custo de venda</span>
                 <span className="tabular-nums font-medium">− {formatarMoeda(resumo.tarifas_ml)}</span>
               </div>
               <div>

@@ -102,7 +102,7 @@ const COLUNAS: Coluna[] = [
   },
   {
     chave: "tarifas_ml",
-    label: "Tarifa e frete ML",
+    label: "Custo de venda",
     valor: (l) => l.tarifas_ml,
     formatar: (l) => formatarPreco(l.tarifas_ml),
   },
