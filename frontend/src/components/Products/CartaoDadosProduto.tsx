@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import SelectOrigem from "@/components/Products/SelectOrigem";
 import { useDemoMode } from "@/Context/DemoModeContext";
@@ -259,14 +261,23 @@ export default function CartaoDadosProduto({
 }: Props) {
     // Na edição do anúncio o grupo inteiro aparece num bloco só: o que é fixo vale para todos os
     // membros, e editar uma vez evita o grupo quebrar em duas páginas no ML.
-    const alvos = modoEdicao ? produtos.slice(0, 1) : produtos;
+    // No cadastro de família cada variação é uma etapa: a ficha de todas de uma vez deixava a página longa demais.
+    const emEtapas = !modoEdicao && produtos.length > 1;
+    const [etapa, setEtapa] = useState(0);
+    const atual = Math.min(etapa, produtos.length - 1);
+    const topoRef = useRef<HTMLDivElement>(null);
+    const irPara = (i: number) => {
+        setEtapa(i);
+        topoRef.current?.scrollIntoView({ block: "start" });
+    };
+    const alvos = modoEdicao ? produtos.slice(0, 1) : emEtapas ? [produtos[atual]] : produtos;
 
     const atributosVisiveis = modoEdicao
         ? atributosCategoria.filter((a) => !a.permite_variacao_categoria_atributo)
         : atributosCategoria;
 
     return (
-        <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
+        <div ref={topoRef} className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5 scroll-mt-4">
             <div className="px-5 py-4 border-b border-border">
                 <div className="text-sm font-bold text-foreground">Dados do Produto</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
@@ -276,11 +287,27 @@ export default function CartaoDadosProduto({
             </div>
 
             <div className="p-6 flex flex-col">
+                {emEtapas && (
+                    <div className="flex flex-wrap gap-2 mb-5">
+                        {produtos.map((p, i) => (
+                            <button
+                                key={p.id_produto}
+                                type="button"
+                                onClick={() => irPara(i)}
+                                aria-current={i === atual ? "step" : undefined}
+                                className={cn(
+                                    "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                                    i === atual ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-muted",
+                                )}
+                            >
+                                <span className="tabular-nums opacity-70">{i + 1}</span>
+                                {p.nome_produto}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {alvos.map((prod) => (
                     <div key={prod.id_produto} className="flex flex-col">
-                        {!modoEdicao && produtos.length > 1 && (
-                            <div className="pb-4 text-xs font-bold text-foreground/80">{prod.nome_produto}</div>
-                        )}
 
                         <section className="py-5 border-t border-border first:border-t-0 first:pt-0">
                             <RotuloSecao>Atributos da categoria</RotuloSecao>
@@ -530,6 +557,17 @@ export default function CartaoDadosProduto({
                         {conteudoExtra?.(prod)}
                     </div>
                 ))}
+                {emEtapas && (
+                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-border pt-4">
+                        <Button type="button" variant="outline" size="sm" disabled={atual === 0} onClick={() => irPara(atual - 1)}>
+                            Anterior
+                        </Button>
+                        <span className="text-xs text-muted-foreground tabular-nums">Variação {atual + 1} de {produtos.length}</span>
+                        <Button type="button" variant="outline" size="sm" disabled={atual === produtos.length - 1} onClick={() => irPara(atual + 1)}>
+                            Próxima
+                        </Button>
+                    </div>
+                )}
             </div>
         </div>
     );
