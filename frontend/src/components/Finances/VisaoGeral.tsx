@@ -601,7 +601,7 @@ export default function VisaoGeral({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-        <section className="lg:col-span-2 self-start rounded-xl border border-border bg-card p-4 md:p-5 min-w-0">
+        <section className={cn("lg:col-span-2 rounded-xl border border-border bg-card p-4 md:p-5 min-w-0", recolhidaPrincipal ? "self-start" : "flex flex-col")}>
           <div className={cn("flex flex-wrap items-start justify-between gap-3", !recolhidaPrincipal && "mb-4")}>
             <div>
               <h2 className="text-lg font-semibold leading-tight">
@@ -626,7 +626,9 @@ export default function VisaoGeral({
             </div>
           </div>
           {!recolhidaPrincipal && (
-            <div className="h-[280px]">
+            // O gráfico estica até a altura da coluna ao lado; o absolute impede o canvas de empurrar a linha.
+            <div className="relative flex-1 min-h-[280px]">
+              <div className="absolute inset-0">
               <GraficoLinha
                 rotulos={rotulos}
                 series={seriesPrincipais}
@@ -636,6 +638,7 @@ export default function VisaoGeral({
                 rotuloAcessivel={`Evolução de ${dadosIndicador(kpi).rotulo.toLowerCase()} no período`}
                 onMenu={abrirMenu}
               />
+              </div>
             </div>
           )}
         </section>
