@@ -1,6 +1,6 @@
 import { WarningCircle } from "@phosphor-icons/react";
 import { Label } from "@/components/ui/label";
-import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
 import type { AnuncioItemDetalhe } from "@/model/anuncioModel";
 import GaleriaVariacao from "./GaleriaVariacao";
@@ -42,7 +42,7 @@ const SecaoIndividual = ({ item, onAtualizarItem, enviandoImagem, onAdicionarIma
               disabled={encerrado}
               value={item.valor_venda_anuncio_item}
               onChange={(e) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
-              className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} pl-8 text-right`}
+              className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} pl-8 text-right`}
             />
           </div>
         </div>
@@ -58,7 +58,7 @@ const SecaoIndividual = ({ item, onAtualizarItem, enviandoImagem, onAdicionarIma
             disabled={encerrado}
             value={item.quantidade_anuncio_item}
             onChange={(e) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
-            className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
+            className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
           />
         </div>
         <div className="space-y-1.5">
@@ -69,7 +69,7 @@ const SecaoIndividual = ({ item, onAtualizarItem, enviandoImagem, onAdicionarIma
             id="codigo-anuncio"
             readOnly
             value={item.codigo_anuncio_item}
-            className={cn(CLASSE_CAMPO_COMPACTO, "font-mono text-muted-foreground bg-muted focus:bg-muted")}
+            className={cn(CLASSE_CAMPO_FICHA, "font-mono text-muted-foreground bg-muted focus:bg-muted")}
           />
         </div>
       </div>

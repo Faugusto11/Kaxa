@@ -5,7 +5,7 @@ import { mostrarAvisosML } from "@/lib/avisosML";
 import { ArrowClockwise, ArrowSquareOut, FloppyDisk, Megaphone, Plus, Receipt, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import AdicionarVariacao from "@/components/Ads/AdicionarVariacao";
 import { useAnuncioContext } from "@/Context/AdsContext";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
@@ -615,7 +615,7 @@ const AdsEdit = () => {
                 id="tabela-medidas"
                 value={codigoTabelaEmUso ?? ""}
                 onChange={(e) => setTabelaEscolhida(e.target.value || null)}
-                className={CLASSE_CAMPO_COMPACTO}
+                className={CLASSE_CAMPO_FICHA}
               >
                 {tabelaDoAnuncio && !situacaoGrade?.grades.some((g) => g.codigo_grade_ml === tabelaDoAnuncio) && (
                   <option value={tabelaDoAnuncio}>Atual ({tabelaDoAnuncio})</option>

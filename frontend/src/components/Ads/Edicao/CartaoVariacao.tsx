@@ -4,7 +4,7 @@ import { CamposDoProduto, type AtributoCategoriaCard, type CampoEmbalagem } from
 import type { StatusSalvamento } from "@/hooks/useAutoSalvarDadosProduto";
 import type { LinhaGradeModel } from "@/model/anuncioModel";
 import { Label } from "@/components/ui/label";
-import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import type { AnuncioItemDetalhe } from "@/model/anuncioModel";
 import GaleriaVariacao from "./GaleriaVariacao";
@@ -262,7 +262,7 @@ const CartaoVariacao = ({
                           const escolhida = linhasGrade.find((l) => l.codigo_linha_grade_ml === linha);
                           onLinhaGrade(item.id_anuncio_item, linha, escolhida?.tamanho ?? "");
                         }}
-                        className={`${CLASSE_CAMPO_COMPACTO} ${alterado(attr.id_atributo) ? "border-warning-foreground/40" : ""}`}
+                        className={`${CLASSE_CAMPO_FICHA} ${alterado(attr.id_atributo) ? "border-warning-foreground/40" : ""}`}
                       >
                         {linhasGrade.map((l) => (
                           <option key={l.codigo_linha_grade_ml} value={l.codigo_linha_grade_ml} title={l.descricao ?? ""}>
@@ -316,7 +316,7 @@ const CartaoVariacao = ({
                 disabled={encerrado}
                 value={item.valor_venda_anuncio_item}
                 onChange={(e) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
-                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
+                className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} text-right`}
               />
             </div>
             <div className="space-y-1.5">
@@ -331,7 +331,7 @@ const CartaoVariacao = ({
                 disabled={encerrado}
                 value={item.quantidade_anuncio_item}
                 onChange={(e) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
-                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
+                className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
               />
             </div>
           </div>

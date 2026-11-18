@@ -7,6 +7,11 @@
 export const CLASSE_CAMPO =
   "w-full border-[1.5px] rounded-[7px] px-2.5 py-2 text-sm font-medium text-foreground outline-none transition-all bg-background hover:border-ring/60 focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-borda-campo placeholder:text-muted-foreground placeholder:font-normal disabled:opacity-60 disabled:cursor-not-allowed";
 
+// Tamanho da ficha "Dados do Produto" (atributos): a edição de anúncio usa o mesmo, para os campos
+// da tela terem uma altura só.
+export const CLASSE_CAMPO_FICHA =
+  "w-full px-4 py-2.5 border border-borda-campo rounded-lg text-sm bg-background focus:outline-none focus:ring-1 focus:ring-ring transition-all disabled:opacity-60 disabled:cursor-not-allowed";
+
 // Mesma coisa, mais baixo: formulários densos (edição de produto, linhas de tabela).
 export const CLASSE_CAMPO_COMPACTO = CLASSE_CAMPO.replace("py-2", "py-1.5");
 
