@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { db } from "../utils/banco.js";
+import { db, termoLike } from "../utils/banco.js";
 import { filtrarPeriodo } from "../utils/periodo.js";
 import {
     baixarArquivoMercadoLivre,
@@ -448,9 +448,11 @@ const CONDICOES_FILTRO = (filtros: FiltroVendas) => {
         parametros.push(filtros.id_familia);
     }
     if (filtros.busca?.trim()) {
-        const termo = `%${filtros.busca.trim()}%`;
-        condicoes.push("(v.cod_venda like ? or p.nome_produto like ? or p.sku_produto like ? or ai.codigo_anuncio_item like ? or a.titulo_anuncio like ? or v.nome_comprador_venda like ? or v.canal_venda like ?)");
-        parametros.push(termo, termo, termo, termo, termo, termo, termo);
+        const termo = termoLike(filtros.busca.trim());
+        const colunas = ["v.cod_venda", "p.nome_produto", "p.sku_produto", "ai.codigo_anuncio_item", "a.titulo_anuncio", "v.canal_venda"];
+        if (!filtros.buscaSemComprador) colunas.push("v.nome_comprador_venda");
+        condicoes.push(`(${colunas.map((c) => `${c} like ?`).join(" or ")})`);
+        parametros.push(...colunas.map(() => termo));
     }
 
     return { where: condicoes.length ? `where ${condicoes.join(" and ")}` : "", parametros };

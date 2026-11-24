@@ -21,7 +21,9 @@ const PREFIXO_FORMATO = "mmk_";
 const FORMATO_TOKEN = /^mmk_([0-9a-f]{8})_([A-Za-z0-9_-]{43})$/;
 
 const LIMITE_NOME = 100;
-const LIMITE_VALIDADE_DIAS = 3650;
+// Todo token expira: uma credencial esquecida para de valer sozinha. Os antigos "sem validade"
+// continuam valendo até serem revogados.
+const LIMITE_VALIDADE_DIAS = 365;
 
 // "Último uso" é auditoria, não contabilidade: gravar a cada requisição seria uma escrita no banco
 // por leitura de quem integra. Uma vez por minuto basta para saber se um token esquecido ainda roda.
@@ -130,13 +132,9 @@ export const criarTokenIntegracao = async (dados: DadosCriacaoTokenIntegracao) =
 
     const escopo = validarEscopo(dados.escopo);
 
-    let validadeDias: number | null = null;
-    if (dados.validadeDias !== undefined && dados.validadeDias !== null) {
-        const valor = Number(dados.validadeDias);
-        if (!Number.isInteger(valor) || valor < 1 || valor > LIMITE_VALIDADE_DIAS) {
-            throw erro(400, `A validade deve ser de 1 a ${LIMITE_VALIDADE_DIAS} dias.`);
-        }
-        validadeDias = valor;
+    const validadeDias = Number(dados.validadeDias);
+    if (dados.validadeDias == null || !Number.isInteger(validadeDias) || validadeDias < 1 || validadeDias > LIMITE_VALIDADE_DIAS) {
+        throw erro(400, `A validade deve ser de 1 a ${LIMITE_VALIDADE_DIAS} dias.`);
     }
 
     // O prefixo é único no banco; colisão em 8 hex é improvável, mas sai com outra tentativa em vez
@@ -154,8 +152,8 @@ export const criarTokenIntegracao = async (dados: DadosCriacaoTokenIntegracao) =
                     hash_token_integracao_externa,
                     escopo_token_integracao_externa,
                     data_expiracao_token_integracao_externa
-                ) values (?, ?, ?, ?, if(? is null, null, date_add(now(), interval ? day)))`,
-                [nome, prefixo, hashToken(token), JSON.stringify(escopo), validadeDias, validadeDias],
+                ) values (?, ?, ?, ?, date_add(now(), interval ? day))`,
+                [nome, prefixo, hashToken(token), JSON.stringify(escopo), validadeDias],
             );
 
             const [linha] = (await db.query(
@@ -228,10 +226,10 @@ export const autenticarTokenIntegracao = async (token: string): Promise<TokenInt
 
     // A busca é pelo prefixo; a comparação do hash é em tempo constante, para o tempo de resposta
     // não dizer quantos caracteres do segredo bateram.
-    if (
-        !linha ||
-        !timingSafeEqual(Buffer.from(linha.hash_token_integracao_externa, "hex"), Buffer.from(hash, "hex"))
-    ) {
+    // Hash gravado com tamanho errado (linha corrompida) faria o timingSafeEqual lançar e virar 500.
+    const gravado = Buffer.from(linha?.hash_token_integracao_externa ?? "", "hex");
+    const calculado = Buffer.from(hash, "hex");
+    if (!linha || gravado.length !== calculado.length || !timingSafeEqual(gravado, calculado)) {
         throw new ErroTokenIntegracao("invalido");
     }
 

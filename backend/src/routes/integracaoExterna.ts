@@ -9,7 +9,7 @@ import { AgrupamentoLucro } from "../models/financeiro.js";
 import { DominioIntegracao } from "../models/tokensIntegracao.js";
 import { VendaDetalhe } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
-import { db } from "../utils/banco.js";
+import { db, termoLike } from "../utils/banco.js";
 import { openapiIntegracaoV1 } from "../openapi/integracaoV1.js";
 
 // API para consumo externo (cliente de IA por um adaptador OpenAPI→MCP, integradores), autenticada
@@ -81,7 +81,7 @@ route.get("/produtos", exigirEscopo("produtos", "leitura"), responder(async (req
     const busca = texto(req.query.busca);
     if (busca) {
         condicoes.push("(p.nome_produto like ? or p.sku_produto like ? or p.gtin_produto like ?)");
-        parametros.push(`%${busca}%`, `%${busca}%`, `%${busca}%`);
+        parametros.push(termoLike(busca), termoLike(busca), termoLike(busca));
     }
     for (const coluna of ["id_categoria", "id_familia"] as const) {
         const id = inteiro(req.query[coluna]);
@@ -119,8 +119,13 @@ route.get("/familias", exigirEscopo("familias", "leitura"), responder(async (req
 
 // ======================= ANÚNCIOS =======================
 
+const STATUS_ANUNCIO = ["rascunho", "ativo", "pausado", "em_analise", "encerrado"];
+
 route.get("/anuncios", exigirEscopo("anuncios", "leitura"), responder(async (req) => {
     const status = texto(req.query.status);
+    if (status && !STATUS_ANUNCIO.includes(status)) {
+        throw { status: 400, message: `status deve ser um de: ${STATUS_ANUNCIO.join(", ")}` } as ErroController;
+    }
     const busca = texto(req.query.busca)?.toLowerCase();
     const anuncios = (await listarAnunciosLocais())
         .filter((a) => (!status || a.status_anuncio === status) && (!busca || a.titulo_anuncio.toLowerCase().includes(busca)))
@@ -151,7 +156,9 @@ route.get("/anuncios/:id", exigirEscopo("anuncios", "leitura"), responder(async 
 
 // ======================= VENDAS =======================
 
-const semCusto = (venda: VendaDetalhe, res: Response) =>
+// Nome e apelido do comprador nunca saem por aqui, nem com todas as áreas: são dado pessoal (LGPD) e a
+// resposta pode ir para um provedor de IA. Cidade/UF ficam, servem ao relatório por região.
+const paraIntegracao = ({ nome_comprador_venda: _nome, apelido_comprador_venda: _apelido, ...venda }: VendaDetalhe, res: Response) =>
     pode(res, "custos") ? venda : { ...venda, itens: venda.itens.map(({ custo_venda_item: _custo, ...item }) => item) };
 
 route.get("/vendas", exigirEscopo("vendas", "leitura"), responder(async (req, res) => {
@@ -165,13 +172,14 @@ route.get("/vendas", exigirEscopo("vendas", "leitura"), responder(async (req, re
         id_anuncio: inteiro(req.query.id_anuncio),
         id_produto: inteiro(req.query.id_produto),
         busca: texto(req.query.busca),
+        buscaSemComprador: true,
     });
     const pagina = paginar(vendas, req);
-    return { ...pagina, dados: pagina.dados.map((v) => semCusto(v, res)) };
+    return { ...pagina, dados: pagina.dados.map((v) => paraIntegracao(v, res)) };
 }));
 
 route.get("/vendas/:id", exigirEscopo("vendas", "leitura"), responder(async (req, res) =>
-    semCusto(await buscarVendaDetalhe(idDaRota(req)), res),
+    paraIntegracao(await buscarVendaDetalhe(idDaRota(req)), res),
 ));
 
 // ======================= FINANCEIRO =======================
@@ -184,11 +192,14 @@ const filtrosFinanceiro = (req: Request) => ({
     id_produto: inteiro(req.query.id_produto),
 });
 
-route.get("/financeiro/resumo", exigirEscopo("financeiro", "leitura"), responder((req) => resumoFinanceiro(filtrosFinanceiro(req))));
+// Custo e lucro são a área "custos": resumo e lucro (lucro = faturamento - custo) exigem as duas.
+const exigirCustos = exigirEscopo("custos", "leitura");
+
+route.get("/financeiro/resumo", exigirEscopo("financeiro", "leitura"), exigirCustos, responder((req) => resumoFinanceiro(filtrosFinanceiro(req))));
 
 const AGRUPAMENTOS: AgrupamentoLucro[] = ["produto", "familia", "anuncio", "categoria", "dia", "semana", "mes"];
 
-route.get("/financeiro/lucro", exigirEscopo("financeiro", "leitura"), responder(async (req) => {
+route.get("/financeiro/lucro", exigirEscopo("financeiro", "leitura"), exigirCustos, responder(async (req) => {
     const agruparPor = (texto(req.query.agrupar_por) ?? "produto") as AgrupamentoLucro;
     if (!AGRUPAMENTOS.includes(agruparPor)) {
         throw { status: 400, message: `agrupar_por deve ser um de: ${AGRUPAMENTOS.join(", ")}` } as ErroController;

@@ -19,3 +19,6 @@ export const db = createPool({
   insertIdAsNumber: true,
   decimalAsNumber: true,
 });
+
+// Termo de busca para `like ?`: % e _ digitados viram texto literal, não curinga.
+export const termoLike = (texto: string) => `%${texto.replace(/[\\%_]/g, "\\$&")}%`;

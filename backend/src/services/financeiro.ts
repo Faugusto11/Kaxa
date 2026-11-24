@@ -1,4 +1,4 @@
-import { db } from "../utils/banco.js";
+import { db, termoLike } from "../utils/banco.js";
 import { filtrarPeriodo } from "../utils/periodo.js";
 import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, GraoSerie, ItemCustoAusente, ItemRegiao, LinhaRankingLucro, PontoSerie, RegraCustoEstimado, ResumoFinanceiro, TotaisVisaoGeral, VisaoGeralFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
@@ -592,7 +592,7 @@ export const listarCompras = async (filtros: FiltroCompras): Promise<CompraDetal
         parametros.push(filtros.id_produto);
     }
     if (filtros.busca?.trim()) {
-        const termo = `%${filtros.busca.trim()}%`;
+        const termo = termoLike(filtros.busca.trim());
         condicoes.push(
             "(e.fornecedor_entrada_estoque like ? or e.chave_nfe_entrada_estoque like ? or p.nome_produto like ? or p.sku_produto like ?)",
         );

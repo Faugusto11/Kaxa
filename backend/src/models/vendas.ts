@@ -65,6 +65,8 @@ export type FiltroVendas = {
     origem?: OrigemVenda;
     // Busca livre por código do pedido, nome do produto, SKU interno, código do MLB, comprador ou canal.
     busca?: string;
+    // API de integração: a busca não acha venda pelo nome do comprador (dado pessoal fora dela).
+    buscaSemComprador?: boolean;
 };
 
 // Corpo de POST/PUT /api/vendas (venda manual, #50). data_venda vem como "AAAA-MM-DDTHH:mm" (o

@@ -63,7 +63,7 @@ const GRUPOS: Grupo[] = [
     chave: "financeiro",
     label: "Financeiro",
     itens: [
-      { chave: "financeiro", label: "Faturamento e lucro", descricao: "Resumo, lucro e custos das vendas", somenteLeitura: true },
+      { chave: "financeiro", label: "Faturamento e lucro", descricao: "Resumo e lucro (precisa de Custos)", somenteLeitura: true },
       { chave: "compras", label: "Compras", descricao: "Entradas de estoque por nota", somenteLeitura: true },
     ],
   },
@@ -93,7 +93,6 @@ const VALIDADES = [
   { valor: "30", label: "30 dias" },
   { valor: "90", label: "90 dias" },
   { valor: "365", label: "1 ano" },
-  { valor: "", label: "Sem validade" },
 ];
 
 const ITENS = GRUPOS.flatMap((g) => g.itens);
@@ -225,7 +224,7 @@ const TokensIntegracao = () => {
         body: JSON.stringify({
           nome: nome.trim(),
           escopo,
-          validadeDias: validade ? Number(validade) : null,
+          validadeDias: Number(validade),
         }),
       });
       if (!res.ok) throw new Error(await lerErro(res, "Erro ao gerar token."));
