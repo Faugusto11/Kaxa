@@ -105,6 +105,8 @@ const ImagemPadrao = () => (
   </svg>
 );
 
+const CHAVE_OUTROS = "__outros";
+
 const Miniatura = ({ src, pilha, pequena }: { src: string | null; pilha?: boolean; pequena?: boolean }) => {
   const [falhou, setFalhou] = useState(false);
   const conteudo =
@@ -378,14 +380,33 @@ export default function VisaoGeral({
 
   // Mais vendidos
   const chaveMetrica = metricaTop === "unidades" ? "quantidade_vendida" : "faturamento";
-  const linhasTop = useMemo(
-    () => [...top].sort((a, b) => b[chaveMetrica] - a[chaveMetrica]).slice(0, 5).filter((l) => l[chaveMetrica] > 0),
-    [top, chaveMetrica],
-  );
-  // A cor segue o item (ordem estável pela chave), não a posição no ranking.
+  // Os 5 primeiros e, depois deles, uma linha "Outros" somando o resto — sem ela o que não entrou no
+  // ranking sumia do gráfico e a soma das linhas não batia com o período.
+  const linhasTop = useMemo(() => {
+    const vendidos = [...top].sort((a, b) => b[chaveMetrica] - a[chaveMetrica]).filter((l) => l[chaveMetrica] > 0);
+    const primeiros = vendidos.slice(0, 5);
+    const resto = vendidos.slice(5);
+    if (!resto.length) return primeiros;
+    const somar = (campo: "quantidade_vendida" | "faturamento") => resto.reduce((s, l) => s + l[campo], 0);
+    const outros: LinhaRankingLucroModel = {
+      ...resto[0],
+      chave: CHAVE_OUTROS,
+      rotulo: `Outros (${resto.length} ${resto.length === 1 ? "item" : "itens"})`,
+      id_anuncio: null,
+      imagem: null,
+      quantidade_vendida: somar("quantidade_vendida"),
+      faturamento: somar("faturamento"),
+      serie: (resto[0].serie ?? []).map((_, i) => ({
+        unidades: resto.reduce((s, l) => s + (l.serie?.[i]?.unidades ?? 0), 0),
+        faturamento: resto.reduce((s, l) => s + (l.serie?.[i]?.faturamento ?? 0), 0),
+      })),
+    };
+    return [...primeiros, outros];
+  }, [top, chaveMetrica]);
+  // A cor segue o item (ordem estável pela chave), não a posição no ranking; "Outros" fica neutro.
   const corDe = useMemo(() => {
-    const ordem = [...linhasTop].map((l) => l.chave).sort();
-    return (chave: string) => cores.paleta[ordem.indexOf(chave) % cores.paleta.length];
+    const ordem = linhasTop.map((l) => l.chave).filter((c) => c !== CHAVE_OUTROS).sort();
+    return (chave: string) => (chave === CHAVE_OUTROS ? cores.anterior : cores.paleta[ordem.indexOf(chave) % cores.paleta.length]);
   }, [linhasTop, cores]);
   const bloco = visao ? tamanhoDoBloco(visao.grao, visao.baldes.length) : 1;
   const rotulosTop = useMemo(
@@ -410,7 +431,6 @@ export default function VisaoGeral({
     [linhasTop, bloco, metricaTop, corDe, ocultos],
   );
   const totalMetrica = top.reduce((s, l) => s + l[chaveMetrica], 0);
-  const resto = top.filter((l) => !linhasTop.includes(l) && l[chaveMetrica] > 0);
   const formatarMetricaTop = metricaTop === "unidades" ? formatarNumero : formatarMoeda;
   const formatarEixoTop = metricaTop === "unidades" ? formatarNumero : formatarMoedaCurta;
 
@@ -783,8 +803,8 @@ export default function VisaoGeral({
                           oculto && "opacity-40",
                         )}
                       >
-                        <span className="tabular-nums text-xs text-muted-foreground w-3">{i + 1}</span>
-                        <Miniatura src={l.imagem} pilha={agrupTop === "categoria"} />
+                        <span className="tabular-nums text-xs text-muted-foreground w-3">{l.chave === CHAVE_OUTROS ? "" : i + 1}</span>
+                        <Miniatura src={l.imagem} pilha={agrupTop === "categoria" || l.chave === CHAVE_OUTROS} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-medium truncate">{l.rotulo}</span>
                           <span className="flex items-center gap-2 mt-1">
@@ -807,12 +827,7 @@ export default function VisaoGeral({
                 })}
               </ul>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 md:px-5 py-3 border-t border-border">
-              <p className="text-xs text-muted-foreground">
-                {resto.length
-                  ? `+ ${resto.length} ${resto.length === 1 ? "item" : "itens"} somando ${formatarMetricaTop(resto.reduce((s, l) => s + l[chaveMetrica], 0))}`
-                  : "Todos os itens do período estão acima"}
-              </p>
+            <div className="flex items-center justify-end gap-3 px-4 md:px-5 py-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => {
