@@ -17,7 +17,7 @@ import { importarAnuncioVendidoML, limitarEstoqueAnunciadoAoProduto } from "./an
 import { DadosVendaManual, FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
 
-// Estado (UF) vem como sigla de 2 letras em receiver_address.state.id (ex.: "BR-SP"); guarda só o
+// Estado (UF) vem como "BR-SP" em destination.shipping_address.state.id do envio; guarda só o
 // sufixo, que é o que cabe na coluna (varchar(2), igual ao resto do sistema já usa para UF).
 const extrairUF = (siglaEstado: string | undefined): string | null => {
     if (!siglaEstado) return null;
@@ -63,33 +63,29 @@ const upsertVenda = async (
     // e baixava o estoque de novo.
     if (existente[0]?.status_venda === "cancelado") status = "cancelado";
 
-    const estado = extrairUF(pedido.shipping?.receiver_address?.state?.id);
-    const cidade = pedido.shipping?.receiver_address?.city?.name ?? null;
     const nomeComprador = nomeCompradorDoPedido(pedido);
     const apelidoComprador = pedido.buyer?.nickname ?? null;
 
     if (existente[0]) {
         await db.query(
             `update venda set
-                estado_venda = ?,
-                cidade_venda = ?,
                 data_venda = ?,
                 valor_total_venda = ?,
                 status_venda = ?,
                 nome_comprador_venda = ?,
                 apelido_comprador_venda = ?
              where id_venda = ?`,
-            [estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador, existente[0].id_venda],
+            [new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador, existente[0].id_venda],
         );
         return { idVenda: existente[0].id_venda, inserida: false, status };
     }
 
     const resultado = await db.query(
         `insert into venda (
-            cod_venda, estado_venda, cidade_venda, data_venda, valor_total_venda, status_venda,
+            cod_venda, data_venda, valor_total_venda, status_venda,
             nome_comprador_venda, apelido_comprador_venda
-         ) values (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [String(pedido.id), estado, cidade, new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador],
+         ) values (?, ?, ?, ?, ?, ?)`,
+        [String(pedido.id), new Date(pedido.date_created), pedido.total_amount, status, nomeComprador, apelidoComprador],
     );
     return { idVenda: Number(resultado.insertId), inserida: true, status };
 };
@@ -239,6 +235,21 @@ const gravarFreteDaVenda = async (idVenda: number, idEnvio: number) => {
     }
 };
 
+// O pedido não traz endereço (order.shipping só tem o id): cidade/UF vêm do envio. Guarda só essas
+// duas — rua, número e CEP não servem ao relatório por região e não precisam ser armazenados (LGPD).
+// Pedido sem Mercado Envios (ex.: retirada) não tem envio e fica sem região.
+export const gravarRegiaoDaVenda = async (idVenda: number, idEnvio: number) => {
+    const [venda] = (await db.query("select estado_venda from venda where id_venda = ?", [idVenda])) as { estado_venda: string | null }[];
+    if (venda?.estado_venda != null) return;
+    try {
+        const destino = (await buscarEnvioMercadoLivre(await obterTokenAcessoMercadoLivre(), idEnvio)).destination?.shipping_address;
+        const estado = extrairUF(destino?.state?.id);
+        if (estado) await db.query("update venda set estado_venda = ?, cidade_venda = ? where id_venda = ?", [estado, destino?.city?.name ?? null, idVenda]);
+    } catch (erro) {
+        console.error(`Falha ao consultar a região do envio ${idEnvio}`, erro);
+    }
+};
+
 // Devolve null quando o pedido ainda não está pago nem cancelado (ver statusVendaDoPedido): nada é
 // gravado — nem a venda — para não aparecer no financeiro algo que pode nunca virar venda. Quando
 // ele for pago, a notificação seguinte do orders_v2 traz o pedido de novo e aí ele entra.
@@ -299,6 +310,7 @@ export const processarPedidoVenda = async (pedido: PedidoMercadoLivre): Promise<
         );
     }
 
+    if (pedido.shipping?.id) await gravarRegiaoDaVenda(idVenda, pedido.shipping.id);
     if (status === "pago" && pedido.shipping?.id) await gravarFreteDaVenda(idVenda, pedido.shipping.id);
 
     // Cancelamento devolve o que a venda tinha baixado: o tópico payments só cobre estorno de

@@ -825,7 +825,7 @@ recadastrado.
 `GET /orders/search?seller={id}&order.status={status}&sort=date_desc` traz os pedidos do vendedor.
 Ao contrário de `/items/search` (que só devolve IDs), aqui `results[]` já vem com o pedido completo
 — `order_items[]` (cada um com `item.id` = o MLB vendido, `quantity`, `unit_price`), `status`,
-`date_created`, `total_amount` e `shipping.receiver_address` — então não precisa de um segundo GET
+`date_created`, `total_amount` e `shipping.id` — então não precisa de um segundo GET
 por pedido, como precisaria em `/items`. Implementado em `buscarPedidosMercadoLivre()`
 (`utils/mercadoLivre.ts`), chamado por `sincronizarVendasML()` (`services/vendas.ts`).
 
@@ -845,13 +845,15 @@ só aparece aqui. Baixa e devolução rodam numa transação junto com o guard
 `baixa_estoque_aplicada_venda`, então o mesmo cancelamento chegando pelos dois tópicos devolve uma
 vez só.
 
-**Endereço nem sempre vem completo.** `shipping.receiver_address` depende do modo de envio do
-pedido e pode faltar. Por isso `venda.estado_venda`/`cidade_venda` são colunas nulas (migradas de
-`not null` para `null` nesta feature) — melhor gravar a venda sem endereço do que falhar a
-sincronização inteira por um campo que a API não garante.
-**Não verificado contra um pedido real ainda** (implementado só a partir da documentação/schema da
-API) — quando houver o primeiro pedido de teste, confirmar o formato de `shipping.receiver_address`
-e ajustar `extrairUF()`/o parse de cidade em `services/vendas.ts` se necessário.
+**Endereço vem do envio, não do pedido** (verificado na conta real em 24/11/2026). `order.shipping`
+traz só `{ "id": ... }` — `receiver_address` não vem, e todas as vendas ficavam sem cidade/UF. A região
+sai de `GET /shipments/{id}` (com `x-format-new: true`) em `destination.shipping_address`:
+`city.name` ("Ribeirão Preto") e `state.id` ("BR-SP", que `extrairUF()` reduz a "SP"). Implementado em
+`gravarRegiaoDaVenda()` (`services/vendas.ts`), chamado em `processarPedidoVenda()` só enquanto
+`estado_venda` estiver vazio (um GET por venda, uma vez). Pedido sem Mercado Envios tem
+`shipping.id = null` e fica sem região — por isso as colunas continuam nulas.
+**LGPD:** o envio traz rua, número e CEP, mas só cidade e UF são gravadas — é o que o relatório por
+região usa (finalidade e necessidade, art. 6º).
 
 **Alcance histórico: o que a API tem, e só isso.** Medido na conta real em 03/09/2026 —
 `/orders/search` devolveu 347 pedidos, o mais antigo de 05/09/2025. Pedir

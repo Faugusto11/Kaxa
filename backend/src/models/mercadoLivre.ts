@@ -75,8 +75,7 @@ export type AtributoCategoriaMercadoLivre = {
 };
 
 // Pedido devolvido por GET /orders/search (results[]) e GET /orders/{id} — mesmo formato nos dois.
-// receiver_address costuma vir só dentro de "shipping" e nem sempre completo (depende do modo de
-// envio); por isso os campos de endereço são opcionais aqui e nulos no banco quando ausentes.
+// "shipping" só traz o id do envio; o endereço (cidade/UF) vem de GET /shipments/{id}.
 export type PedidoMercadoLivre = {
   id: number;
   status: string; // "paid" | "cancelled" | "confirmed" | "payment_required" | ... (ML define mais)
@@ -94,10 +93,6 @@ export type PedidoMercadoLivre = {
   shipping?: {
     // Id do envio no Mercado Envios: é por ele que se chega ao status e à etiqueta (#45).
     id?: number | null;
-    receiver_address?: {
-      state?: { id?: string; name?: string };
-      city?: { id?: string; name?: string };
-    };
   };
   // nickname é público e quase sempre presente; first_name/last_name dependem de o comprador ter
   // preenchido o cadastro e nem sempre voltam (privacidade do ML) — daí os dois serem guardados
