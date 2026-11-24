@@ -92,7 +92,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
         </svg>
       </div>
 
-      <ul className="sm:w-52 shrink-0 overflow-y-auto text-sm space-y-0.5 max-h-40 sm:max-h-none">
+      <ul className="sm:w-60 shrink-0 overflow-y-auto text-sm space-y-0.5 max-h-40 sm:max-h-none">
         {lista.map((l) => (
           <li
             key={l.chave}
@@ -108,7 +108,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
               {l.chave === EXTERIOR || l.chave === SEM_REGIAO ? l.nome : l.chave}
             </span>
             <span className="tabular-nums text-muted-foreground text-xs">{formatarPercentual((l.faturamento / total) * 100)}</span>
-            <span className="tabular-nums font-medium w-20 text-right">{formatarMoeda(l.faturamento)}</span>
+            <span className="tabular-nums font-medium w-24 text-right">{formatarMoeda(l.faturamento)}</span>
           </li>
         ))}
       </ul>
