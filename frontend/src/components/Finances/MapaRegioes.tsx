@@ -76,8 +76,9 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
   return (
     // No celular o mapa e a lista se empilham e crescem; do sm para cima ocupam a altura do card.
     <div className="flex flex-col gap-4 sm:absolute sm:inset-0 sm:flex-row">
-      <div className="relative h-64 sm:h-auto sm:flex-1 sm:min-h-0 min-w-0">
-        <p className="absolute top-0 left-0 text-xs leading-snug pointer-events-none" aria-live="polite">
+      <div className="flex flex-col h-64 sm:h-auto sm:flex-1 sm:min-h-0 min-w-0">
+        {/* Altura fixa de duas linhas: a legenda fica acima do mapa sem cobri-lo nem fazê-lo pular. */}
+        <p className="h-9 shrink-0 text-xs leading-snug" aria-live="polite">
           {foco ? (
             <>
               <span className="font-semibold text-foreground">{nomeDe(foco)}</span>
@@ -92,7 +93,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
             <span className="text-muted-foreground">Toque num estado</span>
           )}
         </p>
-        <svg viewBox={VIEWBOX_BRASIL} className="size-full" role="img" aria-label="Mapa do faturamento por estado de entrega">
+        <svg viewBox={VIEWBOX_BRASIL} className="flex-1 min-h-0 w-full" role="img" aria-label="Mapa do faturamento por estado de entrega">
           {ESTADOS_BRASIL.map((e) => {
             const valor = linhas.get(e.uf)?.faturamento ?? 0;
             return (
