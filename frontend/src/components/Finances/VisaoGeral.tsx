@@ -580,7 +580,10 @@ export default function VisaoGeral({
               key={ind.chave}
               type="button"
               aria-pressed={ativo}
-              onClick={() => setKpi(ind.chave)}
+              onClick={() => {
+                setKpi(ind.chave);
+                setVistaPrincipal("periodo");
+              }}
               className={cn(
                 "flex flex-col justify-start text-left rounded-xl border bg-card p-4 transition-colors cursor-pointer",
                 ativo ? "border-primary ring-1 ring-primary" : "border-border hover:border-muted-foreground/40",
