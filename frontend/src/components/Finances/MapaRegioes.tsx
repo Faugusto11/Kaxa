@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "@phosphor-icons/react";
+import { ArrowLeft, CaretDown } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/indicadores";
 import type { CoresGrafico } from "@/lib/coresGrafico";
@@ -37,8 +37,18 @@ const porCategoria = (itens: Item[]) => {
 export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralModel["regioes"]; cores: CoresGrafico }) {
   const [hover, setHover] = useState<string | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [fechadas, setFechadas] = useState<Set<string>>(new Set());
   const foco = hover ?? selecionado;
-  const alternar = (chave: string) => setSelecionado((atual) => (atual === chave ? null : chave));
+  const alternar = (chave: string) => {
+    setSelecionado((atual) => (atual === chave ? null : chave));
+    setFechadas(new Set());
+  };
+  const alternarCategoria = (nome: string) =>
+    setFechadas((atual) => {
+      const nova = new Set(atual);
+      if (!nova.delete(nome)) nova.add(nome);
+      return nova;
+    });
 
   // Qualquer sigla que não seja UF (o "EX" do envio, ou outra digitada na venda manual) conta como exterior.
   const linhas = new Map<string, Linha>();
@@ -145,11 +155,19 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
             ) : (
               porCategoria(aberta.itens).map((g) => (
                 <section key={g.nome} className="mb-2">
-                  <h3 className="flex justify-between gap-2 px-2 py-1 text-xs font-semibold text-muted-foreground">
-                    <span className="truncate">{g.nome}</span>
-                    <span className="tabular-nums shrink-0">{formatarMoeda(g.faturamento)}</span>
+                  <h3>
+                    <button
+                      onClick={() => alternarCategoria(g.nome)}
+                      aria-expanded={!fechadas.has(g.nome)}
+                      className="w-full flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-left font-semibold text-foreground cursor-pointer hover:bg-muted/70"
+                    >
+                      <CaretDown size={12} className={cn("shrink-0 transition-transform", fechadas.has(g.nome) && "-rotate-90")} />
+                      <span className="flex-1 truncate">{g.nome}</span>
+                      <span className="text-xs font-normal text-muted-foreground tabular-nums">{g.itens.length}</span>
+                      <span className="tabular-nums shrink-0">{formatarMoeda(g.faturamento)}</span>
+                    </button>
                   </h3>
-                  <ul>
+                  <ul hidden={fechadas.has(g.nome)} className="mt-1">
                     {g.itens.map((i, n) => (
                       <li key={`${i.id_venda}-${n}`}>
                         <Link to={`/financeiro/vendas/${i.id_venda}`} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted">
