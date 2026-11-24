@@ -491,7 +491,7 @@ export type EnvioMercadoLivre = {
   status: string; // pending, handling, ready_to_ship, shipped, delivered, cancelled...
   substatus?: string | null;
   logistic?: { type?: string | null; mode?: string | null };
-  destination?: { shipping_address?: { city?: { name?: string }; state?: { id?: string } } };
+  destination?: { shipping_address?: { city?: { name?: string }; state?: { id?: string }; country?: { id?: string } } };
 };
 
 export const buscarEnvioMercadoLivre = async (accessToken: string, idEnvio: string | number): Promise<EnvioMercadoLivre> => {

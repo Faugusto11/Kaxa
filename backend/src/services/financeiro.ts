@@ -31,6 +31,7 @@ type LinhaBase = {
     nome_familia: string | null;
     nome_categoria: string | null;
     origem_venda: "mercado_livre" | "manual";
+    estado_venda: string | null;
     imagem_anuncio: string | null;
 };
 
@@ -58,7 +59,7 @@ const buscarLinhasFinanceiro = async (filtros: FiltroFinanceiro): Promise<LinhaB
     // Item do ML chega ao produto pelo anúncio; item de venda manual aponta direto para ele (#50).
     return (await db.query(
         `select
-            v.id_venda, v.cod_venda, v.data_venda, v.origem_venda,
+            v.id_venda, v.cod_venda, v.data_venda, v.origem_venda, v.estado_venda,
             vi.id_venda_item, vi.valor_venda_item, vi.quantidade_venda_item, vi.custo_venda_item,
             vi.tarifa_venda_item,
             v.frete_venda * vi.valor_venda_item * vi.quantidade_venda_item / nullif(
@@ -433,6 +434,21 @@ const contarVendasCanceladas = async (filtros: FiltroFinanceiro) => {
     return Number(linha?.total ?? 0);
 };
 
+// Faturamento por UF de entrega, do maior para o menor; venda sem região fica com uf nula.
+const somarPorRegiao = (linhas: LinhaBase[]) => {
+    const porUF = new Map<string | null, { faturamento: number; vendas: Set<number> }>();
+    for (const l of linhas) {
+        const uf = l.estado_venda || null;
+        const atual = porUF.get(uf) ?? { faturamento: 0, vendas: new Set<number>() };
+        atual.faturamento += faturamentoDaLinha(l);
+        atual.vendas.add(l.id_venda);
+        porUF.set(uf, atual);
+    }
+    return [...porUF]
+        .map(([uf, r]) => ({ uf, faturamento: Number(r.faturamento.toFixed(2)), vendas: r.vendas.size }))
+        .sort((a, b) => b.faturamento - a.faturamento);
+};
+
 export const visaoGeralFinanceiro = async (filtros: FiltroFinanceiro, grao: GraoSerie): Promise<VisaoGeralFinanceiro> => {
     const [linhas, vendasCanceladas] = await Promise.all([
         buscarLinhasFinanceiro(filtros),
@@ -476,6 +492,7 @@ export const visaoGeralFinanceiro = async (filtros: FiltroFinanceiro, grao: Grao
         totais: totaisDasLinhas(linhas),
         totais_anterior: totaisAnterior,
         origem,
+        regioes: somarPorRegiao(linhas),
         atencao: {
             itens_com_custo_ausente: linhas.filter(custoAusenteVisivel).length,
             anuncios_sem_vinculo: new Set(

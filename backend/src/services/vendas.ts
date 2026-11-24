@@ -243,7 +243,9 @@ export const gravarRegiaoDaVenda = async (idVenda: number, idEnvio: number) => {
     if (venda?.estado_venda != null) return;
     try {
         const destino = (await buscarEnvioMercadoLivre(await obterTokenAcessoMercadoLivre(), idEnvio)).destination?.shipping_address;
-        const estado = extrairUF(destino?.state?.id);
+        // Entrega fora do Brasil vira "EX": a sigla do estado estrangeiro colidiria com uma UF.
+        const pais = destino?.country?.id;
+        const estado = pais && pais !== "BR" ? "EX" : extrairUF(destino?.state?.id);
         if (estado) await db.query("update venda set estado_venda = ?, cidade_venda = ? where id_venda = ?", [estado, destino?.city?.name ?? null, idVenda]);
     } catch (erro) {
         console.error(`Falha ao consultar a região do envio ${idEnvio}`, erro);

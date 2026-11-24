@@ -36,6 +36,7 @@ import {
 import GraficoLinha, { type LinhaReferencia, type SerieGrafico } from "./GraficoLinha";
 import { useCoresGrafico } from "@/lib/coresGrafico";
 import TabelaDesempenho from "./TabelaDesempenho";
+import MapaRegioes from "./MapaRegioes";
 import ModalCustosAusentes from "./ModalCustosAusentes";
 import { ModalFormAlerta, ModalListaAlertas, type RascunhoAlerta } from "./Alertas";
 import { descreverAlerta } from "@/lib/alertas";
@@ -208,6 +209,7 @@ export default function VisaoGeral({
   const [carregando, setCarregando] = useState(true);
 
   const [kpi, setKpi] = useState<IndicadorAlerta>("faturamento");
+  const [vistaPrincipal, setVistaPrincipal] = useState<"periodo" | "regioes">("periodo");
   const [agrupTop, setAgrupTop] = useState<"anuncio" | "produto" | "categoria">("produto");
   const [metricaTop, setMetricaTop] = useState<"unidades" | "faturamento">("unidades");
   const [ocultos, setOcultos] = useState<Set<string>>(new Set());
@@ -534,6 +536,7 @@ export default function VisaoGeral({
 
   const rotuloAnterior = ROTULO_ANTERIOR[periodo.preset];
   const recolhidaPrincipal = recolhidas.includes("principal");
+  const porRegiao = vistaPrincipal === "regioes";
   const recolhidaTop = recolhidas.includes("top");
   const pManual = visao.totais.faturamento ? (visao.origem.manual.faturamento / visao.totais.faturamento) * 100 : 0;
 
@@ -624,12 +627,23 @@ export default function VisaoGeral({
           <div className={cn("flex flex-wrap items-start justify-between gap-3", !recolhidaPrincipal && "mb-4")}>
             <div>
               <h2 className="text-lg font-semibold leading-tight">
-                {dadosIndicador(kpi).rotulo} {DESCRICAO_GRAO[visao.grao]}
+                {porRegiao ? "Faturamento por região" : `${dadosIndicador(kpi).rotulo} ${DESCRICAO_GRAO[visao.grao]}`}
               </h2>
-              <p className="text-xs text-muted-foreground mt-1">Botão direito no gráfico cria uma meta ou um alerta</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {porRegiao ? "Estado de entrega das vendas pagas" : "Botão direito no gráfico cria uma meta ou um alerta"}
+              </p>
             </div>
             <div className="flex items-center gap-4">
-              <div className="hidden sm:flex items-center gap-4 text-xs text-muted-foreground">
+              <SeletorSegmentado
+                tamanho="pequeno"
+                valor={vistaPrincipal}
+                onChange={setVistaPrincipal}
+                opcoes={[
+                  { valor: "periodo", rotulo: "Período" },
+                  { valor: "regioes", rotulo: "Regiões" },
+                ]}
+              />
+              <div className={cn("hidden items-center gap-4 text-xs text-muted-foreground", !porRegiao && "sm:flex")}>
                 <span className="flex items-center gap-1.5">
                   <span className="w-4 h-0.5 rounded" style={{ background: cores.primaria }} />
                   Período
@@ -647,6 +661,9 @@ export default function VisaoGeral({
           {!recolhidaPrincipal && (
             // O gráfico estica até a altura da coluna ao lado; o absolute impede o canvas de empurrar a linha.
             <div className="relative flex-1 min-h-[280px]">
+              {porRegiao ? (
+                <MapaRegioes regioes={visao.regioes} cores={cores} />
+              ) : (
               <div className="absolute inset-0">
               <GraficoLinha
                 rotulos={rotulos}
@@ -658,6 +675,7 @@ export default function VisaoGeral({
                 onMenu={abrirMenu}
               />
               </div>
+              )}
             </div>
           )}
         </section>

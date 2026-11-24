@@ -49,6 +49,8 @@ export type VisaoGeralFinanceiro = {
     totais: TotaisVisaoGeral;
     totais_anterior: TotaisVisaoGeral | null;
     origem: Record<"mercado_livre" | "manual", { faturamento: number; vendas: number }>;
+    // UF de entrega ("EX" = exterior; nula = sem endereço), do maior faturamento para o menor.
+    regioes: { uf: string | null; faturamento: number; vendas: number }[];
     // O que distorce os números do período, para a faixa de atenção.
     atencao: { itens_com_custo_ausente: number; anuncios_sem_vinculo: number; vendas_canceladas: number };
 };

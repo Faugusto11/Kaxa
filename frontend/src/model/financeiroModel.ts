@@ -23,6 +23,8 @@ export interface VisaoGeralModel {
   totais: TotaisVisaoGeralModel;
   totais_anterior: TotaisVisaoGeralModel | null;
   origem: Record<"mercado_livre" | "manual", { faturamento: number; vendas: number }>;
+  // UF de entrega ("EX" = exterior; nula = sem endereço).
+  regioes: { uf: string | null; faturamento: number; vendas: number }[];
   atencao: { itens_com_custo_ausente: number; anuncios_sem_vinculo: number; vendas_canceladas: number };
 }
 
