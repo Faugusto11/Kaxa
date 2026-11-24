@@ -1,6 +1,6 @@
 import { db } from "../utils/banco.js";
 import { filtrarPeriodo } from "../utils/periodo.js";
-import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, GraoSerie, ItemCustoAusente, LinhaRankingLucro, PontoSerie, RegraCustoEstimado, ResumoFinanceiro, TotaisVisaoGeral, VisaoGeralFinanceiro } from "../models/financeiro.js";
+import { AgrupamentoLucro, CompraDetalhe, FiltroCompras, FiltroFinanceiro, GraoSerie, ItemCustoAusente, ItemRegiao, LinhaRankingLucro, PontoSerie, RegraCustoEstimado, ResumoFinanceiro, TotaisVisaoGeral, VisaoGeralFinanceiro } from "../models/financeiro.js";
 import { ErroController } from "../models/utils.js";
 import { consultarTarifasEmLote } from "./anuncios.js";
 
@@ -434,18 +434,29 @@ const contarVendasCanceladas = async (filtros: FiltroFinanceiro) => {
     return Number(linha?.total ?? 0);
 };
 
-// Faturamento por UF de entrega, do maior para o menor; venda sem região fica com uf nula.
+// Faturamento por UF de entrega, do maior para o menor; venda sem região fica com uf nula. Cada UF
+// leva os itens vendidos, que a tela agrupa por categoria ao clicar no estado.
+// shortcut: os itens vão todos na resposta; se o volume crescer muito, buscar só os da UF clicada.
 const somarPorRegiao = (linhas: LinhaBase[]) => {
-    const porUF = new Map<string | null, { faturamento: number; vendas: Set<number> }>();
+    const porUF = new Map<string | null, { faturamento: number; vendas: Set<number>; itens: ItemRegiao[] }>();
     for (const l of linhas) {
         const uf = l.estado_venda || null;
-        const atual = porUF.get(uf) ?? { faturamento: 0, vendas: new Set<number>() };
+        const atual = porUF.get(uf) ?? { faturamento: 0, vendas: new Set<number>(), itens: [] };
         atual.faturamento += faturamentoDaLinha(l);
         atual.vendas.add(l.id_venda);
+        atual.itens.push({
+            id_venda: l.id_venda,
+            cod_venda: l.cod_venda,
+            data_venda: l.data_venda,
+            titulo: l.titulo_anuncio ?? l.nome_produto ?? "Item sem título",
+            categoria: l.nome_categoria,
+            quantidade: l.quantidade_venda_item,
+            faturamento: Number(faturamentoDaLinha(l).toFixed(2)),
+        });
         porUF.set(uf, atual);
     }
     return [...porUF]
-        .map(([uf, r]) => ({ uf, faturamento: Number(r.faturamento.toFixed(2)), vendas: r.vendas.size }))
+        .map(([uf, r]) => ({ uf, faturamento: Number(r.faturamento.toFixed(2)), vendas: r.vendas.size, itens: r.itens }))
         .sort((a, b) => b.faturamento - a.faturamento);
 };
 

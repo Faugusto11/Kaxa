@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { formatarMoeda, formatarNumero, formatarPercentual } from "@/lib/indicadores";
 import type { CoresGrafico } from "@/lib/coresGrafico";
@@ -9,19 +11,46 @@ const NOMES: Record<string, string> = Object.fromEntries(ESTADOS_BRASIL.map((e) 
 const EXTERIOR = "EX";
 const SEM_REGIAO = "-";
 
-type Linha = { chave: string; nome: string; faturamento: number; vendas: number };
+type Item = VisaoGeralModel["regioes"][number]["itens"][number];
+type Linha = { chave: string; nome: string; faturamento: number; vendas: number; itens: Item[] };
+
+const nomeDe = (chave: string) => (chave === SEM_REGIAO ? "Sem região" : chave === EXTERIOR ? "Exterior" : NOMES[chave]);
+const dataCurta = (data: string) => new Date(data).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+
+// Itens da região agrupados por categoria, da que mais faturou para a que menos.
+const porCategoria = (itens: Item[]) => {
+  const grupos = new Map<string, { nome: string; faturamento: number; itens: Item[] }>();
+  for (const i of itens) {
+    const nome = i.categoria ?? "Sem categoria";
+    const g = grupos.get(nome) ?? { nome, faturamento: 0, itens: [] };
+    g.faturamento += i.faturamento;
+    g.itens.push(i);
+    grupos.set(nome, g);
+  }
+  return [...grupos.values()]
+    .map((g) => ({ ...g, itens: [...g.itens].sort((a, b) => String(b.data_venda).localeCompare(String(a.data_venda))) }))
+    .sort((a, b) => b.faturamento - a.faturamento);
+};
 
 // Faturamento por UF de entrega. Venda para fora do Brasil vira um ponto no mar, fora do mapa.
+// Clicar (ou tocar) num estado troca a lista pelos itens vendidos nele, agrupados por categoria.
 export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralModel["regioes"]; cores: CoresGrafico }) {
-  const [foco, setFoco] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const foco = hover ?? selecionado;
+  const alternar = (chave: string) => setSelecionado((atual) => (atual === chave ? null : chave));
 
   // Qualquer sigla que não seja UF (o "EX" do envio, ou outra digitada na venda manual) conta como exterior.
   const linhas = new Map<string, Linha>();
   for (const r of regioes) {
     const chave = r.uf === null ? SEM_REGIAO : NOMES[r.uf] ? r.uf : EXTERIOR;
-    const nome = chave === SEM_REGIAO ? "Sem região" : chave === EXTERIOR ? "Exterior" : NOMES[chave];
-    const atual = linhas.get(chave) ?? { chave, nome, faturamento: 0, vendas: 0 };
-    linhas.set(chave, { ...atual, faturamento: atual.faturamento + r.faturamento, vendas: atual.vendas + r.vendas });
+    const atual = linhas.get(chave) ?? { chave, nome: nomeDe(chave), faturamento: 0, vendas: 0, itens: [] };
+    linhas.set(chave, {
+      ...atual,
+      faturamento: atual.faturamento + r.faturamento,
+      vendas: atual.vendas + r.vendas,
+      itens: [...atual.itens, ...r.itens],
+    });
   }
   const lista = [...linhas.values()].sort((a, b) => (a.chave === SEM_REGIAO ? 1 : b.chave === SEM_REGIAO ? -1 : b.faturamento - a.faturamento));
   const total = lista.reduce((s, l) => s + l.faturamento, 0);
@@ -30,16 +59,18 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
   const opacidade = (valor: number) => (valor > 0 ? 0.18 + 0.82 * Math.sqrt(valor / maximo) : 0);
   const exterior = linhas.get(EXTERIOR);
   const focada = foco ? linhas.get(foco) : undefined;
+  const aberta = selecionado ? linhas.get(selecionado) : undefined;
 
   if (!total) return <p className="text-sm text-muted-foreground m-auto">Nenhuma venda paga no período.</p>;
 
   return (
-    <div className="absolute inset-0 flex flex-col sm:flex-row gap-4">
-      <div className="relative flex-1 min-h-0 min-w-0">
+    // No celular o mapa e a lista se empilham e crescem; do sm para cima ocupam a altura do card.
+    <div className="flex flex-col gap-4 sm:absolute sm:inset-0 sm:flex-row">
+      <div className="relative h-64 sm:h-auto sm:flex-1 sm:min-h-0 min-w-0">
         <p className="absolute top-0 left-0 text-xs leading-snug pointer-events-none" aria-live="polite">
           {foco ? (
             <>
-              <span className="font-semibold text-foreground">{focada?.nome ?? NOMES[foco]}</span>
+              <span className="font-semibold text-foreground">{nomeDe(foco)}</span>
               <br />
               <span className="text-muted-foreground tabular-nums">
                 {focada
@@ -48,7 +79,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
               </span>
             </>
           ) : (
-            <span className="text-muted-foreground">Passe o mouse num estado</span>
+            <span className="text-muted-foreground">Toque num estado</span>
           )}
         </p>
         <svg viewBox={VIEWBOX_BRASIL} className="size-full" role="img" aria-label="Mapa do faturamento por estado de entrega">
@@ -63,8 +94,10 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
                 stroke={cores.card}
                 strokeWidth={0.6}
                 strokeLinejoin="round"
-                onMouseEnter={() => setFoco(e.uf)}
-                onMouseLeave={() => setFoco(null)}
+                className="cursor-pointer"
+                onMouseEnter={() => setHover(e.uf)}
+                onMouseLeave={() => setHover(null)}
+                onClick={() => alternar(e.uf)}
               />
             );
           })}
@@ -73,7 +106,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
             <path d={ESTADOS_BRASIL.find((e) => e.uf === foco)!.d} fill="none" stroke={cores.frente} strokeWidth={1.4} pointerEvents="none" />
           )}
           {exterior && (
-            <g onMouseEnter={() => setFoco(EXTERIOR)} onMouseLeave={() => setFoco(null)}>
+            <g className="cursor-pointer" onMouseEnter={() => setHover(EXTERIOR)} onMouseLeave={() => setHover(null)} onClick={() => alternar(EXTERIOR)}>
               <circle
                 cx={340}
                 cy={340}
@@ -92,26 +125,78 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
         </svg>
       </div>
 
-      <ul className="sm:w-60 shrink-0 overflow-y-auto text-sm space-y-0.5 max-h-40 sm:max-h-none">
-        {lista.map((l) => (
-          <li
-            key={l.chave}
-            onMouseEnter={() => setFoco(l.chave)}
-            onMouseLeave={() => setFoco(null)}
-            className={cn("flex items-center gap-2 rounded-lg px-2 py-1", foco === l.chave && "bg-muted")}
-          >
-            <span
-              className="size-2.5 shrink-0 rounded-sm"
-              style={{ background: l.chave === SEM_REGIAO ? cores.anterior : cores.primaria, opacity: l.chave === SEM_REGIAO ? 1 : opacidade(l.faturamento) }}
-            />
-            <span className="flex-1 truncate" title={l.nome}>
-              {l.chave === EXTERIOR || l.chave === SEM_REGIAO ? l.nome : l.chave}
-            </span>
-            <span className="tabular-nums text-muted-foreground text-xs">{formatarPercentual((l.faturamento / total) * 100)}</span>
-            <span className="tabular-nums font-medium w-24 text-right">{formatarMoeda(l.faturamento)}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="sm:w-72 shrink-0 max-h-80 sm:max-h-none overflow-y-auto text-sm">
+        {selecionado ? (
+          <>
+            <div className="sticky top-0 bg-card pb-2 mb-1 border-b border-border">
+              <button
+                onClick={() => setSelecionado(null)}
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <ArrowLeft size={12} /> Todos os estados
+              </button>
+              <p className="flex items-baseline justify-between gap-2 mt-1">
+                <span className="font-semibold">{nomeDe(selecionado)}</span>
+                <span className="tabular-nums font-medium">{formatarMoeda(aberta?.faturamento ?? 0)}</span>
+              </p>
+            </div>
+            {!aberta ? (
+              <p className="text-muted-foreground text-xs py-2">Sem vendas neste estado.</p>
+            ) : (
+              porCategoria(aberta.itens).map((g) => (
+                <section key={g.nome} className="mb-2">
+                  <h3 className="flex justify-between gap-2 px-2 py-1 text-xs font-semibold text-muted-foreground">
+                    <span className="truncate">{g.nome}</span>
+                    <span className="tabular-nums shrink-0">{formatarMoeda(g.faturamento)}</span>
+                  </h3>
+                  <ul>
+                    {g.itens.map((i, n) => (
+                      <li key={`${i.id_venda}-${n}`}>
+                        <Link to={`/financeiro/vendas/${i.id_venda}`} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted">
+                          <span className="flex-1 min-w-0">
+                            <span className="block truncate" title={i.titulo}>
+                              {i.quantidade > 1 && <span className="text-muted-foreground">{i.quantidade}× </span>}
+                              {i.titulo}
+                            </span>
+                            <span className="block text-xs text-muted-foreground tabular-nums">{dataCurta(i.data_venda)}</span>
+                          </span>
+                          <span className="tabular-nums shrink-0">{formatarMoeda(i.faturamento)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+            )}
+          </>
+        ) : (
+          <ul className="space-y-0.5">
+            {lista.map((l) => (
+              <li key={l.chave}>
+                <button
+                  onClick={() => alternar(l.chave)}
+                  onMouseEnter={() => setHover(l.chave)}
+                  onMouseLeave={() => setHover(null)}
+                  className={cn("w-full flex items-center gap-2 rounded-lg px-2 py-1 text-left cursor-pointer", foco === l.chave && "bg-muted")}
+                >
+                  <span
+                    className="size-2.5 shrink-0 rounded-sm"
+                    style={{
+                      background: l.chave === SEM_REGIAO ? cores.anterior : cores.primaria,
+                      opacity: l.chave === SEM_REGIAO ? 1 : opacidade(l.faturamento),
+                    }}
+                  />
+                  <span className="flex-1 truncate" title={l.nome}>
+                    {l.chave === EXTERIOR || l.chave === SEM_REGIAO ? l.nome : l.chave}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground text-xs">{formatarPercentual((l.faturamento / total) * 100)}</span>
+                  <span className="tabular-nums font-medium w-24 text-right">{formatarMoeda(l.faturamento)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
