@@ -340,16 +340,31 @@ const Sidebar = () => {
           border-r border-black/8 dark:border-white/8"
       >
         {/* Logo */}
-        <div className="bg-sidebar-header flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.08]">
+        <div className="bg-sidebar-header flex items-center gap-2 h-17.5 shrink-0 overflow-hidden border-b border-white/[0.08]">
           <span className="px-2 flex items-center justify-center shrink-0">
             <img src={logoKaxa} alt="Kaxa" className="h-12.25 w-auto" />
           </span>
-          <span
-            className="mx-2 text-sidebar-header-foreground text-[28px] leading-tight whitespace-nowrap"
-            style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
+          {/* Nome + legenda. maxWidth 0 na sidebar colapsada: o texto some por
+              completo em vez de ficar cortado no meio das letras nos 72px. */}
+          <div
+            style={{
+              maxWidth: isExpanded ? 190 : 0,
+              opacity: isExpanded ? 1 : 0,
+              transition:
+                "max-width 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease",
+            }}
+            className="flex flex-col justify-center overflow-hidden"
           >
-            Kaxa
-          </span>
+            <span
+              className="text-sidebar-header-foreground text-[28px] leading-tight whitespace-nowrap"
+              style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
+            >
+              Kaxa
+            </span>
+            <span className="font-heading text-[11px] leading-tight tracking-wide text-sidebar-header-foreground opacity-70 whitespace-nowrap select-none">
+              Controle de estoque
+            </span>
+          </div>
         </div>
 
         {/* Links */}
