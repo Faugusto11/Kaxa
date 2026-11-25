@@ -58,10 +58,10 @@ const leitura = (operationId: string, tag: string, summary: string, description:
 export const openapiIntegracaoV1 = {
     openapi: "3.1.0",
     info: {
-        title: "Modamym — API de integração",
+        title: "Kaxa — API de integração",
         version: "1.0.0",
         description:
-            "API somente leitura do ERP Modamym: produtos, anúncios do Mercado Livre, vendas e financeiro. " +
+            "API somente leitura do ERP Kaxa: produtos, anúncios do Mercado Livre, vendas e financeiro. " +
             "Autenticação por token de integração (Authorization: Bearer mmk_...), criado em Configurações > Conexões, " +
             "com escopo por área. Toda listagem é paginada (por_pagina até 100) e devolve { dados, paginacao }. " +
             "Erros seguem { error, codigo }. Limite de 60 requisições por minuto por token (429, codigo LIMITE_DE_REQUISICOES). " +

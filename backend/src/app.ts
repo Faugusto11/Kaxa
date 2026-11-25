@@ -102,7 +102,7 @@ const createApp = () => {
 
   // Status Check
   app.get("/api/status", (req, res) => {
-    res.json({ status: "ok", message: "Modamym API is running", commit: obterCommit() });
+    res.json({ status: "ok", message: "Kaxa API is running", commit: obterCommit() });
   });
 
   return app;

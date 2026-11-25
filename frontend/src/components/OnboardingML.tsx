@@ -192,7 +192,7 @@ export function OnboardingML() {
           {passo === 0 && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-lg">Bem-vindo ao Modamym</DialogTitle>
+                <DialogTitle className="text-lg">Bem-vindo ao Kaxa</DialogTitle>
                 <DialogDescription>
                   Para usar os módulos de anúncios e vendas, você precisa conectar
                   sua conta do Mercado Livre. O processo leva menos de 5 minutos.

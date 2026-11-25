@@ -19,7 +19,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useSidebar } from "@/Context/SidebarContext";
-import logoMin from "@/assets/modamym/logomin.png";
+import logoKaxa from "@/assets/kaxa.png";
 
 // ─────────────────────────────────────────────────────────────────
 // DESKTOP: item direto
@@ -342,13 +342,13 @@ const Sidebar = () => {
         {/* Logo */}
         <div className="bg-sidebar-header flex items-center h-17.5 shrink-0 overflow-hidden border-b border-white/[0.08]">
           <span className="px-2 flex items-center justify-center shrink-0">
-            <img src={logoMin} alt="Logo" className="h-12.25 w-auto" />
+            <img src={logoKaxa} alt="Kaxa" className="h-12.25 w-auto" />
           </span>
           <span
             className="mx-2 text-sidebar-header-foreground text-[28px] leading-tight whitespace-nowrap"
             style={{ fontFamily: "'Josefin Sans Variable', sans-serif" }}
           >
-            Modamym
+            Kaxa
           </span>
         </div>
 
