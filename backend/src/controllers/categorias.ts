@@ -595,6 +595,13 @@ export const deletarCategoria = async (req: Request, res: Response) => {
 
     if (produtos.length > 0) {
       if (migracoes && migracoes.length > 0) {
+        const comDestino = new Set(
+          migracoes.filter((m) => Number(m.id_categoria_destino) > 0).map((m) => Number(m.id_produto)),
+        );
+        if (produtos.some((p) => !comDestino.has(Number(p.id_produto)))) {
+          await conn.rollback();
+          return res.status(400).json({ error: "Escolha a categoria de destino de todos os produtos." });
+        }
         for (const m of migracoes) {
           await conn.query(
             `UPDATE produto SET id_categoria = ? WHERE id_produto = ? AND id_categoria = ?`,

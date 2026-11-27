@@ -566,6 +566,10 @@ export async function serviceEditarProduto(p: ProductModel) {
     return { status, message };
   } catch (error) {
     console.log(error);
-    return { status, message };
+    const e = error as { errno?: number; code?: string };
+    if (e?.errno === 1062 || e?.code === "ER_DUP_ENTRY") {
+      return { status: 409, message: "Já existe outro produto com este SKU." };
+    }
+    return { status: 500, message: "Não foi possível salvar o produto. Tente novamente." };
   }
 }
