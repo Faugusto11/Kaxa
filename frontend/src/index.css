@@ -72,8 +72,8 @@ html {
 }
 
 @theme inline {
-    --color-modamym-green: #00A63E;
-    --color-modamym-navy: #1e293b;
+    --color-kaxa-green: #00A63E;
+    --color-kaxa-navy: #1e293b;
     --font-heading: 'Josefin Sans Variable', sans-serif;
     --font-sans: 'Inter Variable', sans-serif;
     --color-warning: var(--warning);

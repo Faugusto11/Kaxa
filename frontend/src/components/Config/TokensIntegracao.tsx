@@ -265,7 +265,7 @@ const TokensIntegracao = () => {
       <div className="flex items-start justify-between gap-4 p-6">
         <div className="flex items-start gap-4">
           <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center border border-border">
-            <Key size={22} className="text-modamym-green" />
+            <Key size={22} className="text-kaxa-green" />
           </div>
           <div>
             <h2 className="text-base font-bold text-foreground">Tokens de integração</h2>

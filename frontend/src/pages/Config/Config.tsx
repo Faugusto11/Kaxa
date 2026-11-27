@@ -381,7 +381,7 @@ const Config = () => {
           {/* Aparência */}
           <section className="bg-card rounded-xl shadow-sm border border-border p-6">
             <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
-              {theme === "dark" ? <Moon size={18} className="text-modamym-green" /> : <Sun size={18} className="text-modamym-green" />}
+              {theme === "dark" ? <Moon size={18} className="text-kaxa-green" /> : <Sun size={18} className="text-kaxa-green" />}
               Aparência
             </h2>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -406,7 +406,7 @@ const Config = () => {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <Link size={18} className="text-modamym-green" />
+                  <Link size={18} className="text-kaxa-green" />
                   Modo Homologação
                 </h2>
                 <p className="text-sm text-muted-foreground mt-0.5">
@@ -421,7 +421,7 @@ const Config = () => {
                 aria-checked={modoHomologacao}
                 disabled={salvandoHomologacao || carregando}
                 onClick={() => alternarModoHomologacao(!modoHomologacao)}
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-modamym-green" : "bg-borda-campo"}`}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${modoHomologacao ? "bg-kaxa-green" : "bg-borda-campo"}`}
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${modoHomologacao ? "translate-x-6" : "translate-x-1"}`}
@@ -435,7 +435,7 @@ const Config = () => {
           {/* Alterar senha */}
           <section className="bg-card rounded-xl shadow-sm border border-border p-6">
             <h2 className="text-base font-bold text-foreground flex items-center gap-2 mb-4">
-              <LockKey size={18} className="text-modamym-green" />
+              <LockKey size={18} className="text-kaxa-green" />
               Alterar Senha
             </h2>
             <p className="text-sm text-muted-foreground mb-5">
@@ -445,7 +445,7 @@ const Config = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Senha atual</label>
-                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                     <input
                       type={mostrarSenhaAtual ? "text" : "password"}
                       value={senhaAtual}
@@ -462,7 +462,7 @@ const Config = () => {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nova senha</label>
-                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                     <input
                       type={mostrarNovaSenha ? "text" : "password"}
                       value={novaSenha}
@@ -479,7 +479,7 @@ const Config = () => {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Confirmar nova senha</label>
-                  <div className={`flex items-center bg-background border rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green ${
+                  <div className={`flex items-center bg-background border rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green ${
                     confirmarSenha && novaSenha !== confirmarSenha ? "border-destructive" : "border-borda-campo"
                   }`}>
                     <input
@@ -685,7 +685,7 @@ const Config = () => {
                         <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                           Client ID
                         </label>
-                        <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                        <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                           <input
                             type={mostrarClientId ? "text" : "password"}
                             value={clientId}
@@ -710,7 +710,7 @@ const Config = () => {
                             <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
                           )}
                         </label>
-                        <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                        <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                           <input
                             type={mostrarClientSecret ? "text" : "password"}
                             value={clientSecret}
@@ -740,7 +740,7 @@ const Config = () => {
                         placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
                         className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
                                    placeholder:text-muted-foreground focus:outline-none focus:ring-2
-                                   focus:ring-modamym-green/40 focus:border-modamym-green"
+                                   focus:ring-kaxa-green/40 focus:border-kaxa-green"
                       />
                       <p className="text-xs text-muted-foreground">
                         Deve ser exatamente a mesma URL cadastrada no app do Mercado Livre Developers.

@@ -1003,7 +1003,7 @@ const normalizarAviso = (bruto: unknown): AvisoMercadoLivre | null => {
 // importa (preço recusado, item não atualizado).
 //
 // "User has not mode me1": me1 é o Mercado Envios 1, em que o vendedor usa a própria conta de
-// transportadora. A Modamym não tem essa modalidade habilitada e não pretende ter, então o ML
+// transportadora. A loja não tem essa modalidade habilitada e não pretende ter, então o ML
 // repete o aviso a cada reativação de anúncio — o envio segue no modo que a conta tem, e não há
 // decisão a tomar. Aparece ao despausar porque o ML só reavalia o envio quando o item volta a
 // ficar ativo.

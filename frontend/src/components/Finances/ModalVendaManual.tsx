@@ -32,7 +32,7 @@ const paraDatetimeLocal = (data: Date) => {
 };
 
 const inputClass =
-  "w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-modamym-green/40 focus:border-modamym-green";
+  "w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-kaxa-green/40 focus:border-kaxa-green";
 
 function ProdutoCombobox({
   produtos,

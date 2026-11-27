@@ -265,7 +265,7 @@ const ModalVincularFamilia = ({ anuncio, vinculos, onConfirm, onClose }: ModalVi
             value={selecionado}
             onChange={(e) => setSelecionado(e.target.value)}
             className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-muted
-                       focus:outline-none focus:ring-2 focus:ring-modamym-green/20 focus:border-modamym-green"
+                       focus:outline-none focus:ring-2 focus:ring-kaxa-green/20 focus:border-kaxa-green"
           >
             <option value="">— Sem vínculo —</option>
             {vinculos.familias.length > 0 && (
@@ -973,7 +973,7 @@ const Ads = () => {
                               onClick={() => abrirModal(anuncio)}
                               disabled={mlIndisponivel}
                               title={mlIndisponivel ? semML : "Alterar vínculo"}
-                              className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                              className="p-1 rounded text-muted-foreground hover:text-kaxa-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
                             >
                               <LinkIcon className="h-3.5 w-3.5" />
                             </button>
@@ -995,7 +995,7 @@ const Ads = () => {
                               onClick={() => abrirModal(anuncio)}
                               disabled={mlIndisponivel}
                               title={mlIndisponivel ? semML : "Alterar vínculo"}
-                              className="p-1 rounded text-muted-foreground hover:text-modamym-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                              className="p-1 rounded text-muted-foreground hover:text-kaxa-green hover:bg-primary/10 transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
                             >
                               <LinkIcon className="h-3.5 w-3.5" />
                             </button>
@@ -1005,7 +1005,7 @@ const Ads = () => {
                         <button
                           onClick={() => abrirModal(anuncio)}
                           disabled={mlIndisponivel}
-                          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-modamym-green hover:bg-primary/10 px-2 py-1 rounded transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-kaxa-green hover:bg-primary/10 px-2 py-1 rounded transition-colors disabled:opacity-40 disabled:hover:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
                           title={mlIndisponivel ? semML : "Vincular a família ou produto"}
                         >
                           <LinkBreak className="h-3 w-3" />

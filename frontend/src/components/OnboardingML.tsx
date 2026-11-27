@@ -159,7 +159,7 @@ export function OnboardingML() {
           {PASSOS.map((_, i) => (
             <div
               key={i}
-              className={`flex-1 transition-colors duration-300 ${i <= passo ? "bg-modamym-green" : ""}`}
+              className={`flex-1 transition-colors duration-300 ${i <= passo ? "bg-kaxa-green" : ""}`}
             />
           ))}
         </div>
@@ -172,7 +172,7 @@ export function OnboardingML() {
                 <span
                   className={`text-xs font-semibold transition-colors flex items-center gap-1 ${
                     i === passo
-                      ? "text-modamym-green"
+                      ? "text-kaxa-green"
                       : i < passo
                       ? "text-primary"
                       : "text-muted-foreground"
@@ -206,7 +206,7 @@ export function OnboardingML() {
                   { icon: Storefront, label: "Sincronize estoque" },
                 ].map(({ icon: Icon, label }) => (
                   <div key={label} className="rounded-xl bg-muted p-4 flex flex-col items-center gap-2">
-                    <Icon size={22} className="text-modamym-green" />
+                    <Icon size={22} className="text-kaxa-green" />
                     <span className="text-xs text-muted-foreground leading-tight">{label}</span>
                   </div>
                 ))}
@@ -234,7 +234,7 @@ export function OnboardingML() {
                   "Copie o Client ID e o Client Secret gerados.",
                 ].map((step, i) => (
                   <li key={i} className="flex gap-3">
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-modamym-green/15 text-modamym-green text-xs font-bold flex items-center justify-center">
+                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-kaxa-green/15 text-kaxa-green text-xs font-bold flex items-center justify-center">
                       {i + 1}
                     </span>
                     <span className="text-sm text-muted-foreground">{step}</span>
@@ -246,7 +246,7 @@ export function OnboardingML() {
                 href="https://developers.mercadolivre.com.br/pt_br/registre-se-e-crie-sua-aplicacao"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-modamym-green hover:underline"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-kaxa-green hover:underline"
               >
                 Abrir portal de desenvolvedores
                 <ArrowSquareOut size={15} />
@@ -270,7 +270,7 @@ export function OnboardingML() {
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                     Client ID
                   </label>
-                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                     <input
                       type={mostrarClientId ? "text" : "password"}
                       value={clientId}
@@ -295,7 +295,7 @@ export function OnboardingML() {
                       <span className="ml-2 normal-case font-normal text-primary">(já configurado)</span>
                     )}
                   </label>
-                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-modamym-green/40 focus-within:border-modamym-green">
+                  <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                     <input
                       type={mostrarClientSecret ? "text" : "password"}
                       value={clientSecret}
@@ -324,7 +324,7 @@ export function OnboardingML() {
                     placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
                     className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
                                placeholder:text-muted-foreground focus:outline-none focus:ring-2
-                               focus:ring-modamym-green/40 focus:border-modamym-green"
+                               focus:ring-kaxa-green/40 focus:border-kaxa-green"
                   />
                   <p className="text-xs text-muted-foreground">
                     A mesma URL de redirecionamento cadastrada na aplicação do Mercado Livre.
@@ -346,7 +346,7 @@ export function OnboardingML() {
               </DialogHeader>
 
               <div className="rounded-xl bg-muted p-4 flex items-start gap-3">
-                <LinkIcon size={18} className="text-modamym-green flex-shrink-0 mt-0.5" />
+                <LinkIcon size={18} className="text-kaxa-green flex-shrink-0 mt-0.5" />
                 <span className="text-sm text-muted-foreground">
                   Você será redirecionado ao Mercado Livre e voltará automaticamente
                   após a autorização.

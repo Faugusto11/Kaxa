@@ -14,7 +14,7 @@ import { origemProduto } from "./produtos.js";
 // emite a NF-e se o SKU tiver NCM, origem e CSOSN cadastrados no ML; com eles lá, nota e etiqueta
 // saem sozinhas. O sistema exige NCM e origem para anunciar e manda os dados ao ML.
 
-// Os itens da conta usam estes dois valores (verificado em 02/10/2026): a Modamym é do Simples
+// Os itens da conta usam estes dois valores (verificado em 02/10/2026): a loja é do Simples
 // (sem regra tributária; o que conta é o CSOSN) e revende o que compra. Não viram campo do produto
 // porque não variam de um produto para outro nesta loja.
 const ORIGIN_TYPE = "reseller";

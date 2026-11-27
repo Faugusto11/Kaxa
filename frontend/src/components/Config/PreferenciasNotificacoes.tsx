@@ -9,7 +9,7 @@ const Interruptor = ({ ligado, desabilitado, onClick, rotulo }: { ligado: boolea
     aria-label={rotulo}
     disabled={desabilitado}
     onClick={onClick}
-    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${ligado ? "bg-modamym-green" : "bg-borda-campo"}`}
+    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${ligado ? "bg-kaxa-green" : "bg-borda-campo"}`}
   >
     <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${ligado ? "translate-x-6" : "translate-x-1"}`} />
   </button>
@@ -24,7 +24,7 @@ export default function PreferenciasNotificacoes() {
   return (
     <section className="bg-card rounded-xl shadow-sm border border-border p-6">
       <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-        <Bell size={18} className="text-modamym-green" />
+        <Bell size={18} className="text-kaxa-green" />
         Notificações
       </h2>
       <p className="text-sm text-muted-foreground mt-0.5 mb-5">O sino do cabeçalho guarda tudo. Aqui você escolhe se elas também aparecem na tela.</p>

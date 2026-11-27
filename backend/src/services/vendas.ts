@@ -777,7 +777,7 @@ const MOTIVO_STATUS_ENVIO: Record<string, string> = {
 const situacaoEtiqueta = (envio: Awaited<ReturnType<typeof buscarEnvioMercadoLivre>> | null): DisponibilidadeDocumento => {
     if (!envio) return { disponivel: false, motivo: "Este pedido não tem envio pelo Mercado Envios." };
     const tipo = envio.logistic?.type;
-    // Flex está fora do escopo (a Modamym não usa); Full é despachado pelo próprio ML.
+    // Flex está fora do escopo (a loja não usa); Full é despachado pelo próprio ML.
     if (tipo === "self_service") return { disponivel: false, motivo: "Envio Flex não usa etiqueta do Mercado Livre." };
     if (tipo === "fulfillment") return { disponivel: false, motivo: "Envio pelo Full: quem despacha e etiqueta é o Mercado Livre." };
     if (envio.status === "ready_to_ship") return { disponivel: true, motivo: null };
