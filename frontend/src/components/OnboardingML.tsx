@@ -321,7 +321,7 @@ export function OnboardingML() {
                     type="text"
                     value={redirectUri}
                     onChange={(e) => setRedirectUri(e.target.value)}
-                    placeholder="Ex: https://dev.modamym.com.br/api/anuncios/callback"
+                    placeholder="Ex: https://dev.kaxa.com.br/api/anuncios/callback"
                     className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground
                                placeholder:text-muted-foreground focus:outline-none focus:ring-2
                                focus:ring-modamym-green/40 focus:border-modamym-green"

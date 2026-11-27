@@ -19,7 +19,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useSidebar } from "@/Context/SidebarContext";
-import logoKaxa from "@/assets/kaxa.png";
+import logoKaxa from "@/assets/kaxa/kaxa.png";
 
 // ─────────────────────────────────────────────────────────────────
 // DESKTOP: item direto
