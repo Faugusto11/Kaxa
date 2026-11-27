@@ -53,7 +53,7 @@ const gravarEstado = (estado: EstadoDemo) => {
 const gerarCodigoRecuperacao = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(15));
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return `MODAMYM-${hex.match(/.{1,5}/g)!.join("-")}`;
+  return `KAXA-${hex.match(/.{1,5}/g)!.join("-")}`;
 };
 
 const responder = (status: number, corpo: unknown) =>

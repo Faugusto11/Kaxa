@@ -40,7 +40,7 @@ function RecoverPassword() {
               <input
                 id="code"
                 type="text"
-                placeholder="MODAMYM-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+                placeholder="KAXA-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
                 required
                 value={codigoRecuperacao}
                 onChange={(e) => setCodigoRecuperacao(e.target.value)}

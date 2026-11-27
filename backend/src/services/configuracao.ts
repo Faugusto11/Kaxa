@@ -16,7 +16,7 @@ const idConfiguracaoSistema = 1;
 
 const gerarCodigoRecuperacao = () => {
     const partes = randomBytes(15).toString("hex").toUpperCase().match(/.{1,5}/g) || [];
-    return `MODAMYM-${partes.join("-")}`;
+    return `KAXA-${partes.join("-")}`;
 };
 
 const buscarConfiguracaoExistente = async () => {
