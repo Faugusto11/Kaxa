@@ -153,6 +153,10 @@ export const editarFamilia = async (req: Request, res: Response) => {
 
     return res.status(200).json({ message: "Família atualizada com sucesso" });
   } catch (error) {
+    // Nome repetido no rename (DEF-08): mesma resposta do cadastro, sem expor o erro do banco.
+    if ((error as { errno?: number }).errno === 1062) {
+      return res.status(409).json({ error: "Já existe uma família com esse nome." });
+    }
     return responderErro(res, error);
   }
 };

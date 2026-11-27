@@ -29,6 +29,7 @@ export interface ProductContextModel {
   isConsultandoNFe: boolean;
   erroConsultaNFe: string | null;
   isCadastrandoNFe: boolean;
+  isCadastrandoManual: boolean;
   uploadXmlNFe: (xmlString: string) => Promise<void>;
   confirmarCadastroNFe: () => Promise<void>;
   restaurarItensNFe: () => void;

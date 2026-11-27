@@ -349,13 +349,13 @@ const Categories = () => {
                 <PaginationContent>
                   <PaginationItem>
                     <PaginationPrevious text="Anterior"
-                      className={`${offsetCat === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      className={`${offsetCat === 0 && "cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                       onClick={() => { if (paginaAtual > 0) setPaginaAtual(paginaAtual - 1); }}
                     />
                   </PaginationItem>
                   <PaginationItem>
                     <PaginationNext text="Próximo"
-                      className={`${limitCat >= categoriasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      className={`${limitCat >= categoriasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                       onClick={() => { if (limitCat < categoriasPesquisadas.length) setPaginaAtual(paginaAtual + 1); }}
                     />
                   </PaginationItem>

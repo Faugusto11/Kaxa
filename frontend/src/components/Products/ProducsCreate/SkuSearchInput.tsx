@@ -14,13 +14,14 @@ interface SkuSearchInputProps {
   inputClassName?: string;
   placeholder?: string;
   maxLength?: number;
+  invalido?: boolean;
 }
 
 // Campo de SKU compartilhado entre o cadastro manual e o de NF-e: o usuário pode digitar o SKU à
 // mão, ou clicar na lupa para pesquisar por nome ou EAN um produto já cadastrado e reaproveitar o
 // SKU dele — evita criar um SKU novo para um produto que já existe (o cadastro soma a quantidade
 // automaticamente ao SKU já existente, sem perguntar nada).
-export function SkuSearchInput({ value, onChange, inputClassName, placeholder, maxLength }: SkuSearchInputProps) {
+export function SkuSearchInput({ value, onChange, inputClassName, placeholder, maxLength, invalido }: SkuSearchInputProps) {
   const [open, setOpen] = useState(false);
   const [termo, setTermo] = useState("");
   const [resultados, setResultados] = useState<ProdutoBuscaModel[]>([]);
@@ -63,6 +64,7 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
           placeholder={placeholder}
           value={value}
           maxLength={maxLength}
+          aria-invalid={invalido}
           onChange={(e) => onChange(e.target.value)}
         />
         <button

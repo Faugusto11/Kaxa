@@ -55,14 +55,14 @@ export const verificarRateLimit = (ip: string): void => {
 export const registrarFalha = (ip: string): void => {
   const agora = Date.now();
   const entrada = tentativas.get(ip) ?? { tentativas: 0, bloqueadoAte: 0, ultimaTentativa: 0 };
-  entrada.ultimaTentativa = agora;
 
-  // se o bloqueio anterior já expirou, reseta contagem ao valor limite
-  // (mantém o histórico de reincidência sem punir quem esperou muito)
-  if (entrada.bloqueadoAte > 0 && agora >= entrada.bloqueadoAte) {
-    entrada.tentativas = MAX_TENTATIVAS_LIVRES;
-    entrada.bloqueadoAte = 0;
+  // Reincidência logo depois do bloqueio mantém a contagem, para o próximo bloqueio dobrar (DEF-14).
+  // Só quem ficou parado mais que o teto volta do zero — o mesmo critério da limpeza do Map.
+  if (entrada.ultimaTentativa > 0 && agora - entrada.ultimaTentativa > LOCKOUT_MAX_MS) {
+    entrada.tentativas = 0;
   }
+  entrada.ultimaTentativa = agora;
+  entrada.bloqueadoAte = 0;
 
   entrada.tentativas += 1;
 

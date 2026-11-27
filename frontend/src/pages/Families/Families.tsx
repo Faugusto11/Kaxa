@@ -270,13 +270,13 @@ const Families = () => {
                 <PaginationContent>
                   <PaginationItem>
                     <PaginationPrevious text="Anterior"
-                      className={`${offsetFam === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      className={`${offsetFam === 0 && "cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                       onClick={() => { if (paginaAtual > 0) setPaginaAtual(paginaAtual - 1); }}
                     />
                   </PaginationItem>
                   <PaginationItem>
                     <PaginationNext text="Próximo"
-                      className={`${limitFam >= familiasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      className={`${limitFam >= familiasPesquisadas.length && "cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                       onClick={() => { if (limitFam < familiasPesquisadas.length) setPaginaAtual(paginaAtual + 1); }}
                     />
                   </PaginationItem>
@@ -370,21 +370,23 @@ const Families = () => {
           <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Trash size={16} className="text-destructive" />
-              Excluir Família
+              Excluir família
             </DialogTitle>
-            <p className="text-sm text-muted-foreground truncate mt-1" title={familiaSelecionada?.nome_familia}>
-              {familiaSelecionada?.nome_familia}
-            </p>
           </DialogHeader>
 
-          <div className="px-6 py-5 text-sm text-muted-foreground">
-            A família será removida e seus produtos voltam a ser tratados individualmente.
-            Nenhum produto é excluído. Esta ação não pode ser desfeita.
+          <div className="px-6 py-5 space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Você está prestes a excluir{" "}
+              <span className="font-semibold text-foreground">{familiaSelecionada?.nome_familia}</span>.
+            </p>
+            <p className="text-sm text-muted-foreground bg-muted rounded-xl px-4 py-3">
+              Os produtos da família não são excluídos, só desvinculados.
+            </p>
           </div>
 
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
             <Button variant="destructive" onClick={confirmDelete}>
-              Excluir
+              Excluir família
             </Button>
             <Button variant="outline" onClick={() => setDeleteModalOpen(false)}>
               Cancelar

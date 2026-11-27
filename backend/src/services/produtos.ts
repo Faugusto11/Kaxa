@@ -60,6 +60,19 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
         message: "Produto manual exige id_categoria, nome_produto e sku_produto",
       };
     }
+    // Antes só o CHECK do banco barrava, e a tela recebia "Erro ao cadastrar produto" (DEF-26).
+    const quantidade = Number(p.quantidade_produto ?? 0);
+    const custo = Number(p.custo_produto ?? 0);
+    if (!Number.isInteger(quantidade) || quantidade < 0) {
+      return { status: StatusCode.badRequest, message: `Quantidade de "${p.nome_produto}" deve ser um número inteiro, sem valor negativo.` };
+    }
+    if (!Number.isFinite(custo) || custo < 0) {
+      return { status: StatusCode.badRequest, message: `Custo unitário de "${p.nome_produto}" não pode ser negativo.` };
+    }
+    const medidas = [p.altura_embalagem_produto, p.largura_embalagem_produto, p.comprimento_embalagem_produto, p.peso_embalagem_produto];
+    if (medidas.some((m) => m != null && !(Number(m) > 0))) {
+      return { status: StatusCode.badRequest, message: `Medidas da embalagem de "${p.nome_produto}" devem ser maiores que zero.` };
+    }
   }
 
   // Lista fechada dos atributos do ML: recusa aqui, com mensagem clara, em vez de gravar um valor

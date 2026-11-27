@@ -82,7 +82,7 @@ const PaginacaoTabela = ({
             <PaginationItem>
               <PaginationPrevious
                 text="Anterior"
-                className={`${inicio === 0 && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                className={`${inicio === 0 && "hover:none cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                 onClick={() => {
                   if (pagina > 0) onPaginaChange(pagina - 1);
                 }}
@@ -91,7 +91,7 @@ const PaginacaoTabela = ({
             <PaginationItem>
               <PaginationNext
                 text="Próximo"
-                className={`${fim >= total && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                className={`${fim >= total && "hover:none cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                 onClick={() => {
                   if (fim < total) onPaginaChange(pagina + 1);
                 }}

@@ -1260,13 +1260,13 @@ const Ads = () => {
                 <PaginationContent>
                   <PaginationItem>
                     <PaginationPrevious text="Anterior"
-                      className={`${offsetAd === 0 && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      className={`${offsetAd === 0 && "cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                       onClick={() => { if (paginaEfetivaAd > 0) setPaginaAtual(paginaEfetivaAd - 1); }}
                     />
                   </PaginationItem>
                   <PaginationItem>
                     <PaginationNext text="Próximo"
-                      className={`${limitAd >= listaExibida.length && "cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                      className={`${limitAd >= listaExibida.length && "cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                       onClick={() => { if (limitAd < listaExibida.length) setPaginaAtual(paginaEfetivaAd + 1); }}
                     />
                   </PaginationItem>

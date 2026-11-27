@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -62,6 +63,10 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   const [isConsultandoNFe, setIsConsultandoNFe] = useState(false);
   const [erroConsultaNFe, setErroConsultaNFe] = useState<string | null>(null);
   const [isCadastrandoNFe, setIsCadastrandoNFe] = useState(false);
+  const [isCadastrandoManual, setIsCadastrandoManual] = useState(false);
+  // O ref barra o segundo clique antes de o botão re-renderizar desabilitado (DEF-27: duplo clique
+  // enviava dois POSTs e, como SKU repetido soma ao estoque, a quantidade entrava em dobro).
+  const enviandoManual = useRef(false);
   const [categoriaIdNFe, setCategoriaIdNFe] = useState<number | null>(null);
   const [resultadoNFe, setResultadoNFe] = useState<ResultadoNFeModel | null>(null);
 
@@ -176,6 +181,9 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
   // Quando o SKU de um item já bate com um produto existente, o backend soma a quantidade a ele
   // automaticamente (SKU é a identidade única do produto no banco) — não há confirmação aqui.
   async function confirmarCadastroManual() {
+    if (enviandoManual.current) return;
+    enviandoManual.current = true;
+    setIsCadastrandoManual(true);
     try {
       const res = await fetch("/api/produtos/cadastrar", {
         method: "POST",
@@ -191,6 +199,9 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       setCurrentStep(3);
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao cadastrar produtos.");
+    } finally {
+      enviandoManual.current = false;
+      setIsCadastrandoManual(false);
     }
   }
 
@@ -231,6 +242,7 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
     isConsultandoNFe,
     erroConsultaNFe,
     isCadastrandoNFe,
+    isCadastrandoManual,
     uploadXmlNFe,
     confirmarCadastroNFe,
     restaurarItensNFe,

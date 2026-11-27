@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { SelectComBusca } from "@/components/ui/select-busca";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -15,14 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import SelectOrigem from "@/components/Products/SelectOrigem";
 import { Button } from "@/components/ui/button";
 
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
@@ -66,9 +59,21 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const [familia, setFamilia] = useState<string>("");
   const [atributos, setAtributos] = useState<AtributoModel[]>([]);
   const [valoresAtributos, setValoresAtributos] = useState<Record<number, string>>({});
+  // Erro de cada campo, mostrado embaixo dele (DEF-26) — antes só havia um aviso no topo da tela.
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const limparErro = (campo: string) =>
+    setErros((prev) => {
+      if (!prev[campo]) return prev;
+      const resto = { ...prev };
+      delete resto[campo];
+      return resto;
+    });
+  const erroDe = (campo: string) =>
+    erros[campo] ? <p className="text-xs text-destructive">{erros[campo]}</p> : null;
 
   useEffect(() => {
     if (!open) {
+      setErros({});
       setNome("");
       setSKU("");
       setGTIN("");
@@ -102,18 +107,27 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
     e.preventDefault();
 
-    const camposFaltando = [
-      nome === "" && "Nome",
-      SKU === "" && "SKU",
-      quantidade === undefined && "Quantidade",
-      custoUnit === undefined && "Custo",
-      categoria === "" && "Categoria",
-      ...atributos
-        .filter((a) => a.obrigatorio_categoria_atributo && !valoresAtributos[a.id_atributo]?.trim())
-        .map((a) => a.nome_atributo),
-    ].filter(Boolean);
-    if (camposFaltando.length > 0 || quantidade === undefined || custoUnit === undefined) {
-      toast.error(`Preencha: ${camposFaltando.join(", ")}.`);
+    const novos: Record<string, string> = {};
+    if (!nome.trim()) novos.nome = "Informe o nome do produto.";
+    if (!SKU.trim()) novos.sku = "Informe o SKU.";
+    if (quantidade === undefined) novos.quantidade = "Informe a quantidade.";
+    // Campo de custo apagado vira NaN (valueAsNumber), não undefined.
+    if (custoUnit === undefined || Number.isNaN(custoUnit)) novos.custo = "Informe o custo unitário.";
+    else if (custoUnit < 0) novos.custo = "O custo não pode ser negativo.";
+    if (!categoria) novos.categoria = "Selecione a categoria.";
+    for (const campo of ["altura", "largura", "comprimento", "peso"] as const) {
+      if (embalagem[campo].trim() && numeroOuNulo(embalagem[campo]) === null) {
+        novos[campo] = "Use um número maior que zero.";
+      }
+    }
+    for (const a of atributos) {
+      if (a.obrigatorio_categoria_atributo && !valoresAtributos[a.id_atributo]?.trim()) {
+        novos[`atributo-${a.id_atributo}`] = "Preencha este atributo.";
+      }
+    }
+    setErros(novos);
+    if (Object.keys(novos).length > 0 || quantidade === undefined || custoUnit === undefined) {
+      toast.error("Corrija os campos destacados.");
       return;
     }
 
@@ -184,10 +198,12 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: Camiseta Básica Branca"
-                onChange={(e) => setNome(e.target.value)}
+                onChange={(e) => { setNome(e.target.value); limparErro("nome"); }}
                 value={nome}
                 maxLength={255}
+                aria-invalid={!!erros.nome}
               />
+              {erroDe("nome")}
             </div>
             <div className="space-y-1.5">
               <Label className={CLASSE_ROTULO}>
@@ -197,9 +213,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 maxLength={80}
                 inputClassName={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: CAM-BRN-M"
-                onChange={setSKU}
+                onChange={(v) => { setSKU(v); limparErro("sku"); }}
+                invalido={!!erros.sku}
                 value={SKU}
               />
+              {erroDe("sku")}
             </div>
           </div>
           {/* Row 2: Qtd + Custo */}
@@ -214,13 +232,14 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 placeholder="1"
                 min={0}
                 step={1}
-                onChange={(e) =>
-                  setQuantidade(
-                    Math.max(1, Math.floor(e.target.valueAsNumber || 1)),
-                  )
-                }
+                onChange={(e) => {
+                  setQuantidade(Math.max(1, Math.floor(e.target.valueAsNumber || 1)));
+                  limparErro("quantidade");
+                }}
                 value={quantidade}
+                aria-invalid={!!erros.quantidade}
               />
+              {erroDe("quantidade")}
             </div>
             <div className="space-y-1.5">
               <Label className={CLASSE_ROTULO}>
@@ -236,10 +255,12 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   placeholder="0.00"
                   min={0.1}
                   step={0.1}
-                  onChange={(e) => setCustoUnit(e.target.valueAsNumber)}
+                  onChange={(e) => { setCustoUnit(e.target.valueAsNumber); limparErro("custo"); }}
                   value={custoUnit}
+                  aria-invalid={!!erros.custo}
                 />
               </div>
+              {erroDe("custo")}
             </div>
           </div>
           {/* Row 3: GTIN / EAN + NCM + CEST */}
@@ -335,8 +356,15 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   inputMode="decimal"
                   placeholder="0"
                   value={embalagem[campo]}
-                  onChange={(e) => setEmbalagem((prev) => ({ ...prev, [campo]: e.target.value }))}
+                  aria-invalid={!!erros[campo]}
+                  onChange={(e) => {
+                    // Só número: letra digitada não entra (DEF-26).
+                    const valor = e.target.value.replace(/[^\d.,]/g, "");
+                    setEmbalagem((prev) => ({ ...prev, [campo]: valor }));
+                    limparErro(campo);
+                  }}
                 />
+                {erroDe(campo)}
               </div>
             ))}
           </div>
@@ -353,44 +381,28 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   opcional
                 </Badge>
               </Label>
-              <Select value={familia} onValueChange={(value) => setFamilia(value)}>
-                <SelectTrigger
-                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
-                >
-                  <SelectValue placeholder="Selecione uma família" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {...allFamilies.map((f) => (
-                      <SelectItem key={f.id_familia} value={String(f.id_familia)}>
-                        {f.nome_familia}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <SelectComBusca
+                valor={familia}
+                onChange={setFamilia}
+                opcoes={allFamilies.map((f) => ({ valor: String(f.id_familia), rotulo: f.nome_familia }))}
+                placeholder="Selecione uma família"
+                className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
+              />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-1 min-h-5">
                 Categoria
                 <span className="text-destructive">*</span>
               </Label>
-              <Select value={categoria} onValueChange={(value) => setCategoria(value)}>
-                <SelectTrigger
-                  className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
-                >
-                  <SelectValue placeholder="Selecione uma categoria" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {...allCategories.map((c) => (
-                      <SelectItem key={c.id_categoria} value={String(c.id_categoria)}>
-                        {c.nome_categoria}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <SelectComBusca
+                valor={categoria}
+                onChange={(v) => { setCategoria(v); limparErro("categoria"); }}
+                opcoes={allCategories.map((c) => ({ valor: String(c.id_categoria), rotulo: c.nome_categoria }))}
+                placeholder="Selecione uma categoria"
+                invalido={!!erros.categoria}
+                className="w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground outline-none transition-all bg-muted hover:bg-muted focus:ring-1 focus:ring-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent h-auto"
+              />
+              {erroDe("categoria")}
             </div>
           </div>
           {/* Atributos obrigatórios da categoria */}
@@ -423,7 +435,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                           opcoes={a.opcoes}
                           restrito={!!a.codigo_atributo_ml}
                           value={valoresAtributos[a.id_atributo] ?? ""}
-                          onChange={(v) => setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v }))}
+                          onChange={(v) => { setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: v })); limparErro(`atributo-${a.id_atributo}`); }}
                           placeholder={a.codigo_atributo_ml ? "Escolha um valor da lista" : `Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
                           inputClassName={CLASSE_CAMPO_COMPACTO}
                         />
@@ -432,11 +444,14 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                           className={CLASSE_CAMPO_COMPACTO}
                           placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
                           value={valoresAtributos[a.id_atributo] ?? ""}
-                          onChange={(e) =>
-                            setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: e.target.value }))
-                          }
+                          aria-invalid={!!erros[`atributo-${a.id_atributo}`]}
+                          onChange={(e) => {
+                            setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: e.target.value }));
+                            limparErro(`atributo-${a.id_atributo}`);
+                          }}
                         />
                       )}
+                      {erroDe(`atributo-${a.id_atributo}`)}
                     </div>
                   ))}
                 </div>

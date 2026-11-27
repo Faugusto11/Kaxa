@@ -402,16 +402,19 @@ const EditFamilie = () => {
               <Trash size={16} className="text-destructive" />
               Excluir família
             </DialogTitle>
-            <p className="text-sm text-muted-foreground truncate mt-1" title={familia?.nome_familia}>
-              {familia?.nome_familia}
-            </p>
           </DialogHeader>
-          <div className="px-6 py-5 text-sm text-muted-foreground">
-            Os produtos vinculados não são excluídos, só desvinculados.
+          <div className="px-6 py-5 space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Você está prestes a excluir{" "}
+              <span className="font-semibold text-foreground">{familia?.nome_familia}</span>.
+            </p>
+            <p className="text-sm text-muted-foreground bg-muted rounded-xl px-4 py-3">
+              Os produtos da família não são excluídos, só desvinculados.
+            </p>
           </div>
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
             <Button variant="destructive" disabled={deletandoFamilia} onClick={confirmarExcluirFamilia}>
-              {deletandoFamilia ? "Excluindo..." : "Excluir"}
+              {deletandoFamilia ? "Excluindo..." : "Excluir família"}
             </Button>
             <Button variant="outline" onClick={() => setDeleteFamiliaOpen(false)}>Cancelar</Button>
           </DialogFooter>

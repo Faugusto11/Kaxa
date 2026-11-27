@@ -217,7 +217,7 @@ const Products = () => {
                   Categoria
                 </th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">
-                  Preço
+                  Custo
                 </th>
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">
                   Qtd.
@@ -341,7 +341,7 @@ const Products = () => {
               <PaginationContent>
                 <PaginationItem>
                   <PaginationPrevious text="Anterior"
-                    className={`${offset === 0 && "hover:none cursor-not-allowed pointer-events-none border-none"} border border-ring cursor-pointer`}
+                    className={`${offset === 0 && "hover:none cursor-not-allowed pointer-events-none border-none opacity-50"} border border-ring cursor-pointer`}
                     onClick={() => {
                       if (paginaVisivel > 0) {
                         setCurrentPage(paginaVisivel - 1);
@@ -352,7 +352,7 @@ const Products = () => {
                 <PaginationItem>
                   <PaginationNext text="Próximo"
                     className={`${limit >= produtosPesquisados.length &&
-                      "hover:none cursor-not-allowed pointer-events-none border-none"
+                      "hover:none cursor-not-allowed pointer-events-none border-none opacity-50"
                       } border border-ring cursor-pointer`}
                     onClick={() => {
                       if (limit < (produtosPesquisados.length ?? 0)) {

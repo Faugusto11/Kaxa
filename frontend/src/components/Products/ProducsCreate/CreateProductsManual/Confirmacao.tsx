@@ -1,4 +1,4 @@
-import { ArrowLeft, Package } from "@phosphor-icons/react";
+import { ArrowLeft, CircleNotch, Package } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
@@ -83,6 +83,7 @@ function ConfirmacaoManual() {
     produtosEmCadastro,
     setCurrentStep,
     confirmarCadastroManual,
+    isCadastrandoManual,
   } = useProductContext();
 
   const totalQtd = produtosEmCadastro.reduce(
@@ -165,10 +166,18 @@ function ConfirmacaoManual() {
 
       {/* Ações */}
       <div className="flex w-full items-center justify-end gap-3 mb-5">
-        <Button onClick={() => confirmarCadastroManual()} className="gap-2">
-          <Package size={16} /> Confirmar Cadastro
+        <Button onClick={() => confirmarCadastroManual()} disabled={isCadastrandoManual} className="gap-2">
+          {isCadastrandoManual ? (
+            <>
+              <CircleNotch size={16} className="animate-spin" /> Cadastrando…
+            </>
+          ) : (
+            <>
+              <Package size={16} /> Confirmar Cadastro
+            </>
+          )}
         </Button>
-        <Button variant="outline" onClick={() => setCurrentStep(1)}>
+        <Button variant="outline" onClick={() => setCurrentStep(1)} disabled={isCadastrandoManual}>
           <ArrowLeft size={16} /> Voltar e Editar
         </Button>
       </div>
