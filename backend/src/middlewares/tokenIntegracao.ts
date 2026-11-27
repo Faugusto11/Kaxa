@@ -37,7 +37,7 @@ export const exigirTokenIntegracao = async (req: Request, res: Response, next: N
             return res.status(500).json({ error: "Erro interno" });
         }
 
-        res.setHeader("WWW-Authenticate", 'Bearer realm="modamym"');
+        res.setHeader("WWW-Authenticate", 'Bearer realm="kaxa"');
         return res.status(401).json({
             error: MENSAGEM_FALHA[error.motivo],
             codigo: CODIGO_TOKEN_INTEGRACAO_INVALIDO,
