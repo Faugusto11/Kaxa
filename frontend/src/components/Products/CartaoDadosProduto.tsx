@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import SelectOrigem from "@/components/Products/SelectOrigem";
-import { useDemoMode } from "@/Context/DemoModeContext";
 import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, type StatusSalvamento } from "@/hooks/useAutoSalvarDadosProduto";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
 
@@ -101,22 +100,6 @@ const RotuloSalvamento = ({ chave, status }: { chave: string; status: Record<str
     return <span className={`normal-case text-[10px] font-medium ${cor}`}>{texto}</span>;
 };
 
-// Selo verde "ML: ..." que mostra o código interno do Mercado Livre para o campo (GTIN,
-// SELLER_SKU, o atributo da categoria...). No modo apresentação ele some: é nomenclatura técnica
-// interna, ruído numa demonstração — o campo continua o mesmo.
-// Exceção deliberada: as telas de Categorias MANTÊM os selos (LinhaAtributo e a listagem em
-// Categories.tsx não passam por aqui nem têm ocultação própria) — não propagar esta lógica para
-// componentes compartilhados com elas.
-const EtiquetaML = ({ children }: { children: ReactNode }) => {
-    const { demoMode } = useDemoMode();
-    if (demoMode) return null;
-    return (
-        <span className="normal-case text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-            ML: {children}
-        </span>
-    );
-};
-
 // Rótulo de grupo dentro do cartão "Dados do Produto": separa visualmente os blocos (atributos,
 // identificação e custo, embalagem, dados fiscais) que antes ficavam colados um no outro.
 const RotuloSecao = ({ children }: { children: ReactNode }) => (
@@ -158,7 +141,6 @@ export function CamposDoProduto({
                 <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                         <span>Código de barras (GTIN/EAN)</span>
-                        <EtiquetaML>GTIN</EtiquetaML>
                         <RotuloSalvamento chave={chaveGtin(prod.id_produto)} status={statusSalvamento} />
                     </label>
                     <input
@@ -176,7 +158,6 @@ export function CamposDoProduto({
                 <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                         <span>SKU</span>
-                        <EtiquetaML>SELLER_SKU</EtiquetaML>
                     </label>
                     <input
                         type="text"
@@ -190,9 +171,6 @@ export function CamposDoProduto({
                 <div>
                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                         <span>Custo Unitário</span>
-                        <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                            Local
-                        </span>
                         <RotuloSalvamento chave={chaveCusto(prod.id_produto)} status={statusSalvamento} />
                     </label>
                     <div className="relative">
@@ -217,7 +195,6 @@ export function CamposDoProduto({
                     <div key={campo}>
                         <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                             <span>{rotulo} da embalagem</span>
-                            <EtiquetaML>envio</EtiquetaML>
                             <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} status={statusSalvamento} />
                         </label>
                         <div className="relative">
@@ -298,13 +275,6 @@ export default function CartaoDadosProduto({
                                             {attr.nome_atributo}
                                             {attr.obrigatorio_categoria_atributo && attr.codigo_atributo_ml ? <span className="text-destructive"> *</span> : null}
                                         </span>
-                                        {attr.codigo_atributo_ml ? (
-                                            <EtiquetaML>{attr.codigo_atributo_ml}</EtiquetaML>
-                                        ) : (
-                                            <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                                                Local
-                                            </span>
-                                        )}
                                         <RotuloSalvamento chave={chaveAtributo(prod.id_produto, attr.id_atributo)} status={statusSalvamento} />
                                     </label>
                                     {attr.opcoes.length > 0 ? (
@@ -368,7 +338,6 @@ export default function CartaoDadosProduto({
                             <div>
                                 <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     <span>Código de barras (GTIN/EAN)</span>
-                                    <EtiquetaML>GTIN</EtiquetaML>
                                     <RotuloSalvamento chave={chaveGtin(prod.id_produto)} status={statusSalvamento} />
                                 </label>
                                 <input
@@ -392,7 +361,6 @@ export default function CartaoDadosProduto({
                             <div>
                                 <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     <span>SKU</span>
-                                    <EtiquetaML>SELLER_SKU</EtiquetaML>
                                 </label>
                                 <input
                                     type="text"
@@ -406,9 +374,6 @@ export default function CartaoDadosProduto({
                             <div>
                                 <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                     <span>Custo Unitário</span>
-                                    <span className="normal-case text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                                        Local
-                                    </span>
                                     <RotuloSalvamento chave={chaveCusto(prod.id_produto)} status={statusSalvamento} />
                                 </label>
                                 <div className="relative">
@@ -434,7 +399,6 @@ export default function CartaoDadosProduto({
                                 <div key={campo}>
                                     <label className="flex items-center gap-2 text-xs font-bold text-foreground/80 mb-1.5">
                                         <span>{rotulo} da embalagem</span>
-                                        <EtiquetaML>envio</EtiquetaML>
                                         <RotuloSalvamento chave={chaveEmbalagem(prod.id_produto, campo)} status={statusSalvamento} />
                                     </label>
                                     <div className="relative">
@@ -486,7 +450,6 @@ export default function CartaoDadosProduto({
                             <section className="py-5 border-t border-border">
                                 <RotuloSecao>
                                     Dados fiscais
-                                    <EtiquetaML>nota fiscal</EtiquetaML>
                                 </RotuloSecao>
                                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     {([

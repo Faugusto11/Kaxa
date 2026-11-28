@@ -409,15 +409,6 @@ const Categories = () => {
                       {a.nome_unidade && (
                         <span className="text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{a.nome_unidade}</span>
                       )}
-                      {a.codigo_atributo_ml ? (
-                        <span className="text-[11px] text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded font-medium">
-                          ML: {a.codigo_atributo_ml}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-medium">
-                          Sem vínculo ML
-                        </span>
-                      )}
                       <span className="text-[11px] text-muted-foreground font-mono ml-auto">#{a.id_atributo}</span>
                     </div>
                   ))}

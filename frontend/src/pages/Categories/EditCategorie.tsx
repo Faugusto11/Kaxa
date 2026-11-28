@@ -107,7 +107,7 @@ const EditCategorie = () => {
     const rowId = Date.now();
     setAtributos((prev) => [...prev, { rowId, id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, value_type_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] }]);
     setColapsados((prev) => ({ ...prev, [rowId]: false }));
-    setSecoesAbertas((prev) => ({ ...prev, locais: true }));
+    setSecoesAbertas((prev) => ({ ...prev, outros: true }));
   }
 
   function addOpcao(rowId: number) {

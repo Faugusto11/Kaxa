@@ -63,9 +63,9 @@ const CreateCategorie = () => {
       ...prev,
       { rowId, id_atributo: null, nome_atributo: "", id_unidade: null, nome_unidade: "", codigo_atributo_ml: null, value_type_ml: null, permite_variacao: false, variante: false, obrigatorio: false, opcoes: [] },
     ]);
-    // Atributo recém-criado entra aberto, dentro de "Criados aqui", pronto pra digitar.
+    // Atributo recém-criado entra aberto, dentro de "Outros", pronto pra digitar.
     setColapsados((prev) => ({ ...prev, [rowId]: false }));
-    setSecoesAbertas((prev) => ({ ...prev, locais: true }));
+    setSecoesAbertas((prev) => ({ ...prev, outros: true }));
   }
 
   function addOpcao(rowId: number) {

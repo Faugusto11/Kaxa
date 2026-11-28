@@ -23,7 +23,7 @@ export type AtributoRow = {
   opcoes: { rowId: number; valor: string }[];
 };
 
-type IdSecaoAtributos = "obrigatorios-ml" | "variacao" | "outros-ml" | "locais";
+type IdSecaoAtributos = "obrigatorios" | "variacao" | "outros";
 
 export type SecaoAtributo = {
   id: IdSecaoAtributos;
@@ -31,23 +31,20 @@ export type SecaoAtributo = {
   atributos: AtributoRow[];
 };
 
-// Seção "Outros do Mercado Livre" começa fechada; as demais abertas.
+// "Outros" começa fechada (a categoria do ML costuma trazer muitos opcionais); as demais abertas.
 export const ESTADO_ABERTO_PADRAO_SECOES: Record<IdSecaoAtributos, boolean> = {
-  "obrigatorios-ml": true,
+  obrigatorios: true,
   variacao: true,
-  "outros-ml": false,
-  locais: true,
+  outros: false,
 };
 
-// Agrupamento só visual: a ordem e o conteúdo do array enviado ao salvar não mudam. Obrigatórios
-// vencem precedência — um atributo ao mesmo tempo obrigatório e variante aparece uma vez só.
+// Agrupamento só visual: a ordem e o conteúdo do array enviado ao salvar não mudam. Não separa por
+// origem (ML ou criado aqui): só pelo que pesa no cadastro. Obrigatório vence variante.
 export function agruparAtributos(atributos: AtributoRow[]): SecaoAtributo[] {
-  const jaNasObrigatorias = (a: AtributoRow) => !!a.codigo_atributo_ml && a.obrigatorio;
   const secoes: SecaoAtributo[] = [
-    { id: "obrigatorios-ml", titulo: "Obrigatórios do Mercado Livre", atributos: atributos.filter(jaNasObrigatorias) },
-    { id: "variacao", titulo: "Variação", atributos: atributos.filter((a) => a.variante && !jaNasObrigatorias(a)) },
-    { id: "outros-ml", titulo: "Outros do Mercado Livre", atributos: atributos.filter((a) => !!a.codigo_atributo_ml && !a.obrigatorio && !a.variante) },
-    { id: "locais", titulo: "Criados aqui", atributos: atributos.filter((a) => !a.codigo_atributo_ml && !a.variante) },
+    { id: "obrigatorios", titulo: "Obrigatórios", atributos: atributos.filter((a) => a.obrigatorio) },
+    { id: "variacao", titulo: "Variação", atributos: atributos.filter((a) => a.variante && !a.obrigatorio) },
+    { id: "outros", titulo: "Outros", atributos: atributos.filter((a) => !a.obrigatorio && !a.variante) },
   ];
   return secoes.filter((secao) => secao.atributos.length > 0);
 }
@@ -140,11 +137,6 @@ export default function LinhaAtributo({
           </span>
         </button>
         <div className="flex items-center justify-end gap-1.5 flex-wrap min-w-0 sm:shrink-0">
-          {atributo.codigo_atributo_ml ? (
-            <span className={etiqueta}>ML: {atributo.codigo_atributo_ml}</span>
-          ) : (
-            <span className={etiqueta}>Local</span>
-          )}
           {atributo.obrigatorio && <span className={etiqueta}>Obrigatório</span>}
           {atributo.variante && <span className={etiqueta}>Variante</span>}
           {atributo.nome_unidade && <span className={etiqueta}>{atributo.nome_unidade}</span>}
@@ -180,15 +172,6 @@ export default function LinhaAtributo({
               <CaretDown size={14} className="transition-transform" />
             </button>
             Atributo {indice + 1}
-            {atributo.codigo_atributo_ml ? (
-              <span className={`normal-case ${etiqueta}`}>
-                ML: {atributo.codigo_atributo_ml}
-              </span>
-            ) : (
-              <span className={`normal-case ${etiqueta}`}>
-                Local
-              </span>
-            )}
           </Label>
           <AtributoCombobox
             value={{ id_atributo: atributo.id_atributo, nome_atributo: atributo.nome_atributo }}
