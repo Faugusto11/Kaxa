@@ -30,6 +30,8 @@ import { Redacted } from "@/Context/DemoModeContext";
 import toast from "react-hot-toast";
 
 import { useEffect, useMemo, useState } from "react";
+import { CabecalhoOrdenavel } from "@/components/ui/cabecalho-ordenavel";
+import { ordenarLista, type Ordenacao } from "@/lib/ordenacao";
 import { Link } from "react-router-dom";
 import { useProductContext } from "../../Context/ProductContext";
 import type { ProductModel } from "../../model/productModel";
@@ -52,6 +54,7 @@ const Products = () => {
 
   // Busca, categoria e página na URL (#64): voltar de um produto devolve a lista como estava.
   const [currentPage, setCurrentPage] = useParametroUrlNumero("pagina");
+  const [ordem, setOrdem] = useState<Ordenacao>(null);
   const [produtosPorPagina, setProdutosPorPagina] = useState("20");
   const [busca, setBusca] = useParametroUrl("busca");
   const [categoriaFiltro, setCategoriaFiltro] = useParametroUrl("categoria", "todos");
@@ -103,12 +106,24 @@ const Products = () => {
   // desfazia o outro.
   const produtosPesquisados = useMemo<ProductModel[]>(() => {
     const termo = busca.toLocaleLowerCase();
-    return allProducts.filter(
+    const filtrados = allProducts.filter(
       (p) =>
         (!termo || p.nome_produto.toLocaleLowerCase().includes(termo)) &&
         (categoriaFiltro === "todos" || p.id_categoria === parseInt(categoriaFiltro)),
     );
-  }, [allProducts, busca, categoriaFiltro]);
+    return ordenarLista(filtrados, ordem, (p, coluna) => {
+      if (coluna === "sku") return p.sku_produto;
+      if (coluna === "categoria") return allCategories.find((c) => c.id_categoria === p.id_categoria)?.nome_categoria;
+      if (coluna === "custo") return p.custo_produto;
+      if (coluna === "quantidade") return p.quantidade_produto;
+      return p.nome_produto;
+    });
+  }, [allProducts, allCategories, busca, categoriaFiltro, ordem]);
+
+  const ordenar = (nova: Ordenacao) => {
+    setOrdem(nova);
+    setCurrentPage(0);
+  };
 
   // A página da URL pode não existir mais (lista encolheu, link antigo): limita no render.
   const porPagina = parseInt(produtosPorPagina);
@@ -207,21 +222,11 @@ const Products = () => {
           <table className="w-full text-left border-collapse">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                  Produto
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">
-                  SKU
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">
-                  Categoria
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">
-                  Custo
-                </th>
-                <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">
-                  Qtd.
-                </th>
+                <CabecalhoOrdenavel rotulo="Produto" coluna="nome" ordem={ordem} onOrdenar={ordenar} />
+                <CabecalhoOrdenavel rotulo="SKU" coluna="sku" ordem={ordem} onOrdenar={ordenar} className="hidden lg:table-cell" />
+                <CabecalhoOrdenavel rotulo="Categoria" coluna="categoria" ordem={ordem} onOrdenar={ordenar} className="hidden xl:table-cell" />
+                <CabecalhoOrdenavel rotulo="Custo" coluna="custo" tipo="numero" ordem={ordem} onOrdenar={ordenar} alinhar="end" className="hidden sm:table-cell" />
+                <CabecalhoOrdenavel rotulo="Qtd." coluna="quantidade" tipo="numero" ordem={ordem} onOrdenar={ordenar} alinhar="center" className="hidden sm:table-cell" />
                 <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
                   Ações
                 </th>

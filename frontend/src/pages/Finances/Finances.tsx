@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CabecalhoOrdenavel } from "@/components/ui/cabecalho-ordenavel";
+import { ordenarLista, type Ordenacao } from "@/lib/ordenacao";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import { ArrowRight, ArrowSquareOut, BellSimple, MagnifyingGlass, Package, Plus, Receipt, X } from "@phosphor-icons/react";
@@ -161,6 +163,8 @@ export default function FaturamentoLucro() {
   const [comprasPorPagina, setComprasPorPagina] = useState("20");
   const [paginaVendas, setPaginaVendas] = useParametroUrlNumero("pagina_vendas");
   const [vendasPorPagina, setVendasPorPagina] = useState("20");
+  const [ordemCompras, setOrdemCompras] = useState<Ordenacao>(null);
+  const [ordemVendas, setOrdemVendas] = useState<Ordenacao>(null);
 
   // Troca de filtro e o "aplicado" do modal de custos disparam cargas que podem terminar fora de
   // ordem; só a mais recente pode gravar na tela (#59).
@@ -221,8 +225,33 @@ export default function FaturamentoLucro() {
     return itens.slice(inicio, inicio + tamanho);
   };
 
-  const comprasDaPagina = fatiar(compras, paginaCompras, comprasPorPagina);
-  const vendasDaPagina = fatiar(vendas, paginaVendas, vendasPorPagina);
+  // Sem ordenação escolhida, vale a ordem da API (mais recentes primeiro).
+  const comprasOrdenadas = ordenarLista(compras, ordemCompras, (c, coluna) => {
+    if (coluna === "origem") return ORIGEM_COMPRA_LABEL[c.origem_entrada_estoque];
+    if (coluna === "data") return c.data_entrada_estoque;
+    if (coluna === "itens") return quantidadeTotalCompra(c);
+    if (coluna === "valor") return c.valor_total_entrada;
+    return c.fornecedor_entrada_estoque;
+  });
+  const vendasOrdenadas = ordenarLista(vendas, ordemVendas, (v, coluna) => {
+    if (coluna === "data") return v.data_venda;
+    if (coluna === "local") return v.cidade_venda && v.estado_venda ? `${v.cidade_venda}/${v.estado_venda}` : null;
+    if (coluna === "itens") return quantidadeTotalVenda(v);
+    if (coluna === "valor") return valorVenda(v);
+    if (coluna === "status") return STATUS_VENDA_LABEL[v.status_venda];
+    return v.cod_venda;
+  });
+  const ordenarCompras = (nova: Ordenacao) => {
+    setOrdemCompras(nova);
+    setPaginaCompras(0);
+  };
+  const ordenarVendas = (nova: Ordenacao) => {
+    setOrdemVendas(nova);
+    setPaginaVendas(0);
+  };
+
+  const comprasDaPagina = fatiar(comprasOrdenadas, paginaCompras, comprasPorPagina);
+  const vendasDaPagina = fatiar(vendasOrdenadas, paginaVendas, vendasPorPagina);
 
   // Trocar o período refaz as duas listas de uma vez, então as duas voltam ao começo.
   const alterarPeriodo = (novo: PeriodoModel) => {
@@ -286,11 +315,11 @@ export default function FaturamentoLucro() {
               <table className="w-full text-left border-collapse">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fornecedor</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Origem</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Data</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Itens</th>
-                    <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Valor total</th>
+                    <CabecalhoOrdenavel rotulo="Fornecedor" coluna="fornecedor" ordem={ordemCompras} onOrdenar={ordenarCompras} />
+                    <CabecalhoOrdenavel rotulo="Origem" coluna="origem" ordem={ordemCompras} onOrdenar={ordenarCompras} className="hidden lg:table-cell" />
+                    <CabecalhoOrdenavel rotulo="Data" coluna="data" tipo="data" ordem={ordemCompras} onOrdenar={ordenarCompras} className="hidden lg:table-cell" />
+                    <CabecalhoOrdenavel rotulo="Itens" coluna="itens" tipo="numero" ordem={ordemCompras} onOrdenar={ordenarCompras} className="hidden lg:table-cell" />
+                    <CabecalhoOrdenavel rotulo="Valor total" coluna="valor" tipo="numero" ordem={ordemCompras} onOrdenar={ordenarCompras} />
                     <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
                   </tr>
                 </thead>
@@ -434,12 +463,12 @@ export default function FaturamentoLucro() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-muted/50 border-b border-border">
                 <tr>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Pedido</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Data</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">Cidade/UF</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Itens</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Valor</th>
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Status</th>
+                  <CabecalhoOrdenavel rotulo="Pedido" coluna="pedido" ordem={ordemVendas} onOrdenar={ordenarVendas} />
+                  <CabecalhoOrdenavel rotulo="Data" coluna="data" tipo="data" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden lg:table-cell" />
+                  <CabecalhoOrdenavel rotulo="Cidade/UF" coluna="local" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden xl:table-cell" />
+                  <CabecalhoOrdenavel rotulo="Itens" coluna="itens" tipo="numero" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden lg:table-cell" />
+                  <CabecalhoOrdenavel rotulo="Valor" coluna="valor" tipo="numero" ordem={ordemVendas} onOrdenar={ordenarVendas} />
+                  <CabecalhoOrdenavel rotulo="Status" coluna="status" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden lg:table-cell" />
                   <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
                 </tr>
               </thead>
