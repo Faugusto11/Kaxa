@@ -1,14 +1,23 @@
-# Modamym: Documentação Técnica
+# Kaxa: Documentação
 
-Este diretório contém todos os artefatos de documentação exigidos pelo TCC da Etec Fernando Prestes.
+Documentação do TCC da Etec Fernando Prestes: o Kaxa, sistema de controle de estoque, anúncios e
+financeiro integrado ao Mercado Livre, desenvolvido pela Kanzas para a Modamym.
 
-## 📄 Arquivos Principais
-- `Documentacao.docx`: Texto completo do trabalho acadêmico seguindo as normas ABNT.
-- `Apresentação TCC - Kanzas.pdf`: Slides utilizados na apresentação do projeto.
-- `Diagrama de uso de caso.png`: Visualização das interações dos usuários com o sistema.
-- `Diagrama inicial esboço.md`: Notas sobre a concepção inicial do projeto.
-- `plano-de-animacoes.md`: Plano de animações da interface e modo leve para aparelhos fracos.
+## Documento do TCC
 
-## 📌 Links e Referências
-- **Dicionário de Dados:** Detalhado na seção de Projeto Lógico da documentação.
-- **Cronograma:** Detalhes sobre as fases de implementação e testes.
+- `documentacao_Kanzas-4BIM.docx`: texto completo do trabalho (ABNT), com diagramas, dicionário de
+  dados, cronograma, testes e manual do usuário.
+
+## Diagramas
+
+> Os diagramas desta pasta precisam ser atualizados para a versão final do sistema.
+
+- `Diagrama de Casos de Uso.drawio` e `Diagrama de Casos de Uso.png`: casos de uso gerais.
+- `diagramas-casos-de-uso/`: casos de uso por módulo (principal, produtos, categorias, famílias,
+  anúncios e financeiro).
+- `Diagrama Entidade Relacionamento.png`: DER do banco (a modelagem fica em `../banco de dados/`).
+
+## Outros
+
+- `conectar-claude-desktop.md`: como ligar o Claude Desktop à API de integração do Kaxa.
+- `referencias-api-mercado-livre/`: anotações sobre regras da API do Mercado Livre.
