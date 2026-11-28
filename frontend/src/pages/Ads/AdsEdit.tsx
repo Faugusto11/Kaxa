@@ -341,6 +341,8 @@ const AdsEdit = () => {
   const gradeEmUso = situacaoGrade?.grades.find((g) => g.codigo_grade_ml === codigoTabelaEmUso) ?? null;
   const linhasGrade: LinhaGradeModel[] = gradeEmUso?.linhas ?? [];
   const trocandoTabela = !!tabelaEscolhida && tabelaEscolhida !== tabelaDoAnuncio;
+  // Fora de moda o ML não pede tabela; a que o anúncio já tiver continua visível.
+  const mostrarTabela = situacaoGrade?.exige_grade === true || !!tabelaDoAnuncio;
 
   // Atributos que a categoria deixa variar: cor, tamanho, desenho do tecido.
   const atributosVariacao = atributosCategoria.filter((a) => a.permite_variacao_categoria_atributo && a.codigo_atributo_ml);
@@ -598,7 +600,7 @@ const AdsEdit = () => {
 
           {/* O Mercado Livre nao deixa trocar tipo de anuncio, categoria nem tabela de medidas
               depois de publicado: ficam para leitura. */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className={`grid grid-cols-1 gap-4 ${mostrarTabela ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             <div>
               <p className="text-xs font-bold text-foreground/80 mb-1">Tipo de anúncio</p>
               <p className="text-sm text-muted-foreground">{anuncio.tipo_anuncio === "premium" ? "Premium" : "Clássico"}</p>
@@ -607,29 +609,31 @@ const AdsEdit = () => {
               <p className="text-xs font-bold text-foreground/80 mb-1">Categoria</p>
               <p className="text-sm text-muted-foreground">{produtos[0]?.nome_categoria ?? "—"}</p>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tabela-medidas" className={CLASSE_ROTULO}>
-                Tabela de medidas
-              </Label>
-              <select
-                id="tabela-medidas"
-                value={codigoTabelaEmUso ?? ""}
-                onChange={(e) => setTabelaEscolhida(e.target.value || null)}
-                className={CLASSE_CAMPO_FICHA}
-              >
-                {tabelaDoAnuncio && !situacaoGrade?.grades.some((g) => g.codigo_grade_ml === tabelaDoAnuncio) && (
-                  <option value={tabelaDoAnuncio}>Atual ({tabelaDoAnuncio})</option>
+            {mostrarTabela && (
+              <div className="space-y-1.5">
+                <Label htmlFor="tabela-medidas" className={CLASSE_ROTULO}>
+                  Tabela de medidas
+                </Label>
+                <select
+                  id="tabela-medidas"
+                  value={codigoTabelaEmUso ?? ""}
+                  onChange={(e) => setTabelaEscolhida(e.target.value || null)}
+                  className={CLASSE_CAMPO_FICHA}
+                >
+                  {tabelaDoAnuncio && !situacaoGrade?.grades.some((g) => g.codigo_grade_ml === tabelaDoAnuncio) && (
+                    <option value={tabelaDoAnuncio}>Atual ({tabelaDoAnuncio})</option>
+                  )}
+                  {(situacaoGrade?.grades ?? []).map((g) => (
+                    <option key={g.codigo_grade_ml} value={g.codigo_grade_ml}>
+                      {g.nome_grade}
+                    </option>
+                  ))}
+                </select>
+                {trocandoTabela && (
+                  <p className="text-xs text-warning-foreground mt-1">Escolha o tamanho de cada variação na nova tabela.</p>
                 )}
-                {(situacaoGrade?.grades ?? []).map((g) => (
-                  <option key={g.codigo_grade_ml} value={g.codigo_grade_ml}>
-                    {g.nome_grade}
-                  </option>
-                ))}
-              </select>
-              {trocandoTabela && (
-                <p className="text-xs text-warning-foreground mt-1">Escolha o tamanho de cada variação na nova tabela.</p>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Anuncio importado nao tem produto vinculado: a ficha que o ML tem e mostrada para
