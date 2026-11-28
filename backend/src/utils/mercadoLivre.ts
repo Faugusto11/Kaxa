@@ -521,42 +521,46 @@ export const buscarCustoEnvioVendedorML = async (accessToken: string, idEnvio: s
 };
 
 // ===================== VISITAS =====================
-// Só leitura. O ML conta visitas por MLB (cada variação de família é um MLB) e atualiza com atraso
-// de algumas horas. Datas no fuso de Brasília, como o resto do sistema.
-const LOTE_VISITAS = 50;
-const inicioDoDia = (data: string) => `${data}T00:00:00.000-03:00`;
-const fimDoDia = (data: string) => `${data}T23:59:59.999-03:00`;
+// Só leitura. O ML conta visitas por MLB (cada variação de família é um MLB), uma consulta por item
+// (pedir vários ids devolve "maximum amount of items to query is 1"), em dias UTC fechados: o dia
+// de hoje ainda não entra. Verificado na conta real em 28/11/2026.
+type JanelaVisitasML = { total_visits?: number; results?: { date: string; total: number }[] };
 
-// Total de visitas de cada MLB entre dataDe e dataAte (AAAA-MM-DD, inclusive).
-export const buscarVisitasItensML = async (accessToken: string, ids: string[], dataDe: string, dataAte: string) => {
-  const visitas = new Map<string, number>(ids.map((id) => [id, 0]));
-  for (let i = 0; i < ids.length; i += LOTE_VISITAS) {
-    try {
-      const { data } = await axios.get<unknown>(`${mercadoLivreApiUrl}/items/visits`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        params: { ids: ids.slice(i, i + LOTE_VISITAS).join(","), date_from: inicioDoDia(dataDe), date_to: fimDoDia(dataAte) },
-      });
-      // Lista [{ item_id, total_visits }]; com um id só, o ML pode responder o objeto solto.
-      const linhas = (Array.isArray(data) ? data : [data]) as { item_id?: string; total_visits?: number }[];
-      for (const linha of linhas) if (linha?.item_id) visitas.set(linha.item_id, Number(linha.total_visits) || 0);
-    } catch (error) {
-      return tratarErroMercadoLivre(error);
-    }
-  }
-  return visitas;
-};
-
-// Visitas por dia de um MLB nos últimos `dias` dias.
-export const buscarVisitasDiariasML = async (accessToken: string, id: string, dias: number) => {
+const buscarJanelaVisitasML = async (accessToken: string, id: string, dias: number) => {
   try {
-    const { data } = await axios.get<{ results?: { date: string; total: number }[] }>(
-      `${mercadoLivreApiUrl}/items/${id}/visits/time_window`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, params: { last: dias, unit: "day" } },
-    );
-    return (data.results ?? []).map((r) => ({ data: r.date.slice(0, 10), visitas: Number(r.total) || 0 }));
+    const { data } = await axios.get<JanelaVisitasML>(`${mercadoLivreApiUrl}/items/${id}/visits/time_window`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { last: dias, unit: "day" },
+    });
+    return data;
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
+};
+
+// Visitas por dia de um MLB nos últimos `dias` dias fechados.
+export const buscarVisitasDiariasML = async (accessToken: string, id: string, dias: number) =>
+  ((await buscarJanelaVisitasML(accessToken, id, dias)).results ?? []).map((r) => ({ data: r.date.slice(0, 10), visitas: Number(r.total) || 0 }));
+
+// Total de visitas de cada MLB nos últimos `dias` dias fechados, poucas consultas por vez.
+const CONSULTAS_VISITAS_SIMULTANEAS = 5;
+export const buscarVisitasItensML = async (accessToken: string, ids: string[], dias: number) => {
+  const visitas = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += CONSULTAS_VISITAS_SIMULTANEAS) {
+    await Promise.all(
+      ids.slice(i, i + CONSULTAS_VISITAS_SIMULTANEAS).map(async (id) => {
+        try {
+          visitas.set(id, Number((await buscarJanelaVisitasML(accessToken, id, dias)).total_visits) || 0);
+        } catch (error) {
+          // Item encerrado ou removido no ML não derruba o lote; token, permissão e limite derrubam.
+          const status = (error as { status?: number })?.status;
+          if (status === 401 || status === 403 || status === 429 || !status) throw error;
+          visitas.set(id, 0);
+        }
+      }),
+    );
+  }
+  return visitas;
 };
 
 // PDF da etiqueta. Atenção: baixar a etiqueta é o que o ML entende como "impressa" — pode mudar o

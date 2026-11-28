@@ -47,19 +47,20 @@ const mlbsPorAnuncio = async (idAnuncio?: number) => {
 const CACHE_VISITAS_MS = 3 * 60 * 60 * 1000;
 const cacheVisitas = new Map<string, { expiraEm: number; visitas: Map<string, number> }>();
 
-const visitasDoPeriodo = async (ids: string[], dataDe: string, dataAte: string) => {
-    const chave = `${dataDe}|${dataAte}`;
+const visitasDoPeriodo = async (ids: string[], dias: number) => {
+    const chave = String(dias);
     const emCache = cacheVisitas.get(chave);
     if (emCache && emCache.expiraEm > Date.now() && ids.every((id) => emCache.visitas.has(id))) return emCache.visitas;
-    const visitas = await doML(async () => buscarVisitasItensML(await obterTokenAcessoMercadoLivre(), ids, dataDe, dataAte));
+    const visitas = await doML(async () => buscarVisitasItensML(await obterTokenAcessoMercadoLivre(), ids, dias));
     cacheVisitas.set(chave, { expiraEm: Date.now() + CACHE_VISITAS_MS, visitas });
     return visitas;
 };
 
-// Visitas, vendas e conversão (pedidos ÷ visitas) de cada anúncio ativo ou pausado nos últimos `dias`.
+// Visitas, vendas e conversão (pedidos ÷ visitas) de cada anúncio ativo ou pausado nos últimos `dias`
+// dias fechados (até ontem), a mesma janela das visitas do ML.
 export const desempenhoAnuncios = async (dias: number) => {
-    const dataDe = dataLocal(dias - 1);
-    const dataAte = dataLocal();
+    const dataDe = dataLocal(dias);
+    const dataAte = dataLocal(1);
     const [mlbs, anuncios, vendas] = await Promise.all([
         mlbsPorAnuncio(),
         db.query(
@@ -76,7 +77,7 @@ export const desempenhoAnuncios = async (dias: number) => {
             [dataDe, dataAte],
         ) as Promise<{ id_anuncio: number; pedidos: bigint; unidades: number; faturamento: number }[]>,
     ]);
-    const visitas = await visitasDoPeriodo([...new Set([...mlbs.values()].flatMap((c) => [...c]))], dataDe, dataAte);
+    const visitas = await visitasDoPeriodo([...new Set([...mlbs.values()].flatMap((c) => [...c]))], dias);
     const vendasPorAnuncio = new Map(vendas.map((v) => [v.id_anuncio, v]));
 
     return {
@@ -99,13 +100,14 @@ export const desempenhoAnuncios = async (dias: number) => {
     };
 };
 
-// Visitas e unidades vendidas por dia de um anúncio, para ver tendência e efeito de mudanças.
+// Visitas e unidades vendidas por dia de um anúncio (dias fechados, até ontem), para ver tendência e
+// efeito de mudanças.
 export const visitasDiariasAnuncio = async (idAnuncio: number, dias: number) => {
     const mlbs = [...((await mlbsPorAnuncio(idAnuncio)).get(idAnuncio) ?? [])];
     if (mlbs.length === 0) throw { status: 404, message: "Anúncio ativo ou pausado com MLB não encontrado" } as ErroController;
     const token = await doML(() => obterTokenAcessoMercadoLivre());
     const porDia = new Map<string, { visitas: number; unidades: number }>();
-    for (let i = dias - 1; i >= 0; i--) porDia.set(dataLocal(i), { visitas: 0, unidades: 0 });
+    for (let i = dias; i >= 1; i--) porDia.set(dataLocal(i), { visitas: 0, unidades: 0 });
     for (const id of mlbs) {
         for (const { data, visitas } of await doML(() => buscarVisitasDiariasML(token, id, dias))) {
             const dia = porDia.get(data);
@@ -116,9 +118,9 @@ export const visitasDiariasAnuncio = async (idAnuncio: number, dias: number) => 
         `select date_format(v.data_venda, '%Y-%m-%d') as data, sum(vi.quantidade_venda_item) as unidades
          from venda v join venda_item vi on vi.id_venda = v.id_venda
          join anuncio_item ai on ai.id_anuncio_item = vi.id_anuncio_item
-         where v.status_venda = 'pago' and ai.id_anuncio = ? and v.data_venda >= ?
+         where v.status_venda = 'pago' and ai.id_anuncio = ? and v.data_venda >= ? and v.data_venda < ?
          group by 1`,
-        [idAnuncio, dataLocal(dias - 1)],
+        [idAnuncio, dataLocal(dias), dataLocal()],
     )) as { data: string; unidades: number }[];
     for (const v of vendas) {
         const dia = porDia.get(v.data);
