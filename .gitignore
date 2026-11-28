@@ -40,3 +40,7 @@ dist-ssr
 *.sw?
 
 .env
+
+# Configuração de agente e prompts: só na máquina de quem usa
+opencode.jsonc
+documentação/cronograma/referencia-canva/prompt-claude-code-canva.md
