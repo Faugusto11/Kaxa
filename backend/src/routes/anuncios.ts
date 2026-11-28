@@ -11,6 +11,7 @@ import {
     consultarTarifasLote,
     alterarStatus,
     autenticarMercadoLivre,
+    statusSincronizacaoInicial,
     buscarAnuncio,
     criar,
     detalharAnuncio,
@@ -41,6 +42,7 @@ const route = Router();
 route.get("/autorizacao", exigirAutenticacao, gerarUrlAutorizacao);
 route.get("/login", exigirAutenticacao, iniciarLoginMercadoLivre);
 route.get("/callback", autenticarMercadoLivre);
+route.get("/sincronizacao-inicial", exigirAutenticacao, statusSincronizacaoInicial);
 route.post("/token/renovar", exigirAutenticacao, renovarAutenticacaoMercadoLivre);
 
 // Anúncios locais (banco). Ler o acervo continua liberado sem conta conectada: é o que permite

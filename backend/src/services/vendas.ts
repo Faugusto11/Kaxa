@@ -325,7 +325,9 @@ export const processarPedidoVenda = async (pedido: PedidoMercadoLivre): Promise<
 
 // Busca pedidos pago/cancelado no ML, grava em venda/venda_item e baixa o estoque das vendas pagas
 // ainda não processadas. Cobre as issues #23 (sincronização/visualização) e #38 (baixa de estoque).
-export const sincronizarVendasML = async (): Promise<ResultadoSincronizacaoVendas> => {
+export const sincronizarVendasML = async (
+    onProgresso?: (feito: number, total: number) => void,
+): Promise<ResultadoSincronizacaoVendas> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const configuracao = await buscarConfiguracaoMercadoLivre();
     const idUsuario = configuracao?.id_usuario_token_mercado_livre;
@@ -348,8 +350,10 @@ export const sincronizarVendasML = async (): Promise<ResultadoSincronizacaoVenda
         avisos: [],
     };
 
-    for (const pedido of pedidos) {
+    onProgresso?.(0, pedidos.length);
+    for (const [i, pedido] of pedidos.entries()) {
         const processado = await processarPedidoVenda(pedido);
+        onProgresso?.(i + 1, pedidos.length);
         if (!processado) continue;
         const { inserida, baixaEstoqueAplicada, avisos } = processado;
         if (inserida) resultado.vendas_inseridas++;

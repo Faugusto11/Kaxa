@@ -10,6 +10,7 @@ import { CLASSE_PAGINA } from "@/lib/layout";
 import TokensIntegracao from "@/components/Config/TokensIntegracao";
 import PreferenciasNotificacoes from "@/components/Config/PreferenciasNotificacoes";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
+import SincronizacaoInicialML from "@/components/Config/SincronizacaoInicialML";
 
 const IconeMercadoLivre = () => (
   <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden border border-border">
@@ -101,6 +102,7 @@ const Config = () => {
   const [aba, setAba] = useState<Aba>(abaInicial);
 
   const [statusML, setStatusML] = useState<StatusML>("desconectado");
+  const [acabouDeConectar, setAcabouDeConectar] = useState(false);
   const [idUsuarioML, setIdUsuarioML] = useState<number | null>(null);
   const [dataExpiracaoML, setDataExpiracaoML] = useState<string | null>(null);
   // Quem está conectado, lido ao vivo do ML: o banco guarda só o id, que não diz nada a ninguém.
@@ -215,6 +217,7 @@ const Config = () => {
     if (resultado === "conectado") {
       toast.success("Mercado Livre conectado com sucesso!");
       setAba("conexoes"); // eslint-disable-line react-hooks/set-state-in-effect
+      setAcabouDeConectar(true);
       setSearchParams({}, { replace: true });
       carregarConfiguracoes();
       recarregarStatusML();
@@ -562,6 +565,8 @@ const Config = () => {
                 {labelML}
               </span>
             </div>
+
+            {statusML === "conectado" && <SincronizacaoInicialML iniciou={acabouDeConectar} />}
 
             {statusML === "conectado" && contaML && (
               <div className="mx-6 mb-3 flex items-center gap-3 rounded-lg border border-border px-4 py-3">

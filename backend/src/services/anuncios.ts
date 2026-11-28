@@ -733,7 +733,7 @@ export const sincronizarAnunciosML = async (
 // GET /users/{id}/items/search não devolve anúncios encerrados (nesta conta, status=closed volta
 // zero resultados), então a maior parte dos pedidos históricos aponta para MLBs que a sincronização
 // de anúncios nunca traz. Sem isso a venda chegaria sem nada a que se ligar e seria descartada —
-// era o motivo de o financeiro enxergar 8 de 350 vendas.
+// era o motivo de o financeiro enxergar só uma pequena parte das vendas.
 export const importarAnuncioVendidoML = async (codigoMLB: string): Promise<boolean> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const [anuncio] = await buscarAnunciosEmLoteMercadoLivre(accessToken, [codigoMLB]);

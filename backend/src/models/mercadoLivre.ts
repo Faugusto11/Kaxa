@@ -110,7 +110,7 @@ export type PedidoMercadoLivre = {
 // cujo "resource" chega como "/collections/{id}".
 //
 // O vínculo com o pedido do Mercado Livre vem no objeto `order` — verificado contra a API com um
-// pagamento real da conta conectada (02/09/2026): `order: { id: "2000018064235188", type:
+// pagamento real da conta conectada (02/09/2026): `order: { id: "<código do pedido>", type:
 // "mercadolibre" }`, e esse `id` é exatamente o `cod_venda` gravado localmente. Não há `order_id`
 // no topo da resposta; o campo abaixo é só tolerância a respostas mais antigas. Um pagamento sem
 // nenhum dos dois é cobrança avulsa do Mercado Pago, sem pedido do marketplace.

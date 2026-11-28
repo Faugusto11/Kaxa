@@ -59,6 +59,42 @@ export const iniciarLoginMercadoLivre = async (req: Request, res: Response) => {
     }
 };
 
+// Andamento da sincronização disparada ao conectar a conta, lido pela tela de Configurações.
+// Fica em memória: um processo só e uma conta só; se o backend reiniciar, a sincronização também para.
+type EtapaSincronizacao = { feito: number; total: number; concluida: boolean; erro: boolean };
+const etapaNova = (): EtapaSincronizacao => ({ feito: 0, total: 0, concluida: false, erro: false });
+let sincronizacaoInicial = { ativa: false, anuncios: etapaNova(), vendas: etapaNova() };
+
+export const statusSincronizacaoInicial = (_req: Request, res: Response) => res.json(sincronizacaoInicial);
+
+const iniciarSincronizacaoInicial = () => {
+    const estado = { ativa: true, anuncios: etapaNova(), vendas: etapaNova() };
+    sincronizacaoInicial = estado;
+    const progresso = (etapa: EtapaSincronizacao) => (feito: number, total: number) => {
+        etapa.feito = feito;
+        etapa.total = total;
+    };
+    const terminar = (etapa: EtapaSincronizacao, erro: boolean) => {
+        etapa.concluida = true;
+        etapa.erro = erro;
+        if (estado.anuncios.concluida && estado.vendas.concluida) estado.ativa = false;
+    };
+
+    // Promoções (#51) dependem dos anúncios já gravados localmente, então vêm depois deles.
+    sincronizarAnunciosML(progresso(estado.anuncios))
+        .then(() => terminar(estado.anuncios, false), (err) => {
+            terminar(estado.anuncios, true);
+            console.error("Falha na sincronização automática de anúncios após conectar o Mercado Livre:", err);
+        })
+        .then(() => (CAMPANHAS_ATIVAS ? sincronizarPromocoesConta() : undefined))
+        .catch((err) => console.error("Falha na sincronização automática de promoções após conectar o Mercado Livre:", err));
+    sincronizarVendasML(progresso(estado.vendas))
+        .then(() => terminar(estado.vendas, false), (err) => {
+            terminar(estado.vendas, true);
+            console.error("Falha na sincronização automática de vendas após conectar o Mercado Livre:", err);
+        });
+};
+
 export const autenticarMercadoLivre = async (req: Request, res: Response) => {
     // Recebe o code do callback OAuth e troca por tokens de acesso.
     const frontendUrl = process.env.FRONTEND_URL || "http://127.0.0.1:5173";
@@ -92,12 +128,7 @@ export const autenticarMercadoLivre = async (req: Request, res: Response) => {
         // esta é a única sincronização em massa que sobra, disparada uma vez por conexão. Roda sem
         // aguardar para não atrasar o redirect — falhas aqui não impedem a conexão, só ficam sem o
         // catálogo inicial até o próximo webhook ou nova conexão.
-        // Promoções (#51) dependem dos anúncios já gravados localmente, então vêm depois deles.
-        sincronizarAnunciosML()
-            .catch((err) => console.error("Falha na sincronização automática de anúncios após conectar o Mercado Livre:", err))
-            .then(() => (CAMPANHAS_ATIVAS ? sincronizarPromocoesConta() : undefined))
-            .catch((err) => console.error("Falha na sincronização automática de promoções após conectar o Mercado Livre:", err));
-        sincronizarVendasML().catch((err) => console.error("Falha na sincronização automática de vendas após conectar o Mercado Livre:", err));
+        iniciarSincronizacaoInicial();
 
         // Callback OAuth (GET): redireciona ao frontend com sinal de sucesso.
         if (req.method === "GET") {
