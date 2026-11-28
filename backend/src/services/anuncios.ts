@@ -724,6 +724,26 @@ export const sincronizarAnunciosML = async (
                )`,
             codigosValidos,
         );
+
+        // Os que a limpeza poupou (importados com venda que a busca não devolveu, em geral encerrados)
+        // nunca eram relidos: ficavam com o status de quando foram gravados — "ativo" com estoque 0
+        // depois que as vendas baixavam a quantidade. O multiget do ressincronizar traz encerrados.
+        const congelados = (await db.query(
+            `select id_anuncio from anuncio
+             where tipo_origem_anuncio = 'importado' and codigo_anuncio not in (${placeholders})`,
+            codigosValidos,
+        )) as { id_anuncio: number }[];
+        const totalComCongelados = totalUnidades + congelados.length;
+        for (const { id_anuncio } of congelados) {
+            try {
+                await sincronizarAnuncioIndividual(id_anuncio);
+                atualizados++;
+            } catch (erro) {
+                console.error(`Falha ao reler no ML o anúncio importado #${id_anuncio}:`, erro);
+            }
+            feito++;
+            await onProgresso?.(feito, totalComCongelados);
+        }
     }
 
     return { inseridos, atualizados, total: inseridos + atualizados };
