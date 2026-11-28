@@ -57,8 +57,8 @@ export default function CategoriaMLCombobox({ value, onChange, inputClassName }:
         if (query.trim() && query !== value.nome) setQuery(value.nome);
       }
     }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("pointerdown", handleClick);
+    return () => document.removeEventListener("pointerdown", handleClick);
   }, [query, value.nome]);
 
   function updatePos() {

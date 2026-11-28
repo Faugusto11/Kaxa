@@ -172,6 +172,19 @@ export default function GraficoLinha({
     };
   }, [rotulos, series, linhas, cores, formatarEixo, formatarValor]);
 
+  // No toque o Chart.js deixa o tooltip aberto até tocar de novo no gráfico; tocar fora fecha.
+  useEffect(() => {
+    const fechar = (e: PointerEvent) => {
+      const grafico = graficoRef.current;
+      if (!grafico || e.target === canvasRef.current || !grafico.getActiveElements().length) return;
+      grafico.setActiveElements([]);
+      grafico.tooltip?.setActiveElements([], { x: 0, y: 0 });
+      grafico.update();
+    };
+    document.addEventListener("pointerdown", fechar);
+    return () => document.removeEventListener("pointerdown", fechar);
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !onMenu) return;

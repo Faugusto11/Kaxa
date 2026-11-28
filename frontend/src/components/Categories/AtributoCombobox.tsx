@@ -32,8 +32,8 @@ export default function AtributoCombobox({ value, atributosDisponiveis, onChange
         if (query.trim() && query !== value.nome_atributo) setQuery(value.nome_atributo);
       }
     }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("pointerdown", handleClick);
+    return () => document.removeEventListener("pointerdown", handleClick);
   }, [query, value.nome_atributo]);
 
   function updateDropdownPosition() {

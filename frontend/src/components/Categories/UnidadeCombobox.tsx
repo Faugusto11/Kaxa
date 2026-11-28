@@ -32,8 +32,8 @@ export default function UnidadeCombobox({ value, unidades, onChange, inputClassN
         if (query.trim() && query !== value) setQuery(value);
       }
     }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("pointerdown", handleClick);
+    return () => document.removeEventListener("pointerdown", handleClick);
   }, [query, value]);
 
   function updatePos() {

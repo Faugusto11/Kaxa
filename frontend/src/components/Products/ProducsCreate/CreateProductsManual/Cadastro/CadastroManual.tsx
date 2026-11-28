@@ -173,7 +173,7 @@ function CadastroManual() {
 
 
       {/* ── Botão próximo passo ── */}
-      <div className="flex w-full items-center justify-end gap-3">
+      <div className="flex flex-col sm:flex-row w-full sm:items-center justify-end gap-3 *:w-full sm:*:w-auto">
         {hasProducts && (
           <Button
             onClick={() => setCurrentStep(2)}
@@ -184,7 +184,7 @@ function CadastroManual() {
           </Button>
         )}
         <Link to="/produtos">
-          <Button variant="outline">Cancelar</Button>
+          <Button variant="outline" className="w-full">Cancelar</Button>
         </Link>
       </div>
 

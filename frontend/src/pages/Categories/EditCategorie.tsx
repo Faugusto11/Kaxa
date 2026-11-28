@@ -324,7 +324,7 @@ const EditCategorie = () => {
                 <div className="text-base font-bold text-foreground">Atributos</div>
                 <div className="text-sm text-muted-foreground mt-0.5">Atributos removidos perdem o vínculo com a categoria.</div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 *:flex-1 sm:*:flex-none">
                 {atributos.length > 0 && (
                   <Button type="button" variant="outline" onClick={alternarTodosAtributos}>
                     {atributos.every((a) => colapsados[a.rowId] ?? true) ? "Expandir todos" : "Recolher todos"}
@@ -382,7 +382,7 @@ const EditCategorie = () => {
               ))}
             </div>
 
-            <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
+            <div className="px-6 py-4 border-t border-border bg-muted flex flex-col sm:flex-row sm:items-center justify-end gap-3 *:w-full sm:*:w-auto">
               <Button type="submit" disabled={salvando} className="bg-primary text-primary-foreground hover:bg-primary/90 px-8 disabled:opacity-60">
                 {salvando ? "Salvando..." : "Salvar Alterações"}
               </Button>

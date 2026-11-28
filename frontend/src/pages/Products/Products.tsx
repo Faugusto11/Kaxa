@@ -187,13 +187,13 @@ const Products = () => {
               )}
             </div>
             <Link to={"/produtos/criar/xml"}>
-              <Button variant="outline" className="py-5">
+              <Button variant="outline" className="py-5 w-full md:w-auto">
                 <FileArrowUp size={18} />
                 Importar NF-e
               </Button>
             </Link>
             <Link to={"/produtos/criar/manual"}>
-              <Button className="py-5">
+              <Button className="py-5 w-full md:w-auto">
                 <Plus size={18} />
                 Novo Produto
               </Button>

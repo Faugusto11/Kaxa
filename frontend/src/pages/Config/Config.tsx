@@ -370,7 +370,7 @@ const Config = () => {
     <div className={CLASSE_PAGINA}>
       <SeletorSegmentado
         tamanho="grande"
-        className="mb-6"
+        className="mb-6 flex sm:inline-flex w-full sm:w-auto *:flex-1 sm:*:flex-none *:justify-center"
         valor={aba}
         onChange={setAba}
         opcoes={ABAS.map((tab) => ({ valor: tab.chave, rotulo: tab.label }))}
@@ -390,6 +390,7 @@ const Config = () => {
                 <p className="text-xs text-muted-foreground mt-0.5">Escolha entre o tema claro, o escuro ou o do sistema.</p>
               </div>
               <SeletorSegmentado
+                className="flex sm:inline-flex w-full sm:w-auto *:flex-1 sm:*:flex-none *:justify-center"
                 valor={preferencia}
                 onChange={setPreferencia}
                 opcoes={[

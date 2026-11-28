@@ -780,7 +780,7 @@ const AdsEdit = () => {
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
+        <div className="px-6 py-4 border-t border-border bg-muted flex flex-col sm:flex-row sm:items-center justify-end gap-3 *:w-full sm:*:w-auto">
           <Button onClick={salvar} disabled={salvando} className="gap-2 px-6">
             <FloppyDisk size={16} />
             {salvando ? "Salvando..." : "Salvar alterações"}

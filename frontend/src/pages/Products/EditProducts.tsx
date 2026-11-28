@@ -459,7 +459,7 @@ const EditProducts = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-between gap-2">
+        <div className="px-6 py-4 border-t border-border bg-muted flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 *:w-full sm:*:w-auto">
           <Button variant="ghost" onClick={() => voltar({ semConfirmar: true })} className="text-muted-foreground hover:text-foreground">
             Cancelar
           </Button>

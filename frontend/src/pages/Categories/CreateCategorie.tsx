@@ -309,7 +309,7 @@ const CreateCategorie = () => {
                   Características dos produtos desta categoria. Atributos novos são criados automaticamente.
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 *:flex-1 sm:*:flex-none">
                 {atributos.length > 0 && (
                   <Button type="button" variant="outline" onClick={alternarTodosAtributos}>
                     {atributos.every((a) => colapsados[a.rowId] ?? true) ? "Expandir todos" : "Recolher todos"}
@@ -374,7 +374,7 @@ const CreateCategorie = () => {
               ))}
             </div>
 
-            <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
+            <div className="px-6 py-4 border-t border-border bg-muted flex flex-col sm:flex-row sm:items-center justify-end gap-3 *:w-full sm:*:w-auto">
               <Button
                 type="submit"
                 disabled={salvando}

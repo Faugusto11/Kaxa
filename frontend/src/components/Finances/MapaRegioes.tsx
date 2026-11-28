@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, CaretDown } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,11 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [fechadas, setFechadas] = useState<Set<string>>(new Set());
   const foco = hover ?? selecionado;
+  // Só o mouse faz hover: no toque o mouseenter "gruda" e o estado continua em foco depois de tocar fora.
+  const passar = (chave: string) => ({
+    onPointerEnter: (ev: PointerEvent) => ev.pointerType === "mouse" && setHover(chave),
+    onPointerLeave: () => setHover(null),
+  });
   const alternar = (chave: string) => {
     setSelecionado((atual) => (atual === chave ? null : chave));
     setFechadas(new Set());
@@ -106,8 +111,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
                 strokeWidth={0.6}
                 strokeLinejoin="round"
                 className="cursor-pointer"
-                onMouseEnter={() => setHover(e.uf)}
-                onMouseLeave={() => setHover(null)}
+                {...passar(e.uf)}
                 onClick={() => alternar(e.uf)}
               />
             );
@@ -117,7 +121,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
             <path d={ESTADOS_BRASIL.find((e) => e.uf === foco)!.d} fill="none" stroke={cores.frente} strokeWidth={1.4} pointerEvents="none" />
           )}
           {exterior && (
-            <g className="cursor-pointer" onMouseEnter={() => setHover(EXTERIOR)} onMouseLeave={() => setHover(null)} onClick={() => alternar(EXTERIOR)}>
+            <g className="cursor-pointer" {...passar(EXTERIOR)} onClick={() => alternar(EXTERIOR)}>
               <circle
                 cx={340}
                 cy={340}
@@ -194,8 +198,7 @@ export default function MapaRegioes({ regioes, cores }: { regioes: VisaoGeralMod
               <li key={l.chave}>
                 <button
                   onClick={() => alternar(l.chave)}
-                  onMouseEnter={() => setHover(l.chave)}
-                  onMouseLeave={() => setHover(null)}
+                  {...passar(l.chave)}
                   className={cn("w-full flex items-center gap-2 rounded-lg px-2 py-1 text-left cursor-pointer", foco === l.chave && "bg-muted")}
                 >
                   <span

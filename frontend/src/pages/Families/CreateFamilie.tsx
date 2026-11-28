@@ -109,7 +109,7 @@ const CreateFamilie = () => {
           </div>
 
           <div className="bg-card rounded-2xl border-[1.5px] border-border overflow-hidden">
-            <div className="px-6 py-4 flex items-center justify-between border-b border-border">
+            <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border">
               <div>
                 <div className="text-base font-bold text-foreground">
                   Produtos da Família
@@ -121,7 +121,7 @@ const CreateFamilie = () => {
               <Button
                 type="button"
                 onClick={addProductRow}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
+                className="w-full sm:w-auto bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
               >
                 <Plus size={18} />
                 Adicionar Produto
@@ -179,7 +179,7 @@ const CreateFamilie = () => {
               ))}
             </div>
 
-            <div className="px-6 py-4 border-t border-border bg-muted flex items-center justify-end gap-3">
+            <div className="px-6 py-4 border-t border-border bg-muted flex flex-col sm:flex-row sm:items-center justify-end gap-3 *:w-full sm:*:w-auto">
               <Button
                 type="submit"
                 disabled={salvando}
