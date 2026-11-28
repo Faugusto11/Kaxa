@@ -2,11 +2,11 @@
   "manifest_version": "0.3",
   "name": "kaxa",
   "display_name": "Kaxa",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Consulte produtos, estoque, anúncios, vendas, compras e o financeiro do Kaxa direto no Claude.",
   "long_description": "Liga o Claude à API de integração do Kaxa, somente leitura. Além de consultar produtos, anúncios, vendas, compras e o financeiro, o Claude calcula conversão por anúncio com as visitas do Mercado Livre, simula preço com a tarifa real, mostra quanto o estoque dura e traz análises prontas (análise da semana, o que repor, anúncios com problema, simular preço, onde eu vendo).\n\nO Claude vê apenas as áreas liberadas no token. Para gerar o token, abra o Kaxa em **Configurações → Tokens de integração → Novo token**. Para cortar o acesso, revogue o token na mesma tela.",
   "author": {
-    "name": "Felipe Silva"
+    "name": "Kanzas"
   },
   "homepage": "https://dev.modamym.com.br",
   "icon": "icon.png",
@@ -127,7 +127,7 @@
     "vendas",
     "erp"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "compatibility": {
     "platforms": [
       "darwin",
