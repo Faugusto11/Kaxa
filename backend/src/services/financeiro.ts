@@ -100,6 +100,33 @@ const custoDaLinha = (linha: LinhaBase) => linha.custo_venda_item ?? 0;
 const tarifasMLDaLinha = (linha: LinhaBase) => (linha.tarifa_venda_item ?? 0) + (linha.frete_rateado ?? 0);
 const lucroDaLinha = (linha: LinhaBase) => faturamentoDaLinha(linha) - custoDaLinha(linha) - tarifasMLDaLinha(linha);
 
+// Uma linha por item vendido, com o que entrou e o que saiu, para a API de integração analisar em
+// detalhe o que resumo e lucro mostram somado.
+export const lancamentosFinanceiro = async (filtros: FiltroFinanceiro) =>
+    (await buscarLinhasFinanceiro(filtros)).map((l) => ({
+        id_venda: l.id_venda,
+        cod_venda: l.cod_venda,
+        data_venda: l.data_venda,
+        origem_venda: l.origem_venda,
+        estado_venda: l.estado_venda,
+        id_anuncio: l.id_anuncio,
+        codigo_anuncio_item: l.codigo_anuncio_item,
+        titulo_anuncio: l.titulo_anuncio,
+        tipo_anuncio: l.tipo_anuncio,
+        id_produto: l.id_produto,
+        sku_produto: l.sku_produto,
+        nome_produto: l.nome_produto,
+        nome_familia: l.nome_familia,
+        nome_categoria: l.nome_categoria,
+        quantidade: l.quantidade_venda_item,
+        valor_unitario: Number(l.valor_venda_item),
+        faturamento: Number(faturamentoDaLinha(l).toFixed(2)),
+        custo: l.custo_venda_item === null ? null : Number(custoDaLinha(l).toFixed(2)),
+        tarifa_ml: l.tarifa_venda_item === null ? null : Number(l.tarifa_venda_item),
+        frete_rateado: l.frete_rateado === null ? null : Number(Number(l.frete_rateado).toFixed(2)),
+        lucro: Number(lucroDaLinha(l).toFixed(2)),
+    }));
+
 // Gasto com reposição de estoque no período — todas as compras, tenham ou não sido vendidas. É o
 // lado das saídas do fluxo de caixa, e não se confunde com o CMV calculado a partir das vendas.
 const totalComprasNoPeriodo = async (filtros: FiltroFinanceiro): Promise<{ valor: number; total: number }> => {

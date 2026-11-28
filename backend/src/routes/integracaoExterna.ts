@@ -4,13 +4,15 @@ import { exigirEscopo, exigirTokenIntegracao, limitarEAuditarToken, obterTokenIn
 import { tokenPermite } from "../services/tokensIntegracao.js";
 import { buscarAnuncioDetalhe, listarAnunciosLocais } from "../services/anuncios.js";
 import { buscarVendaDetalhe, listarVendas } from "../services/vendas.js";
-import { custosAusentesFinanceiro, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
-import { AgrupamentoLucro } from "../models/financeiro.js";
+import { buscarCompraDetalhe, custosAusentesFinanceiro, lancamentosFinanceiro, listarCompras, lucroPorAgrupamento, resumoFinanceiro } from "../services/financeiro.js";
+import { AgrupamentoLucro, CompraDetalhe } from "../models/financeiro.js";
 import { DominioIntegracao } from "../models/tokensIntegracao.js";
 import { VendaDetalhe } from "../models/vendas.js";
 import { ErroController } from "../models/utils.js";
 import { db, termoLike } from "../utils/banco.js";
 import { openapiIntegracaoV1 } from "../openapi/integracaoV1.js";
+import { filtrarPeriodo } from "../utils/periodo.js";
+import { coberturaEstoque, desempenhoAnuncios, simularPrecoAnuncio, SITUACOES_COBERTURA, visitasDiariasAnuncio } from "../services/analisesIntegracao.js";
 
 // API para consumo externo (cliente de IA por um adaptador OpenAPI→MCP, integradores), autenticada
 // só por token de integração (#46) — nunca pelo cookie de sessão. Superfície da #47: só leitura,
@@ -145,12 +147,33 @@ route.get("/anuncios", exigirEscopo("anuncios", "leitura"), responder(async (req
     return paginar(anuncios, req);
 }));
 
-route.get("/anuncios/:id", exigirEscopo("anuncios", "leitura"), responder(async (req) => {
+// Antes de /anuncios/:id, senão "desempenho" vira id.
+// Janela das análises em dias: padrão 30, até 90 (o ML guarda pouco histórico de visitas por dia).
+const diasDaJanela = (req: Request) => Math.min(90, inteiro(req.query.dias) ?? 30);
+
+route.get("/anuncios/desempenho", exigirEscopo("anuncios", "leitura"), exigirEscopo("vendas", "leitura"), responder(async (req) => {
+    const { periodo, anuncios } = await desempenhoAnuncios(diasDaJanela(req));
+    return { periodo, ...paginar(anuncios, req) };
+}));
+
+route.get("/anuncios/:id", exigirEscopo("anuncios", "leitura"), responder(async (req, res) => {
     const anuncio = await buscarAnuncioDetalhe(idDaRota(req));
+    // Produto local de cada variação (SKU e, conforme o token, estoque e custo), para comparar o
+    // anunciado com o que há na loja. SKU e nome são da área produtos: sem ela, não vem.
+    const ids = pode(res, "produtos")
+        ? [...new Set(anuncio.itens.map((i) => i.id_produto).filter((id): id is number => !!id))]
+        : [];
+    const produtos = ids.length
+        ? ((await db.query(`${selectProdutos(res)} where p.id_produto in (?)`, [ids])) as { id_produto: number }[])
+        : [];
     return {
         ...anuncio,
         // Só a URL de cada foto: id e ordem internos não servem a quem integra.
-        itens: anuncio.itens.map(({ imagens, ...item }) => ({ ...item, imagens: (imagens ?? []).map((i) => i.url_imagem) })),
+        itens: anuncio.itens.map(({ imagens, ...item }) => ({
+            ...item,
+            imagens: (imagens ?? []).map((i) => i.url_imagem),
+            produto_local: produtos.find((p) => p.id_produto === item.id_produto) ?? null,
+        })),
     };
 }));
 
@@ -210,5 +233,70 @@ route.get("/financeiro/lucro", exigirEscopo("financeiro", "leitura"), exigirCust
 route.get("/financeiro/custos", exigirEscopo("financeiro", "leitura"), responder(async (req) =>
     paginar(await custosAusentesFinanceiro(filtrosFinanceiro(req)), req),
 ));
+
+route.get("/financeiro/lancamentos", exigirEscopo("financeiro", "leitura"), exigirCustos, responder(async (req) =>
+    paginar(await lancamentosFinanceiro(filtrosFinanceiro(req)), req),
+));
+
+// Onde se vende: só UF e cidade de entrega, que é o que o pedido guarda; nada de endereço ou CEP.
+route.get("/financeiro/regioes", exigirEscopo("financeiro", "leitura"), responder(async (req) => {
+    const condicoes = ["status_venda = 'pago'"];
+    const parametros: (string | number)[] = [];
+    filtrarPeriodo("data_venda", filtrosFinanceiro(req), condicoes, parametros);
+    const linhas = (await db.query(
+        `select estado_venda as uf, cidade_venda as cidade, count(*) as vendas, sum(valor_total_venda) as faturamento
+         from venda where ${condicoes.join(" and ")}
+         group by estado_venda, cidade_venda order by faturamento desc`,
+        parametros,
+    )) as { uf: string | null; cidade: string | null; vendas: bigint | number; faturamento: number }[];
+    return paginar(linhas.map((l) => ({ ...l, vendas: Number(l.vendas), faturamento: Number(l.faturamento) })), req);
+}));
+
+// ======================= COMPRAS =======================
+
+// Entradas de estoque sem fornecedor, chave da NF-e (traz o CNPJ/CPF de quem emitiu) e observação
+// (texto livre): o fornecedor pode ser pessoa física. Custo só com a área custos.
+const compraParaIntegracao = (
+    { fornecedor_entrada_estoque: _f, chave_nfe_entrada_estoque: _c, observacao_entrada_estoque: _o, ...compra }: CompraDetalhe,
+    res: Response,
+) =>
+    pode(res, "custos")
+        ? compra
+        : { ...compra, valor_total_entrada: undefined, itens: compra.itens.map(({ custo_unitario_entrada_item: _u, ...item }) => item) };
+
+route.get("/compras", exigirEscopo("compras", "leitura"), responder(async (req, res) => {
+    const compras = await listarCompras({
+        data_de: texto(req.query.data_de),
+        data_ate: texto(req.query.data_ate),
+        id_produto: inteiro(req.query.id_produto),
+    });
+    const pagina = paginar(compras, req);
+    return { ...pagina, dados: pagina.dados.map((c) => compraParaIntegracao(c, res)) };
+}));
+
+route.get("/compras/:id", exigirEscopo("compras", "leitura"), responder(async (req, res) =>
+    compraParaIntegracao(await buscarCompraDetalhe(idDaRota(req)), res),
+));
+
+// ======================= ANÁLISES =======================
+
+route.get("/anuncios/:id/visitas", exigirEscopo("anuncios", "leitura"), exigirEscopo("vendas", "leitura"), responder(async (req) =>
+    visitasDiariasAnuncio(idDaRota(req), diasDaJanela(req)),
+));
+
+route.get("/anuncios/:id/simulacao", exigirEscopo("anuncios", "leitura"), exigirCustos, responder(async (req) => {
+    const preco = Number(req.query.preco);
+    if (!Number.isFinite(preco) || preco <= 0) throw { status: 400, message: "preco deve ser um número maior que zero" } as ErroController;
+    return simularPrecoAnuncio(idDaRota(req), preco);
+}));
+
+route.get("/estoque/cobertura", exigirEscopo("produtos", "leitura"), exigirEscopo("estoque", "leitura"), responder(async (req, res) => {
+    const situacao = texto(req.query.situacao);
+    if (situacao && !(SITUACOES_COBERTURA as readonly string[]).includes(situacao)) {
+        throw { status: 400, message: `situacao deve ser uma de: ${SITUACOES_COBERTURA.join(", ")}` } as ErroController;
+    }
+    const produtos = await coberturaEstoque(diasDaJanela(req), pode(res, "custos"));
+    return paginar(situacao ? produtos.filter((p) => p.situacao === situacao) : produtos, req);
+}));
 
 export default route;

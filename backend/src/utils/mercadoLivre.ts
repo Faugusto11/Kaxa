@@ -520,6 +520,45 @@ export const buscarCustoEnvioVendedorML = async (accessToken: string, idEnvio: s
   }
 };
 
+// ===================== VISITAS =====================
+// Só leitura. O ML conta visitas por MLB (cada variação de família é um MLB) e atualiza com atraso
+// de algumas horas. Datas no fuso de Brasília, como o resto do sistema.
+const LOTE_VISITAS = 50;
+const inicioDoDia = (data: string) => `${data}T00:00:00.000-03:00`;
+const fimDoDia = (data: string) => `${data}T23:59:59.999-03:00`;
+
+// Total de visitas de cada MLB entre dataDe e dataAte (AAAA-MM-DD, inclusive).
+export const buscarVisitasItensML = async (accessToken: string, ids: string[], dataDe: string, dataAte: string) => {
+  const visitas = new Map<string, number>(ids.map((id) => [id, 0]));
+  for (let i = 0; i < ids.length; i += LOTE_VISITAS) {
+    try {
+      const { data } = await axios.get<unknown>(`${mercadoLivreApiUrl}/items/visits`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { ids: ids.slice(i, i + LOTE_VISITAS).join(","), date_from: inicioDoDia(dataDe), date_to: fimDoDia(dataAte) },
+      });
+      // Lista [{ item_id, total_visits }]; com um id só, o ML pode responder o objeto solto.
+      const linhas = (Array.isArray(data) ? data : [data]) as { item_id?: string; total_visits?: number }[];
+      for (const linha of linhas) if (linha?.item_id) visitas.set(linha.item_id, Number(linha.total_visits) || 0);
+    } catch (error) {
+      return tratarErroMercadoLivre(error);
+    }
+  }
+  return visitas;
+};
+
+// Visitas por dia de um MLB nos últimos `dias` dias.
+export const buscarVisitasDiariasML = async (accessToken: string, id: string, dias: number) => {
+  try {
+    const { data } = await axios.get<{ results?: { date: string; total: number }[] }>(
+      `${mercadoLivreApiUrl}/items/${id}/visits/time_window`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, params: { last: dias, unit: "day" } },
+    );
+    return (data.results ?? []).map((r) => ({ data: r.date.slice(0, 10), visitas: Number(r.total) || 0 }));
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // PDF da etiqueta. Atenção: baixar a etiqueta é o que o ML entende como "impressa" — pode mudar o
 // substatus do envio de ready_to_print para printed. Só chamar a pedido do usuário.
 export const baixarEtiquetaMercadoLivre = async (accessToken: string, idEnvio: string | number): Promise<Buffer> => {
