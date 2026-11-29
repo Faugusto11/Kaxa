@@ -47,6 +47,9 @@ server {
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # O nginx consome os X-Accel-* e não os repassa: sem isto o nginx do servidor (HTTPS) não
+        # recebe o "X-Accel-Buffering: no" e segura as notificações em tempo real.
+        proxy_pass_header X-Accel-Buffering;
     }
 
     # Imagens de anúncio hospedadas localmente (app.ts serve /uploads como estático).
