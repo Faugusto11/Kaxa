@@ -1,5 +1,6 @@
 import { Bell, SpeakerHigh } from "@phosphor-icons/react";
 import { useNotificacoes } from "@/Context/NotificacoesContext";
+import { SONS, tocarSom } from "@/lib/sons";
 
 const Interruptor = ({ ligado, desabilitado, onClick, rotulo }: { ligado: boolean; desabilitado?: boolean; onClick: () => void; rotulo: string }) => (
   <button
@@ -18,7 +19,7 @@ const Interruptor = ({ ligado, desabilitado, onClick, rotulo }: { ligado: boolea
 // O som depende do aviso na tela: com o aviso desligado ele fica bloqueado, mas o valor salvo
 // continua e volta quando o aviso é religado.
 export default function PreferenciasNotificacoes() {
-  const { preferencias: p, salvarPreferencias, tocarSom } = useNotificacoes();
+  const { preferencias: p, salvarPreferencias } = useNotificacoes();
   const somAtivo = p.mostrar && p.som;
 
   return (
@@ -40,17 +41,22 @@ export default function PreferenciasNotificacoes() {
           <div>
             <p className={`text-sm font-medium ${p.mostrar ? "text-foreground" : "text-muted-foreground"}`}>Tocar som</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {p.mostrar ? "Toca um aviso curto junto com a notificação." : "Ligue a opção acima para usar o som."}
+              {p.mostrar ? "Cada tipo de notificação tem o seu som. Toque para ouvir." : "Ligue a opção acima para usar o som."}
             </p>
-            <button
-              type="button"
-              onClick={tocarSom}
-              disabled={!somAtivo}
-              className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
-            >
-              <SpeakerHigh size={14} />
-              Testar som
-            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {Object.entries(SONS).map(([tipo, { rotulo }]) => (
+                <button
+                  key={tipo}
+                  type="button"
+                  onClick={() => tocarSom(tipo)}
+                  disabled={!somAtivo}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <SpeakerHigh size={14} className="text-primary" />
+                  {rotulo}
+                </button>
+              ))}
+            </div>
           </div>
           <Interruptor
             rotulo="Tocar som"
@@ -58,7 +64,7 @@ export default function PreferenciasNotificacoes() {
             desabilitado={!p.mostrar}
             onClick={() => {
               salvarPreferencias({ ...p, som: !p.som });
-              if (!p.som) tocarSom();
+              if (!p.som) tocarSom("nova_venda");
             }}
           />
         </div>

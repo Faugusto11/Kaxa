@@ -5,6 +5,7 @@ import type { GrupoNotificacao, NotificacaoModel, PreferenciasNotificacaoModel }
 import { Bell, X } from "@phosphor-icons/react";
 
 import { GRUPOS_NOTIFICACAO, POR_DIVISAO } from "@/lib/notificacoes";
+import { tocarSom } from "@/lib/sons";
 
 type Divisao = { itens: NotificacaoModel[]; total: number };
 
@@ -19,7 +20,6 @@ type ContextoNotificacoes = {
   setPainelAberto: (aberto: boolean) => void;
   // Muda a cada notificação recebida: telas que mostram números (Financeiro) recarregam por ele.
   versao: number;
-  tocarSom: () => void;
 };
 
 const Contexto = createContext<ContextoNotificacoes | null>(null);
@@ -29,33 +29,6 @@ const vazio = (): Record<GrupoNotificacao, Divisao> => ({
   vendas: { itens: [], total: 0 },
   geral: { itens: [], total: 0 },
 });
-
-let audio: AudioContext | null = null;
-// Dois tons curtos gerados na hora: sem arquivo de áudio para baixar. O navegador só toca depois da
-// primeira interação com a página; antes disso falha em silêncio.
-const tocarSom = () => {
-  try {
-    audio ??= new AudioContext();
-    for (const [frequencia, atraso] of [
-      [880, 0],
-      [1320, 0.12],
-    ]) {
-      const oscilador = audio.createOscillator();
-      const ganho = audio.createGain();
-      oscilador.frequency.value = frequencia;
-      oscilador.connect(ganho);
-      ganho.connect(audio.destination);
-      const t0 = audio.currentTime + atraso;
-      ganho.gain.setValueAtTime(0.0001, t0);
-      ganho.gain.exponentialRampToValueAtTime(0.15, t0 + 0.02);
-      ganho.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
-      oscilador.start(t0);
-      oscilador.stop(t0 + 0.26);
-    }
-  } catch {
-    // Sem áudio disponível: a notificação continua na tela.
-  }
-};
 
 export function NotificacoesProvider({ children }: { children: ReactNode }) {
   const [divisoes, setDivisoes] = useState(vazio);
@@ -165,7 +138,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
         ),
         { position: "top-right", duration: 5000 },
       );
-      if (prefsRef.current.som) tocarSom();
+      if (prefsRef.current.som) tocarSom(n.tipo);
     });
     return () => fonte.close();
   }, [carregar, marcarLida]);
@@ -211,7 +184,6 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
           if (aberto) toast.dismiss();
         },
         versao,
-        tocarSom,
       }}
     >
       {children}
