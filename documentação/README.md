@@ -10,12 +10,11 @@ financeiro integrado ao Mercado Livre, desenvolvido pela Kanzas para a Modamym.
 
 ## Diagramas
 
-> Os diagramas desta pasta precisam ser atualizados para a versão final do sistema.
-
 - `Diagrama de Casos de Uso.drawio` e `Diagrama de Casos de Uso.png`: casos de uso gerais.
 - `diagramas-casos-de-uso/`: casos de uso por módulo (principal, produtos, categorias, famílias,
-  anúncios e financeiro).
-- `Diagrama Entidade Relacionamento.png`: DER do banco (a modelagem fica em `../banco de dados/`).
+  anúncios, financeiro e configurações).
+- `Diagrama Entidade Relacionamento.png`: DER completo do banco (a modelagem fica em `../banco de dados/`).
+- `diagramas-entidade-relacionamento/`: o mesmo DER dividido por assunto, como no documento.
 
 ## Outros
 
