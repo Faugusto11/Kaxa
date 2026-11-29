@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import type { GrupoNotificacao, NotificacaoModel, PreferenciasNotificacaoModel } from "@/model/notificacaoModel";
 import { Bell } from "@phosphor-icons/react";
@@ -62,11 +63,29 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
   const [preferencias, setPreferencias] = useState<PreferenciasNotificacaoModel>({ mostrar: true, som: true });
   const [versao, setVersao] = useState(0);
   const painelAberto = useRef(false);
+  const navigate = useNavigate();
   // O listener do SSE é criado uma vez; lê as preferências atuais por aqui.
   const prefsRef = useRef(preferencias);
   useEffect(() => {
     prefsRef.current = preferencias;
   }, [preferencias]);
+
+  const marcarLida = (n: NotificacaoModel) => {
+    if (n.lida) return;
+    const marcar = (lista: NotificacaoModel[]) => lista.map((x) => (x.id === n.id ? { ...x, lida: true } : x));
+    setDivisoes((atual) => ({ ...atual, [n.grupo]: { ...atual[n.grupo], itens: marcar(atual[n.grupo].itens) } }));
+    setNaoLidas((atual) => ({ ...atual, [n.grupo]: Math.max(0, (atual[n.grupo] ?? 0) - 1) }));
+    fetch(`/api/notificacoes/${n.id}/lida`, { method: "PATCH", credentials: "include" }).catch(() => {});
+  };
+
+  // Também lido pelo listener do SSE, que não é refeito a cada troca de página.
+  const abrirRef = useRef<(n: NotificacaoModel) => void>(() => {});
+  useEffect(() => {
+    abrirRef.current = (n) => {
+      marcarLida(n);
+      if (n.link) navigate(n.link);
+    };
+  });
 
   const carregar = useCallback(async () => {
     try {
@@ -112,8 +131,12 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
       if (!prefsRef.current.mostrar || painelAberto.current) return;
       toast.custom(
         (t) => (
-          <div
-            className={`flex items-start gap-3 w-[340px] max-w-[calc(100vw-32px)] rounded-xl border border-border bg-card px-4 py-3 shadow-lg transition-opacity ${t.visible ? "opacity-100" : "opacity-0"}`}
+          <button
+            onClick={() => {
+              toast.dismiss(t.id);
+              abrirRef.current(n);
+            }}
+            className={`flex items-start gap-3 w-[340px] max-w-[calc(100vw-32px)] rounded-xl border border-border bg-card px-4 py-3 text-left shadow-lg transition-opacity cursor-pointer hover:bg-muted ${t.visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
           >
             {/* Um ícone só: o mapa por tipo fica no sino, que carrega sob demanda. */}
             <span
@@ -125,7 +148,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
               <span className="block text-sm font-semibold text-foreground">{n.titulo}</span>
               <span className="block text-xs text-muted-foreground truncate">{n.texto}</span>
             </span>
-          </div>
+          </button>
         ),
         { position: "top-right", duration: 5000 },
       );
@@ -133,14 +156,6 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
     });
     return () => fonte.close();
   }, [carregar]);
-
-  const marcarLida = (n: NotificacaoModel) => {
-    if (n.lida) return;
-    const marcar = (lista: NotificacaoModel[]) => lista.map((x) => (x.id === n.id ? { ...x, lida: true } : x));
-    setDivisoes((atual) => ({ ...atual, [n.grupo]: { ...atual[n.grupo], itens: marcar(atual[n.grupo].itens) } }));
-    setNaoLidas((atual) => ({ ...atual, [n.grupo]: Math.max(0, (atual[n.grupo] ?? 0) - 1) }));
-    fetch(`/api/notificacoes/${n.id}/lida`, { method: "PATCH", credentials: "include" }).catch(() => {});
-  };
 
   const marcarTodas = () => {
     setDivisoes((atual) => {
