@@ -4,6 +4,7 @@ import { buscarAtributosCategoriaMercadoLivre, buscarCategoriaMercadoLivrePorId,
 import { buscarCategoriasPorNomeML, caminhoCategoriaML } from "../utils/arvoreCategoriasML.js";
 import { AtributoCategoriaMercadoLivre } from "../models/mercadoLivre.js";
 import { ErroController } from "../models/utils.js";
+import { limparAtributosForaDaCategoria } from "../services/produtos.js";
 
 // Dimensões e peso da embalagem (SELLER_PACKAGE_*) são medidas do produto físico, não da categoria:
 // ficam em colunas de `produto` e o payload do anúncio as monta em services/anuncios.ts. Aqui elas
@@ -629,6 +630,8 @@ export const deletarCategoria = async (req: Request, res: Response) => {
         return res.status(400).json({ error: "Informe id_categoria_destino para migrar os produtos." });
       }
     }
+
+    for (const p of produtos) await limparAtributosForaDaCategoria(conn, Number(p.id_produto));
 
     const atributosOrfaos = (await conn.query(
       `SELECT a.id_atributo FROM atributo a

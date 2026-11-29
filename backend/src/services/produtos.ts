@@ -326,6 +326,21 @@ export async function validarValoresDeLista(
   }
 }
 
+// Produto que muda de categoria perde os valores dos atributos que a categoria nova não tem (CT-20.2):
+// buscarAtributosProdutoML não filtra por categoria, e o valor antigo seguiria no anúncio.
+export async function limparAtributosForaDaCategoria(
+  exec: Pick<typeof db, "query">,
+  idProduto: number,
+) {
+  await exec.query(
+    `DELETE pao FROM produto_atributo_opcao pao
+     JOIN produto p ON p.id_produto = pao.id_produto
+     WHERE p.id_produto = ?
+       AND pao.id_atributo NOT IN (SELECT id_atributo FROM categoria_atributo WHERE id_categoria = p.id_categoria)`,
+    [idProduto],
+  );
+}
+
 // Um atributo com lista de opções descreve um conjunto de valores conhecidos — mas essa lista é um
 // espelho local (importada do ML ou digitada na categoria) e envelhece. Quando alguém preenche um
 // valor que não está nela, quem está incompleta é a lista: registra o valor como opção para que o
@@ -406,9 +421,9 @@ export async function atualizarDadosParaAnuncio(
   },
 ) {
   const existe = (await db.query(
-    `SELECT id_produto FROM produto WHERE id_produto = ?`,
+    `SELECT id_produto, id_categoria FROM produto WHERE id_produto = ?`,
     [idProduto],
-  )) as { id_produto: number }[];
+  )) as { id_produto: number; id_categoria: number }[];
 
   if (existe.length === 0) {
     throw { status: 404, message: "Produto não encontrado" };
@@ -447,6 +462,7 @@ export async function atualizarDadosParaAnuncio(
     const categorias = (await db.query(`SELECT id_categoria FROM categoria WHERE id_categoria = ?`, [dados.id_categoria])) as unknown[];
     if (categorias.length === 0) throw { status: 400, message: "Categoria não encontrada" };
     await db.query(`UPDATE produto SET id_categoria = ? WHERE id_produto = ?`, [dados.id_categoria, idProduto]);
+    if (Number(dados.id_categoria) !== Number(existe[0]?.id_categoria)) await limparAtributosForaDaCategoria(db, idProduto);
   }
   if (dados.gtin_produto !== undefined) {
     // Só dígitos, como o ML e a NF-e usam; o tamanho e o dígito verificador quem confere é a tela.
@@ -528,6 +544,10 @@ export async function serviceEditarProduto(p: ProductModel) {
       p.id_produto,
     ];
 
+    const anterior = (await db.query(`SELECT id_categoria FROM produto WHERE id_produto = ?`, [
+      p.id_produto,
+    ])) as { id_categoria: number }[];
+
     const resultado = (await db.query(query, values)) as {
       affectedRows: number | bigint;
     };
@@ -559,6 +579,9 @@ export async function serviceEditarProduto(p: ProductModel) {
           [p.id_produto, attr.id_atributo, valor],
         );
         await registrarOpcaoDigitada(db, attr.id_atributo, valor);
+      }
+      if (Number(anterior[0]?.id_categoria) !== Number(p.id_categoria)) {
+        await limparAtributosForaDaCategoria(db, Number(p.id_produto));
       }
       message = "Produto editado com sucesso";
       status = 200;
