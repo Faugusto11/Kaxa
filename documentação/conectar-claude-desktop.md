@@ -26,7 +26,8 @@ Kaxa direto na conversa. Exemplo: *"qual produto deu mais lucro em novembro?"*.
 
 ## 3. Instalar a extensão Kaxa
 
-1. Pegue o arquivo `kaxa.mcpb` (fica em `integracoes/claude-desktop/` no repositório).
+1. No Kaxa, em **Configurações → Conexões → Tokens de integração**, clique em **Baixar extensão** (arquivo
+   `kaxa.mcpb`).
 2. No Claude Desktop, abra **Configurações → Extensões → Configurações avançadas → Instalar extensão…** e
    escolha o arquivo. Dois cliques nele, ou arrastá-lo para **Extensões**, também funcionam.
 3. Clique em **Instalar** e, no campo **Token de integração**, cole o token copiado.

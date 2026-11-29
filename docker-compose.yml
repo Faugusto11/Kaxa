@@ -1,7 +1,7 @@
 services:
   db:
     image: mariadb:11.4
-    container_name: projeto-mm-db
+    container_name: ${NOME_CONTAINERS:-projeto-mm}-db
     restart: unless-stopped
     environment:
       # Mesmo fuso do nginx do servidor: datas no banco e nos logs batem sem conversão.
@@ -24,7 +24,7 @@ services:
     build:
       context: ./backend
       target: dev
-    container_name: projeto-mm-backend
+    container_name: ${NOME_CONTAINERS:-projeto-mm}-backend
     restart: unless-stopped
     depends_on:
       db:
@@ -59,7 +59,7 @@ services:
       # dev = Vite com HMR (padrão, uso local). prod = build estático servido por nginx, que é o
       # que deve rodar em qualquer ambiente acessível de fora — ver comentário no Dockerfile.
       target: ${FRONTEND_TARGET:-dev}
-    container_name: projeto-mm-frontend
+    container_name: ${NOME_CONTAINERS:-projeto-mm}-frontend
     restart: unless-stopped
     depends_on:
       - backend

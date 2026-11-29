@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { CaretRight, Copy, Key, Plus, Prohibit, ShieldCheck, Trash, Warning } from "@phosphor-icons/react";
+import { CaretRight, Copy, DownloadSimple, Key, Plus, Prohibit, ShieldCheck, Trash, Warning } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -274,10 +274,18 @@ const TokensIntegracao = () => {
             </p>
           </div>
         </div>
-        <Button onClick={abrirCriacao} className="flex-shrink-0 gap-1.5">
-          <Plus size={16} />
-          Novo token
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 flex-shrink-0">
+          <Button onClick={abrirCriacao} className="gap-1.5">
+            <Plus size={16} />
+            Novo token
+          </Button>
+          <Button asChild variant="outline" className="gap-1.5">
+            <a href="/kaxa.mcpb" download title="Extensão do Claude Desktop">
+              <DownloadSimple size={16} />
+              Baixar extensão
+            </a>
+          </Button>
+        </div>
       </div>
 
       <div className="border-t border-border">
