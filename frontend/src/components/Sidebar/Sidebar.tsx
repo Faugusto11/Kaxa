@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { useAuthContext } from "@/Context/AuthContext";
 import { useSidebar } from "@/Context/SidebarContext";
 import logoKaxa from "@/assets/kaxa/kaxa.png";
+import logoKaxaEscuro from "@/assets/kaxa/kaxa-escuro.png";
 
 // ─────────────────────────────────────────────────────────────────
 // DESKTOP: item direto
@@ -342,7 +343,8 @@ const Sidebar = () => {
         {/* Logo */}
         <div className="bg-sidebar-header flex items-center gap-2 h-17.5 shrink-0 overflow-hidden border-b border-white/[0.08]">
           <span className="px-2 flex items-center justify-center shrink-0">
-            <img src={logoKaxa} alt="Kaxa" className="h-12.25 w-auto" />
+            <img src={logoKaxa} alt="Kaxa" className="h-12.25 w-auto dark:hidden" />
+            <img src={logoKaxaEscuro} alt="Kaxa" className="hidden h-12.25 w-auto dark:block" />
           </span>
           {/* Nome + legenda. maxWidth 0 na sidebar colapsada: o texto some por
               completo em vez de ficar cortado no meio das letras nos 72px. */}
