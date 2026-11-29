@@ -6,6 +6,7 @@ import {
     tokenPermite,
 } from "../services/tokensIntegracao.js";
 import { DominioIntegracao, NivelAcessoIntegracao, TokenIntegracaoAutenticado } from "../models/tokensIntegracao.js";
+import { ESCOPOS_OPERACOES, OperacaoIntegracao } from "../openapi/escoposIntegracaoV1.js";
 import { db } from "../utils/banco.js";
 
 // Middleware à parte do `exigirAutenticacao`, de propósito (#46/#47): o 401 de sessão carrega
@@ -63,6 +64,10 @@ export const exigirEscopo =
 
         next();
     };
+
+// Todas as áreas que a operação exige, na mesma tabela que monta o openapi.json do token.
+export const exigirOperacao = (operacao: OperacaoIntegracao) =>
+    ESCOPOS_OPERACOES[operacao].map(([dominio, nivel]) => exigirEscopo(dominio, nivel));
 
 // Limite por token, não por IP (o consumidor é uma máquina só), e registro de cada chamada: qual
 // token, qual rota, quando e com que resultado (#47). Vem depois de `exigirTokenIntegracao`.

@@ -1,11 +1,12 @@
 # Conectar o Kaxa ao Claude Desktop
 
-Com esta conexão, o Claude (app de computador) consulta produtos, anúncios, vendas e o financeiro do
-Kaxa direto na conversa. Exemplo: *"qual produto deu mais lucro em novembro?"*.
+Com esta conexão, o Claude (app de computador) consulta e, se o token permitir, altera produtos,
+anúncios e vendas do Kaxa direto na conversa. Exemplo: *"qual produto deu mais lucro em novembro?"*.
 
 - Funciona em qualquer lugar com internet, mas só no computador onde foi configurado (não no
   celular nem no claude.ai).
-- É **somente leitura**: o Claude não altera nada no Kaxa nem no Mercado Livre.
+- **O token decide o que o Claude pode fazer.** A extensão apresenta o token ao Kaxa e recebe de volta
+  só as ferramentas permitidas: com um token de leitura, nenhum comando que altera dados aparece.
 
 ## 1. Pré-requisito
 
@@ -18,8 +19,9 @@ Kaxa direto na conversa. Exemplo: *"qual produto deu mais lucro em novembro?"*.
 3. Preencha:
    - **Nome:** por exemplo, `Claude Desktop`.
    - **Validade:** 30 dias, 90 dias ou 1 ano.
-   - **Acesso:** marque **Leitura** só nas áreas que o Claude pode ver. Deixe em **Sem acesso** o
-     que ele não deve ver (por exemplo, **Custos**, se não quiser expor custo e lucro).
+   - **Acesso:** marque **Leitura** só nas áreas que o Claude pode ver, e **Leitura e escrita** só nas
+     que ele pode alterar. Deixe em **Sem acesso** o que ele não deve ver (por exemplo, **Custos**, se
+     não quiser expor custo e lucro). Na dúvida, use **Leitura**.
 4. Clique em **Gerar token** e **copie o token**. Ele aparece só uma vez.
 
 > Para ver resumo e lucro do Financeiro, o token precisa de **Faturamento e lucro** e de **Custos**.
@@ -38,28 +40,21 @@ Para trocar o token, abra a extensão em **Settings → Extensions** e edite o c
 
 ### Alternativa: configuração manual
 
-Use só se a extensão não instalar. Este caminho exige o **Node.js** (versão 18 ou mais nova,
+Use só se a extensão não instalar. Este caminho exige o **Node.js** (versão 18.17 ou mais nova,
 <https://nodejs.org>) instalado no computador.
 
-1. No Claude Desktop, abra **Settings → Developer → Edit Config**. Isso abre o arquivo
-   `claude_desktop_config.json`:
-   - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-   - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-   - Linux: `~/.config/Claude/claude_desktop_config.json`
-2. Cole o conteúdo abaixo, trocando `SEU_TOKEN_AQUI` pelo token copiado. Se o arquivo já tiver um
-   bloco `"mcpServers"`, acrescente só o trecho `"kaxa": { ... }` dentro dele.
+1. O `kaxa.mcpb` é um arquivo zip: extraia-o numa pasta fixa (troque a extensão para `.zip` se precisar).
+2. No Claude Desktop, abra **Settings → Developer → Edit Config** (`claude_desktop_config.json`) e
+   acrescente o bloco abaixo, trocando o caminho e o token. Se já houver `"mcpServers"`, acrescente só o
+   trecho `"kaxa": { ... }` dentro dele.
 
 ```json
 {
   "mcpServers": {
     "kaxa": {
-      "command": "npx",
-      "args": ["-y", "@ivotoby/openapi-mcp-server"],
-      "env": {
-        "API_BASE_URL": "https://dev.modamym.com.br/api/integracao/v1",
-        "OPENAPI_SPEC_PATH": "https://dev.modamym.com.br/api/integracao/v1/openapi.json",
-        "API_HEADERS": "Authorization:Bearer SEU_TOKEN_AQUI"
-      }
+      "command": "node",
+      "args": ["/caminho/da/pasta/server/index.js"],
+      "env": { "KAXA_TOKEN": "SEU_TOKEN_AQUI" }
     }
   }
 }
@@ -71,7 +66,7 @@ Use só se a extensão não instalar. Este caminho exige o **Node.js** (versão 
 ## 4. Testar
 
 1. Numa conversa nova, clique no ícone de ferramentas: deve aparecer **kaxa** com as ferramentas
-   abaixo.
+   abaixo que o token permite.
 2. Peça: *"Use o kaxa para conferir o meu token"*. O Claude chama `descrever-token` e mostra as
    áreas liberadas.
 
@@ -91,6 +86,25 @@ Use só se a extensão não instalar. Este caminho exige o **Node.js** (versão 
 | `simular-preco` | Lucro e margem de um anúncio a outro preço, com a tarifa real do ML |
 | `cobertura-estoque` | Quantos dias o estoque dura, o que acabou e o que está parado |
 
+Com **Leitura e escrita**, aparecem também:
+
+| Área | Ferramentas |
+|---|---|
+| Produtos | `cadastrar-produto`, `editar-produto` (quantidade exige Estoque; custo exige Custos), `excluir-produto` (exige também Estoque) |
+| Categorias | `cadastrar-categoria`; com Produtos: `editar-categoria`, `importar-atributos-categoria`, `excluir-categoria` |
+| Famílias | `cadastrar-familia`, `editar-familia`, `vincular-produto-familia`, `desvincular-produto-familia`, `excluir-familia` |
+| Anúncios | `validar-anuncio`, `criar-anuncio`, `editar-anuncio`, `alterar-status-anuncio`, `adicionar-variacoes-anuncio`, `vincular-anuncio`, `sincronizar-anuncio`, `excluir-anuncio`; com Produtos: `salvar-dados-fiscais-anuncio` |
+| Tabelas de medidas | `criar-tabela-medidas`, `acrescentar-linha-tabela-medidas`, `excluir-tabela-medidas` |
+| Vendas (com Estoque) | `registrar-venda-manual`, `editar-venda-manual`, `cancelar-venda-manual`, `excluir-venda-manual`, `sincronizar-vendas` |
+
+As de apoio à leitura (`buscar-categoria`, `buscar-categorias-ml`, `atributos-categoria-ml`,
+`buscar-familia`, `variacoes-disponiveis-anuncio`, `dados-fiscais-anuncio`, `listar-tabelas-medidas`,
+`situacao-tabela-medidas`, `modelo-linha-tabela-medidas`, `documentos-venda`) seguem a leitura da área.
+Financeiro e Compras só têm leitura.
+
+O que altera anúncio vale na hora no Mercado Livre. O Claude Desktop pede permissão antes de cada
+ferramenta: em ferramentas que alteram dados, não marque **permitir sempre**.
+
 ### Análises prontas
 
 No Claude, clique no **+** da caixa de mensagem → **Kaxa** e escolha uma análise:
@@ -107,29 +121,30 @@ As análises de visitas e de preço consultam o Mercado Livre: exigem a conta co
 visitas chegam com algumas horas de atraso.
 
 Nunca saem pela integração: nome e apelido do comprador, endereço, fornecedor, chave e observação
-das notas de compra, usuários do sistema e a conexão com o Mercado Livre.
+das notas de compra, usuários do sistema e a conexão com o Mercado Livre. Também não há ferramenta para tokens, senha,
+conexão do Mercado Livre, envio de arquivos, entrada por NF-e nem campanhas.
 
 ## 5. Problemas comuns
 
 | Sintoma | Causa provável |
 |---|---|
 | "kaxa" não aparece nas ferramentas | JSON inválido (vírgula ou aspas) ou o Claude não foi fechado de verdade. Veja **Settings → Developer**, que mostra o erro. |
-| Erro `npx` não encontrado (manual) | Node.js não instalado, ou o Claude foi aberto antes da instalação. Reinicie o computador. |
+| Erro `node` não encontrado (manual) | Node.js não instalado, ou o Claude foi aberto antes da instalação. Reinicie o computador. |
 | `401` / token inválido | Token copiado errado, expirado ou revogado. Gere outro. |
-| `403` em uma ferramenta | O token não tem acesso àquela área. Gere um token com a área marcada. |
+| Uma ferramenta não aparece, ou `403` | O token não permite. Gere outro com a área e o nível certos e reabra o Claude. |
 | `429` | Mais de 60 chamadas no mesmo minuto. Espere um minuto. |
-| `404` em todas as ferramentas | `API_BASE_URL` sem o final `/api/integracao/v1`. |
 
 ## 6. Segurança
 
 - Na extensão, o token fica guardado pelo Claude Desktop. Na configuração manual, ele fica escrito
   no `claude_desktop_config.json`: não compartilhe esse arquivo.
 - Para cortar o acesso, revogue o token em **Configurações → Tokens de integração**. Vale na hora.
+- O bloqueio é feito pelo servidor em cada chamada; esconder a ferramenta é uma segunda camada.
 - Cada chamada fica registrada no Kaxa com o token usado.
 
 ## 7. Gerar uma versão nova da extensão
 
-Quando a API de integração ganhar rotas novas, a extensão já as enxerga sozinha (ela lê a spec do
-servidor ao abrir). Só é preciso gerar outro `kaxa.mcpb` se mudar o endereço do servidor, o ícone ou
+Quando a API de integração ganhar rotas novas, a extensão já as enxerga sozinha (ela pergunta ao
+servidor o que o token permite ao abrir). Só é preciso gerar outro `kaxa.mcpb` se mudar o endereço do servidor, o ícone ou
 os textos. Para isso, em `integracoes/claude-desktop/`, suba o `version` do `manifest.json` e rode
 `npm run pack`.

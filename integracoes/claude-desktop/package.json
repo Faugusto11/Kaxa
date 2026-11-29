@@ -3,9 +3,6 @@
   "private": true,
   "description": "Extensão do Claude Desktop que liga o Claude à API de integração do Kaxa",
   "scripts": {
-    "pack": "rm -rf node_modules && npm install --omit=dev && npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json && npx -y @anthropic-ai/mcpb@2.1.2 pack . ../../frontend/public/kaxa.mcpb"
-  },
-  "dependencies": {
-    "@ivotoby/openapi-mcp-server": "1.18.0"
+    "pack": "npx -y @anthropic-ai/mcpb@2.1.2 validate manifest.json && npx -y @anthropic-ai/mcpb@2.1.2 pack . ../../frontend/public/kaxa.mcpb"
   }
 }
