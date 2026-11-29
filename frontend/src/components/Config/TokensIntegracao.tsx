@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
+import { baixarExtensaoClaude } from "@/lib/extensaoClaude";
 
 // Tokens de integração externa (#46): o sistema concedendo acesso a algo de fora (vitrine, cliente
 // de IA via MCP). É o sentido oposto do card do Mercado Livre, por isso fica numa seção à parte.
@@ -279,11 +280,14 @@ const TokensIntegracao = () => {
             <Plus size={16} />
             Novo token
           </Button>
-          <Button asChild variant="outline" className="gap-1.5">
-            <a href="/kaxa.mcpb" download title="Extensão do Claude Desktop">
-              <DownloadSimple size={16} />
-              Baixar extensão
-            </a>
+          <Button
+            variant="outline"
+            className="gap-1.5"
+            title="Extensão do Claude Desktop"
+            onClick={() => baixarExtensaoClaude().catch(() => toast.error("Não foi possível baixar a extensão."))}
+          >
+            <DownloadSimple size={16} />
+            Baixar extensão
           </Button>
         </div>
       </div>

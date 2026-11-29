@@ -7,7 +7,8 @@ const readline = require("node:readline");
 const prompts = require("./prompts.json");
 const { version } = require("../manifest.json");
 
-const BASE = (process.env.KAXA_URL || "https://dev.modamym.com.br/api/integracao/v1").replace(/\/+$/, "");
+const API = "/api/integracao/v1";
+const BASE = enderecoDaApi(process.env.KAXA_URL);
 const TOKEN = (process.env.KAXA_TOKEN || "").trim();
 const PROTOCOLO = "2025-06-18";
 const PROTOCOLOS = ["2024-11-05", "2025-03-26", PROTOCOLO];
@@ -18,7 +19,22 @@ const INSTRUCOES =
   "Só use ferramenta que altera ou exclui dados quando o usuário pedir aquela alteração; antes de publicar, encerrar, excluir ou mudar preço, " +
   "mostre o que vai mudar e espere a confirmação. Se uma ferramenta que você esperava não aparece, o token não a permite: diga isso ao usuário.";
 
+// Aceita o endereço do site ou o da API; null se não serve. Sem HTTPS o token passaria aberto pela
+// rede, então http só vale na própria máquina.
+function enderecoDaApi(texto = "") {
+  let url;
+  try {
+    url = new URL(texto.trim());
+  } catch {
+    return null;
+  }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) return null;
+  return url.origin + url.pathname.replace(/\/+$/, "").replace(/\/api\/integracao\/v1$/, "") + API;
+}
+
 async function chamar(metodo, caminho, corpo) {
+  if (!BASE) throw new Error("Endereço do Kaxa inválido. Informe o endereço do site, começando com https://.");
   let resposta;
   try {
     resposta = await fetch(BASE + caminho, {

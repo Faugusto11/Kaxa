@@ -29,11 +29,13 @@ anúncios e vendas do Kaxa direto na conversa. Exemplo: *"qual produto deu mais 
 ## 3. Instalar a extensão Kaxa
 
 1. No Kaxa, em **Configurações → Conexões → Tokens de integração**, clique em **Baixar extensão** (arquivo
-   `kaxa.mcpb`).
+   `kaxa.mcpb`). O arquivo já leva o endereço do site de onde foi baixado.
 2. No Claude Desktop, abra **Configurações → Extensões → Configurações avançadas → Instalar extensão…** e
    escolha o arquivo. Dois cliques nele, ou arrastá-lo para **Extensões**, também funcionam.
-3. Clique em **Instalar** e, no campo **Token de integração**, cole o token copiado.
-4. Confira que a extensão **Kaxa** está ativada em **Settings → Extensions**.
+3. Clique em **Instalar**. O campo **Endereço do Kaxa** já vem preenchido com o site; no campo **Token de
+   integração**, cole o token gerado nesse mesmo site.
+4. Confira que a extensão **Kaxa (endereço do site)** está ativada em **Settings → Extensions**. Quem usa mais
+   de um Kaxa pode instalar a extensão de cada um.
 
 Para trocar o token, abra a extensão em **Settings → Extensions** e edite o campo. Para remover, use
 **Desinstalar** na mesma tela.
@@ -45,7 +47,7 @@ Use só se a extensão não instalar. Este caminho exige o **Node.js** (versão 
 
 1. O `kaxa.mcpb` é um arquivo zip: extraia-o numa pasta fixa (troque a extensão para `.zip` se precisar).
 2. No Claude Desktop, abra **Settings → Developer → Edit Config** (`claude_desktop_config.json`) e
-   acrescente o bloco abaixo, trocando o caminho e o token. Se já houver `"mcpServers"`, acrescente só o
+   acrescente o bloco abaixo, trocando o caminho, o endereço e o token. Se já houver `"mcpServers"`, acrescente só o
    trecho `"kaxa": { ... }` dentro dele.
 
 ```json
@@ -54,7 +56,7 @@ Use só se a extensão não instalar. Este caminho exige o **Node.js** (versão 
     "kaxa": {
       "command": "node",
       "args": ["/caminho/da/pasta/server/index.js"],
-      "env": { "KAXA_TOKEN": "SEU_TOKEN_AQUI" }
+      "env": { "KAXA_URL": "https://endereco-do-seu-kaxa", "KAXA_TOKEN": "SEU_TOKEN_AQUI" }
     }
   }
 }
@@ -130,7 +132,8 @@ conexão do Mercado Livre, envio de arquivos, entrada por NF-e nem campanhas.
 |---|---|
 | "kaxa" não aparece nas ferramentas | JSON inválido (vírgula ou aspas) ou o Claude não foi fechado de verdade. Veja **Settings → Developer**, que mostra o erro. |
 | Erro `node` não encontrado (manual) | Node.js não instalado, ou o Claude foi aberto antes da instalação. Reinicie o computador. |
-| `401` / token inválido | Token copiado errado, expirado ou revogado. Gere outro. |
+| `401` / token inválido | Token copiado errado, expirado, revogado ou gerado em outro Kaxa. Gere outro no site do campo **Endereço do Kaxa**. |
+| Endereço do Kaxa inválido | O endereço precisa começar com `https://` (`http://` só vale na própria máquina). |
 | Uma ferramenta não aparece, ou `403` | O token não permite. Gere outro com a área e o nível certos e reabra o Claude. |
 | `429` | Mais de 60 chamadas no mesmo minuto. Espere um minuto. |
 
@@ -145,6 +148,6 @@ conexão do Mercado Livre, envio de arquivos, entrada por NF-e nem campanhas.
 ## 7. Gerar uma versão nova da extensão
 
 Quando a API de integração ganhar rotas novas, a extensão já as enxerga sozinha (ela pergunta ao
-servidor o que o token permite ao abrir). Só é preciso gerar outro `kaxa.mcpb` se mudar o endereço do servidor, o ícone ou
+servidor o que o token permite ao abrir). Só é preciso gerar outro `kaxa.mcpb` se mudar o servidor da extensão, o ícone ou
 os textos. Para isso, em `integracoes/claude-desktop/`, suba o `version` do `manifest.json` e rode
 `npm run pack`.
