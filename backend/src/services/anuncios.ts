@@ -6,6 +6,7 @@ import {
     renomearFamiliaUserProductsML,
     atualizarDescricaoMercadoLivre,
     buscarAnunciosEmLoteMercadoLivre,
+    buscarPrecoPadraoMercadoLivre,
     buscarAtributosCategoriaMercadoLivre,
     buscarDominioCategoriaMercadoLivre,
     buscarFichaGradeMercadoLivre,
@@ -506,6 +507,7 @@ const persistirAnuncioComVariacoes = async (accessToken: string, anuncio: Anunci
         anuncio.id, anuncio.title, normalizarTipoAnuncio(anuncio.listing_type_id), status, anuncio.permalink, descricao || null,
     );
 
+    const precoPadrao = await buscarPrecoPadraoMercadoLivre(accessToken, anuncio);
     const codigos: string[] = [];
     for (const variacao of anuncio.variations) {
         const codigoItem = `${anuncio.id}-VAR-${variacao.id}`;
@@ -514,7 +516,7 @@ const persistirAnuncioComVariacoes = async (accessToken: string, anuncio: Anunci
         // Formato com "variations": a grade é do anúncio, e a linha de cada variação não vem nesta
         // resposta — fica só o código da tabela, que já é o que a tela precisa mostrar.
         const idItem = await upsertAnuncioItem(
-            idAnuncio, codigoItem, nomeItem, variacao.price, variacao.available_quantity, normalizarStatusItemML(anuncio.status), null, anuncio.permalink,
+            idAnuncio, codigoItem, nomeItem, variacao.price ?? precoPadrao, variacao.available_quantity, normalizarStatusItemML(anuncio.status), null, anuncio.permalink,
             { codigo_grade_ml: gradePublicadaML(anuncio).codigo_grade_ml, codigo_linha_grade_ml: null },
         );
         if (idItem) await sincronizarImagensItem(idItem, fotos);
@@ -544,7 +546,7 @@ const persistirAnuncioFamilia = async (accessToken: string, familyId: string, me
         codigos.push(membro.id);
         const idItem = await upsertAnuncioItem(
             idAnuncio, membro.id, montarNomeVariacaoFamilia(membro),
-            membro.price, membro.available_quantity, normalizarStatusItemML(membro.status),
+            await buscarPrecoPadraoMercadoLivre(accessToken, membro), membro.available_quantity, normalizarStatusItemML(membro.status),
             montarAtributosVariacao(membro), membro.permalink, gradePublicadaML(membro),
         );
         if (idItem) await sincronizarImagensItem(idItem, extrairFotosML(membro));
@@ -564,7 +566,7 @@ const persistirAnuncioAvulso = async (accessToken: string, anuncio: AnuncioML) =
 
     const codigoItem = `${anuncio.id}-UNICO`;
     const idItem = await upsertAnuncioItem(
-        idAnuncio, codigoItem, null, anuncio.price, anuncio.available_quantity,
+        idAnuncio, codigoItem, null, await buscarPrecoPadraoMercadoLivre(accessToken, anuncio), anuncio.available_quantity,
         normalizarStatusItemML(anuncio.status), null, anuncio.permalink,
         gradePublicadaML(anuncio),
     );
@@ -1342,6 +1344,10 @@ const formatarValorAtributoML = (valor: string, nomeUnidade: string | null): str
     return `${valorLimpo} ${nomeUnidade}`;
 };
 
+// Todo anúncio é de item novo. O atributo substitui o campo "condition" do /items, que o ML vai
+// descontinuar; o id do valor é o mesmo em todas as categorias. O filtro evita mandá-lo duas vezes.
+const ITEM_NOVO_ML = { id: "ITEM_CONDITION", value_id: "2230284" };
+
 // Monta o array "attributes" do payload do ML a partir dos atributos preenchidos no produto,
 // incluindo SELLER_SKU para manter o SKU local rastreável dentro do próprio anúncio no ML.
 // Converte os atributos preenchidos do produto (que têm código do ML) para o formato aceito pelo
@@ -1351,7 +1357,7 @@ const mapearAtributosML = (
     atributosProduto: { codigo_atributo_ml: string | null; valor: string; nome_unidade: string | null }[],
 ): { id: string; value_name: string }[] =>
     atributosProduto
-        .filter((a) => a.codigo_atributo_ml)
+        .filter((a) => a.codigo_atributo_ml && a.codigo_atributo_ml !== ITEM_NOVO_ML.id)
         .map((a) => ({ id: a.codigo_atributo_ml as string, value_name: formatarValorAtributoML(a.valor, a.nome_unidade) }));
 
 // Medidas da embalagem no formato que o ML espera: SELLER_PACKAGE_* são atributos number_unit, com
@@ -2180,9 +2186,9 @@ export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?:
         currency_id: "BRL",
         available_quantity: dados.quantidade_anuncio_item,
         buying_mode: "buy_it_now",
-        condition: "new",
         listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
         attributes: [
+            ITEM_NOVO_ML,
             ...mapearAtributosML(atributosProduto),
             ...atributosEmbalagemML(produto),
             ...atributosGtinML(regraGtin, produto),
@@ -2391,9 +2397,9 @@ export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?:
             currency_id: "BRL",
             available_quantity: m.item.quantidade_anuncio_item,
             buying_mode: "buy_it_now",
-            condition: "new",
             listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[dados.tipo_anuncio],
             attributes: [
+                ITEM_NOVO_ML,
                 ...mapearAtributosML(m.atributos),
                 ...atributosEmbalagemML(m.produto),
                 ...atributosGtinML(regraGtin, m.produto),
@@ -2800,9 +2806,9 @@ export const adicionarVariacoesAnuncio = async (
         currency_id: "BRL",
         available_quantity: m.item.quantidade_anuncio_item,
         buying_mode: "buy_it_now",
-        condition: "new",
         listing_type_id: TIPO_ANUNCIO_PARA_LISTING_TYPE[detalhe.tipo_anuncio],
         attributes: [
+            ITEM_NOVO_ML,
             ...mapearAtributosML(m.atributos),
             ...atributosEmbalagemML(m.produto),
             ...atributosGtinML(regraGtin, m.produto),

@@ -226,7 +226,15 @@ const processarPromocao = async (notificacao: NotificacaoMercadoLivre): Promise<
 const processarPagamento = async (notificacao: NotificacaoMercadoLivre): Promise<string> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const idPagamento = extrairIdDoRecurso(notificacao.resource);
-    const pagamento = await buscarPagamentoMercadoPago(accessToken, idPagamento);
+    // Desde 30/08/2026 o ML exige app separado do Mercado Pago: sem os escopos urn:mp o pagamento não
+    // é legível. O reembolso chega também pelo orders_v2 (pedido "cancelled"); só a contestação no
+    // cartão pode não chegar por lá.
+    const pagamento = await buscarPagamentoMercadoPago(accessToken, idPagamento).catch((erro) => {
+        if (erro?.status === 401 || erro?.status === 403) {
+            throw { ignorada: true, motivo: `Pagamento ${idPagamento}: o aplicativo não tem acesso ao Mercado Pago; o cancelamento chega pelo pedido.` };
+        }
+        throw erro;
+    });
 
     if (!STATUS_PAGAMENTO_ESTORNADO.has(pagamento.status)) {
         throw {

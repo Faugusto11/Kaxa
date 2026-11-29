@@ -511,7 +511,7 @@ export const buscarEnvioMercadoLivre = async (accessToken: string, idEnvio: stri
 export const buscarCustoEnvioVendedorML = async (accessToken: string, idEnvio: string | number): Promise<number | null> => {
   try {
     const resposta = await axios.get<{ senders?: { cost?: number }[] }>(`${mercadoLivreApiUrl}/shipments/${idEnvio}/costs`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: { Authorization: `Bearer ${accessToken}`, "x-format-new": "true" },
     });
     const custo = resposta.data.senders?.[0]?.cost;
     return typeof custo === "number" ? custo : null;
@@ -1411,6 +1411,12 @@ export const buscarAplicacaoMercadoLivre = async (
 
 const LIMITE_MULTIGET = 20;
 
+const CAMPOS_ANUNCIO_ML = [
+  "id", "title", "price", "available_quantity", "sold_quantity", "status",
+  "sub_status", "listing_type_id", "permalink", "thumbnail", "category_id", "variations",
+  "family_id", "family_name", "user_product_id", "catalog_product_id", "attributes", "pictures",
+];
+
 export const buscarAnunciosEmLoteMercadoLivre = async (
   accessToken: string,
   codigos: string[],
@@ -1427,6 +1433,9 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
   }
 
   try {
+    // /items/bulk substitui /items?ids=, descontinuado pelo ML em 25/10/2026 (desde então responde
+    // 403 ResourceDeprecated em parte das chamadas). Nele os campos levam o prefixo "body.".
+    //
     // Sem "attributes" o multiget devolve um conjunto reduzido de campos e NÃO traz "variations",
     // fazendo anúncios com variação serem tratados como item único. include_attributes=all garante
     // os nomes dos atributos das variações (attribute_combinations).
@@ -1434,18 +1443,40 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
     // family_id/family_name/user_product_id identificam anúncios que são variações (tamanho/cor)
     // do MESMO produto publicadas como MLBs separados — o ML não usa "variations" nesse caso, só
     // agrupa pelo family_id. "attributes" traz SIZE/COLOR de cada membro para nomear a variação.
-    const resposta = await axios.get(`${mercadoLivreApiUrl}/items`, {
+    const resposta = await axios.get(`${mercadoLivreApiUrl}/items/bulk`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       params: {
         ids: codigos.join(","),
-        attributes: "id,title,price,available_quantity,sold_quantity,status,sub_status,listing_type_id,permalink,thumbnail,category_id,variations,family_id,family_name,user_product_id,catalog_product_id,attributes,pictures",
+        attributes: ["id", "status_code", ...CAMPOS_ANUNCIO_ML.map((c) => `body.${c}`)].join(","),
         include_attributes: "all",
       },
     });
 
-    const resultados: { code: number; body: AnuncioML }[] = resposta.data;
-    return resultados.filter((r) => r.code === 200).map((r) => r.body);
+    const resultados: { status_code: number; body: AnuncioML }[] = resposta.data;
+    return resultados.filter((r) => r.status_code === 200).map((r) => r.body);
   } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Preço que o vendedor definiu (standard), sem promoção — é o que o PUT /items grava. Vem de
+// /items/{id}/prices porque o ML vai retirar "price" do /items (os dois batiam nos 93 anúncios da
+// conta em 29/11/2026; o /sale_price traz o preço já com a promoção, que não é o gravado).
+export const buscarPrecoPadraoMercadoLivre = async (accessToken: string, anuncio: AnuncioML): Promise<number> => {
+  try {
+    const resposta = await axios.get<{ prices?: { type: string; amount: number; conditions?: { context_restrictions?: string[] } }[] }>(
+      `${mercadoLivreApiUrl}/items/${anuncio.id}/prices`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    const padrao = (resposta.data.prices ?? []).filter((p) => p.type === "standard");
+    const geral = padrao.find((p) => !p.conditions?.context_restrictions?.length)
+      ?? padrao.find((p) => p.conditions?.context_restrictions?.includes("channel_marketplace"));
+    const preco = geral?.amount ?? anuncio.price;
+    if (preco == null) throw { status: 502, message: `O Mercado Livre não informou o preço do anúncio ${anuncio.id}` };
+    return preco;
+  } catch (error) {
+    // Enquanto o /items ainda trouxer o preço, uma falha aqui não derruba a sincronização.
+    if (anuncio.price != null) return anuncio.price;
     return tratarErroMercadoLivre(error);
   }
 };
@@ -1453,7 +1484,7 @@ export const buscarAnunciosEmLoteMercadoLivre = async (
 export type AnuncioML = {
   id: string;
   title: string;
-  price: number;
+  price?: number | null;
   available_quantity: number;
   // Quantidade já vendida no ML. Uma vez > 0, o ML passa a rejeitar alteração de título
   // (title), condition e buying_mode via PUT /items/{id} — ver anuncioPossuiVenda em services/anuncios.ts.
@@ -1466,7 +1497,7 @@ export type AnuncioML = {
   listing_type_id: string;
   permalink: string;
   thumbnail: string;
-  variations: { id: number; attribute_combinations: { name: string; value_name: string }[]; price: number; available_quantity: number; sold_quantity?: number; attribute_combinations_as_string?: string }[];
+  variations: { id: number; attribute_combinations: { name: string; value_name: string }[]; price?: number | null; available_quantity: number; sold_quantity?: number; attribute_combinations_as_string?: string }[];
   category_id: string;
   description?: { plain_text?: string };
   // Agrupamento de variações publicadas como MLBs separados (ver buscarAnunciosEmLoteMercadoLivre).

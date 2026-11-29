@@ -28,7 +28,7 @@
   (também bloqueia `condition` e `buying_mode`). A exceção documentada é para contas de "Lojas
   oficiais" do ML, fora do escopo deste projeto.
 - O campo `sold_quantity` é retornado pelo recurso de item padrão (`GET /items/{id}`) e também no
-  endpoint de multiget (`GET /items?ids=...&attributes=...,sold_quantity,...`) usado neste projeto
+  endpoint de multiget (`GET /items/bulk?ids=...&attributes=...,body.sold_quantity,...`) usado neste projeto
   em `buscarAnunciosEmLoteMercadoLivre` (`backend/src/utils/mercadoLivre.ts`).
 - Para itens com variações, `sold_quantity` existe tanto no nível raiz do item quanto em cada
   objeto de `variations[]` — é preciso checar os dois níveis.

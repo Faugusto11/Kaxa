@@ -1042,7 +1042,7 @@ o vendedor apaga pelo site, ou o ML descarta sozinho um item encerrado antigo. R
 resolve — o registro local ficaria para sempre como encerrado apontando para um item inexistente.
 Por isso `processarItem()` chama `removerAnuncioExcluidoNoML()` **antes** de ressincronizar; ela
 reconhece os dois casos pelo mesmo multiget do sync: item apagado volta com `"deleted"` em
-`sub_status` (ver seção 2.1), item já descartado de vez não volta (o multiget só entrega `code 200`).
+`sub_status` (ver seção 2.1), item já descartado de vez não volta (o multiget só entrega `status_code 200`).
 Em anúncio de família só o membro notificado é removido (`anuncio_item`); o pai cai apenas quando era
 o último MLB do grupo. Membro ou anúncio **com venda registrada** não é removido do local: o pai é
 **arquivado** (`arquivado_anuncio`, some da listagem e resta no financeiro), pela mesma regra do
@@ -1534,6 +1534,20 @@ principal.
 
 ---
 
+## 18. Recursos descontinuados e substitutos adotados (29/11/2026)
+
+| Antes | Agora | Aviso do ML |
+|---|---|---|
+| `GET /items?ids=` (`code`) | `GET /items/bulk?ids=` (`status_code`, campos com prefixo `body.`) | Migrar até 25/10/2026; o antigo responde 403 `ResourceDeprecated` em parte das chamadas |
+| `price` do `GET /items` | `GET /items/{id}/prices`, entrada `standard` (o preço que o vendedor definiu; `/sale_price` já traz a promoção) | Campo será retirado, sem data; criar e editar preço continua no `/items` |
+| `condition: "new"` na criação | atributo `ITEM_CONDITION` com `value_id` `2230284` | `condition` mantido só por compatibilidade |
+| `GET /shipments/{id}/costs` sem cabeçalho | com `x-format-new: true` | Obrigatório desde 12/10/2025 |
+| App com escopos `urn:mp:` | App só do Mercado Livre | Desde 30/08/2026 o app que não separar perde o acesso às APIs |
+
+Sem os escopos do Mercado Pago, a notificação `payments` é ignorada e o reembolso chega pelo
+`orders_v2`: nos 33 pedidos com estorno da conta, 32 vieram `cancelled` e 1 (contestação no cartão)
+continuou `paid`.
+
 ## Fontes
 
 - <https://developers.mercadolivre.com.br/pt_br/produto-sincronizacao-de-publicacoes>
@@ -1563,3 +1577,8 @@ principal.
 - <https://developers.mercadolivre.com.br/pt_br/ofertas-relampago>
 - <https://developers.mercadolibre.com.ar/en_us/lightning-deal>
 - <https://global-selling.mercadolibre.com/devsite/en_us/seller-campaign/lightning-deal-gs>
+- <https://developers.mercadolivre.com.br/pt_br/itens-e-buscas>
+- <https://developers.mercadolivre.com.br/pt_br/api-de-precos>
+- <https://developers.mercadolivre.com.br/pt_br/gerenciamento-de-envios>
+- <https://developers.mercadolivre.com.br/pt_br/publicacao-de-produtos>
+- <https://developers.mercadolivre.com.br/pt_br/gerencie-seu-aplicativo>
