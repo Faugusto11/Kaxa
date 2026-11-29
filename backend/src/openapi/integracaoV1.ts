@@ -125,7 +125,7 @@ const ATRIBUTOS_CATEGORIA = lista(
 );
 
 const IMAGENS = lista(
-    "Fotos em ordem; a primeira é a capa.",
+    "Fotos em ordem; a primeira é a capa. Precisam mostrar o próprio produto: foto que não corresponde faz o Mercado Livre segurar o anúncio.",
     objeto({ url_imagem: texto("URL pública da foto (JPG ou PNG) ou URL já hospedada no Mercado Livre."), ordem_exibicao_imagem: inteiro("Posição, a partir de 0.") }, ["url_imagem", "ordem_exibicao_imagem"]),
 );
 
@@ -144,7 +144,7 @@ const CORPO_ANUNCIO = objeto(
     {
         tipo_origem_anuncio: { type: "string", enum: ["produto", "familia"], description: "Anúncio de um produto ou de uma família com variações." },
         tipo_anuncio: { type: "string", enum: ["classico", "premium"] },
-        titulo_anuncio: { type: "string", maxLength: 60 },
+        titulo_anuncio: { type: "string", maxLength: 60, description: "Nome genérico, sem cor e sem tamanho. Em família, o nome publicado é o da família." },
         descricao_anuncio: texto("Descrição em texto puro."),
         imagens: IMAGENS,
         codigo_grade_ml: texto("Tabela de medidas, obrigatória em moda (veja /tabelas-medidas/situacao)."),
@@ -176,6 +176,13 @@ const CORPO_VENDA = objeto(
 const IDS_PRODUTOS: Parametro = { ...consulta("ids", "Ids dos produtos, separados por vírgula."), required: true };
 const ID_TEXTO: Parametro = { ...ID, description: "Id da tabela de medidas no Mercado Livre.", schema: { type: "string" } };
 const ML = " Altera o Mercado Livre na hora; exige a conta conectada.";
+// Comportamentos do Mercado Livre que o modelo precisa saber para não tirar conclusão errada
+// (documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md, seções 2, 2.1, 3, 6, 7.1 e 10).
+const TITULO_ML = " O Mercado Livre monta o título sozinho: nome genérico + atributos de variação (cor, tamanho). Por isso o nome vai sem cor e sem tamanho, senão saem repetidos.";
+const ANALISE_ML =
+    " Depois de publicado, o anúncio pode ficar em_analise: é normal, não é falha, e em geral ele ativa sozinho. Não publique outro no lugar; consulte depois com buscarAnuncio. Se continuar preso, o Mercado Livre pode ter pedido correção (foto ou título que não corresponde ao produto, por exemplo): o motivo aparece no painel do Mercado Livre.";
+const FAMILIA_ML =
+    " Cada variação vira um anúncio próprio (um MLB), que o Mercado Livre agrupa na mesma página quando os atributos que não variam são iguais. As combinações de cor e tamanho não podem se repetir.";
 
 export const openapiIntegracaoV1 = {
     openapi: "3.1.0",
@@ -249,7 +256,7 @@ export const openapiIntegracaoV1 = {
             "listarAnuncios",
             "Anúncios",
             "Lista anúncios do Mercado Livre",
-            "Anúncios publicados ou importados: código (MLB ou FAM- para grupo de variações), título, tipo (classico ou premium), status, link público, faixa de preço e quantidade anunciada. Exige a área anuncios.",
+            "Anúncios publicados ou importados: código (MLB ou FAM- para grupo de variações), título, tipo (classico ou premium), status, link público, faixa de preço e quantidade anunciada. Status em_analise = publicado, aguardando a liberação do Mercado Livre, que costuma vir sozinha; não é falha. Exige a área anuncios.",
             [
                 consulta("status", "Filtra por status do anúncio. Valor fora da lista devolve 400.", { type: "string", enum: ["rascunho", "ativo", "pausado", "em_analise", "encerrado"] }),
                 consulta("busca", "Trecho do título do anúncio."),
@@ -257,7 +264,7 @@ export const openapiIntegracaoV1 = {
             ],
             true,
         ),
-            ...escrita("post", "criarAnuncio", "Anúncios", "Publica um anúncio", "Publica um anúncio novo no Mercado Livre, a partir de um produto ou de uma família. Antes, use validarAnuncio e confirme preço e quantidade com o usuário. Com o modo homologação ligado, só valida." + ML, [], CORPO_ANUNCIO),
+            ...escrita("post", "criarAnuncio", "Anúncios", "Publica um anúncio", "Publica um anúncio novo no Mercado Livre, a partir de um produto ou de uma família. Antes, use validarAnuncio e confirme preço e quantidade com o usuário. Com o modo homologação ligado, só valida." + TITULO_ML + FAMILIA_ML + ANALISE_ML + ML, [], CORPO_ANUNCIO),
         },
         "/anuncios/{id}": {
             ...leitura(
@@ -268,7 +275,7 @@ export const openapiIntegracaoV1 = {
             [ID],
             false,
         ),
-            ...escrita("patch", "editarAnuncio", "Anúncios", "Altera um anúncio", "Altera título, descrição, status, preço, quantidade e fotos. Só o que vier muda, mas cada item enviado precisa do preço e da quantidade finais." + ML, [ID], objeto({
+            ...escrita("patch", "editarAnuncio", "Anúncios", "Altera um anúncio", "Altera título, descrição, status, preço, quantidade e fotos. Só o que vier muda, mas cada item enviado precisa do preço e da quantidade finais. O preço é o normal, sem promoção. Se a resposta trouxer aviso de preço (automação de preços ligada no Mercado Livre), ele não mudou: avise o usuário. Trocar o título muda o nome genérico, e o título novo leva cerca de 1 minuto para aparecer. Variação já vendida pode ter alteração recusada pelo Mercado Livre." + TITULO_ML + ML, [ID], objeto({
                 titulo_anuncio: { type: "string", maxLength: 60 },
                 descricao_anuncio: texto("Descrição em texto puro."),
                 status_anuncio: { type: "string", enum: ["ativo", "pausado", "encerrado"] },
@@ -283,7 +290,7 @@ export const openapiIntegracaoV1 = {
                     atributos_variacao: restrito("produtos", ATRIBUTOS),
                 }, ["id_anuncio_item", "valor_venda_anuncio_item", "quantidade_anuncio_item"])),
             })),
-            ...escrita("delete", "excluirAnuncio", "Anúncios", "Exclui um anúncio", "Exclui um anúncio encerrado ou rascunho. Não tem volta; com vendas, fica arquivado no financeiro." + ML, [ID]),
+            ...escrita("delete", "excluirAnuncio", "Anúncios", "Exclui um anúncio", "Exclui um anúncio encerrado ou rascunho; ativo ou pausado precisa ser encerrado antes. Não tem volta; com vendas, fica arquivado no financeiro." + ML, [ID]),
         },
         "/vendas": {
             ...leitura(
@@ -302,7 +309,7 @@ export const openapiIntegracaoV1 = {
             ],
             true,
         ),
-            ...escrita("post", "registrarVendaManual", "Vendas", "Registra uma venda manual", "Registra uma venda fora do Mercado Livre e baixa o estoque dos produtos.", [], CORPO_VENDA),
+            ...escrita("post", "registrarVendaManual", "Vendas", "Registra uma venda manual", "Registra uma venda fora do Mercado Livre e baixa o estoque dos produtos. Não use para venda do Mercado Livre: ela entra e baixa o estoque sozinha, e o registro duplicaria a venda e a baixa.", [], CORPO_VENDA),
         },
         "/vendas/{id}": {
             ...leitura("buscarVenda", "Vendas", "Busca uma venda pelo id", "Mesmos campos da listagem, para uma venda. Exige a área vendas.", [ID], false),
@@ -434,16 +441,16 @@ export const openapiIntegracaoV1 = {
         },
         "/familias/{id}/produtos": escrita("post", "vincularProdutoFamilia", "Catálogo", "Põe um produto na família", "Vincula o produto à família; sai da anterior, se tinha.", [ID], objeto({ idProduto: inteiro("Produto.") }, ["idProduto"])),
         "/familias/produtos/{idProduto}": escrita("delete", "desvincularProdutoFamilia", "Catálogo", "Tira um produto da família", "O produto continua cadastrado, sem família.", [{ ...ID, name: "idProduto", description: "Produto." }]),
-        "/anuncios/validar": escrita("post", "validarAnuncio", "Anúncios", "Valida um anúncio sem publicar", "Mesmo corpo de criarAnuncio. Confere no Mercado Livre se seria aceito; não publica nada. Exige a conta conectada.", [], CORPO_ANUNCIO),
-        "/anuncios/{id}/status": escrita("patch", "alterarStatusAnuncio", "Anúncios", "Pausa, ativa ou encerra um anúncio", "Encerrar não tem volta: o anúncio não pode ser reativado." + ML, [ID], objeto({ status: { type: "string", enum: ["ativo", "pausado", "encerrado"] } }, ["status"])),
+        "/anuncios/validar": escrita("post", "validarAnuncio", "Anúncios", "Valida um anúncio sem publicar", "Mesmo corpo de criarAnuncio. Confere no Mercado Livre se seria aceito; não publica nada. Aviso não reprova: só diz o que o Mercado Livre vai mudar por conta própria. Passar aqui não garante que ele não vá analisar o anúncio depois. Exige a conta conectada." + TITULO_ML + FAMILIA_ML, [], CORPO_ANUNCIO),
+        "/anuncios/{id}/status": escrita("patch", "alterarStatusAnuncio", "Anúncios", "Pausa, ativa ou encerra um anúncio", "Pausar é reversível; encerrar não tem volta: o anúncio não pode ser reativado, só criado de novo, com outro código. Em dúvida, pause. Em família, o resultado pode variar por variação: leia os avisos." + ML, [ID], objeto({ status: { type: "string", enum: ["ativo", "pausado", "encerrado"] } }, ["status"])),
         "/anuncios/{id}/variacoes-disponiveis": leitura("variacoesDisponiveisAnuncio", "Anúncios", "Produtos que podem virar variação", "Produtos da família do anúncio ainda sem anúncio ativo, com o estoque disponível e os atributos.", [ID], false),
-        "/anuncios/{id}/variacoes": escrita("post", "adicionarVariacoesAnuncio", "Anúncios", "Publica novas variações", "Acrescenta produtos da família (veja variacoesDisponiveisAnuncio) a um anúncio de família." + ML, [ID], objeto({ itens: lista("Variações.", ITEM_FAMILIA), codigo_grade_ml: texto("Tabela de medidas, só se o anúncio ainda não tem.") }, ["itens"])),
+        "/anuncios/{id}/variacoes": escrita("post", "adicionarVariacoesAnuncio", "Anúncios", "Publica novas variações", "Acrescenta produtos da família (veja variacoesDisponiveisAnuncio) a um anúncio de família que não esteja encerrado." + FAMILIA_ML + ANALISE_ML + ML, [ID], objeto({ itens: lista("Variações.", ITEM_FAMILIA), codigo_grade_ml: texto("Tabela de medidas, só se o anúncio ainda não tem.") }, ["itens"])),
         "/anuncios/{id}/dados-fiscais": {
             ...leitura("dadosFiscaisAnuncio", "Anúncios", "Dados fiscais dos produtos do anúncio", "NCM, CEST e origem de cada produto no sistema e no Mercado Livre, e o que falta.", [ID], false),
             ...escrita("put", "salvarDadosFiscaisAnuncio", "Anúncios", "Grava os dados fiscais", "Grava no sistema e envia ao Mercado Livre, sobrescrevendo o que está lá." + ML, [ID], objeto({ produtos: lista("Produtos do anúncio.", objeto({ id_produto: inteiro("Produto."), ncm_produto: texto("NCM, 8 dígitos."), cest_produto: texto("CEST, 7 dígitos."), origem_produto: { type: "integer", minimum: 0, maximum: 8 } }, ["id_produto", "ncm_produto", "origem_produto"])) }, ["produtos"])),
         },
         "/anuncios/{id}/vinculo": escrita("patch", "vincularAnuncio", "Anúncios", "Liga o anúncio a um produto ou família", "Liga ou desliga o anúncio do estoque. Ligar a um produto preenche o custo das vendas antigas sem custo. Não altera o Mercado Livre.", [ID], objeto({ tipo: { type: "string", enum: ["produto", "familia", "desvincular"] }, idProduto: inteiro("Em tipo=produto."), idFamilia: inteiro("Em tipo=familia.") }, ["tipo"])),
-        "/anuncios/{id}/sincronizar": escrita("post", "sincronizarAnuncio", "Anúncios", "Atualiza um anúncio pelo Mercado Livre", "Traz para o sistema o que está no Mercado Livre. Exige a conta conectada.", [ID]),
+        "/anuncios/{id}/sincronizar": escrita("post", "sincronizarAnuncio", "Anúncios", "Atualiza um anúncio pelo Mercado Livre", "Traz para o sistema o que está no Mercado Livre. Use quando o status parecer desatualizado, por exemplo em_analise há muito tempo. Exige a conta conectada.", [ID]),
         "/tabelas-medidas": {
             ...leitura("listarTabelasMedidas", "Tabelas de medidas", "Tabelas de medidas da conta", "Tabelas do domínio dos produtos e o modelo para criar uma (colunas, obrigatórias, gêneros). Exige a conta conectada.", [IDS_PRODUTOS, consulta("template", "Gênero do modelo.")], false),
             ...escrita("post", "criarTabelaMedidas", "Tabelas de medidas", "Cria uma tabela de medidas", "Use as colunas do modelo de listarTabelasMedidas. Depois de criada não dá para editar linha." + ML, [], objeto({ ids_produtos: lista("Produtos que definem o domínio.", { type: "integer" }), nome_grade: texto("Nome da tabela."), valor_template: texto("Gênero."), linhas: lista("Tamanhos.", objeto({ tamanho: texto("Tamanho."), medidas: { type: "object", additionalProperties: { type: "string" }, description: "Código da coluna → medida." } }, ["tamanho", "medidas"])) }, ["ids_produtos", "nome_grade", "valor_template", "linhas"])),
@@ -452,7 +459,7 @@ export const openapiIntegracaoV1 = {
         "/tabelas-medidas/{id}": escrita("delete", "excluirTabelaMedidas", "Tabelas de medidas", "Exclui uma tabela de medidas", "O Mercado Livre remove depois, e só se não estiver em uso." + ML, [ID_TEXTO]),
         "/tabelas-medidas/{id}/modelo-linha": leitura("modeloLinhaTabelaMedidas", "Tabelas de medidas", "Colunas para um tamanho novo", "Colunas a preencher em acrescentarLinhaTabelaMedidas. Exige a conta conectada.", [ID_TEXTO, IDS_PRODUTOS], false),
         "/tabelas-medidas/{id}/linhas": escrita("post", "acrescentarLinhaTabelaMedidas", "Tabelas de medidas", "Acrescenta um tamanho", "Não dá para editar a linha depois." + ML, [ID_TEXTO], objeto({ ids_produtos: lista("Produtos.", { type: "integer" }), tamanho: texto("Tamanho."), medidas: { type: "object", additionalProperties: { type: "string" }, description: "Código da coluna → medida." } }, ["ids_produtos", "tamanho", "medidas"])),
-        "/vendas/sincronizar": escrita("post", "sincronizarVendas", "Vendas", "Busca vendas novas no Mercado Livre", "Importa os pedidos recentes e baixa o estoque deles. Exige a conta conectada.", []),
+        "/vendas/sincronizar": escrita("post", "sincronizarVendas", "Vendas", "Busca vendas novas no Mercado Livre", "Importa os pedidos recentes e baixa o estoque deles. As vendas do Mercado Livre já chegam sozinhas por notificação; use se faltar alguma. Exige a conta conectada.", []),
         "/vendas/{id}/cancelar": escrita("patch", "cancelarVendaManual", "Vendas", "Cancela uma venda manual", "Mantém no histórico como cancelada e devolve o estoque.", [ID]),
         "/vendas/{id}/documentos": leitura("documentosVenda", "Vendas", "Situação da nota e da etiqueta", "Se a nota fiscal e a etiqueta da venda do Mercado Livre estão disponíveis e, se não, por quê. Os arquivos são baixados na tela (trazem dados do comprador). Exige a conta conectada.", [ID], false),
     },
