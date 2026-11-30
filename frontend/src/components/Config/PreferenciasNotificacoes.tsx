@@ -1,5 +1,14 @@
+import { useState } from "react";
 import { Bell, SpeakerHigh } from "@phosphor-icons/react";
+import toast from "react-hot-toast";
 import { useNotificacoes } from "@/Context/NotificacoesContext";
+import {
+  ligarNotificacaoSistema,
+  mostrarNotificacaoSistema,
+  notificacaoSistemaBloqueada,
+  notificacaoSistemaLigada,
+  suportaNotificacaoSistema,
+} from "@/lib/notificacaoSistema";
 import { SONS, tocarSom } from "@/lib/sons";
 
 const Interruptor = ({ ligado, desabilitado, onClick, rotulo }: { ligado: boolean; desabilitado?: boolean; onClick: () => void; rotulo: string }) => (
@@ -21,6 +30,22 @@ const Interruptor = ({ ligado, desabilitado, onClick, rotulo }: { ligado: boolea
 export default function PreferenciasNotificacoes() {
   const { preferencias: p, salvarPreferencias } = useNotificacoes();
   const somAtivo = p.mostrar && p.som;
+  const [sistema, setSistema] = useState(notificacaoSistemaLigada);
+  const sistemaAtivo = p.mostrar && sistema;
+
+  const alternarSistema = async () => {
+    const ligou = await ligarNotificacaoSistema(!sistema);
+    setSistema(ligou);
+    if (!sistema && !ligou) toast.error("O navegador bloqueou as notificações deste site.");
+  };
+
+  const testar = () => {
+    const tipos = Object.keys(SONS);
+    const tipo = tipos[Math.floor(Math.random() * tipos.length)];
+    if (somAtivo) tocarSom(tipo);
+    if (sistemaAtivo) mostrarNotificacaoSistema({ id: "teste", titulo: SONS[tipo].rotulo, texto: "Teste de notificação do Kaxa." });
+    else toast(SONS[tipo].rotulo);
+  };
 
   return (
     <section className="bg-card rounded-xl shadow-sm border border-border p-6">
@@ -37,26 +62,25 @@ export default function PreferenciasNotificacoes() {
           </div>
           <Interruptor rotulo="Mostrar notificações na tela" ligado={p.mostrar} onClick={() => salvarPreferencias({ ...p, mostrar: !p.mostrar })} />
         </div>
+        {suportaNotificacaoSistema() && (
+          <div className="flex items-start justify-between gap-4 py-4">
+            <div>
+              <p className={`text-sm font-medium ${p.mostrar ? "text-foreground" : "text-muted-foreground"}`}>Notificações do sistema</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {notificacaoSistemaBloqueada()
+                  ? "Bloqueadas: libere nas permissões do site, no navegador."
+                  : "Avisa neste aparelho quando o Kaxa está em segundo plano."}
+              </p>
+            </div>
+            <Interruptor rotulo="Notificações do sistema" ligado={sistemaAtivo} desabilitado={!p.mostrar} onClick={alternarSistema} />
+          </div>
+        )}
         <div className="flex items-start justify-between gap-4 pt-4">
           <div>
             <p className={`text-sm font-medium ${p.mostrar ? "text-foreground" : "text-muted-foreground"}`}>Tocar som</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {p.mostrar ? "Cada tipo de notificação tem o seu som. Toque para ouvir." : "Ligue a opção acima para usar o som."}
+              {p.mostrar ? "Cada tipo de notificação tem o seu som." : "Ligue a opção acima para usar o som."}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {Object.entries(SONS).map(([tipo, { rotulo }]) => (
-                <button
-                  key={tipo}
-                  type="button"
-                  onClick={() => tocarSom(tipo)}
-                  disabled={!somAtivo}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <SpeakerHigh size={14} className="text-primary" />
-                  {rotulo}
-                </button>
-              ))}
-            </div>
           </div>
           <Interruptor
             rotulo="Tocar som"
@@ -69,6 +93,15 @@ export default function PreferenciasNotificacoes() {
           />
         </div>
       </div>
+      <button
+        type="button"
+        onClick={testar}
+        disabled={!p.mostrar}
+        className="mt-5 inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <SpeakerHigh size={16} className="text-primary" />
+        Testar notificação
+      </button>
     </section>
   );
 }

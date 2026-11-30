@@ -5,6 +5,7 @@ import type { GrupoNotificacao, NotificacaoModel, PreferenciasNotificacaoModel }
 import { Bell, X } from "@phosphor-icons/react";
 
 import { GRUPOS_NOTIFICACAO, POR_DIVISAO } from "@/lib/notificacoes";
+import { mostrarNotificacaoSistema } from "@/lib/notificacaoSistema";
 import { tocarSom } from "@/lib/sons";
 
 type Divisao = { itens: NotificacaoModel[]; total: number };
@@ -98,7 +99,14 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
       setNaoLidas((atual) => ({ ...atual, [n.grupo]: (atual[n.grupo] ?? 0) + 1 }));
       setVersao((v) => v + 1);
 
-      if (!prefsRef.current.mostrar || painelAberto.current) return;
+      if (!prefsRef.current.mostrar) return;
+      const abrir = () => {
+        marcarLida(n);
+        if (n.link) navigateRef.current(n.link);
+      };
+      // Com o Kaxa em foco basta o popup; em outra aba ou programa, o aviso vai para o sistema.
+      if (!document.hasFocus()) mostrarNotificacaoSistema(n, abrir);
+      else if (painelAberto.current) return;
       toast.custom(
         (t) => (
           <div
@@ -107,8 +115,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
             <button
               onClick={() => {
                 toast.dismiss(t.id);
-                marcarLida(n);
-                if (n.link) navigateRef.current(n.link);
+                abrir();
               }}
               className="flex flex-1 min-w-0 items-start gap-3 pl-4 pr-2 py-3 text-left cursor-pointer hover:bg-muted"
             >
