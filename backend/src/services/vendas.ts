@@ -795,13 +795,22 @@ const situacaoEtiqueta = (envio: Awaited<ReturnType<typeof buscarEnvioMercadoLiv
 };
 
 // Emissão manual só sem nota nenhuma (a recusada se resolve no painel do ML), com o pedido pago e
-// fora do Full, cuja nota o próprio ML emite.
+// fora do Full, cuja nota o próprio ML emite. O Faturador recusa (erro 10502) enquanto o envio não
+// está pronto para despacho.
+const STATUS_ENVIO_COM_NOTA = new Set(["ready_to_ship", "shipped", "delivered"]);
+
 export const podeEmitirNota = (
     nota: unknown,
     pedido: Pick<PedidoMercadoLivre, "status">,
     envio: Pick<EnvioMercadoLivre, "status" | "logistic"> | null,
 ): boolean =>
-    !nota && pedido.status === "paid" && envio?.status !== "cancelled" && envio?.logistic?.type !== "fulfillment";
+    !nota &&
+    pedido.status === "paid" &&
+    (!envio || STATUS_ENVIO_COM_NOTA.has(envio.status)) &&
+    envio?.logistic?.type !== "fulfillment";
+
+const aguardandoDespacho = (nota: unknown, envio: Pick<EnvioMercadoLivre, "status"> | null): boolean =>
+    !nota && (envio?.status === "pending" || envio?.status === "handling");
 
 const buscarEnvioDoPedido = async (accessToken: string, pedido: PedidoMercadoLivre) =>
     pedido.shipping?.id ? buscarEnvioMercadoLivre(accessToken, pedido.shipping.id) : null;
@@ -815,7 +824,13 @@ export const consultarDocumentosVenda = async (idVenda: number): Promise<Documen
     ]);
     const envio = await buscarEnvioDoPedido(accessToken, pedido);
     return {
-        nota_fiscal: { ...situacaoNotaFiscal(nota), pode_emitir: podeEmitirNota(nota, pedido, envio) },
+        nota_fiscal: {
+            ...situacaoNotaFiscal(nota),
+            ...(aguardandoDespacho(nota, envio)
+                ? { motivo: "A nota é liberada quando o envio ficar pronto para despacho no Mercado Livre." }
+                : {}),
+            pode_emitir: podeEmitirNota(nota, pedido, envio),
+        },
         etiqueta: situacaoEtiqueta(envio),
     };
 };

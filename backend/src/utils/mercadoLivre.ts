@@ -1059,6 +1059,11 @@ const TRADUCOES_ERRO_ML: { padrao: RegExp; traduzir: (m: RegExpMatchArray) => st
       "Nome do anúncio muito curto. Inclua tipo, marca e modelo (ex.: \"Perfume Natura Ilía 100 ml\").",
   },
   {
+    // Faturador, erro 10502 (30/11/2026): envio ainda pending/buffered.
+    padrao: /shipment status is not ready_to_ship/i,
+    traduzir: () => "A nota é liberada quando o envio ficar pronto para despacho no Mercado Livre.",
+  },
+  {
     // "...La imagen subida, procesados los bordes blancos, tiene un tamaño de 474px x 474px"
     padrao: /m[íi]nimo\s+500\s+p[íi]xeles[\s\S]*?(\d+)\s*px\s*x\s*(\d+)\s*px/i,
     traduzir: (m) =>

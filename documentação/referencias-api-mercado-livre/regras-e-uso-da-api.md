@@ -1360,8 +1360,9 @@ envia a própria nota ao ML, e respondeu `404` em todos os pedidos, inclusive no
 
 **Emitir a nota (30/11/2026):** `POST /users/{user_id}/invoices/orders` com `{ "orders": [ids] }` —
 todos os pedidos do carrinho (`GET /packs/{pack_id}`). Quem monta e emite é o Faturador, com os dados
-fiscais do SKU e o certificado que já estão no ML. Pela documentação; nunca exercitado, porque cada
-chamada emite NF-e real. No projeto: `POST /api/vendas/:id/nota-fiscal`, só para pedido pago, sem
+fiscais do SKU e o certificado que já estão no ML. Na conta real, um pedido com envio
+`pending`/`buffered` foi recusado com `10502` ("shipment status is not ready_to_ship, shipped or
+delivered"); a emissão aceita ainda não foi exercitada, porque cada uma gera NF-e real. No projeto: `POST /api/vendas/:id/nota-fiscal`, só para pedido pago, sem
 nota e fora do Full.
 
 **Etiqueta (Mercado Envios):**

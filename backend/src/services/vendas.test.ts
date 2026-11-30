@@ -13,6 +13,8 @@ test("só emite nota de pedido pago, sem nota, não cancelado e fora do Full", (
     assert.equal(podeEmitirNota(null, pago, null), true);
     assert.equal(podeEmitirNota({ status: "rejected" }, pago, envio), false);
     assert.equal(podeEmitirNota(null, { status: "cancelled" }, envio), false);
+    assert.equal(podeEmitirNota(null, pago, { ...envio, status: "delivered" }), true);
     assert.equal(podeEmitirNota(null, pago, { ...envio, status: "cancelled" }), false);
+    assert.equal(podeEmitirNota(null, pago, { ...envio, status: "pending" }), false);
     assert.equal(podeEmitirNota(null, pago, { status: "pending", logistic: { type: "fulfillment" } }), false);
 });
