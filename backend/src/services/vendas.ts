@@ -9,7 +9,10 @@ import {
     buscarEnvioMercadoLivre,
     buscarNotaFiscalPedidoMercadoLivre,
     buscarPedidoMercadoLivrePorId,
+    buscarPedidosDoCarrinhoML,
     buscarPedidosMercadoLivre,
+    emitirNotaFiscalMercadoLivre,
+    EnvioMercadoLivre,
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
@@ -743,7 +746,10 @@ export const excluirVendaManual = async (idVenda: number): Promise<void> => {
 // (/users/{id}/invoices/orders/{pedido}); a etiqueta é a do Mercado Envios para o envio do pedido.
 
 export type DisponibilidadeDocumento = { disponivel: boolean; motivo: string | null };
-export type DocumentosVenda = { nota_fiscal: DisponibilidadeDocumento; etiqueta: DisponibilidadeDocumento };
+export type DocumentosVenda = {
+    nota_fiscal: DisponibilidadeDocumento & { pode_emitir: boolean };
+    etiqueta: DisponibilidadeDocumento;
+};
 
 const contextoVendaML = async (idVenda: number) => {
     const [venda] = (await db.query("select cod_venda, origem_venda from venda where id_venda = ?", [idVenda])) as {
@@ -788,19 +794,68 @@ const situacaoEtiqueta = (envio: Awaited<ReturnType<typeof buscarEnvioMercadoLiv
     return { disponivel: false, motivo: MOTIVO_STATUS_ENVIO[envio.status] ?? `Envio com status "${envio.status}" no Mercado Livre.` };
 };
 
-const buscarEnvioDoPedido = async (accessToken: string, codVenda: string) => {
-    const pedido = await buscarPedidoMercadoLivrePorId(accessToken, codVenda);
-    return pedido.shipping?.id ? buscarEnvioMercadoLivre(accessToken, pedido.shipping.id) : null;
-};
+// Emissão manual só sem nota nenhuma (a recusada se resolve no painel do ML), com o pedido pago e
+// fora do Full, cuja nota o próprio ML emite.
+export const podeEmitirNota = (
+    nota: unknown,
+    pedido: Pick<PedidoMercadoLivre, "status">,
+    envio: Pick<EnvioMercadoLivre, "status" | "logistic"> | null,
+): boolean =>
+    !nota && pedido.status === "paid" && envio?.status !== "cancelled" && envio?.logistic?.type !== "fulfillment";
+
+const buscarEnvioDoPedido = async (accessToken: string, pedido: PedidoMercadoLivre) =>
+    pedido.shipping?.id ? buscarEnvioMercadoLivre(accessToken, pedido.shipping.id) : null;
 
 // Só consulta — não baixa nada (baixar a etiqueta a marcaria como impressa no ML).
 export const consultarDocumentosVenda = async (idVenda: number): Promise<DocumentosVenda> => {
     const { codVenda, accessToken, idUsuario } = await contextoVendaML(idVenda);
-    const [nota, envio] = await Promise.all([
+    const [nota, pedido] = await Promise.all([
         buscarNotaFiscalPedidoMercadoLivre(accessToken, idUsuario, codVenda),
-        buscarEnvioDoPedido(accessToken, codVenda),
+        buscarPedidoMercadoLivrePorId(accessToken, codVenda),
     ]);
-    return { nota_fiscal: situacaoNotaFiscal(nota), etiqueta: situacaoEtiqueta(envio) };
+    const envio = await buscarEnvioDoPedido(accessToken, pedido);
+    return {
+        nota_fiscal: { ...situacaoNotaFiscal(nota), pode_emitir: podeEmitirNota(nota, pedido, envio) },
+        etiqueta: situacaoEtiqueta(envio),
+    };
+};
+
+// Entre o pedido de emissão e a nota aparecer na consulta o ML ainda responde 404: sem esta trava,
+// um segundo clique pediria a mesma nota de novo.
+// shortcut: trava em memória, vale para um processo só; com mais de um backend, levar ao banco.
+const ESPERA_REEMISSAO_MS = 5 * 60 * 1000;
+const emissoesPedidas = new Map<string, number>();
+
+export const emitirNotaFiscalVenda = async (idVenda: number): Promise<void> => {
+    const { codVenda, accessToken, idUsuario } = await contextoVendaML(idVenda);
+    const [nota, pedido] = await Promise.all([
+        buscarNotaFiscalPedidoMercadoLivre(accessToken, idUsuario, codVenda),
+        buscarPedidoMercadoLivrePorId(accessToken, codVenda),
+    ]);
+    const envio = await buscarEnvioDoPedido(accessToken, pedido);
+    if (!podeEmitirNota(nota, pedido, envio)) {
+        throw { status: 409, message: "Este pedido não permite emitir a nota agora." } as ErroController;
+    }
+
+    const pedidos = pedido.pack_id ? await buscarPedidosDoCarrinhoML(accessToken, pedido.pack_id) : [pedido.id];
+    // Nota parcial do carrinho seria pior que nenhuma.
+    if (!pedidos.includes(pedido.id)) {
+        throw { status: 502, message: "O Mercado Livre não informou os pedidos do carrinho." } as ErroController;
+    }
+    const chave = String(pedido.pack_id ?? pedido.id);
+
+    if (Date.now() - (emissoesPedidas.get(chave) ?? 0) < ESPERA_REEMISSAO_MS) {
+        throw { status: 409, message: "A emissão já foi pedida. Aguarde alguns minutos." } as ErroController;
+    }
+    emissoesPedidas.set(chave, Date.now());
+    try {
+        await emitirNotaFiscalMercadoLivre(accessToken, idUsuario, pedidos);
+    } catch (error) {
+        // Só libera quando o ML recusou (4xx): sem resposta ou com 5xx, a nota pode ter sido pedida.
+        const status = (error as ErroController).status ?? 500;
+        if (status >= 400 && status < 500) emissoesPedidas.delete(chave);
+        throw error;
+    }
 };
 
 export const baixarNotaFiscalVenda = async (idVenda: number): Promise<{ pdf: Buffer; nome: string }> => {
@@ -815,7 +870,7 @@ export const baixarNotaFiscalVenda = async (idVenda: number): Promise<{ pdf: Buf
 
 export const baixarEtiquetaVenda = async (idVenda: number): Promise<{ pdf: Buffer; nome: string }> => {
     const { codVenda, accessToken } = await contextoVendaML(idVenda);
-    const envio = await buscarEnvioDoPedido(accessToken, codVenda);
+    const envio = await buscarEnvioDoPedido(accessToken, await buscarPedidoMercadoLivrePorId(accessToken, codVenda));
     const situacao = situacaoEtiqueta(envio);
     if (!situacao.disponivel) throw { status: 404, message: situacao.motivo } as ErroController;
 

@@ -78,6 +78,8 @@ export type AtributoCategoriaMercadoLivre = {
 // "shipping" só traz o id do envio; o endereço (cidade/UF) vem de GET /shipments/{id}.
 export type PedidoMercadoLivre = {
   id: number;
+  // Carrinho: só vem quando a compra juntou mais de um pedido.
+  pack_id?: number | null;
   status: string; // "paid" | "cancelled" | "confirmed" | "payment_required" | ... (ML define mais)
   date_created: string;
   total_amount: number;

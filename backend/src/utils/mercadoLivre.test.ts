@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import axios from "axios";
 import { db } from "./banco.js";
-import { AnuncioML, buscarAnunciosEmLoteMercadoLivre, buscarPrecoPadraoMercadoLivre } from "./mercadoLivre.js";
+import { AnuncioML, buscarAnunciosEmLoteMercadoLivre, buscarFreteVendedorMercadoLivre, buscarPrecoPadraoMercadoLivre, emitirNotaFiscalMercadoLivre } from "./mercadoLivre.js";
 
 test.after(() => db.end());
 
@@ -27,4 +27,27 @@ test("preço vem do standard, não da promoção; sem ele usa o do item; sem nen
     get.mock.mockImplementation(async () => ({ data: { prices: [] } }) as never);
     assert.equal(await buscarPrecoPadraoMercadoLivre("t", anuncio(90)), 90);
     await assert.rejects(buscarPrecoPadraoMercadoLivre("t", anuncio(undefined)));
+});
+
+test("frete: medidas inteiras, peso em gramas, logística da conta; list_cost 0 vira null", async (t) => {
+    let custo = 12.95;
+    const get = t.mock.method(axios, "get", async (url: string) => ({
+        data: url.endsWith("/shipping_preferences")
+            ? { logistics: [{ mode: "me2", types: [{ type: "drop_off" }, { type: "xd_drop_off", default: true }] }] }
+            : { coverage: { all_country: { list_cost: custo } } },
+    }));
+    const dados = { preco: 79, listingTypeId: "gold_special", altura: 2.5, largura: 20, comprimento: 30, peso: 760.5 };
+    assert.equal(await buscarFreteVendedorMercadoLivre("t", 1, dados), 12.95);
+    const { params } = get.mock.calls[1]!.arguments[1 as never] as { params: Record<string, unknown> };
+    assert.equal(params.dimensions, "3x20x30,761");
+    assert.equal(params.logistic_type, "xd_drop_off");
+    custo = 0;
+    assert.equal(await buscarFreteVendedorMercadoLivre("t", 1, { ...dados, preco: 50 }), null);
+});
+
+test("emitir nota manda todos os pedidos ao Faturador", async (t) => {
+    const post = t.mock.method(axios, "post", async () => ({ data: {} }));
+    await emitirNotaFiscalMercadoLivre("t", 9, [1, 2]);
+    assert.match(String(post.mock.calls[0]!.arguments[0 as never]), /\/users\/9\/invoices\/orders$/);
+    assert.deepEqual(post.mock.calls[0]!.arguments[1 as never], { orders: [1, 2] });
 });

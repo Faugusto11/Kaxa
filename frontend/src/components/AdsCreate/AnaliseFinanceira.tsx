@@ -30,13 +30,30 @@ function fmt(n: number) {
 
 const ESPERA_DIGITACAO = 600;
 
+type Frete = { frete: number | null; motivo: string | null };
+
+// Sem frete a análise continua, dizendo que ele não entrou na conta.
+async function consultarFrete(item: ItemAnalise, tipo: "classico" | "premium"): Promise<Frete> {
+  try {
+    const params = new URLSearchParams({ preco: String(item.preco), tipo, produto: String(item.id) });
+    const res = await fetch(`/api/anuncios/frete?${params}`, { credentials: "include" });
+    if (res.ok) return await res.json();
+  } catch {
+    // Cai no retorno abaixo.
+  }
+  return { frete: null, motivo: "indisponível" };
+}
+
 const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }: Props) => {
   // Preços distintos: a tarifa depende do preço, não do produto. Uma família com cinco variações
   // do mesmo preço custa uma consulta, não cinco.
   const precos = [...new Set(itens.map((i) => i.preco).filter((p) => p > 0))].sort((a, b) => a - b);
-  const chave = `${tipoAnuncio}|${idCategoria ?? ""}|${precos.join(",")}`;
+  // O frete depende também do produto (peso e medidas da embalagem).
+  const comPreco = itens.filter((i) => i.preco > 0);
+  const chave = `${tipoAnuncio}|${idCategoria ?? ""}|${comPreco.map((i) => `${i.id}:${i.preco}`).join(",")}`;
 
   const [tarifas, setTarifas] = useState<Record<number, number>>({});
+  const [fretes, setFretes] = useState<Record<string, Frete>>({});
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -51,6 +68,9 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
       setCarregando(true);
       setErro(null);
       try {
+        const consultaFretes = Promise.all(
+          comPreco.map(async (i): Promise<[string, Frete]> => [`${i.id}:${i.preco}`, await consultarFrete(i, tipoAnuncio)]),
+        );
         const respostas = await Promise.all(
           precos.map(async (preco) => {
             const params = new URLSearchParams({ preco: String(preco), tipo: tipoAnuncio });
@@ -61,7 +81,9 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
             return [preco, data.tarifa as number] as const;
           }),
         );
+        const fretesConsultados = Object.fromEntries(await consultaFretes);
         if (cancelado) return;
+        setFretes(fretesConsultados);
         setTarifas(Object.fromEntries(respostas));
       } catch (err) {
         if (cancelado) return;
@@ -112,10 +134,13 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
     .filter((i) => i.preco > 0)
     .map((i) => {
       const tarifa = tarifas[i.preco];
-      const margem = i.custo != null && tarifa != null ? i.preco - i.custo - tarifa : null;
+      const frete = fretes[`${i.id}:${i.preco}`] ?? { frete: null, motivo: "calculando..." };
+      const margem = i.custo != null && tarifa != null ? i.preco - i.custo - tarifa - (frete.frete ?? 0) : null;
       return {
         ...i,
         tarifa: tarifa ?? null,
+        frete: frete.frete,
+        motivoFrete: frete.motivo,
         margem,
         margemPct: margem != null && i.preco > 0 ? (margem / i.preco) * 100 : null,
       };
@@ -128,7 +153,7 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
       <div className="px-5 py-4 border-b border-border">
         <div className="text-sm font-bold text-foreground">Análise Financeira Estimada</div>
         <div className="text-xs text-muted-foreground mt-0.5">
-          Por unidade vendida, no anúncio {tipoAnuncio === "premium" ? "Premium" : "Clássico"}, com a tarifa consultada no Mercado Livre
+          Por unidade vendida, no anúncio {tipoAnuncio === "premium" ? "Premium" : "Clássico"}, com tarifa e frete consultados no Mercado Livre
         </div>
       </div>
 
@@ -158,6 +183,14 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
               )}
             </div>
             <div className="flex items-center justify-between py-3">
+              <span className="text-xs font-medium text-muted-foreground">Frete do vendedor</span>
+              {unico.frete != null ? (
+                <span className="text-sm font-bold text-destructive">− {fmt(unico.frete)}</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">{unico.motivoFrete} (fora do cálculo)</span>
+              )}
+            </div>
+            <div className="flex items-center justify-between py-3">
               <span className="text-xs font-medium text-muted-foreground">Ganho por venda</span>
               {unico.margem != null ? (
                 <span className={`text-sm font-black ${unico.margem > 0 ? "text-primary" : "text-destructive"}`}>
@@ -177,7 +210,7 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
             </div>
           </div>
         ) : (
-          <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="p-5 grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div className="bg-muted rounded-xl p-4 border border-border">
               <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Preço Venda</div>
               <div className="text-lg font-black text-foreground">{fmt(unico.preco)}</div>
@@ -192,6 +225,12 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
               <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Tarifa ML</div>
               <div className="text-lg font-bold text-muted-foreground">
                 {fmt(unico.tarifa ?? 0)} ({(((unico.tarifa ?? 0) / unico.preco) * 100).toFixed(1)}%)
+              </div>
+            </div>
+            <div className="bg-muted rounded-xl p-4 border border-border">
+              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-1">Frete</div>
+              <div className="text-lg font-bold text-muted-foreground">
+                {unico.frete != null ? fmt(unico.frete) : unico.motivoFrete}
               </div>
             </div>
             <div className="bg-primary/10 rounded-xl p-4 border border-primary/20">
@@ -216,6 +255,7 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
                   <span>Preço {fmt(l.preco)}</span>
                   <span>Custo {l.custo != null ? fmt(l.custo) : "—"}</span>
                   <span>Tarifa {fmt(l.tarifa ?? 0)}</span>
+                  <span>Frete {l.frete != null ? fmt(l.frete) : `${l.motivoFrete} (fora do cálculo)`}</span>
                   {l.margem != null && l.margemPct != null ? (
                     <span className={`font-bold ${l.margem > 0 ? "text-primary" : "text-destructive"}`}>
                       Ganho {fmt(l.margem)} ({l.margemPct.toFixed(1)}%)
@@ -232,6 +272,7 @@ const AnaliseFinanceira = ({ itens, tipoAnuncio, idCategoria, compacta = false }
                   <span>Preço {fmt(l.preco)}</span>
                   <span>Custo {l.custo != null ? fmt(l.custo) : "—"}</span>
                   <span>Tarifa {fmt(l.tarifa ?? 0)}</span>
+                  <span>Frete {l.frete != null ? fmt(l.frete) : `${l.motivoFrete} (fora do cálculo)`}</span>
                   {l.margem != null && l.margemPct != null ? (
                     <span className={`font-bold ${l.margem > 0 ? "text-primary" : "text-destructive"}`}>
                       Margem {fmt(l.margem)} ({l.margemPct.toFixed(1)}%)

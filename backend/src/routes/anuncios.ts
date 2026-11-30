@@ -7,6 +7,7 @@ import {
     listarVariacoesDisponiveis,
     consultarDadosFiscais,
     salvarDadosFiscais,
+    consultarFrete,
     consultarTarifa,
     consultarTarifasLote,
     alterarStatus,
@@ -70,6 +71,7 @@ route.post(
 );
 // Antes de "/:id" para o Express não tratar "tarifa"/"grades" como id de anúncio.
 route.get("/tarifa", exigirAutenticacao, exigirMercadoLivreConectado, consultarTarifa);
+route.get("/frete", exigirAutenticacao, exigirMercadoLivreConectado, consultarFrete);
 route.post("/tarifas", exigirAutenticacao, exigirMercadoLivreConectado, consultarTarifasLote);
 route.get("/grades", exigirAutenticacao, exigirMercadoLivreConectado, listarGradesAnuncio);
 // Tela de tabelas de medidas: lista o que a conta tem no domínio e cria uma nova.

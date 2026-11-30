@@ -1358,6 +1358,12 @@ envia a própria nota ao ML, e respondeu `404` em todos os pedidos, inclusive no
 - Não existem `/users/{id}/invoices/documents/pdf/{invoice_id}` nem `.../pdf/{invoice_id}/authorized`
   (ambos `404`), apesar de aparecerem em resumos da documentação.
 
+**Emitir a nota (30/11/2026):** `POST /users/{user_id}/invoices/orders` com `{ "orders": [ids] }` —
+todos os pedidos do carrinho (`GET /packs/{pack_id}`). Quem monta e emite é o Faturador, com os dados
+fiscais do SKU e o certificado que já estão no ML. Pela documentação; nunca exercitado, porque cada
+chamada emite NF-e real. No projeto: `POST /api/vendas/:id/nota-fiscal`, só para pedido pago, sem
+nota e fora do Full.
+
 **Etiqueta (Mercado Envios):**
 
 - O id do envio vem em `order.shipping.id` (`GET /orders/{id}`); não é guardado localmente.
@@ -1582,3 +1588,15 @@ continuou `paid`.
 - <https://developers.mercadolivre.com.br/pt_br/gerenciamento-de-envios>
 - <https://developers.mercadolivre.com.br/pt_br/publicacao-de-produtos>
 - <https://developers.mercadolivre.com.br/pt_br/gerencie-seu-aplicativo>
+
+---
+
+## Frete do vendedor na estimativa de lucro (30/11/2026)
+
+Verificado na conta real com GETs: `GET /users/{user_id}/shipping_options/free` com `dimensions`
+(`AxLxC,peso`, cm e g inteiros), `item_price`, `listing_type_id`, `mode=me2`, `condition=new` e
+`logistic_type` (o padrão em `GET /users/{id}/shipping_preferences`). O custo é
+`coverage.all_country.list_cost` e bate com `senders[].cost` das vendas. Não muda com o tipo de
+anúncio. Abaixo de R$ 79 o vendedor também paga, e mandar `free_shipping=true` ali infla a cotação;
+por isso não é enviado. `listing_prices` devolve `fixed_fee` 0 também abaixo de R$ 79 (Moda), então
+tarifa e frete somam sem dobrar. No projeto: `GET /api/anuncios/frete`.

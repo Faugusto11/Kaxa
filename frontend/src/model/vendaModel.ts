@@ -41,7 +41,7 @@ export interface DisponibilidadeDocumentoModel {
 }
 
 export interface DocumentosVendaModel {
-  nota_fiscal: DisponibilidadeDocumentoModel;
+  nota_fiscal: DisponibilidadeDocumentoModel & { pode_emitir: boolean };
   etiqueta: DisponibilidadeDocumentoModel;
 }
 

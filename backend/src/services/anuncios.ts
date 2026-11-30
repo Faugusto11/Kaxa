@@ -17,6 +17,8 @@ import {
     excluirGradeMercadoLivre,
     excluirAnuncioMercadoLivre,
     buscarDescricaoMercadoLivre,
+    buscarConfiguracaoMercadoLivre,
+    buscarFreteVendedorMercadoLivre,
     buscarTarifaMercadoLivre,
     criarAnuncioMercadoLivre,
     validarAnuncioMercadoLivre,
@@ -943,6 +945,46 @@ export const consultarTarifaAnuncio = async (
     )) as { tarifa: number; detalhes: unknown };
 
     return { preco, tipo_anuncio: tipoAnuncio, tarifa, detalhes };
+};
+
+// Frete que o vendedor paga por unidade, para o lucro estimado na criação do anúncio. null quando
+// não dá para cotar: produto sem as quatro medidas da embalagem, ou ML sem resposta para elas.
+export const consultarFreteAnuncio = async (
+    preco: number,
+    tipoAnuncio: "classico" | "premium",
+    idProduto: number,
+): Promise<{ frete: number | null; motivo: string | null }> => {
+    if (!Number.isFinite(preco) || preco <= 0) throw { status: 400, message: "Informe um preço maior que zero" };
+    if (!Number.isInteger(idProduto) || idProduto <= 0) throw { status: 400, message: "Produto inválido" };
+
+    const [produto] = (await db.query(
+        `select altura_embalagem_produto, largura_embalagem_produto, comprimento_embalagem_produto, peso_embalagem_produto
+         from produto where id_produto = ?`,
+        [idProduto],
+    )) as MedidasEmbalagem[];
+    if (!produto) throw { status: 404, message: "Produto não encontrado" };
+
+    const altura = Number(produto.altura_embalagem_produto);
+    const largura = Number(produto.largura_embalagem_produto);
+    const comprimento = Number(produto.comprimento_embalagem_produto);
+    const peso = Number(produto.peso_embalagem_produto);
+    if (!(altura > 0 && largura > 0 && comprimento > 0 && peso > 0)) {
+        return { frete: null, motivo: "informe a embalagem" };
+    }
+
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const idUsuario = (await buscarConfiguracaoMercadoLivre())?.id_usuario_token_mercado_livre;
+    if (!idUsuario) throw { status: 400, message: "Conecte o Mercado Livre pelo OAuth em Configurações" };
+
+    const frete = await buscarFreteVendedorMercadoLivre(accessToken, idUsuario, {
+        preco,
+        listingTypeId: TIPO_ANUNCIO_PARA_LISTING_TYPE[tipoAnuncio],
+        altura,
+        largura,
+        comprimento,
+        peso,
+    });
+    return { frete, motivo: frete == null ? "indisponível" : null };
 };
 
 // A listagem de anúncios precisa da tarifa de uma página inteira de uma vez para mostrar a margem

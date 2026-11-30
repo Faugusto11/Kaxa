@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { buscar, cancelarManual, documentos, editarManual, etiqueta, excluirManual, listar, notaFiscal, registrarManual, sincronizar } from "../controllers/vendas.js";
+import { buscar, cancelarManual, documentos, editarManual, emitirNota, etiqueta, excluirManual, listar, notaFiscal, registrarManual, sincronizar } from "../controllers/vendas.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 import { exigirMercadoLivreConectado, exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
 
@@ -17,6 +17,7 @@ route.get("/:id", exigirML, buscar);
 const exigirMLConectado = [exigirAutenticacao, exigirMercadoLivreConectado];
 route.get("/:id/documentos", exigirMLConectado, documentos);
 route.get("/:id/nota-fiscal", exigirMLConectado, notaFiscal);
+route.post("/:id/nota-fiscal", exigirMLConectado, emitirNota);
 route.get("/:id/etiqueta", exigirMLConectado, etiqueta);
 
 // Venda manual (#50): não passa pelo ML, então não exige a conta conectada — só o login. Venda do

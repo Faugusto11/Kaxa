@@ -57,6 +57,31 @@ export default function SaleDetail() {
     };
   }, [venda?.id_venda, venda?.origem_venda]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Emissão pelo Faturador: o ML emite depois de responder, então a tela passa a "pedida" e a nota
+  // aparece quando a página for reaberta.
+  const [confirmandoNota, setConfirmandoNota] = useState(false);
+  const [emitindoNota, setEmitindoNota] = useState(false);
+  const [notaPedida, setNotaPedida] = useState<number | null>(null);
+
+  async function emitirNota() {
+    if (!venda) return;
+    setEmitindoNota(true);
+    try {
+      const res = await fetch(`/api/vendas/${venda.id_venda}/nota-fiscal`, { method: "POST", credentials: "include" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Não foi possível pedir a emissão da nota.");
+      }
+      setNotaPedida(venda.id_venda);
+      toast.success("Emissão pedida ao Mercado Livre.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível pedir a emissão da nota.");
+    } finally {
+      setEmitindoNota(false);
+      setConfirmandoNota(false);
+    }
+  }
+
   // Ações só da venda manual (#50); a do ML é só leitura.
   const [editando, setEditando] = useState(false);
   const [confirmacao, setConfirmacao] = useState<"cancelar" | "excluir" | null>(null);
@@ -204,6 +229,27 @@ export default function SaleDetail() {
             </Button>
             <Button variant="outline" disabled={executando} onClick={() => setConfirmacao(null)}>
               Voltar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmandoNota} onOpenChange={(v) => { if (!v && !emitindoNota) setConfirmandoNota(false); }}>
+        <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
+          <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
+            <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <FileText size={16} /> Emitir a nota fiscal?
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-5 text-sm text-muted-foreground">
+            O Mercado Livre emite a nota deste pedido na SEFAZ.
+          </div>
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
+            <Button disabled={emitindoNota} onClick={emitirNota}>
+              {emitindoNota ? "Aguarde..." : "Emitir nota"}
+            </Button>
+            <Button variant="outline" disabled={emitindoNota} onClick={() => setConfirmandoNota(false)}>
+              Cancelar
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -391,6 +437,14 @@ export default function SaleDetail() {
                       >
                         <Icone size={15} /> {rotulo}
                       </a>
+                    ) : chave === "nota-fiscal" && notaPedida === venda.id_venda ? (
+                      <p key={chave} className="text-xs text-muted-foreground">
+                        Emissão pedida. Reabra a venda em alguns minutos.
+                      </p>
+                    ) : chave === "nota-fiscal" && documentos.nota_fiscal.pode_emitir ? (
+                      <Button key={chave} variant="outline" className="w-full" onClick={() => setConfirmandoNota(true)}>
+                        <FileText size={15} /> Emitir nota fiscal
+                      </Button>
                     ) : (
                       <div key={chave}>
                         <button

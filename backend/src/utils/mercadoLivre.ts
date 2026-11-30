@@ -471,6 +471,37 @@ export const buscarNotaFiscalPedidoMercadoLivre = async (
   }
 };
 
+// Pede ao Faturador a nota do pedido: ele monta a nota com os dados fiscais do SKU e o certificado
+// que já estão no ML. Vão todos os pedidos do carrinho, que saem numa nota só. Emite de verdade na
+// SEFAZ: só chamar a pedido do usuário.
+export const emitirNotaFiscalMercadoLivre = async (
+  accessToken: string,
+  idUsuario: string | number,
+  idsPedidos: number[],
+): Promise<void> => {
+  try {
+    await axios.post(
+      `${mercadoLivreApiUrl}/users/${idUsuario}/invoices/orders`,
+      { orders: idsPedidos },
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Ids de todos os pedidos de um carrinho.
+export const buscarPedidosDoCarrinhoML = async (accessToken: string, idCarrinho: string | number): Promise<number[]> => {
+  try {
+    const resposta = await axios.get<{ orders?: { id: number }[] }>(`${mercadoLivreApiUrl}/packs/${idCarrinho}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return (resposta.data.orders ?? []).map((o) => Number(o.id));
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
 // Binário de um caminho da API (danfe_location da nota). O ML responde o PDF com Content-Type
 // application/json; quem chama serve como PDF.
 export const baixarArquivoMercadoLivre = async (accessToken: string, caminho: string): Promise<Buffer> => {
@@ -891,6 +922,51 @@ export const buscarTarifaMercadoLivre = async (
       tarifa: dados.sale_fee_amount as number,
       detalhes: dados.sale_fee_details ?? null,
     };
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Frete que o vendedor paga por uma venda: GET /users/{id}/shipping_options/free. As dimensões vão
+// como altura x largura x comprimento (cm), peso (g), todos inteiros. Sem contexto suficiente o ML
+// responde list_cost 0, que não é frete grátis: vira null. Verificado na conta real em 30/11/2026: bate
+// com senders[].cost das vendas, e abaixo de R$ 79 o vendedor também paga (a tarifa não traz fixo).
+export const buscarFreteVendedorMercadoLivre = async (
+  accessToken: string,
+  idUsuario: string | number,
+  dados: {
+    preco: number;
+    listingTypeId: string;
+    altura: number;
+    largura: number;
+    comprimento: number;
+    peso: number;
+  },
+): Promise<number | null> => {
+  try {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    const { data: preferencias } = await axios.get<{
+      logistics?: { mode?: string; types?: { type?: string; default?: boolean }[] }[];
+    }>(`${mercadoLivreApiUrl}/users/${idUsuario}/shipping_preferences`, { headers });
+    const tipos = preferencias.logistics?.find((l) => l.mode === "me2")?.types ?? [];
+    const tipoLogistico = (tipos.find((t) => t.default) ?? tipos[0])?.type;
+
+    const { data } = await axios.get<{ coverage?: { all_country?: { list_cost?: number } } }>(
+      `${mercadoLivreApiUrl}/users/${idUsuario}/shipping_options/free`,
+      {
+        headers,
+        params: {
+          dimensions: `${Math.ceil(dados.altura)}x${Math.ceil(dados.largura)}x${Math.ceil(dados.comprimento)},${Math.ceil(dados.peso)}`,
+          item_price: dados.preco,
+          listing_type_id: dados.listingTypeId,
+          mode: "me2",
+          condition: "new",
+          ...(tipoLogistico ? { logistic_type: tipoLogistico } : {}),
+          verbose: true,
+        },
+      },
+    );
+    return data.coverage?.all_country?.list_cost || null;
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }

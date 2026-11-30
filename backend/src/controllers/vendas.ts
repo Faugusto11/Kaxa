@@ -3,6 +3,7 @@ import {
     buscarVendaDetalhe,
     baixarEtiquetaVenda,
     baixarNotaFiscalVenda,
+    emitirNotaFiscalVenda,
     cancelarVendaManual,
     consultarDocumentosVenda,
     editarVendaManual,
@@ -122,6 +123,16 @@ const servirPdf = (res: Response, { pdf, nome }: { pdf: Buffer; nome: string }) 
 export const notaFiscal = async (req: Request, res: Response) => {
     try {
         return servirPdf(res, await baixarNotaFiscalVenda(idDaRota(req)));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Só pede a emissão: quem emite é o Faturador, e a nota aparece em "documentos" quando sair.
+export const emitirNota = async (req: Request, res: Response) => {
+    try {
+        await emitirNotaFiscalVenda(idDaRota(req));
+        return res.status(202).json({ ok: true });
     } catch (error) {
         return responderErro(res, error);
     }

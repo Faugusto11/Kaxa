@@ -12,7 +12,7 @@ import {
     trocarCodigoPorTokenMercadoLivre,
 } from "../utils/mercadoLivre.js";
 import { consultarDadosFiscaisAnuncio, enviarDadosFiscaisDoAnuncio, salvarDadosFiscaisAnuncio } from "../services/fiscal.js";
-import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, contarFamiliasUserProduct, isAnuncioFamilia, isCodigoMLB, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
+import { acrescentarLinhaGrade, buscarModeloLinhaGrade, adicionarVariacoesAnuncio, listarItensEmUso, listarProdutosDisponiveisParaVariacao, alterarStatusAnuncio, anuncioPossuiVenda, buscarAnuncioDetalhe, contarFamiliasUserProduct, isAnuncioFamilia, isCodigoMLB, buscarModeloGrade, buscarSituacaoGradeAnuncio, buscarVinculosDisponiveis, consultarFreteAnuncio, consultarTarifaAnuncio, consultarTarifasEmLote, criarAnuncioFamilia, criarAnuncioProduto, criarGradeDaConta, excluirGradeDaConta, listarGradesDaConta, editarAnuncio, excluirAnuncio, listarAnunciosLocais, sincronizarAnuncioIndividual, sincronizarAnunciosML, vincularAnuncio } from "../services/anuncios.js";
 import { sincronizarVendasML } from "../services/vendas.js";
 import { sincronizarPromocoesConta } from "../services/promocoes.js";
 import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
@@ -180,6 +180,19 @@ export const consultarTarifa = async (req: Request, res: Response) => {
         }
 
         return res.json(await consultarTarifaAnuncio(preco, tipo, categoria));
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Frete do vendedor para um preço/tipo/produto, usado no lucro estimado da criação.
+export const consultarFrete = async (req: Request, res: Response) => {
+    try {
+        const tipo = req.query.tipo?.toString();
+        if (tipo !== "classico" && tipo !== "premium") {
+            return res.status(400).json({ error: "tipo deve ser 'classico' ou 'premium'" });
+        }
+        return res.json(await consultarFreteAnuncio(Number(req.query.preco), tipo, Number(req.query.produto)));
     } catch (error) {
         return responderErro(res, error);
     }
