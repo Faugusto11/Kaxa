@@ -133,6 +133,18 @@ const lerRecolhidas = (): string[] => {
   }
 };
 
+// Vendas canceladas já vistas, por navegador como as seções recolhidas.
+// shortcut: em outro aparelho o aviso volta até ser visto lá; para valer em todos, gravar na venda.
+const CHAVE_CANCELADAS_VISTAS = "financeiro-canceladas-vistas";
+const lerCanceladasVistas = (): number[] => {
+  try {
+    const lidas: unknown = JSON.parse(localStorage.getItem(CHAVE_CANCELADAS_VISTAS) || "[]");
+    return Array.isArray(lidas) ? lidas : [];
+  } catch {
+    return [];
+  }
+};
+
 const BotaoRecolher = ({ recolhida, onClick }: { recolhida: boolean; onClick: () => void }) => (
   <button
     onClick={onClick}
@@ -176,7 +188,7 @@ const Variacao = ({ atual, anterior, rotulo }: { atual: number; anterior: number
   );
 };
 
-type ItemAtencao = { chave: string; icone: typeof Warning; classe: string; texto: string; acao: string; executar: () => void; link?: string };
+type ItemAtencao = { chave: string; icone: typeof Warning; classe: string; texto: string; acao: string; executar: () => void; link?: string; ignorar?: () => void };
 
 // ---------- Tela ----------
 
@@ -216,6 +228,16 @@ export default function VisaoGeral({
   const [recolhidas, setRecolhidas] = useState<string[]>(lerRecolhidas);
 
   const [atencaoAberta, setAtencaoAberta] = useState(false);
+  const [canceladasVistas, setCanceladasVistas] = useState(lerCanceladasVistas);
+  const marcarCanceladasVistas = useCallback((ids: number[]) => {
+    const novas = [...new Set([...lerCanceladasVistas(), ...ids])];
+    setCanceladasVistas(novas);
+    try {
+      localStorage.setItem(CHAVE_CANCELADAS_VISTAS, JSON.stringify(novas));
+    } catch {
+      // Sem armazenamento, vale só até recarregar a página.
+    }
+  }, []);
   const [custosAbertos, setCustosAbertos] = useState(false);
   const [tabelaAberta, setTabelaAberta] = useState(false);
   const [agrupTabela, setAgrupTabela] = useState<AgrupamentoLucroModel>("anuncio");
@@ -452,7 +474,7 @@ export default function VisaoGeral({
         acao: "Ajustar",
         executar: () => setRascunho(a),
       }));
-    const { itens_com_custo_ausente: semCusto, anuncios_sem_vinculo: semVinculo, vendas_canceladas: canceladas } = visao.atencao;
+    const { itens_com_custo_ausente: semCusto, anuncios_sem_vinculo: semVinculo, vendas_canceladas } = visao.atencao;
     if (semCusto)
       itens.push({
         chave: "custo",
@@ -472,6 +494,8 @@ export default function VisaoGeral({
         executar: () => {},
         link: "/anuncios",
       });
+    const idsCanceladas = vendas_canceladas.filter((id) => !canceladasVistas.includes(id));
+    const canceladas = idsCanceladas.length;
     if (canceladas)
       itens.push({
         chave: "canceladas",
@@ -479,11 +503,12 @@ export default function VisaoGeral({
         classe: "bg-destructive/10 text-destructive",
         texto: `${canceladas} ${canceladas === 1 ? "venda cancelada" : "vendas canceladas"} no período`,
         acao: "Ver vendas",
-        executar: () => {},
+        executar: () => marcarCanceladasVistas(idsCanceladas),
+        ignorar: () => marcarCanceladasVistas(idsCanceladas),
         link: `/financeiro?aba=vendas&status=cancelado&periodo=${periodo.preset}${periodo.de ? `&de=${periodo.de}` : ""}${periodo.ate ? `&ate=${periodo.ate}` : ""}`,
       });
     return itens;
-  }, [visao, alertas, periodo]);
+  }, [visao, alertas, periodo, canceladasVistas, marcarCanceladasVistas]);
 
   // ---------- Ações ----------
 
@@ -924,7 +949,14 @@ export default function VisaoGeral({
                 </span>
                 <span className="flex-1 leading-snug">{item.texto}</span>
                 {item.link ? (
-                  <Link to={item.link} onClick={() => setAtencaoAberta(false)} className="text-xs font-medium text-primary hover:underline whitespace-nowrap">
+                  <Link
+                    to={item.link}
+                    onClick={() => {
+                      setAtencaoAberta(false);
+                      item.executar();
+                    }}
+                    className="text-xs font-medium text-primary hover:underline whitespace-nowrap"
+                  >
                     {item.acao}
                   </Link>
                 ) : (
@@ -936,6 +968,17 @@ export default function VisaoGeral({
                     className="text-xs font-medium text-primary hover:underline whitespace-nowrap cursor-pointer"
                   >
                     {item.acao}
+                  </button>
+                )}
+                {item.ignorar && (
+                  <button
+                    onClick={() => {
+                      if (itensAtencao.length === 1) setAtencaoAberta(false);
+                      item.ignorar?.();
+                    }}
+                    className="text-xs font-medium text-muted-foreground hover:underline whitespace-nowrap cursor-pointer"
+                  >
+                    Ignorar
                   </button>
                 )}
               </li>

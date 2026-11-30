@@ -450,15 +450,23 @@ const totaisDasLinhas = (linhas: LinhaBase[]): TotaisVisaoGeral => {
 // Totais de um intervalo qualquer: é o que os alertas avaliam em cada janela.
 export const totaisDoPeriodo = async (filtros: FiltroFinanceiro) => totaisDasLinhas(await buscarLinhasFinanceiro(filtros));
 
-const contarVendasCanceladas = async (filtros: FiltroFinanceiro) => {
-    const condicoes = ["status_venda = 'cancelado'"];
+// Canceladas ainda não vistas: a que já teve a notificação de cancelamento ou estorno lida fica fora.
+const buscarCanceladasNaoVistas = async (filtros: FiltroFinanceiro): Promise<number[]> => {
+    const condicoes = ["v.status_venda = 'cancelado'"];
     const parametros: (string | number)[] = [];
-    filtrarPeriodo("data_venda", filtros, condicoes, parametros);
-    const [linha] = (await db.query(
-        `select count(*) as total from venda where ${condicoes.join(" and ")}`,
+    filtrarPeriodo("v.data_venda", filtros, condicoes, parametros);
+    const linhas = (await db.query(
+        `select v.id_venda from venda v
+         where ${condicoes.join(" and ")}
+           and not exists (
+               select 1 from notificacao n
+               where n.link_notificacao = concat('/financeiro/vendas/', v.id_venda)
+                 and n.tipo_notificacao in ('venda_cancelada', 'estorno')
+                 and n.lida_notificacao = true
+           )`,
         parametros,
-    )) as { total: number }[];
-    return Number(linha?.total ?? 0);
+    )) as { id_venda: number }[];
+    return linhas.map((l) => l.id_venda);
 };
 
 // Faturamento por UF de entrega, do maior para o menor; venda sem região fica com uf nula. Cada UF
@@ -490,7 +498,7 @@ const somarPorRegiao = (linhas: LinhaBase[]) => {
 export const visaoGeralFinanceiro = async (filtros: FiltroFinanceiro, grao: GraoSerie): Promise<VisaoGeralFinanceiro> => {
     const [linhas, vendasCanceladas] = await Promise.all([
         buscarLinhasFinanceiro(filtros),
-        contarVendasCanceladas(filtros),
+        buscarCanceladasNaoVistas(filtros),
     ]);
     const baldes = montarBaldes(filtros, grao, linhas);
 
