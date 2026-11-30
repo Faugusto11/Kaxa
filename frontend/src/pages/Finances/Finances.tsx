@@ -15,7 +15,7 @@ import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
 import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { CompraDetalheModel } from "@/model/financeiroModel";
-import type { OrigemVenda, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
+import type { EnviosModel, OrigemVenda, SituacaoEnvio, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
@@ -26,6 +26,14 @@ const ABAS: { chave: Aba; label: string }[] = [
   { chave: "geral", label: "Visão geral" },
   { chave: "compras", label: "Compras" },
   { chave: "vendas", label: "Vendas" },
+];
+
+const ENVIOS: { valor: SituacaoEnvio | "todas"; rotulo: string }[] = [
+  { valor: "todas", rotulo: "Todas" },
+  { valor: "hoje", rotulo: "Envios de hoje" },
+  { valor: "proximos", rotulo: "Próximos dias" },
+  { valor: "transito", rotulo: "Em trânsito" },
+  { valor: "finalizada", rotulo: "Finalizadas" },
 ];
 
 const STATUS_VENDA_LABEL: Record<StatusVenda, string> = {
@@ -153,6 +161,10 @@ export default function FaturamentoLucro() {
   const filtroStatusVenda = filtroStatusVendaUrl as StatusVenda | "";
   const [filtroOrigemVendaUrl, setFiltroOrigemVenda] = useParametroUrl("origem");
   const filtroOrigemVenda = filtroOrigemVendaUrl as OrigemVenda | "";
+  const [envioUrl, setEnvioUrl] = useParametroUrl("envio", "todas");
+  const filtroEnvio = ENVIOS.find((e) => e.valor === envioUrl)?.valor ?? "todas";
+  const [envios, setEnvios] = useState<EnviosModel | null>(null);
+  const [erroEnvios, setErroEnvios] = useState<string | null>(null);
   const [registrandoVenda, setRegistrandoVenda] = useState(false);
   const [buscaVendas, setBuscaVendas] = useParametroUrl("busca_vendas");
   const [buscaCompras, setBuscaCompras] = useParametroUrl("busca_compras");
@@ -212,6 +224,43 @@ export default function FaturamentoLucro() {
     return () => clearTimeout(timeout);
   }, [carregar]);
 
+  // Situação dos envios, à parte da lista: vem do ML e não pode segurar a tabela.
+  useEffect(() => {
+    if (aba !== "vendas" || mlConectado !== true) return;
+    let cancelado = false;
+    fetch("/api/vendas/envios", { credentials: "include" })
+      .then(async (res) => {
+        const dados = await res.json();
+        if (!res.ok) throw new Error(dados.error || "Não foi possível consultar os envios.");
+        if (cancelado) return;
+        setEnvios(dados as EnviosModel);
+        setErroEnvios(null);
+      })
+      .catch((err) => {
+        if (!cancelado) setErroEnvios(err instanceof Error ? err.message : "Não foi possível consultar os envios.");
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [aba, mlConectado]);
+
+  const envioPorVenda = useMemo(() => new Map(envios?.envios.map((e) => [e.id_venda, e])), [envios]);
+  const situacaoDaVenda = (v: VendaDetalheModel): SituacaoEnvio | null => {
+    if (!envios || v.origem_venda !== "mercado_livre") return null;
+    if (v.status_venda === "cancelado") return "finalizada";
+    return (
+      envioPorVenda.get(v.id_venda)?.situacao ??
+      (new Date(v.data_venda) < new Date(envios.desde) ? "finalizada" : null)
+    );
+  };
+  const exibirEnvios = mlConectado === true;
+  const vendasFiltradas =
+    !exibirEnvios || filtroEnvio === "todas" ? vendas : vendas.filter((v) => situacaoDaVenda(v) === filtroEnvio);
+  const prazoDaVenda = (v: VendaDetalheModel) => {
+    const prazo = envioPorVenda.get(v.id_venda)?.despachar_ate;
+    return prazo && v.status_venda === "pago" ? formatarData(prazo).slice(0, 5) : null;
+  };
+
   const limparAlertaUrl = useCallback(() => setAlertaUrl(""), [setAlertaUrl]);
 
   const totalGastoCompras = compras.reduce((soma, c) => soma + c.valor_total_entrada, 0);
@@ -233,7 +282,7 @@ export default function FaturamentoLucro() {
     if (coluna === "valor") return c.valor_total_entrada;
     return c.fornecedor_entrada_estoque;
   });
-  const vendasOrdenadas = ordenarLista(vendas, ordemVendas, (v, coluna) => {
+  const vendasOrdenadas = ordenarLista(vendasFiltradas, ordemVendas, (v, coluna) => {
     if (coluna === "data") return v.data_venda;
     if (coluna === "local") return v.cidade_venda && v.estado_venda ? `${v.cidade_venda}/${v.estado_venda}` : null;
     if (coluna === "itens") return quantidadeTotalVenda(v);
@@ -393,6 +442,29 @@ export default function FaturamentoLucro() {
 
       {aba === "vendas" && (
         <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+          {exibirEnvios && (
+            <div className="overflow-x-auto px-4 md:px-6 pt-4">
+              <SeletorSegmentado
+                opcoes={ENVIOS.map(({ valor, rotulo }) => {
+                  const contar = envios && (valor === "hoje" || valor === "proximos" || valor === "transito");
+                  return {
+                    valor,
+                    rotulo: (
+                      <span className="whitespace-nowrap">
+                        {rotulo}
+                        {contar ? ` (${vendas.filter((v) => situacaoDaVenda(v) === valor).length})` : ""}
+                      </span>
+                    ),
+                  };
+                })}
+                valor={filtroEnvio}
+                onChange={(v) => {
+                  setEnvioUrl(v);
+                  setPaginaVendas(0);
+                }}
+              />
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 md:px-6 py-4 border-b border-border">
             <CampoBusca
               valor={buscaVendas}
@@ -475,7 +547,11 @@ export default function FaturamentoLucro() {
               <tbody className="divide-y divide-border">
                 {carregando ? (
                   <TableLoadingRow colSpan={7} texto="Carregando vendas..." />
-                ) : vendas.length === 0 ? (
+                ) : exibirEnvios && filtroEnvio !== "todas" && erroEnvios && !envios ? (
+                  <TableEmptyRow colSpan={7} icone={Receipt} titulo={erroEnvios} />
+                ) : exibirEnvios && filtroEnvio !== "todas" && !envios ? (
+                  <TableLoadingRow colSpan={7} texto="Consultando o Mercado Livre..." />
+                ) : vendasFiltradas.length === 0 ? (
                   <TableEmptyRow colSpan={7} icone={Receipt} titulo="Nenhuma venda encontrada" />
                 ) : (
                   vendasDaPagina.map((venda) => (
@@ -486,6 +562,9 @@ export default function FaturamentoLucro() {
                           <span className="block text-[11px] font-normal text-muted-foreground">
                             Manual{venda.canal_venda ? ` · ${venda.canal_venda}` : ""}
                           </span>
+                        )}
+                        {prazoDaVenda(venda) && (
+                          <span className="block text-[11px] font-semibold text-primary">Enviar até {prazoDaVenda(venda)}</span>
                         )}
                         <span className="lg:hidden block text-[11px] font-normal text-muted-foreground">{formatarData(venda.data_venda)}</span>
                       </td>
@@ -534,7 +613,7 @@ export default function FaturamentoLucro() {
           <PaginacaoTabela
             id="vendas-por-pagina"
             rotulo="Vendas por página"
-            total={vendas.length}
+            total={vendasFiltradas.length}
             pagina={paginaVendas}
             onPaginaChange={setPaginaVendas}
             porPagina={vendasPorPagina}

@@ -45,6 +45,22 @@ export interface DocumentosVendaModel {
   etiqueta: DisponibilidadeDocumentoModel;
 }
 
+// Situação do envio no ML, lida na hora (GET /api/vendas/envios).
+export type SituacaoEnvio = "hoje" | "proximos" | "transito" | "finalizada";
+
+export interface EnvioVendaModel {
+  id_venda: number;
+  situacao: SituacaoEnvio;
+  despachar_ate: string | null;
+  liberado_em: string | null;
+}
+
+export interface EnviosModel {
+  // Início da consulta: venda do ML anterior a isto é finalizada.
+  desde: string;
+  envios: EnvioVendaModel[];
+}
+
 export interface FiltroVendasModel {
   data_de?: string;
   data_ate?: string;

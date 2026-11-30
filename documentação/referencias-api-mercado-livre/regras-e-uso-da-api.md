@@ -1022,7 +1022,7 @@ mesmo formato, qualquer que seja o tópico, e **não traz os dados do recurso**,
 | `orders_v2` | Pedido criado ou mudou de status (inclui `paid`, `cancelled`) | processa: reaproveita `processarPedidoVenda()`, o mesmo pipeline do sync manual (`services/vendas.ts`) |
 | `items` | Qualquer mudança de estado do item — inclusive **unilaterais do próprio ML**: pausa automática por `available_quantity = 0` (e reativação ao repor estoque), pausa preventiva por "alteração incomum de preço", moderações, e a **exclusão** do item | processa: `removerAnuncioExcluidoNoML()` e, se o item continua existindo, `sincronizarAnuncioIndividual()` |
 | `items_prices` | Criação/alteração/exclusão do preço do item | processa: igual a `items` |
-| `shipments` | Mudança de status de envio | **só audita** — o sistema não tem nenhum campo de status de envio para atualizar; ver `venda`/`venda_item` no schema |
+| `shipments` | Mudança de status de envio | avisa "Pronto para enviar" uma vez por envio (30/11/2026). A situação não é gravada: `GET /api/vendas/envios` lê na hora `/shipments/{id}` e o prazo em `/shipments/{id}/sla` (`expected_date`); `pending`/`buffered` traz o dia de liberação em `lead_time.buffering.date` |
 
 Não existe um tópico dedicado a "automação de preço pausada" (ex.: um `item_price_automation`) — o
 sinal chega pelos dois tópicos acima (`items` para o status, `items_prices` para o valor).

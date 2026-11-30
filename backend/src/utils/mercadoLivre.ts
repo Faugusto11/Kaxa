@@ -407,6 +407,7 @@ export const buscarPedidosMercadoLivre = async (
   accessToken: string,
   idUsuario: string | number,
   status: "paid" | "cancelled",
+  desde?: Date,
 ): Promise<PedidoMercadoLivre[]> => {
   try {
     const pedidos: PedidoMercadoLivre[] = [];
@@ -419,6 +420,7 @@ export const buscarPedidosMercadoLivre = async (
         params: {
           seller: idUsuario,
           "order.status": status,
+          ...(desde ? { "order.date_created.from": desde.toISOString() } : {}),
           sort: "date_desc",
           limit: LIMITE,
           offset,
@@ -522,6 +524,8 @@ export type EnvioMercadoLivre = {
   status: string; // pending, handling, ready_to_ship, shipped, delivered, cancelled...
   substatus?: string | null;
   logistic?: { type?: string | null; mode?: string | null };
+  // Dia em que o ML libera um envio retido (pending/buffered).
+  lead_time?: { buffering?: { date?: string | null } | null };
   destination?: { shipping_address?: { city?: { name?: string }; state?: { id?: string }; country?: { id?: string } } };
 };
 
@@ -532,6 +536,31 @@ export const buscarEnvioMercadoLivre = async (accessToken: string, idEnvio: stri
       headers: { Authorization: `Bearer ${accessToken}`, "x-format-new": "true" },
     });
     return resposta.data;
+  } catch (error) {
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Prazo para o vendedor despachar. 404 quando o envio não tem prazo.
+export const buscarPrazoEnvioML = async (accessToken: string, idEnvio: string | number): Promise<string | null> => {
+  try {
+    const resposta = await axios.get<{ expected_date?: string | null }>(`${mercadoLivreApiUrl}/shipments/${idEnvio}/sla`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return resposta.data.expected_date ?? null;
+  } catch (error) {
+    if ((error as AxiosError).response?.status === 404) return null;
+    return tratarErroMercadoLivre(error);
+  }
+};
+
+// Pedidos de um envio (mais de um quando é carrinho).
+export const buscarPedidosDoEnvioML = async (accessToken: string, idEnvio: string | number): Promise<string[]> => {
+  try {
+    const resposta = await axios.get<{ order_id?: number }[]>(`${mercadoLivreApiUrl}/shipments/${idEnvio}/items`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    return [...new Set(resposta.data.flatMap((i) => (i.order_id ? [String(i.order_id)] : [])))];
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }

@@ -85,6 +85,18 @@ export const SONS: Record<string, Som> = {
       [4100, 4700, 4300, 5100].forEach((f, i) => moeda(m, f, 0.45 + i * 0.075, 0.1));
     },
   },
+  // Fita adesiva puxada na caixa e a campainha da entrega.
+  envio_pronto: {
+    rotulo: "Pronto para enviar",
+    duracao: 1.35,
+    ganho: 0.9,
+    tocar: (m) => {
+      ruido(m, 1400, 0, 0.3, 0.5, { ate: 4200, ataque: 0.03, q: 2 });
+      pancada(m, 150, 0.32, 0.15, 0.6);
+      sino(m, 1319, 0.5, 0.9, 0.4);
+      sino(m, 1047, 0.75, 1.1, 0.45);
+    },
+  },
   // A mesma gaveta, ao contrário: fecha com força e o sino sai abafado e descendo.
   venda_cancelada: {
     rotulo: "Venda cancelada",

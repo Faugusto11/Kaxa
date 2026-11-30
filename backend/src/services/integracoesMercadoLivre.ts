@@ -1,7 +1,9 @@
 import { db } from "../utils/banco.js";
 import {
     buscarConfiguracaoMercadoLivre,
+    buscarEnvioMercadoLivre,
     buscarPagamentoMercadoPago,
+    buscarPedidosDoEnvioML,
     buscarPedidoMercadoLivrePorId,
     buscarRecursoPromocaoMercadoLivre,
     obterTokenAcessoMercadoLivre,
@@ -15,19 +17,19 @@ import {
     processarPedidoVenda,
     reverterBaixaEstoque,
 } from "./vendas.js";
+import { envioParaDespachar } from "./envios.js";
 import { criarNotificacao } from "./notificacoes.js";
 import { verificarAlertas } from "./alertas.js";
 import { buscarConfiguracaoSistema } from "./configuracao.js";
 import { NotificacaoMercadoLivre, NotificacaoMercadoLivreLog } from "../models/mercadoLivre.js";
 import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
 
-// Tópicos aceitos hoje (#43, #44). "shipments" é recebido e auditado, mas ainda não processado: o
-// sistema não tem nenhum campo de status de envio para atualizar — ver
-// documentação/referencias-api-mercado-livre/regras-e-uso-da-api.md.
+// Tópicos aceitos hoje (#43, #44). "shipments" só avisa que o envio ficou pronto para despacho: a
+// situação dele é lida na hora pela tela de vendas (services/envios.ts).
 // "public_offers" e "public_candidates" são as promoções (#51): oferta criada ou mudou de status, e
 // item convidado para uma campanha.
 const TOPICOS_PROMOCAO = new Set(CAMPANHAS_ATIVAS ? ["public_offers", "public_candidates"] : []);
-const TOPICOS_PROCESSADOS = new Set(["orders_v2", "items", "items_prices", "payments", ...TOPICOS_PROMOCAO]);
+const TOPICOS_PROCESSADOS = new Set(["orders_v2", "items", "items_prices", "payments", "shipments", ...TOPICOS_PROMOCAO]);
 
 // Só o resultado final de uma disputa devolve mercadoria ao estoque. "in_mediation" é o meio do
 // caminho — a mediação pode terminar sem estorno — e por isso é auditado sem reverter nada.
@@ -286,6 +288,33 @@ const processarPagamento = async (notificacao: NotificacaoMercadoLivre): Promise
         : `${detalhe}; estoque não estava baixado, nada a devolver.`;
 };
 
+// Avisa uma vez por envio que ele já pode ser despachado (e ter a nota emitida).
+const processarEnvio = async (notificacao: NotificacaoMercadoLivre): Promise<string> => {
+    const accessToken = await obterTokenAcessoMercadoLivre();
+    const idEnvio = extrairIdDoRecurso(notificacao.resource);
+    const envio = await buscarEnvioMercadoLivre(accessToken, idEnvio);
+    const situacao = [envio.status, envio.substatus].filter(Boolean).join("/");
+    if (!envioParaDespachar(envio)) {
+        throw { ignorada: true, motivo: `Envio ${idEnvio} em '${situacao}': nada a despachar.` };
+    }
+
+    for (const codVenda of await buscarPedidosDoEnvioML(accessToken, idEnvio)) {
+        const venda = await buscarVendaPorCodigo(codVenda);
+        if (!venda || venda.status_venda !== "pago") continue;
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "vendas",
+            tipo: "envio_pronto",
+            titulo: "Pronto para enviar",
+            texto: `#${codVenda} · ${await resumoDaVenda(venda.id_venda)}`,
+            link: `/financeiro/vendas/${venda.id_venda}`,
+            chave: `envio-pronto:${idEnvio}`,
+        });
+        return `Envio ${idEnvio} pronto para despacho (${situacao}), venda #${venda.id_venda}.`;
+    }
+    throw { ignorada: true, motivo: `Envio ${idEnvio} sem venda paga sincronizada localmente.` };
+};
+
 // Processa uma notificação já validada quanto ao formato (ver controllers/integracoesMercadoLivre.ts)
 // e grava o resultado em notificacao_mercado_livre para auditoria — o ML não garante entrega única
 // nem ordem, então o mesmo "_id" pode chegar mais de uma vez; cada tentativa gera uma linha própria.
@@ -300,10 +329,10 @@ export const processarNotificacaoMercadoLivre = async (
         if (!contaConfere) {
             detalhe = "Notificação de conta/aplicação diferente da conectada — ignorada.";
         } else if (!TOPICOS_PROCESSADOS.has(notificacao.topic)) {
-            detalhe =
-                notificacao.topic === "shipments"
-                    ? "Tópico 'shipments' recebido e auditado; processamento ainda não implementado."
-                    : `Tópico '${notificacao.topic}' não é tratado por este sistema.`;
+            detalhe = `Tópico '${notificacao.topic}' não é tratado por este sistema.`;
+        } else if (notificacao.topic === "shipments") {
+            detalhe = await processarEnvio(notificacao);
+            status = "processada";
         } else if (notificacao.topic === "orders_v2") {
             detalhe = await processarPedido(notificacao);
             status = "processada";

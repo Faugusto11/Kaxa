@@ -15,6 +15,6 @@ test("todo tipo de notificação que o backend cria tem som próprio", () => {
     ...[...status.matchAll(/^\s*(\w+):/gm)].map((m) => `anuncio_${m[1]}`),
     ...[...alertas.matchAll(/"(alerta_\w+)"/g)].map((m) => m[1]),
   ];
-  assert.equal(new Set(tipos).size, 11);
+  assert.equal(new Set(tipos).size, 12);
   for (const tipo of tipos) assert.ok(SONS[tipo], `sem som: ${tipo}`);
 });

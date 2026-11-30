@@ -4,6 +4,7 @@ import {
   CurrencyCircleDollar,
   Info,
   MagnifyingGlass,
+  Package,
   PauseCircle,
   PlayCircle,
   ShoppingBag,
@@ -17,6 +18,7 @@ import type { NotificacaoModel } from "@/model/notificacaoModel";
 
 const ICONES: Record<string, Icon> = {
   nova_venda: ShoppingBag,
+  envio_pronto: Package,
   venda_cancelada: XCircle,
   estorno: XCircle,
   anuncio_pausado: PauseCircle,
@@ -33,7 +35,7 @@ const ICONES: Record<string, Icon> = {
 const COR = (n: NotificacaoModel) => {
   if (n.grupo === "alertas") return n.tipo === "alerta_meta" ? "bg-primary-soft text-primary-soft-foreground" : "bg-warning text-warning-foreground";
   if (["venda_cancelada", "estorno", "anuncio_encerrado"].includes(n.tipo)) return "bg-destructive/10 text-destructive";
-  if (n.tipo === "nova_venda") return "bg-primary-soft text-primary-soft-foreground";
+  if (["nova_venda", "envio_pronto"].includes(n.tipo)) return "bg-primary-soft text-primary-soft-foreground";
   return "bg-muted text-muted-foreground";
 };
 

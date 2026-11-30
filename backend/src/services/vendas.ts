@@ -18,6 +18,7 @@ import {
 import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
 import { importarAnuncioVendidoML, limitarEstoqueAnunciadoAoProduto } from "./anuncios.js";
 import { DadosVendaManual, FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
+import { diaLiberacaoEnvio } from "./envios.js";
 import { ErroController } from "../models/utils.js";
 
 // Estado (UF) vem como "BR-SP" em destination.shipping_address.state.id do envio; guarda só o
@@ -812,6 +813,13 @@ export const podeEmitirNota = (
 const aguardandoDespacho = (nota: unknown, envio: Pick<EnvioMercadoLivre, "status"> | null): boolean =>
     !nota && (envio?.status === "pending" || envio?.status === "handling");
 
+const motivoNotaRetida = (envio: EnvioMercadoLivre): string => {
+    const dia = diaLiberacaoEnvio(envio);
+    if (!dia) return "A nota é liberada quando o envio ficar pronto para despacho no Mercado Livre.";
+    const [, mes, diaDoMes] = dia.split("-");
+    return `O Mercado Livre libera a nota a partir de ${diaDoMes}/${mes}.`;
+};
+
 const buscarEnvioDoPedido = async (accessToken: string, pedido: PedidoMercadoLivre) =>
     pedido.shipping?.id ? buscarEnvioMercadoLivre(accessToken, pedido.shipping.id) : null;
 
@@ -827,7 +835,7 @@ export const consultarDocumentosVenda = async (idVenda: number): Promise<Documen
         nota_fiscal: {
             ...situacaoNotaFiscal(nota),
             ...(aguardandoDespacho(nota, envio)
-                ? { motivo: "A nota é liberada quando o envio ficar pronto para despacho no Mercado Livre." }
+                ? { motivo: motivoNotaRetida(envio!) }
                 : {}),
             pode_emitir: podeEmitirNota(nota, pedido, envio),
         },

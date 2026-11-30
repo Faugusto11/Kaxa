@@ -12,6 +12,7 @@ import {
     registrarVendaManual,
     sincronizarVendasML,
 } from "../services/vendas.js";
+import { listarEnvios } from "../services/envios.js";
 import { FiltroVendas } from "../models/vendas.js";
 import { verificarAlertas } from "../services/alertas.js";
 import { ErroController } from "../models/utils.js";
@@ -36,6 +37,15 @@ export const listar = async (req: Request, res: Response) => {
     try {
         const vendas = await listarVendas(filtrosDaQuery(req));
         return res.json({ vendas });
+    } catch (error) {
+        return responderErro(res, error);
+    }
+};
+
+// Situação dos envios do ML, para separar a lista de vendas em hoje/próximos/trânsito/finalizadas.
+export const envios = async (_req: Request, res: Response) => {
+    try {
+        return res.json(await listarEnvios());
     } catch (error) {
         return responderErro(res, error);
     }

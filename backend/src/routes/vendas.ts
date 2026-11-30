@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { buscar, cancelarManual, documentos, editarManual, emitirNota, etiqueta, excluirManual, listar, notaFiscal, registrarManual, sincronizar } from "../controllers/vendas.js";
+import { buscar, cancelarManual, documentos, editarManual, emitirNota, envios, etiqueta, excluirManual, listar, notaFiscal, registrarManual, sincronizar } from "../controllers/vendas.js";
 import { exigirAutenticacao } from "../middlewares/autenticacao.js";
 import { exigirMercadoLivreConectado, exigirMercadoLivreSeJaIntegrado } from "../middlewares/mercadoLivre.js";
 
@@ -10,11 +10,13 @@ const route = Router();
 
 route.get("/", exigirML, listar);
 route.post("/sincronizar-ml", exigirML, sincronizar);
-route.get("/:id", exigirML, buscar);
 
 // Nota fiscal do Faturador e etiqueta do Mercado Envios (#45), buscadas no ML na hora: exigem a
 // conta conectada, não só já ter integrado.
 const exigirMLConectado = [exigirAutenticacao, exigirMercadoLivreConectado];
+// Antes de "/:id" para o Express não tratar "envios" como id de venda.
+route.get("/envios", exigirMLConectado, envios);
+route.get("/:id", exigirML, buscar);
 route.get("/:id/documentos", exigirMLConectado, documentos);
 route.get("/:id/nota-fiscal", exigirMLConectado, notaFiscal);
 route.post("/:id/nota-fiscal", exigirMLConectado, emitirNota);
