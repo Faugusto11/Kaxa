@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { definirOcultarAvisosML } from "@/lib/avisosML";
+import { PEDIDO_NO_TEXTO } from "@/lib/notificacoes";
 
 type DemoModeContextType = {
   demoMode: boolean;
@@ -24,6 +25,10 @@ export const DemoModeProvider = ({ children }: { children: React.ReactNode }) =>
 };
 
 export const useDemoMode = () => useContext(DemoModeContext);
+
+export const TextoNotificacao = ({ texto }: { texto: string }) => (
+  <>{texto.split(PEDIDO_NO_TEXTO).map((parte, i) => (i % 2 ? <Redacted key={i}>{parte}</Redacted> : parte))}</>
+);
 
 export const Redacted = ({ children }: { children: React.ReactNode }) => {
   const { demoMode } = useDemoMode();

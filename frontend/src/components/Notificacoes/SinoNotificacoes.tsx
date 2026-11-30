@@ -1,3 +1,4 @@
+import { TextoNotificacao } from "@/Context/DemoModeContext";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Bell, BellRinging, CaretUp, Info, LockSimple, ShoppingBag } from "@phosphor-icons/react";
@@ -126,7 +127,7 @@ export default function SinoNotificacoes() {
                                 <span className={cn("text-sm truncate", !n.lida && "font-semibold")}>{n.titulo}</span>
                                 <span className="text-[11px] text-muted-foreground whitespace-nowrap">{tempoRelativo(n.data)}</span>
                               </span>
-                              <span className="block text-xs text-muted-foreground leading-snug truncate">{n.texto}</span>
+                              <span className="block text-xs text-muted-foreground leading-snug truncate"><TextoNotificacao texto={n.texto} /></span>
                             </span>
                             <span className={cn("size-2 shrink-0 mt-1.5 rounded-full", !n.lida && "bg-primary")} />
                           </button>

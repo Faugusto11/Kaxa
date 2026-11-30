@@ -1,5 +1,5 @@
 import { Link, LinkBreak, Key, Eye, EyeSlash, LockKey, Copy, ShieldCheck, Sun, Moon, Desktop, CaretDown, BellRinging, ArrowSquareOut } from "@phosphor-icons/react";
-import { Redacted } from "@/Context/DemoModeContext";
+import { Redacted, useDemoMode } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -114,6 +114,7 @@ const Config = () => {
   const [salvandoHomologacao, setSalvandoHomologacao] = useState(false);
 
   const [credenciaisAbertas, setCredenciaisAbertas] = useState(false);
+  const { demoMode } = useDemoMode();
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [clientSecretConfigurado, setClientSecretConfigurado] = useState(false);
@@ -693,7 +694,7 @@ const Config = () => {
                         </label>
                         <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                           <input
-                            type={mostrarClientId ? "text" : "password"}
+                            type={mostrarClientId && !demoMode ? "text" : "password"}
                             value={clientId}
                             onChange={(e) => setClientId(e.target.value)}
                             placeholder="Ex: 123456789"
@@ -718,7 +719,7 @@ const Config = () => {
                         </label>
                         <div className="flex items-center bg-background border border-borda-campo rounded-lg focus-within:ring-2 focus-within:ring-kaxa-green/40 focus-within:border-kaxa-green">
                           <input
-                            type={mostrarClientSecret ? "text" : "password"}
+                            type={mostrarClientSecret && !demoMode ? "text" : "password"}
                             value={clientSecret}
                             onChange={(e) => setClientSecret(e.target.value)}
                             placeholder={clientSecretConfigurado ? "Deixe em branco para manter o atual" : "Cole o Client Secret aqui"}

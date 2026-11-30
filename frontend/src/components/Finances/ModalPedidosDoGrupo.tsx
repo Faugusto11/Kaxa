@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowSquareOut, Receipt } from "@phosphor-icons/react";
@@ -107,12 +108,12 @@ const ModalPedidosDoGrupo = ({ aberto, onOpenChange, titulo, filtro }: Props) =>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground group-hover:text-primary flex items-center gap-1.5">
                         <Receipt size={13} className="shrink-0 text-muted-foreground" />
-                        <span className="font-mono truncate">{venda.cod_venda}</span>
+                        <span className="font-mono truncate"><Redacted>{venda.cod_venda}</Redacted></span>
                         <ArrowSquareOut size={11} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {formatarData(venda.data_venda)}
-                        {venda.apelido_comprador_venda ? ` · ${venda.apelido_comprador_venda}` : ""}
+                        {venda.apelido_comprador_venda && <> · <Redacted>{venda.apelido_comprador_venda}</Redacted></>}
                       </p>
                     </div>
                     <p className="text-sm font-semibold text-foreground shrink-0">

@@ -1,3 +1,4 @@
+import { Redacted, useDemoMode } from "@/Context/DemoModeContext";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Plus, Trash } from "@phosphor-icons/react";
@@ -46,7 +47,8 @@ function ProdutoCombobox({
   const [aberto, setAberto] = useState(false);
   const [busca, setBusca] = useState<string | null>(null);
 
-  const exibido = busca ?? (valor ? `${valor.nome_produto} (${valor.sku_produto})` : "");
+  const { demoMode } = useDemoMode();
+  const exibido = busca ?? (valor ? (demoMode ? valor.nome_produto : `${valor.nome_produto} (${valor.sku_produto})`) : "");
   const termo = (busca ?? "").trim().toLowerCase();
   const filtrados = produtos
     .filter(
@@ -96,7 +98,7 @@ function ProdutoCombobox({
               >
                 <span className="block text-sm font-medium text-foreground">{p.nome_produto}</span>
                 <span className="block text-[11px] text-muted-foreground">
-                  {p.sku_produto} · estoque {p.quantidade_produto}
+                  <Redacted>{p.sku_produto}</Redacted> · estoque {p.quantidade_produto}
                 </span>
               </button>
             ))
@@ -216,7 +218,7 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
       <DialogContent tamanho="grande" className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 pr-14 border-b border-border">
           <DialogTitle className="text-base font-semibold text-foreground">
-            {edicao ? `Editar venda ${venda!.cod_venda}` : "Registrar venda"}
+            {edicao ? <>Editar venda <Redacted>{venda!.cod_venda}</Redacted></> : "Registrar venda"}
           </DialogTitle>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Venda feita fora do Mercado Livre. O estoque dos produtos é baixado ao salvar; nenhum anúncio é alterado.

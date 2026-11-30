@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { mostrarAvisosML } from "@/lib/avisosML";
@@ -1406,7 +1407,7 @@ const Configurar = () => {
                   <div key={p.id_produto} className="flex items-center gap-3 rounded-lg border border-border p-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-foreground truncate">{p.nome_produto}</p>
-                      <p className="text-[11px] text-muted-foreground">SKU: {p.sku_produto}</p>
+                      <p className="text-[11px] text-muted-foreground">SKU: <Redacted>{p.sku_produto}</Redacted></p>
                     </div>
                     <div className="flex flex-col gap-1 w-28 flex-shrink-0">
                       <label className="text-[10px] font-semibold text-muted-foreground uppercase">Preço (R$)</label>

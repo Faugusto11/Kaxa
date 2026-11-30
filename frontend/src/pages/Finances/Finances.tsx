@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CabecalhoOrdenavel } from "@/components/ui/cabecalho-ordenavel";
 import { ordenarLista, type Ordenacao } from "@/lib/ordenacao";
@@ -386,7 +387,7 @@ export default function FaturamentoLucro() {
                     comprasDaPagina.map((compra) => (
                       <tr key={compra.id_entrada_estoque} className="hover:bg-muted/30 transition-colors">
                         <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground lg:max-w-[200px] lg:truncate">
-                          {compra.fornecedor_entrada_estoque}
+                          <Redacted>{compra.fornecedor_entrada_estoque}</Redacted>
                           <span className="lg:hidden block text-xs font-normal text-muted-foreground mt-0.5">
                             {formatarData(compra.data_entrada_estoque)} · {resumoItens(compra.itens.length, quantidadeTotalCompra(compra))}
                           </span>
@@ -557,7 +558,7 @@ export default function FaturamentoLucro() {
                   vendasDaPagina.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
-                        {venda.cod_venda}
+                        <Redacted>{venda.cod_venda}</Redacted>
                         {venda.origem_venda === "manual" && (
                           <span className="block text-[11px] font-normal text-muted-foreground">
                             Manual{venda.canal_venda ? ` · ${venda.canal_venda}` : ""}
@@ -571,7 +572,7 @@ export default function FaturamentoLucro() {
                       <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden lg:table-cell">{formatarData(venda.data_venda)}</td>
                       <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden xl:table-cell">
                         {venda.cidade_venda && venda.estado_venda
-                          ? `${venda.cidade_venda}/${venda.estado_venda}`
+                          ? <Redacted>{`${venda.cidade_venda}/${venda.estado_venda}`}</Redacted>
                           : "—"}
                       </td>
                       <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap hidden lg:table-cell">
@@ -628,7 +629,7 @@ export default function FaturamentoLucro() {
             <>
               <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
                 <DialogTitle className="text-base font-semibold text-foreground">
-                  {compraNoModal.fornecedor_entrada_estoque}
+                  <Redacted>{compraNoModal.fornecedor_entrada_estoque}</Redacted>
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground">{formatarData(compraNoModal.data_entrada_estoque)}</p>
               </DialogHeader>
@@ -652,7 +653,7 @@ export default function FaturamentoLucro() {
                               onClick={() => setCompraNoModal(null)}
                               className="font-mono hover:text-primary hover:underline"
                             >
-                              {item.sku_produto}
+                              <Redacted>{item.sku_produto}</Redacted>
                             </Link>
                           ) : null}
                           {item.sku_produto ? " · " : ""}
@@ -692,7 +693,7 @@ export default function FaturamentoLucro() {
             <>
               <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
                 <DialogTitle className="text-base font-semibold text-foreground">
-                  Pedido {vendaNoModal.cod_venda}
+                  Pedido <Redacted>{vendaNoModal.cod_venda}</Redacted>
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground">{formatarData(vendaNoModal.data_venda)}</p>
               </DialogHeader>
@@ -714,7 +715,7 @@ export default function FaturamentoLucro() {
                       )}
                       <div className="flex items-center justify-between gap-4 mt-0.5">
                         <p className="text-xs text-muted-foreground">
-                          {item.sku_produto ? `${item.sku_produto} · ` : ""}
+                          {item.sku_produto ? <><Redacted>{item.sku_produto}</Redacted> · </> : ""}
                           {item.quantidade_venda_item} un.
                         </p>
                         <p className="text-xs font-medium text-foreground shrink-0">

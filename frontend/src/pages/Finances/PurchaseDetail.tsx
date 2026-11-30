@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -71,7 +72,7 @@ export default function PurchaseDetail() {
       <header className="mb-6 md:mb-8 flex items-center gap-4">
         <BotaoVoltar rotaReserva="/financeiro?aba=compras" />
         <div>
-          <p className="text-lg font-semibold text-foreground">{compra.fornecedor_entrada_estoque}</p>
+          <p className="text-lg font-semibold text-foreground"><Redacted>{compra.fornecedor_entrada_estoque}</Redacted></p>
           <p className="text-sm text-muted-foreground mt-0.5">Compra registrada em {formatarData(compra.data_entrada_estoque)}</p>
         </div>
       </header>
@@ -126,7 +127,7 @@ export default function PurchaseDetail() {
                             to={`/produtos/view/${item.id_produto}`}
                             className="block text-[11px] text-muted-foreground font-mono mt-0.5 hover:text-primary hover:underline w-fit"
                           >
-                            {item.sku_produto}
+                            <Redacted>{item.sku_produto}</Redacted>
                           </Link>
                         )}
                         <p className="sm:hidden text-[11px] text-muted-foreground mt-0.5">NCM: {item.ncm_produto || "—"}</p>
@@ -180,7 +181,7 @@ export default function PurchaseDetail() {
               <div className="px-4 py-3 flex items-center justify-between gap-4">
                 <span className="text-sm text-muted-foreground">Fornecedor</span>
                 <span className="text-sm font-medium text-foreground text-right break-words">
-                  {compra.fornecedor_entrada_estoque}
+                  <Redacted>{compra.fornecedor_entrada_estoque}</Redacted>
                 </span>
               </div>
               <div className="px-4 py-3 flex items-center justify-between gap-4">
@@ -191,7 +192,7 @@ export default function PurchaseDetail() {
                 <div className="px-4 py-3">
                   <span className="text-sm text-muted-foreground block mb-1.5">Chave de acesso NF-e</span>
                   <div className="flex items-center gap-1.5">
-                    <p className="text-[11px] text-foreground font-mono break-all">{compra.chave_nfe_entrada_estoque}</p>
+                    <p className="text-[11px] text-foreground font-mono break-all"><Redacted>{compra.chave_nfe_entrada_estoque}</Redacted></p>
                     <button
                       onClick={() => copiarChave(compra.chave_nfe_entrada_estoque!)}
                       className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
@@ -205,7 +206,7 @@ export default function PurchaseDetail() {
               {compra.observacao_entrada_estoque && (
                 <div className="px-4 py-3">
                   <span className="text-sm text-muted-foreground block mb-1">Observação</span>
-                  <p className="text-sm text-foreground">{compra.observacao_entrada_estoque}</p>
+                  <p className="text-sm text-foreground"><Redacted>{compra.observacao_entrada_estoque}</Redacted></p>
                 </div>
               )}
             </div>

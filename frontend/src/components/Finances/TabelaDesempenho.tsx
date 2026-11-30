@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, MagnifyingGlass, Receipt, X } from "@phosphor-icons/react";
@@ -415,7 +416,7 @@ const TabelaDesempenho = ({
                         variações ligadas a produtos diferentes. */}
                     {linha.skus.length > 0 && (
                       <p className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
-                        {linha.skus.length <= 2 ? linha.skus.join(" · ") : `${linha.skus.length} SKUs vinculados`}
+                        {linha.skus.length <= 2 ? <Redacted>{linha.skus.join(" · ")}</Redacted> : `${linha.skus.length} SKUs vinculados`}
                       </p>
                     )}
                     {/* Não ter família caracteriza um produto individual — dizer isso é mais útil do

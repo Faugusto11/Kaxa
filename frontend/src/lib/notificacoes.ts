@@ -12,3 +12,8 @@ export const tempoRelativo = (iso: string) => {
   if (minutos < 1440) return `há ${Math.round(minutos / 60)} h`;
   return `há ${Math.round(minutos / 1440)} d`;
 };
+
+// Número do pedido dentro de um texto corrido ("#2000012345 · Vestido · R$ 90").
+export const PEDIDO_NO_TEXTO = /(#\d{6,})/;
+
+export const semNumeroDoPedido = (texto: string) => texto.replace(new RegExp(`${PEDIDO_NO_TEXTO.source}( · )?`, "g"), "");

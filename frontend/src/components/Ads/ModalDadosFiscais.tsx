@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { avisosMLOcultos } from "@/lib/avisosML";
@@ -159,7 +160,7 @@ export default function ModalDadosFiscais({
                   <div key={item.id_produto} className="rounded-xl border border-border p-4 space-y-3">
                     <div>
                       <p className="text-sm font-semibold text-foreground">{item.nome_produto}</p>
-                      <p className="text-[11px] text-muted-foreground font-mono">SKU {item.sku_produto} · {item.codigo_anuncio_item}</p>
+                      <p className="text-[11px] text-muted-foreground font-mono">SKU <Redacted>{item.sku_produto}</Redacted> · {item.codigo_anuncio_item}</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>

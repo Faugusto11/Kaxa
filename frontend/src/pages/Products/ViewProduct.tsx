@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Redacted } from "@/Context/DemoModeContext";
+import { Redacted, useDemoMode } from "@/Context/DemoModeContext";
 import {
   PencilIcon,
   Package,
@@ -53,6 +53,7 @@ type ProdutoDetalhe = {
 };
 
 const ViewProduct = () => {
+  const { demoMode } = useDemoMode();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -243,13 +244,13 @@ const ViewProduct = () => {
                           </span>
                         </td>
                         <td className="px-3 sm:px-4 py-3">
-                          <p className="text-sm text-foreground truncate max-w-[100px] min-[400px]:max-w-[140px] sm:max-w-[180px]">{e.fornecedor_entrada_estoque}</p>
+                          <p className="text-sm text-foreground truncate max-w-[100px] min-[400px]:max-w-[140px] sm:max-w-[180px]"><Redacted>{e.fornecedor_entrada_estoque}</Redacted></p>
                           <p className="sm:hidden text-[11px] text-muted-foreground mt-0.5">
                             {e.origem_entrada_estoque === "NFE" ? "NF-e" : "Manual"} · {formatarData(e.data_entrada_estoque)}
                           </p>
                           {e.chave_nfe_entrada_estoque && (
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[100px] sm:max-w-[150px]" title={e.chave_nfe_entrada_estoque}>
+                              <p className="text-[10px] text-muted-foreground font-mono truncate max-w-[100px] sm:max-w-[150px]" title={demoMode ? undefined : e.chave_nfe_entrada_estoque}>
                                 <Redacted>{e.chave_nfe_entrada_estoque}</Redacted>
                               </p>
                               <button

@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { CaretRight, Copy, DownloadSimple, Key, Plus, Prohibit, ShieldCheck, Trash, Warning } from "@phosphor-icons/react";
@@ -310,7 +311,7 @@ const TokensIntegracao = () => {
                         {badge.label}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground font-mono">{token.prefixo}_…</p>
+                    <p className="text-xs text-muted-foreground font-mono"><Redacted>{token.prefixo}_…</Redacted></p>
                     <p className="text-xs text-muted-foreground">{resumoEscopo(token.escopo)}</p>
                     <p className="text-[11px] text-muted-foreground">
                       Criado em {formatarData(token.criadoEm)}
@@ -370,7 +371,7 @@ const TokensIntegracao = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 min-w-0 break-all select-all rounded-md bg-background border border-border px-3 py-2 font-mono text-xs">
-                    {tokenGerado}
+                    <Redacted>{tokenGerado}</Redacted>
                   </code>
                   <Button
                     variant="outline"

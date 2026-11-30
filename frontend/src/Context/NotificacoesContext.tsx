@@ -1,10 +1,11 @@
+import { TextoNotificacao, useDemoMode } from "@/Context/DemoModeContext";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import type { GrupoNotificacao, NotificacaoModel, PreferenciasNotificacaoModel } from "@/model/notificacaoModel";
 import { Bell, X } from "@phosphor-icons/react";
 
-import { GRUPOS_NOTIFICACAO, POR_DIVISAO } from "@/lib/notificacoes";
+import { GRUPOS_NOTIFICACAO, POR_DIVISAO, semNumeroDoPedido } from "@/lib/notificacoes";
 import { mostrarNotificacaoSistema } from "@/lib/notificacaoSistema";
 import { tocarSom } from "@/lib/sons";
 
@@ -43,6 +44,12 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     prefsRef.current = preferencias;
   }, [preferencias]);
+
+  const { demoMode } = useDemoMode();
+  const demoRef = useRef(demoMode);
+  useEffect(() => {
+    demoRef.current = demoMode;
+  }, [demoMode]);
 
   const marcarLida = useCallback((n: NotificacaoModel) => {
     if (n.lida) return;
@@ -105,7 +112,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
         if (n.link) navigateRef.current(n.link);
       };
       // Com o Kaxa em foco basta o popup; em outra aba ou programa, o aviso vai para o sistema.
-      if (!document.hasFocus()) mostrarNotificacaoSistema(n, abrir);
+      if (!document.hasFocus()) mostrarNotificacaoSistema(demoRef.current ? { ...n, texto: semNumeroDoPedido(n.texto) } : n, abrir);
       else if (painelAberto.current) return;
       toast.custom(
         (t) => (
@@ -127,7 +134,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-semibold text-foreground">{n.titulo}</span>
-                <span className="block text-xs text-muted-foreground truncate">{n.texto}</span>
+                <span className="block text-xs text-muted-foreground truncate"><TextoNotificacao texto={n.texto} /></span>
               </span>
             </button>
             <button

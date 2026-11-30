@@ -1,3 +1,4 @@
+import { TextoNotificacao } from "@/Context/DemoModeContext";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell } from "@phosphor-icons/react";
@@ -80,7 +81,7 @@ export default function Notificacoes() {
                 <IconeNotificacao notificacao={n} />
                 <span className="flex-1 min-w-0">
                   <span className={cn("block text-sm", !n.lida && "font-semibold")}>{n.titulo}</span>
-                  <span className="block text-xs text-muted-foreground">{n.texto}</span>
+                  <span className="block text-xs text-muted-foreground"><TextoNotificacao texto={n.texto} /></span>
                 </span>
                 <span className="text-xs text-muted-foreground whitespace-nowrap">{dataHora(n.data)}</span>
               </button>

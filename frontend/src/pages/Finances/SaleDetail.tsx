@@ -1,3 +1,4 @@
+import { Redacted, useDemoMode } from "@/Context/DemoModeContext";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -27,6 +28,8 @@ export default function SaleDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  // A nota e a etiqueta trazem nome, documento e endereço do comprador.
+  const { demoMode } = useDemoMode();
   const [venda, setVenda] = useState<VendaDetalheModel | null>(null);
   const [carregando, setCarregando] = useState(true);
   const { buscaTodosProdutos } = useProductContext();
@@ -165,7 +168,7 @@ export default function SaleDetail() {
         <BotaoVoltar rotaReserva="/financeiro?aba=vendas" />
         <div className="flex items-center gap-3">
           <div>
-            <p className="text-lg font-semibold text-foreground">{manual ? "Venda" : "Pedido"} {venda.cod_venda}</p>
+            <p className="text-lg font-semibold text-foreground">{manual ? "Venda" : "Pedido"} <Redacted>{venda.cod_venda}</Redacted></p>
             <p className="text-sm text-muted-foreground mt-0.5">
               {formatarData(venda.data_venda)}
               {manual && ` · Venda manual${venda.canal_venda ? ` (${venda.canal_venda})` : ""}`}
@@ -309,7 +312,7 @@ export default function SaleDetail() {
                             to={`/produtos/view/${item.id_produto}`}
                             className="block text-[11px] text-muted-foreground font-mono mt-0.5 hover:text-primary hover:underline w-fit"
                           >
-                            {item.sku_produto}
+                            <Redacted>{item.sku_produto}</Redacted>
                           </Link>
                         )}
                         {!item.id_produto && (
@@ -384,10 +387,10 @@ export default function SaleDetail() {
               <div className="px-4 py-3">
                 <span className="text-sm text-muted-foreground block mb-1">Nome</span>
                 <p className="text-sm font-medium text-foreground">
-                  {nomeComprador ?? (manual ? "Não informado" : "Não informado pelo Mercado Livre")}
+                  <Redacted>{nomeComprador ?? (manual ? "Não informado" : "Não informado pelo Mercado Livre")}</Redacted>
                 </p>
                 {venda.nome_comprador_venda && venda.apelido_comprador_venda && (
-                  <p className="text-[11px] text-muted-foreground mt-0.5">@{venda.apelido_comprador_venda}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5"><Redacted>@{venda.apelido_comprador_venda}</Redacted></p>
                 )}
               </div>
             </div>
@@ -402,9 +405,11 @@ export default function SaleDetail() {
             </div>
             <div className="px-4 py-3">
               <p className="text-sm font-medium text-foreground">
-                {venda.cidade_venda && venda.estado_venda
-                  ? `${venda.cidade_venda}/${venda.estado_venda}`
-                  : venda.cidade_venda || venda.estado_venda || "Endereço não disponível"}
+                <Redacted>
+                  {venda.cidade_venda && venda.estado_venda
+                    ? `${venda.cidade_venda}/${venda.estado_venda}`
+                    : venda.cidade_venda || venda.estado_venda || "Endereço não disponível"}
+                </Redacted>
               </p>
             </div>
           </div>
@@ -427,7 +432,7 @@ export default function SaleDetail() {
                     { chave: "nota-fiscal", rotulo: "Baixar nota fiscal", icone: FileText, doc: documentos.nota_fiscal },
                     { chave: "etiqueta", rotulo: "Baixar etiqueta", icone: Tag, doc: documentos.etiqueta },
                   ].map(({ chave, rotulo, icone: Icone, doc }) =>
-                    doc.disponivel ? (
+                    doc.disponivel && !demoMode ? (
                       <a
                         key={chave}
                         href={`/api/vendas/${venda.id_venda}/${chave}`}
@@ -450,12 +455,12 @@ export default function SaleDetail() {
                         <button
                           type="button"
                           disabled
-                          title={doc.motivo ?? undefined}
+                          title={doc.disponivel ? "Oculto no modo apresentação." : (doc.motivo ?? undefined)}
                           className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium opacity-50 cursor-not-allowed"
                         >
                           <Icone size={15} /> {rotulo}
                         </button>
-                        <p className="text-[11px] text-muted-foreground mt-1">{doc.motivo}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{doc.disponivel ? "Oculto no modo apresentação." : doc.motivo}</p>
                       </div>
                     ),
                   )

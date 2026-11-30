@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowClockwise, Plus, Trash, UploadSimple, X } from "@phosphor-icons/react";
@@ -224,7 +225,7 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium text-foreground truncate">{p.nome_produto}</span>
                     <span className="block text-[11px] text-muted-foreground font-mono">
-                      {p.sku_produto} · estoque disponível: {p.estoque_disponivel}
+                      <Redacted>{p.sku_produto}</Redacted> · estoque disponível: {p.estoque_disponivel}
                       {p.atributos.length > 0 && ` · ${p.atributos.map((a) => `${a.nome_atributo}: ${a.valor}`).join(" · ")}`}
                     </span>
                   </span>

@@ -44,7 +44,7 @@ function ReadonlyTable() {
                 {item.nome_produto}
               </td>
               <td className="px-3.5 py-3 font-mono text-sm text-muted-foreground">
-                {item.sku_produto || "—"}
+                <Redacted>{item.sku_produto || "—"}</Redacted>
               </td>
               <td className="px-3.5 py-3 text-sm font-bold text-foreground text-right">
                 {item.quantidade_produto}

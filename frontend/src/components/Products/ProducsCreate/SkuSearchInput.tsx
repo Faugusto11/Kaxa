@@ -1,3 +1,4 @@
+import { Redacted } from "@/Context/DemoModeContext";
 import { useEffect, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import {
@@ -108,7 +109,7 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
                 >
                   <p className="text-sm font-medium text-foreground">{p.nome_produto}</p>
                   <p className="text-xs text-muted-foreground mt-0.5 font-mono">
-                    SKU {p.sku_produto}
+                    SKU <Redacted>{p.sku_produto}</Redacted>
                     {p.gtin_produto ? ` · EAN ${p.gtin_produto}` : ""} · {p.quantidade_produto} un.
                   </p>
                 </button>
