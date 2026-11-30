@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { join, dirname } from "node:path";
@@ -66,6 +66,18 @@ const origensPermitidas = () => {
   return [...origens];
 };
 
+// Sem isto, o tratador padrão do Express devolve a pilha de erro (com os caminhos do servidor) para
+// JSON malformado, corpo grande demais ou endereço mal codificado.
+const tratarErro: ErrorRequestHandler = (error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status = error?.status >= 400 && error.status < 500 ? error.status : 500;
+  if (status === 500) console.error("Erro não tratado:", error);
+  res.status(status).json({
+    error: status === 500 ? "Erro interno" : status === 413 ? "Dados enviados grandes demais." : "Requisição inválida.",
+    codigo: status === 500 ? "ERRO_INTERNO" : "REQUISICAO_INVALIDA",
+  });
+};
+
 const createApp = () => {
   const app = express();
 
@@ -104,6 +116,8 @@ const createApp = () => {
   app.get("/api/status", (req, res) => {
     res.json({ status: "ok", message: "Kaxa API is running", commit: obterCommit() });
   });
+
+  app.use(tratarErro); // Depois de todas as rotas
 
   return app;
 };
