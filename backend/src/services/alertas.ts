@@ -24,26 +24,38 @@ type LinhaAlerta = {
 
 const diaIso = (data: Date) =>
     `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
-const diasAtras = (dias: number) => {
-    const data = new Date();
-    data.setDate(data.getDate() - dias);
-    return diaIso(data);
+
+// dia = hoje, mês = do dia 1º até hoje, ano = ano-calendário (o limite do MEI é por ano-calendário).
+// "ontem" e "mes_anterior" servem aos pisos, que só fazem sentido com o período fechado.
+export const periodosDasJanelas = (agora: Date): Record<keyof ValoresJanelas, { data_de: string; data_ate: string }> => {
+    const [ano, mes, dia] = [agora.getFullYear(), agora.getMonth(), agora.getDate()];
+    const periodo = (de: Date, ate: Date) => ({ data_de: diaIso(de), data_ate: diaIso(ate) });
+    const ontem = new Date(ano, mes, dia - 1);
+    return {
+        dia: periodo(agora, agora),
+        ontem: periodo(ontem, ontem),
+        mes: periodo(new Date(ano, mes, 1), agora),
+        mes_anterior: periodo(new Date(ano, mes - 1, 1), new Date(ano, mes, 0)),
+        ano: periodo(new Date(ano, 0, 1), agora),
+    };
 };
 
-// Janelas iguais às do protótipo: dia = hoje, mês = últimos 30 dias, ano = ano-calendário (o limite
-// do MEI é por ano-calendário). "ontem" serve ao piso diário, que só faz sentido com o dia fechado.
 export const valoresDasJanelas = async (): Promise<ValoresJanelas> => {
-    const hoje = diaIso(new Date());
-    const [dia, ontem, mes, ano] = await Promise.all([
-        totaisDoPeriodo({ data_de: hoje, data_ate: hoje }),
-        totaisDoPeriodo({ data_de: diasAtras(1), data_ate: diasAtras(1) }),
-        totaisDoPeriodo({ data_de: diasAtras(29), data_ate: hoje }),
-        totaisDoPeriodo({ data_de: `${new Date().getFullYear()}-01-01`, data_ate: hoje }),
+    const periodos = periodosDasJanelas(new Date());
+    const [dia, ontem, mes, mes_anterior, ano] = await Promise.all([
+        totaisDoPeriodo(periodos.dia),
+        totaisDoPeriodo(periodos.ontem),
+        totaisDoPeriodo(periodos.mes),
+        totaisDoPeriodo(periodos.mes_anterior),
+        totaisDoPeriodo(periodos.ano),
     ]);
-    return { dia, ontem, mes, ano };
+    return { dia, ontem, mes, mes_anterior, ano };
 };
 
-const janelaAvaliada = (a: DadosAlerta) => (a.condicao === "abaixo" && a.janela === "dia" ? "ontem" : a.janela);
+const janelaAvaliada = (a: DadosAlerta): keyof ValoresJanelas => {
+    if (a.condicao !== "abaixo") return a.janela;
+    return a.janela === "dia" ? "ontem" : a.janela === "mes" ? "mes_anterior" : a.janela;
+};
 
 const estaDisparado = (a: DadosAlerta, atual: number) => {
     if (a.condicao === "abaixo") return atual < a.valor;
@@ -137,7 +149,7 @@ const ROTULO_INDICADOR: Record<Alerta["indicador"], string> = {
     ticket: "Ticket médio",
     lucro: "Lucro",
 };
-const ROTULO_JANELA = { dia: "hoje", ontem: "ontem", mes: "nos últimos 30 dias", ano: `em ${new Date().getFullYear()}` };
+const ROTULO_JANELA = { dia: "hoje", ontem: "ontem", mes: "neste mês", mes_anterior: "no mês passado", ano: `em ${new Date().getFullYear()}` };
 
 const formatar = (indicador: Alerta["indicador"], valor: number) =>
     ["faturamento", "ticket", "lucro"].includes(indicador)

@@ -16,8 +16,8 @@ export interface DadosAlertaModel {
 export interface AlertaModel extends DadosAlertaModel {
   id: number;
   disparado: boolean;
-  // Valor do indicador na janela agora (piso diário: ontem, que já fechou).
+  // Valor do indicador na janela agora (pisos diário e mensal: ontem e o mês passado, que já fecharam).
   valor_atual: number;
 }
 
-export type ValoresJanelasModel = Record<"dia" | "ontem" | "mes" | "ano", TotaisVisaoGeralModel>;
+export type ValoresJanelasModel = Record<"dia" | "ontem" | "mes" | "mes_anterior" | "ano", TotaisVisaoGeralModel>;

@@ -20,9 +20,9 @@ export type DadosAlerta = {
 export type Alerta = DadosAlerta & {
     id: number;
     disparado: boolean;
-    // Valor do indicador na janela do alerta agora (piso diário: ontem, que já fechou).
+    // Valor do indicador na janela do alerta agora (pisos diário e mensal: ontem e o mês passado, que já fecharam).
     valor_atual: number;
 };
 
 // Totais de cada janela, para o formulário mostrar o valor "agora" de qualquer combinação.
-export type ValoresJanelas = Record<"dia" | "ontem" | "mes" | "ano", TotaisVisaoGeral>;
+export type ValoresJanelas = Record<"dia" | "ontem" | "mes" | "mes_anterior" | "ano", TotaisVisaoGeral>;

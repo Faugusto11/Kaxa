@@ -1,17 +1,19 @@
-import type { DadosAlertaModel, JanelaAlerta } from "@/model/alertaModel";
+import type { DadosAlertaModel, JanelaAlerta, ValoresJanelasModel } from "@/model/alertaModel";
 import { formatarIndicador, indicador as dadosIndicador } from "@/lib/indicadores";
 
 const ANO = new Date().getFullYear();
-export const ROTULO_JANELA: Record<JanelaAlerta | "ontem", string> = {
+export const ROTULO_JANELA: Record<keyof ValoresJanelasModel, string> = {
   dia: "hoje",
   ontem: "ontem",
-  mes: "nos últimos 30 dias",
+  mes: "neste mês",
+  mes_anterior: "no mês passado",
   ano: `em ${ANO}`,
 };
 
-// Piso diário olha o dia que já fechou: "hoje" sempre começa abaixo de qualquer piso.
-export const janelaAvaliada = (a: Pick<DadosAlertaModel, "condicao" | "janela">) =>
-  a.condicao === "abaixo" && a.janela === "dia" ? "ontem" : a.janela;
+// Pisos olham o dia ou o mês que já fechou: o atual sempre começa abaixo de qualquer piso.
+const JANELA_DO_PISO: Record<JanelaAlerta, keyof ValoresJanelasModel> = { dia: "ontem", mes: "mes_anterior", ano: "ano" };
+export const janelaAvaliada = (a: Pick<DadosAlertaModel, "condicao" | "janela">): keyof ValoresJanelasModel =>
+  a.condicao === "abaixo" ? JANELA_DO_PISO[a.janela] : a.janela;
 
 export const descreverAlerta = (a: DadosAlertaModel) => {
   const ind = dadosIndicador(a.indicador);
