@@ -31,7 +31,7 @@ const CreateFamilie = () => {
 
   const [nomeFamilia, setNomeFamilia] = useState("");
   const [salvando, setSalvando] = useState(false);
-  const [produtos, setProdutos] = useState([{ id: Date.now(), produtoId: "" }]);
+  const [produtos, setProdutos] = useState(() => [{ id: Date.now(), produtoId: "" }]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

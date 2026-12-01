@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Warning } from "@phosphor-icons/react";
@@ -45,7 +45,9 @@ function encontrarLinkInterno(alvo: EventTarget | null): HTMLAnchorElement | nul
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [isDirty, setIsDirty] = useState(false);
   const isDirtyRef = useRef(isDirty);
-  isDirtyRef.current = isDirty;
+  useLayoutEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
 
   const [pendente, setPendente] = useState<(DestinoPendente & { replace?: boolean }) | null>(null);
   const navigate = useNavigate();

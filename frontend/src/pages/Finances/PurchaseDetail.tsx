@@ -23,11 +23,6 @@ export default function PurchaseDetail() {
   const [carregando, setCarregando] = useState(true);
   const [copiado, setCopiado] = useState(false);
 
-  useEffect(() => {
-    carregar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
   async function carregar() {
     try {
       setCarregando(true);
@@ -46,6 +41,11 @@ export default function PurchaseDetail() {
       setCarregando(false);
     }
   }
+
+  useEffect(() => {
+    carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   function copiarChave(chave: string) {
     navigator.clipboard.writeText(chave);

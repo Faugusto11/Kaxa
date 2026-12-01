@@ -92,8 +92,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Erro ao processar o XML.");
       aplicarNFe(data as NFeParsedModel);
-    } catch (err: any) {
-      setErroConsultaNFe(err?.message ?? "Erro desconhecido ao processar o XML.");
+    } catch (err) {
+      setErroConsultaNFe(err instanceof Error ? err.message : "Erro desconhecido ao processar o XML.");
     } finally {
       setIsConsultandoNFe(false);
     }
@@ -133,8 +133,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
 
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar no estoque.");
 
-      const novos = (data.produtos as any[]).filter((p) => p.novo).length;
-      const atualizados = (data.produtos as any[]).filter((p) => !p.novo).length;
+      const novos = (data.produtos as { novo: boolean }[]).filter((p) => p.novo).length;
+      const atualizados = (data.produtos as { novo: boolean }[]).filter((p) => !p.novo).length;
       setResultadoNFe({ novos, atualizados });
 
       // Nota já cadastrada (nada novo) ou cadastro parcial (itens ignorados): avisa o usuário.
@@ -144,8 +144,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
 
       buscaTodosProdutos();
       setCurrentStep(4);
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erro ao salvar a NF-e.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar a NF-e.");
     } finally {
       setIsCadastrandoNFe(false);
     }
@@ -197,8 +197,8 @@ export const ProductProvider = ({ children }: ProductProviderProps) => {
       if (!res.ok) throw new Error(data.error ?? "Erro ao cadastrar produtos.");
       buscaTodosProdutos();
       setCurrentStep(3);
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erro ao cadastrar produtos.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao cadastrar produtos.");
     } finally {
       enviandoManual.current = false;
       setIsCadastrandoManual(false);

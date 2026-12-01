@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Só afeta o recarregamento a quente no desenvolvimento; os contextos exportam o hook junto.
+      'react-refresh/only-export-components': 'off',
+      // Carregar dados ao montar e limpar formulário ao fechar são o padrão das telas daqui.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])

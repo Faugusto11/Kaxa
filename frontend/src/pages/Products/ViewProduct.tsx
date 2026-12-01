@@ -69,10 +69,6 @@ const ViewProduct = () => {
     setTimeout(() => setCopiadoId(null), 2000);
   }
 
-  useEffect(() => {
-    carregarProduto();
-  }, [id]);
-
   async function carregarProduto() {
     try {
       setCarregando(true);
@@ -95,6 +91,10 @@ const ViewProduct = () => {
       setCarregando(false);
     }
   }
+
+  useEffect(() => {
+    carregarProduto();
+  }, [id]);
 
   function handleEditar() {
     navigate(`/produtos/editar/${id}`);

@@ -24,6 +24,12 @@ import {
   type SecaoAtributo,
 } from "@/components/Categories/LinhaAtributo";
 
+// Atributo como a API devolve na categoria.
+type AtributoDaCategoria = AtributoModel & {
+  permite_variacao_categoria_atributo?: boolean | number;
+  variante_categoria_atributo?: boolean | number;
+};
+
 const EditCategorie = () => {
   const confirmar = useConfirmar();
   const { id } = useParams<{ id: string }>();
@@ -72,7 +78,7 @@ const EditCategorie = () => {
             .catch(() => { /* mantém só o código se a busca falhar */ });
         }
         setAtributos(
-          (catData.atributos ?? []).map((a: any, i: number) => ({
+          ((catData.atributos ?? []) as AtributoDaCategoria[]).map((a, i) => ({
             rowId: i,
             id_atributo: a.id_atributo,
             nome_atributo: a.nome_atributo,
@@ -83,7 +89,7 @@ const EditCategorie = () => {
             permite_variacao: !!a.permite_variacao_categoria_atributo,
             variante: !!a.variante_categoria_atributo,
             obrigatorio: !!a.obrigatorio_categoria_atributo,
-            opcoes: (a.opcoes ?? []).map((o: any, j: number) => ({ rowId: j, valor: o.valor_atributo_opcao })),
+            opcoes: (a.opcoes ?? []).map((o, j) => ({ rowId: j, valor: o.valor_atributo_opcao })),
           })),
         );
         setAtributosDisponiveis(attrData.atributos ?? []);

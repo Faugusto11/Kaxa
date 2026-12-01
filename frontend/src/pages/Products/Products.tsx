@@ -90,8 +90,8 @@ const Products = () => {
       await deletarProduto(produtoParaExcluir.id);
       toast.success("Produto excluído com sucesso.");
       setDeleteOpen(false);
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erro ao excluir produto.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao excluir produto.");
     } finally {
       setExcluindo(false);
     }

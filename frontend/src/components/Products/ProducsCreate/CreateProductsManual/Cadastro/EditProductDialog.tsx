@@ -60,7 +60,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
             [field]: null,
           } as ProductModel;
         }
-        let valueAsNumber = Number(value)
+        const valueAsNumber = Number(value)
         return {
           ...prev,
           [field]: valueAsNumber,

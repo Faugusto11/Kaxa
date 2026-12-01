@@ -183,8 +183,8 @@ const EditProducts = () => {
       toast.success("Produto atualizado com sucesso!");
       setDirty(false);
       voltar({ semConfirmar: true });
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erro ao salvar produto.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao salvar produto.");
     } finally {
       setSalvando(false);
     }

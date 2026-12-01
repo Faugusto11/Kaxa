@@ -118,11 +118,6 @@ export default function SaleDetail() {
     }
   }
 
-  useEffect(() => {
-    carregar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
   async function carregar() {
     try {
       setCarregando(true);
@@ -141,6 +136,11 @@ export default function SaleDetail() {
       setCarregando(false);
     }
   }
+
+  useEffect(() => {
+    carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   if (carregando) {
     return (

@@ -82,7 +82,6 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
       setNCM("");
       setCEST("");
       setOrigem(null);
-    setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
       setEmbalagem({ altura: "", largura: "", comprimento: "", peso: "" });
       setQuantidade(undefined);
       setCustoUnit(undefined);

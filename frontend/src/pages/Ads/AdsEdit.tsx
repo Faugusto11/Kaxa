@@ -101,67 +101,6 @@ const AdsEdit = () => {
   // Gravação automática da ficha no cadastro do produto — o mesmo caminho da tela de cadastro.
   const { status: statusSalvamento, agendar, descarregar } = useAutoSalvarDadosProduto();
 
-  async function carregar() {
-    if (!id) return;
-    try {
-      setCarregando(true);
-      const det = await buscarDetalheAnuncio(id);
-      setAnuncio(det);
-      setTitulo(det.titulo_anuncio);
-      setDescricao(det.descricao_anuncio ?? "");
-      setStatus(det.status_anuncio === "rascunho" ? "ativo" : det.status_anuncio);
-      setItens(
-        det.itens.map((i) => ({
-          ...i,
-          valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
-          imagens: [...i.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem),
-        })),
-      );
-      await carregarFichasDosProdutos(det.itens);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao carregar anúncio.");
-      navigate("/anuncios", { replace: true });
-    } finally {
-      setCarregando(false);
-    }
-  }
-
-  useEffect(() => {
-    carregar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  useEffect(() => {
-    return () => setDirty(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Depois de publicar variações novas, acrescenta só elas à tela: recarregar tudo descartaria o que
-  // o usuário editou e ainda não salvou. O status do anúncio-pai vem junto porque pode ter passado de
-  // pausado a ativo — manter o antigo e salvar depois pausaria a família inteira.
-  async function incorporarNovasVariacoes() {
-    if (!id) return;
-    try {
-      const det = await buscarDetalheAnuncio(id);
-      setAnuncio(det);
-      if (det.status_anuncio !== "rascunho") setStatus(det.status_anuncio);
-      setItens((prev) => {
-        const conhecidos = new Set(prev.map((i) => i.id_anuncio_item));
-        const novos = det.itens
-          .filter((i) => !conhecidos.has(i.id_anuncio_item))
-          .map((i) => ({
-            ...i,
-            valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
-            imagens: [...i.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem),
-          }));
-        return [...prev, ...novos];
-      });
-      await carregarFichasDosProdutos(det.itens);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao recarregar as variações.");
-    }
-  }
-
   // Busca a ficha de cada produto do anúncio e os atributos da categoria (a definição dos campos
   // e a lista de valores que o ML aceita). Falha aqui não impede a edição: o cartão só não aparece.
   async function carregarFichasDosProdutos(itensAnuncio: AnuncioItemDetalhe[]) {
@@ -226,6 +165,67 @@ const AdsEdit = () => {
     } catch {
       // Sem a ficha do produto a edição continua funcionando (preço, estoque, imagens, nome).
       setProdutos([]);
+    }
+  }
+
+  async function carregar() {
+    if (!id) return;
+    try {
+      setCarregando(true);
+      const det = await buscarDetalheAnuncio(id);
+      setAnuncio(det);
+      setTitulo(det.titulo_anuncio);
+      setDescricao(det.descricao_anuncio ?? "");
+      setStatus(det.status_anuncio === "rascunho" ? "ativo" : det.status_anuncio);
+      setItens(
+        det.itens.map((i) => ({
+          ...i,
+          valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
+          imagens: [...i.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem),
+        })),
+      );
+      await carregarFichasDosProdutos(det.itens);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao carregar anúncio.");
+      navigate("/anuncios", { replace: true });
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  useEffect(() => {
+    carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    return () => setDirty(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Depois de publicar variações novas, acrescenta só elas à tela: recarregar tudo descartaria o que
+  // o usuário editou e ainda não salvou. O status do anúncio-pai vem junto porque pode ter passado de
+  // pausado a ativo — manter o antigo e salvar depois pausaria a família inteira.
+  async function incorporarNovasVariacoes() {
+    if (!id) return;
+    try {
+      const det = await buscarDetalheAnuncio(id);
+      setAnuncio(det);
+      if (det.status_anuncio !== "rascunho") setStatus(det.status_anuncio);
+      setItens((prev) => {
+        const conhecidos = new Set(prev.map((i) => i.id_anuncio_item));
+        const novos = det.itens
+          .filter((i) => !conhecidos.has(i.id_anuncio_item))
+          .map((i) => ({
+            ...i,
+            valor_venda_anuncio_item: Number(i.valor_venda_anuncio_item),
+            imagens: [...i.imagens].sort((a, b) => a.ordem_exibicao_imagem - b.ordem_exibicao_imagem),
+          }));
+        return [...prev, ...novos];
+      });
+      await carregarFichasDosProdutos(det.itens);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao recarregar as variações.");
     }
   }
 
