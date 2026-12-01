@@ -48,7 +48,7 @@ export default function Notificacoes() {
   );
 
   useEffect(() => {
-    carregar(0); // eslint-disable-line react-hooks/set-state-in-effect
+    carregar(0);  
   }, [carregar, versao]);
 
   const abrir = (n: NotificacaoModel) => {

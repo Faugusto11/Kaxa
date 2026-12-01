@@ -182,7 +182,7 @@ const Config = () => {
   };
 
   useEffect(() => {
-    carregarConfiguracoes(); // eslint-disable-line react-hooks/set-state-in-effect
+    carregarConfiguracoes();  
   }, []);
 
   const [commit, setCommit] = useState<string | null>(null);
@@ -218,7 +218,7 @@ const Config = () => {
     const resultado = searchParams.get("ml");
     if (resultado === "conectado") {
       toast.success("Mercado Livre conectado com sucesso!");
-      setAba("conexoes"); // eslint-disable-line react-hooks/set-state-in-effect
+      setAba("conexoes");  
       setAcabouDeConectar(true);
       setSearchParams({}, { replace: true });
       carregarConfiguracoes();

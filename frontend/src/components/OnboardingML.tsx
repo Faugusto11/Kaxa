@@ -84,7 +84,7 @@ export function OnboardingML() {
   };
 
   useEffect(() => {
-    verificarEstado(); // eslint-disable-line react-hooks/set-state-in-effect
+    verificarEstado();  
   }, []);
 
   function dispensar() {

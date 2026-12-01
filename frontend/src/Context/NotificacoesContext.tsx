@@ -84,7 +84,7 @@ export function NotificacoesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    carregar(); // eslint-disable-line react-hooks/set-state-in-effect
+    carregar();  
     fetch("/api/notificacoes/preferencias", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((p) => p && setPreferencias(p))

@@ -191,7 +191,7 @@ const TokensIntegracao = () => {
   };
 
   useEffect(() => {
-    carregar(); // eslint-disable-line react-hooks/set-state-in-effect
+    carregar();  
   }, []);
 
   const abrirCriacao = () => {

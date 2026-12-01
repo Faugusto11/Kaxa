@@ -294,7 +294,7 @@ export default function VisaoGeral({
   useEffect(() => {
     if (!tabelaAberta) return;
     let cancelado = false;
-    setCarregandoTabela(true); // eslint-disable-line react-hooks/set-state-in-effect
+    setCarregandoTabela(true);  
     fetch(`/api/financeiro/lucro?${params}&agrupar_por=${agrupTabela}`, { credentials: "include" })
       .then((r) => r.json())
       .then((d) => !cancelado && setLinhasTabela(d.linhas ?? []))
@@ -308,12 +308,12 @@ export default function VisaoGeral({
   useEffect(() => {
     if (alertaParaAbrir === null || carregando) return;
     const alerta = alertas.find((a) => a.id === alertaParaAbrir);
-    if (alerta) setRascunho(alerta); // eslint-disable-line react-hooks/set-state-in-effect
+    if (alerta) setRascunho(alerta);  
     onAlertaAberto();
   }, [alertaParaAbrir, alertas, carregando, onAlertaAberto]);
 
   // Troca de período ou de agrupamento traz outros itens: as linhas escondidas não valem mais.
-  useEffect(() => setOcultos(new Set()), [params, agrupTop]); // eslint-disable-line react-hooks/set-state-in-effect
+  useEffect(() => setOcultos(new Set()), [params, agrupTop]);  
 
   useEffect(() => {
     if (!menu) return;
