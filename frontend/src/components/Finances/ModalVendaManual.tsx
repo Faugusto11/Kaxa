@@ -13,6 +13,7 @@ import {
 import { useProductContext } from "@/Context/ProductContext";
 import type { ProductModel } from "@/model/productModel";
 import type { VendaDetalheModel } from "@/model/vendaModel";
+import { lerNumero, soDecimal, soDigitos } from "@/lib/numeros";
 
 // Registro e edição de venda feita fora do Mercado Livre (#50). A baixa de estoque, o custo e a
 // checagem de estoque disponível acontecem no backend, dentro de uma transação; aqui a checagem é
@@ -24,7 +25,7 @@ type LinhaItem = { chave: number; id_produto: number | null; quantidade: string;
 
 const formatarPreco = (valor: number) => valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const numero = (texto: string) => Number(texto.replace(",", "."));
+const numero = lerNumero;
 
 // Valor de um <input type="datetime-local"> no fuso do navegador, que é o da loja.
 const paraDatetimeLocal = (data: Date) => {
@@ -252,7 +253,7 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
             <div className="grid grid-cols-[1fr_5rem] gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cidade (opcional)</label>
-                <input className={inputClass} maxLength={100} value={cidade} onChange={(e) => setCidade(e.target.value)} />
+                <input className={inputClass} maxLength={100} value={cidade} onChange={(e) => setCidade(e.target.value.replace(/\d/g, ""))} />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">UF</label>
@@ -292,7 +293,7 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
                     aria-label="Quantidade"
                     placeholder="Qtd."
                     value={item.quantidade}
-                    onChange={(e) => atualizarItem(item.chave, { quantidade: e.target.value.replace(/\D/g, "") })}
+                    onChange={(e) => atualizarItem(item.chave, { quantidade: soDigitos(e.target.value) })}
                   />
                   <input
                     className={inputClass}
@@ -300,7 +301,7 @@ export default function ModalVendaManual({ aberto, onOpenChange, venda, onSalvo 
                     aria-label="Valor unitário"
                     placeholder="Valor unit."
                     value={item.valor}
-                    onChange={(e) => atualizarItem(item.chave, { valor: e.target.value.replace(/[^\d,.]/g, "") })}
+                    onChange={(e) => atualizarItem(item.chave, { valor: soDecimal(e.target.value) })}
                   />
                   <button
                     type="button"

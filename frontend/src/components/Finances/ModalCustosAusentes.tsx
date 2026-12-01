@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import type { ItemCustoAusenteModel } from "@/model/financeiroModel";
 import { chaveTarifa } from "@/lib/tarifa";
+import { soDecimal } from "@/lib/numeros";
 
 // Modal de custos ausentes, em duas etapas: escolher as vendas e depois a regra que dá custo a
 // elas. Substituiu a lista com um "Ignorar" por linha — dispensar o aviso não corrigia número
@@ -388,11 +389,10 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
                   </p>
                   <div className="flex items-center gap-2 mt-3">
                     <input
-                      type="number"
-                      min="0"
-                      step="1"
+                      type="text"
+                      inputMode="decimal"
                       value={percentual}
-                      onChange={(e) => setPercentual(e.target.value)}
+                      onChange={(e) => setPercentual(soDecimal(e.target.value))}
                       onFocus={() => setTipoRegra("lucro")}
                       className="w-24 px-3 py-1.5 border border-border rounded-lg bg-background text-sm
                                  focus:outline-none focus:ring-1 focus:ring-ring"

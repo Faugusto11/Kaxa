@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { parseNFeXmlDireto } from "../utils/xml.js";
 import { db } from "../utils/banco.js";
 import { ProductModel } from "../models/produtos.js";
-import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, origemProduto, reporEstoqueProduto, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
+import { atualizarDadosParaAnuncio, buscarProdutosPorTermo, origemProduto, reporEstoqueProduto, soDigitos, CAMPOS_EMBALAGEM, CampoEmbalagem, registrarOpcaoDigitada, serviceCadastrarProdutoManual, serviceEditarProduto, validarValoresDeLista } from "../services/produtos.js";
 import { StatusCode } from "../utils/http-helper.js";
 import { ErroController } from "../models/utils.js";
 
@@ -132,6 +132,14 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
       return res.status(400).json({ error: "Dados da NF-e incompletos" });
     }
 
+    for (const item of itens) {
+      const quantidade = Number(item.quantidade);
+      const custo = Number(item.custo_unitario ?? 0);
+      if (!Number.isInteger(quantidade) || quantidade < 1 || !Number.isFinite(custo) || custo < 0) {
+        return res.status(400).json({ error: `Item "${item.nome_produto}": informe quantidade inteira e valor unitário válidos.` });
+      }
+    }
+
     const chaveClean = String(chave_nfe).replace(/\D/g, "");
 
     // Lista fechada dos atributos do ML (validarValoresDeLista): checa antes de abrir a transação,
@@ -224,9 +232,9 @@ export const cadastrarPorNFe = async (req: Request, res: Response) => {
             item.nome_produto,
             Number(item.custo_unitario ?? 0),
             sku,
-            item.gtin ?? null,
-            item.ncm ?? null,
-            item.cest ?? null,
+            soDigitos(item.gtin, 14),
+            soDigitos(item.ncm, 8),
+            soDigitos(item.cest, 7),
             origemProduto(item.origem),
           ],
         )) as any;

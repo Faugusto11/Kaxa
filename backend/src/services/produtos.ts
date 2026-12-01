@@ -45,6 +45,28 @@ export async function buscarProdutosPorTermo(termo: string): Promise<ProdutoBusc
   )) as ProdutoBuscaModel[];
 }
 
+// Código fiscal ou de barras: só dígitos, cortados no tamanho da coluna.
+export const soDigitos = (valor: unknown, max: number): string | null =>
+  String(valor ?? "").replace(/\D/g, "").slice(0, max) || null;
+
+// Mensagem do primeiro número inválido do produto, ou null. Antes só o CHECK do banco barrava, e a
+// tela recebia "Erro ao cadastrar produto" (DEF-26).
+export function erroNumerosProduto(p: ProductModel): string | null {
+  const quantidade = Number(p.quantidade_produto ?? 0);
+  const custo = Number(p.custo_produto ?? 0);
+  if (!Number.isInteger(quantidade) || quantidade < 0) {
+    return `Quantidade de "${p.nome_produto}" deve ser um número inteiro, sem valor negativo.`;
+  }
+  if (!Number.isFinite(custo) || custo < 0) {
+    return `Custo unitário de "${p.nome_produto}" deve ser um número, sem valor negativo.`;
+  }
+  const medidas = [p.altura_embalagem_produto, p.largura_embalagem_produto, p.comprimento_embalagem_produto, p.peso_embalagem_produto];
+  if (medidas.some((m) => m != null && !(Number(m) > 0))) {
+    return `Medidas da embalagem de "${p.nome_produto}" devem ser maiores que zero.`;
+  }
+  return null;
+}
+
 export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
   let message = "";
   let status = StatusCode.badRequest;
@@ -60,19 +82,8 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
         message: "Produto manual exige id_categoria, nome_produto e sku_produto",
       };
     }
-    // Antes só o CHECK do banco barrava, e a tela recebia "Erro ao cadastrar produto" (DEF-26).
-    const quantidade = Number(p.quantidade_produto ?? 0);
-    const custo = Number(p.custo_produto ?? 0);
-    if (!Number.isInteger(quantidade) || quantidade < 0) {
-      return { status: StatusCode.badRequest, message: `Quantidade de "${p.nome_produto}" deve ser um número inteiro, sem valor negativo.` };
-    }
-    if (!Number.isFinite(custo) || custo < 0) {
-      return { status: StatusCode.badRequest, message: `Custo unitário de "${p.nome_produto}" não pode ser negativo.` };
-    }
-    const medidas = [p.altura_embalagem_produto, p.largura_embalagem_produto, p.comprimento_embalagem_produto, p.peso_embalagem_produto];
-    if (medidas.some((m) => m != null && !(Number(m) > 0))) {
-      return { status: StatusCode.badRequest, message: `Medidas da embalagem de "${p.nome_produto}" devem ser maiores que zero.` };
-    }
+    const erro = erroNumerosProduto(p);
+    if (erro) return { status: StatusCode.badRequest, message: erro };
   }
 
   // Lista fechada dos atributos do ML: recusa aqui, com mensagem clara, em vez de gravar um valor
@@ -131,9 +142,9 @@ export async function serviceCadastrarProdutoManual(produtos: ProductModel[]) {
           quantidade,
           custo,
           p.sku_produto,
-          p.gtin_produto ?? null,
-          p.ncm_produto ?? null,
-          p.cest_produto ?? null,
+          soDigitos(p.gtin_produto, 14),
+          soDigitos(p.ncm_produto, 8),
+          soDigitos(p.cest_produto, 7),
           origemProduto(p.origem_produto),
           medidaEmbalagem(p.altura_embalagem_produto),
           medidaEmbalagem(p.largura_embalagem_produto),
@@ -430,8 +441,9 @@ export async function atualizarDadosParaAnuncio(
   }
 
   if (dados.custo_produto !== undefined) {
+    // Campo apagado na ficha do anúncio chega null, e a coluna não aceita: zero é "não informado".
     await db.query(`UPDATE produto SET custo_produto = ? WHERE id_produto = ?`, [
-      dados.custo_produto,
+      dados.custo_produto ?? 0,
       idProduto,
     ]);
   }
@@ -448,12 +460,10 @@ export async function atualizarDadosParaAnuncio(
   // Faturador usa), cortados no tamanho da coluna.
   const fiscal = dados.fiscal ?? {};
   if (fiscal.ncm_produto !== undefined) {
-    const ncm = String(fiscal.ncm_produto ?? "").replace(/\D/g, "").slice(0, 8);
-    await db.query(`UPDATE produto SET ncm_produto = ? WHERE id_produto = ?`, [ncm || null, idProduto]);
+    await db.query(`UPDATE produto SET ncm_produto = ? WHERE id_produto = ?`, [soDigitos(fiscal.ncm_produto, 8), idProduto]);
   }
   if (fiscal.cest_produto !== undefined) {
-    const cest = String(fiscal.cest_produto ?? "").replace(/\D/g, "").slice(0, 7);
-    await db.query(`UPDATE produto SET cest_produto = ? WHERE id_produto = ?`, [cest || null, idProduto]);
+    await db.query(`UPDATE produto SET cest_produto = ? WHERE id_produto = ?`, [soDigitos(fiscal.cest_produto, 7), idProduto]);
   }
   if (fiscal.origem_produto !== undefined) {
     await db.query(`UPDATE produto SET origem_produto = ? WHERE id_produto = ?`, [origemProduto(fiscal.origem_produto), idProduto]);
@@ -466,8 +476,7 @@ export async function atualizarDadosParaAnuncio(
   }
   if (dados.gtin_produto !== undefined) {
     // Só dígitos, como o ML e a NF-e usam; o tamanho e o dígito verificador quem confere é a tela.
-    const gtin = String(dados.gtin_produto ?? "").replace(/\D/g, "").slice(0, 14);
-    await db.query(`UPDATE produto SET gtin_produto = ? WHERE id_produto = ?`, [gtin || null, idProduto]);
+    await db.query(`UPDATE produto SET gtin_produto = ? WHERE id_produto = ?`, [soDigitos(dados.gtin_produto, 14), idProduto]);
   }
 
   await validarValoresDeLista(db, dados.atributos ?? []);
@@ -501,6 +510,13 @@ export async function serviceEditarProduto(p: ProductModel) {
   let message = "Erro";
   let status = 400;
 
+  // Na edição os dois são obrigatórios: campo apagado na tela chega como null.
+  if (p.quantidade_produto == null || p.custo_produto == null) {
+    return { status, message: "Informe a quantidade e o custo unitário." };
+  }
+  const erroNumeros = erroNumerosProduto(p);
+  if (erroNumeros) return { status, message: erroNumeros };
+
   try {
     await validarValoresDeLista(db, p.atributos ?? []);
   } catch (erro) {
@@ -533,9 +549,9 @@ export async function serviceEditarProduto(p: ProductModel) {
       p.quantidade_produto,
       p.custo_produto,
       p.sku_produto,
-      p.gtin_produto,
-      p.ncm_produto,
-      p.cest_produto,
+      soDigitos(p.gtin_produto, 14),
+      soDigitos(p.ncm_produto, 8),
+      soDigitos(p.cest_produto, 7),
       origemProduto(p.origem_produto),
       medidaEmbalagem(p.altura_embalagem_produto),
       medidaEmbalagem(p.largura_embalagem_produto),

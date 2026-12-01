@@ -26,7 +26,7 @@ const InformacoesGerais = ({ ehFamilia, itens, titulo, onTitulo, descricao, onDe
   // O zerado existe na soma (o anúncio fica visível, só não vende), mas o número de itens assim
   // vira o alerta — é o caso que a tela de gravação bloqueia em "ativo com estoque 0".
   const itensVendaveis = itens.filter((i) => i.status_anuncio_item !== "encerrado");
-  const estoqueVendavel = itensVendaveis.reduce((s, i) => s + i.quantidade_anuncio_item, 0);
+  const estoqueVendavel = itensVendaveis.reduce((s, i) => s + (i.quantidade_anuncio_item || 0), 0);
   const itensZerados = itensVendaveis.filter((i) => i.quantidade_anuncio_item === 0).length;
 
   return (

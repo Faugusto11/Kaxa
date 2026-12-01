@@ -33,6 +33,7 @@ import toast from "react-hot-toast";
 import { Redacted } from "@/Context/DemoModeContext";
 import { CLASSE_PAGINA } from "@/lib/layout";
 import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
+import { filtrarAtributo } from "@/lib/numeros";
 
 const Categories = () => {
   const navigate = useNavigate();
@@ -531,8 +532,8 @@ const Categories = () => {
                                             <input
                                               type="text"
                                               value={atributosValores[p.id_produto]?.[a.id_atributo] ?? ""}
-                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, e.target.value)}
-                                              placeholder={a.nome_unidade ? `Ex: 10 ${a.nome_unidade}` : "Valor..."}
+                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, filtrarAtributo(a, e.target.value))}
+                                              placeholder={a.nome_unidade ? `Somente o número, em ${a.nome_unidade}` : "Valor..."}
                                               className="flex-1 text-xs border border-border rounded-md px-2 py-1 bg-background text-foreground outline-none focus:ring-1 focus:ring-ring"
                                             />
                                           )}
@@ -598,8 +599,8 @@ const Categories = () => {
                                             <input
                                               type="text"
                                               value={atributosValores[p.id_produto]?.[a.id_atributo] ?? ""}
-                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, e.target.value)}
-                                              placeholder={a.nome_unidade ? `Ex: 10 ${a.nome_unidade}` : "Valor..."}
+                                              onChange={(e) => setAtributoValor(p.id_produto, a.id_atributo, filtrarAtributo(a, e.target.value))}
+                                              placeholder={a.nome_unidade ? `Somente o número, em ${a.nome_unidade}` : "Valor..."}
                                               className="flex-1 text-xs border border-border rounded-md px-2 py-1 bg-background text-foreground outline-none focus:ring-1 focus:ring-ring"
                                             />
                                           )}

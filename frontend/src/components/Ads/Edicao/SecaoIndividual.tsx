@@ -1,9 +1,10 @@
 import { WarningCircle } from "@phosphor-icons/react";
 import { Label } from "@/components/ui/label";
-import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
 import type { AnuncioItemDetalhe } from "@/model/anuncioModel";
 import GaleriaVariacao from "./GaleriaVariacao";
+import { CampoNumero } from "@/components/ui/campo-numero";
 
 type CampoItem = "valor_venda_anuncio_item" | "quantidade_anuncio_item";
 
@@ -34,15 +35,13 @@ const SecaoIndividual = ({ item, onAtualizarItem, enviandoImagem, onAdicionarIma
           </Label>
           <div className="relative">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">R$</span>
-            <input
+            <CampoNumero
               id="preco-anuncio"
-              type="number"
-              min={0}
-              step="0.01"
               disabled={encerrado}
-              value={item.valor_venda_anuncio_item}
-              onChange={(e) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
-              className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} pl-8 text-right`}
+              casas={2}
+              valor={item.valor_venda_anuncio_item}
+              onValor={(v) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", v)}
+              className={`${CLASSE_CAMPO_FICHA} pl-8 text-right`}
             />
           </div>
         </div>
@@ -50,15 +49,12 @@ const SecaoIndividual = ({ item, onAtualizarItem, enviandoImagem, onAdicionarIma
           <Label htmlFor="estoque-anuncio" className={CLASSE_ROTULO}>
             Estoque
           </Label>
-          <input
+          <CampoNumero
             id="estoque-anuncio"
-            type="number"
-            min={0}
-            step="1"
             disabled={encerrado}
-            value={item.quantidade_anuncio_item}
-            onChange={(e) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
-            className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
+            valor={item.quantidade_anuncio_item}
+            onValor={(v) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", v)}
+            className={`${CLASSE_CAMPO_FICHA} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
           />
         </div>
         <div className="space-y-1.5">

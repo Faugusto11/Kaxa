@@ -19,6 +19,7 @@ import BotaoVoltar from "@/components/BotaoVoltar";
 import { CLASSE_CAMPO, CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
 import { useConfirmar } from "@/Context/ConfirmacaoContext";
+import { soDecimal } from "@/lib/numeros";
 
 type Confirmar = ReturnType<typeof useConfirmar>;
 
@@ -268,7 +269,7 @@ const NovoDesconto = ({
                               type="text"
                               inputMode="decimal"
                               value={digitado}
-                              onChange={(e) => setPrecos((p) => ({ ...p, [item.codigo_item_ml]: e.target.value }))}
+                              onChange={(e) => setPrecos((p) => ({ ...p, [item.codigo_item_ml]: soDecimal(e.target.value) }))}
                               placeholder="0,00"
                               className={cn(CLASSE_CAMPO_COMPACTO, "w-28 text-right")}
                             />
@@ -395,7 +396,7 @@ const LinhaItemCampanha = ({
               type="text"
               inputMode="decimal"
               value={preco}
-              onChange={(e) => setPreco(e.target.value)}
+              onChange={(e) => setPreco(soDecimal(e.target.value))}
               placeholder="0,00"
               className={cn(CLASSE_CAMPO_COMPACTO, "w-28 text-right")}
             />

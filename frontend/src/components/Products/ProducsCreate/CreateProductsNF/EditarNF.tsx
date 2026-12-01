@@ -24,6 +24,8 @@ import type { AtributoModel } from "@/model/categoriaModel";
 import { useState } from "react";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { filtrarAtributo, soDigitos } from "@/lib/numeros";
 
 function EditarNF() {
   const { notaNFe, produtosEmCadastro, setProdutosEmCadastro, setCurrentStep, restaurarItensNFe } =
@@ -41,8 +43,6 @@ function EditarNF() {
 
   const inputBase =
     "w-full border-[1.5px] rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-foreground bg-transparent outline-none transition-all hover:border-border hover:bg-muted focus:border-ring focus:bg-background focus:shadow-[0_0_0_3px_rgba(0,166,62,0.08)] border-transparent";
-  const noSpinner =
-    "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
   function updateItem<K extends keyof ProductModel>(index: number, field: K, value: ProductModel[K]) {
     setProdutosEmCadastro((prev) =>
@@ -107,6 +107,10 @@ function EditarNF() {
 
   const todosComCategoria = produtosEmCadastro.every((p) => p.id_categoria > 0);
   const algumAtributoFaltando = produtosEmCadastro.some((p) => getAtributosStatus(p) === "pending");
+
+  const algumNumeroInvalido = produtosEmCadastro.some(
+    (p) => !Number.isInteger(p.quantidade_produto) || p.quantidade_produto < 1 || !Number.isFinite(p.custo_produto),
+  );
 
   const valorFormatado = notaNFe?.valor_total?.toLocaleString("pt-BR", {
     style: "currency",
@@ -243,41 +247,42 @@ function EditarNF() {
                     </td>
                     <td>
                       <div className="py-2 flex items-center justify-end">
-                        <input
-                          className={`${inputBase} ${noSpinner} text-right max-w-[72px]`}
-                          type="number"
-                          min={1}
-                          value={item.quantidade_produto}
-                          onChange={(e) => updateItem(idx, "quantidade_produto", Math.max(1, Number(e.target.value)))}
+                        <CampoNumero
+                          className={`${inputBase} text-right max-w-[72px] aria-invalid:border-destructive`}
+                          valor={item.quantidade_produto}
+                          aria-label="Quantidade"
+                          aria-invalid={!Number.isInteger(item.quantidade_produto) || item.quantidade_produto < 1}
+                          onValor={(v) => updateItem(idx, "quantidade_produto", v)}
                         />
                       </div>
                     </td>
                     <td>
                       <div className="px-3.5 py-2 flex items-center justify-end">
-                        <input
-                          className={`${inputBase} ${noSpinner} text-right max-w-[90px]`}
-                          type="number"
-                          min={0}
-                          step={0.01}
-                          value={item.custo_produto}
-                          onChange={(e) => updateItem(idx, "custo_produto", Number(e.target.value))}
+                        <CampoNumero
+                          className={`${inputBase} text-right max-w-[90px] aria-invalid:border-destructive`}
+                          casas={2}
+                          valor={item.custo_produto}
+                          aria-label="Valor unitário"
+                          aria-invalid={!Number.isFinite(item.custo_produto)}
+                          onValor={(v) => updateItem(idx, "custo_produto", v)}
                         />
                       </div>
                     </td>
-                    {(["gtin_produto", "ncm_produto", "cest_produto"] as const).map((field) => (
+                    {([["gtin_produto", 14], ["ncm_produto", 8], ["cest_produto", 7]] as const).map(([field, max]) => (
                       <td key={field}>
                         <div className="px-3.5 py-2 flex items-center">
                           <input
                             className={`${inputBase} font-mono text-sm min-w-[90px]`}
+                            inputMode="numeric"
                             value={item[field] ?? ""}
-                            onChange={(e) => updateItem(idx, field, e.target.value || undefined)}
+                            onChange={(e) => updateItem(idx, field, soDigitos(e.target.value, max) || undefined)}
                           />
                         </div>
                       </td>
                     ))}
                     <td>
                       <div className="pr-2 py-2.5 text-sm font-bold text-foreground whitespace-nowrap text-right">
-                        {(item.custo_produto * item.quantidade_produto).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                        {(item.custo_produto * item.quantidade_produto || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                       </div>
                     </td>
                     <td className="pr-3 py-2">
@@ -303,12 +308,14 @@ function EditarNF() {
       <div className="flex w-full items-center justify-end gap-3 mb-5">
         <Button
           onClick={() => setCurrentStep(3)}
-          disabled={!todosComCategoria || algumAtributoFaltando}
+          disabled={!todosComCategoria || algumAtributoFaltando || algumNumeroInvalido}
           title={
             !todosComCategoria
               ? "Selecione a categoria de todos os produtos"
               : algumAtributoFaltando
               ? "Preencha os atributos obrigatórios de todos os produtos"
+              : algumNumeroInvalido
+              ? "Informe quantidade inteira e valor de todos os produtos"
               : undefined
           }
           className="gap-2"
@@ -349,7 +356,7 @@ function EditarNF() {
                   placeholder={`Valor${a.nome_unidade ? ` em ${a.nome_unidade}` : ""}...`}
                   value={atributosModalValores[a.id_atributo] ?? ""}
                   onChange={(e) =>
-                    setAtributosModalValores((prev) => ({ ...prev, [a.id_atributo]: e.target.value }))
+                    setAtributosModalValores((prev) => ({ ...prev, [a.id_atributo]: filtrarAtributo(a, e.target.value) }))
                   }
                 />
               </div>

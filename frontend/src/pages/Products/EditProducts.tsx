@@ -21,9 +21,11 @@ import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import type { AtributoModel } from "@/model/categoriaModel";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { CLASSE_PAGINA } from "@/lib/layout";
-import { CLASSE_CAMPO_COMPACTO, SEM_SPINNER, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import BotaoVoltar from "@/components/BotaoVoltar";
 import { useVoltar } from "@/lib/useVoltar";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { filtrarAtributo, soDecimal, soDigitos } from "@/lib/numeros";
 
 // Campo de medida em branco é "não medido" (null), não zero: zero passaria por qualquer checagem de
 // preenchimento e o Mercado Livre recusaria uma embalagem de 0 cm.
@@ -141,6 +143,14 @@ const EditProducts = () => {
       toast.error("Preencha os campos obrigatórios.");
       return;
     }
+    if (!Number.isInteger(quantidade)) {
+      toast.error("Informe a quantidade.");
+      return;
+    }
+    if (!Number.isFinite(Number(custo))) {
+      toast.error("Informe o custo unitário.");
+      return;
+    }
     const atributosFaltando = atributosObrigatorios.some(
       (a) => !valoresAtributos[a.id_atributo]?.trim(),
     );
@@ -241,13 +251,10 @@ const EditProducts = () => {
               <Label className={CLASSE_ROTULO}>
                 Quantidade <span className="text-destructive">*</span>
               </Label>
-              <input
-                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
-                type="number"
-                min={0}
-                step={1}
-                value={quantidade}
-                onChange={(e) => setQuantidade(Math.max(0, Math.floor(e.target.valueAsNumber || 0)))}
+              <CampoNumero
+                className={`${CLASSE_CAMPO_COMPACTO} text-right`}
+                valor={quantidade}
+                onValor={setQuantidade}
               />
             </div>
             <div className="space-y-1.5">
@@ -258,13 +265,11 @@ const EditProducts = () => {
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
                   R$
                 </span>
-                <input
-                  className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} pl-8 text-right`}
-                  type="number"
-                  min={0}
-                  step={0.01}
-                  value={custo}
-                  onChange={(e) => setCusto(e.target.valueAsNumber || 0)}
+                <CampoNumero
+                  className={`${CLASSE_CAMPO_COMPACTO} pl-8 text-right`}
+                  casas={2}
+                  valor={custo}
+                  onValor={setCusto}
                 />
               </div>
             </div>
@@ -282,9 +287,9 @@ const EditProducts = () => {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000000000000"
-                maxLength={14}
+                inputMode="numeric"
                 value={gtin}
-                onChange={(e) => setGtin(e.target.value)}
+                onChange={(e) => setGtin(soDigitos(e.target.value, 14))}
               />
             </div>
             <div className="space-y-1.5">
@@ -297,9 +302,9 @@ const EditProducts = () => {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000.00.00"
-                maxLength={8}
+                inputMode="numeric"
                 value={ncm}
-                onChange={(e) => setNcm(e.target.value)}
+                onChange={(e) => setNcm(soDigitos(e.target.value, 8))}
               />
             </div>
             <div className="space-y-1.5">
@@ -312,9 +317,9 @@ const EditProducts = () => {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="00.000.00"
-                maxLength={7}
+                inputMode="numeric"
                 value={cest}
-                onChange={(e) => setCest(e.target.value)}
+                onChange={(e) => setCest(soDigitos(e.target.value, 7))}
               />
             </div>
           </div>
@@ -357,7 +362,7 @@ const EditProducts = () => {
                     inputMode="decimal"
                     placeholder="0"
                     value={embalagem[campo]}
-                    onChange={(e) => { setDirty(true); setEmbalagem((prev) => ({ ...prev, [campo]: e.target.value })); }}
+                    onChange={(e) => { setDirty(true); setEmbalagem((prev) => ({ ...prev, [campo]: soDecimal(e.target.value) })); }}
                   />
                 </div>
               ))}
@@ -446,7 +451,7 @@ const EditProducts = () => {
                         onChange={(e) =>
                           setValoresAtributos((prev) => ({
                             ...prev,
-                            [a.id_atributo]: e.target.value,
+                            [a.id_atributo]: filtrarAtributo(a, e.target.value),
                           }))
                         }
                       />

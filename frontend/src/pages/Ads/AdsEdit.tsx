@@ -430,8 +430,8 @@ const AdsEdit = () => {
       toast.error("O título não pode ficar vazio.");
       return;
     }
-    if (itens.some((i) => i.valor_venda_anuncio_item < 0 || i.quantidade_anuncio_item < 0)) {
-      toast.error("Preço e quantidade não podem ser negativos.");
+    if (itens.some((i) => !Number.isFinite(i.valor_venda_anuncio_item) || !Number.isInteger(i.quantidade_anuncio_item))) {
+      toast.error("Informe o preço e o estoque.");
       return;
     }
     if (itens.some((i) => i.status_anuncio_item === "ativo" && i.quantidade_anuncio_item === 0)) {

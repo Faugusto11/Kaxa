@@ -3,6 +3,7 @@ import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import SelectOrigem from "@/components/Products/SelectOrigem";
 import { chaveAtributo, chaveCusto, chaveEmbalagem, chaveFiscal, chaveGtin, type StatusSalvamento } from "@/hooks/useAutoSalvarDadosProduto";
 import type { AtributoOpcaoModel } from "@/model/categoriaModel";
+import { filtrarAtributo, soDecimal, soDigitos } from "@/lib/numeros";
 
 // Cartão "Dados do Produto" — a ficha do produto que vai ao Mercado Livre junto do anúncio:
 // atributos da categoria, código de barras, medidas da embalagem e dados fiscais. Vive aqui, e não
@@ -57,6 +58,7 @@ export type AtributoCategoriaCard = {
     nome_atributo: string;
     codigo_atributo_ml: string | null;
     nome_unidade: string | null;
+    value_type_ml?: string | null;
     opcoes: AtributoOpcaoModel[];
     obrigatorio_categoria_atributo: boolean | number;
     // O ML marca o atributo como "variante" quando ele é o que diferencia os produtos (Cor, Tamanho).
@@ -146,9 +148,8 @@ export function CamposDoProduto({
                     <input
                         type="text"
                         inputMode="numeric"
-                        maxLength={14}
                         value={gtins[prod.id_produto] ?? ""}
-                        onChange={(e) => onGtin(prod.id_produto, e.target.value)}
+                        onChange={(e) => onGtin(prod.id_produto, soDigitos(e.target.value, 14))}
                         placeholder="Número abaixo do código de barras"
                         className="w-full px-4 py-2.5 border border-border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                     />
@@ -177,8 +178,9 @@ export function CamposDoProduto({
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">R$</span>
                         <input
                             type="text"
+                            inputMode="decimal"
                             value={custos[prod.id_produto] ?? ""}
-                            onChange={(e) => onCusto(prod.id_produto, e.target.value)}
+                            onChange={(e) => onCusto(prod.id_produto, soDecimal(e.target.value))}
                             placeholder="0,00"
                             className="w-full pl-9 pr-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                         />
@@ -202,7 +204,7 @@ export function CamposDoProduto({
                                 type="text"
                                 inputMode="decimal"
                                 value={embalagens[prod.id_produto]?.[campo] ?? ""}
-                                onChange={(e) => onMedida(prod.id_produto, campo, e.target.value)}
+                                onChange={(e) => onMedida(prod.id_produto, campo, soDecimal(e.target.value))}
                                 placeholder="Do pacote pronto para envio"
                                 className="w-full pl-4 py-2.5 border border-border rounded-lg text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                             />
@@ -302,9 +304,9 @@ export default function CartaoDadosProduto({
                                                 onChange={(e) => {
                                                     const attrib = attr;
                                                     if (modoEdicao) {
-                                                        for (const p of produtos) onValorAtributo(attrib, p.id_produto, e.target.value);
+                                                        for (const p of produtos) onValorAtributo(attrib, p.id_produto, filtrarAtributo(attrib, e.target.value));
                                                     } else {
-                                                        onValorAtributo(attrib, prod.id_produto, e.target.value);
+                                                        onValorAtributo(attrib, prod.id_produto, filtrarAtributo(attrib, e.target.value));
                                                     }
                                                 }}
                                                 placeholder={
@@ -343,13 +345,12 @@ export default function CartaoDadosProduto({
                                 <input
                                     type="text"
                                     inputMode="numeric"
-                                    maxLength={14}
                                     value={gtins[prod.id_produto] ?? ""}
                                     onChange={(e) => {
                                         if (modoEdicao) {
-                                            for (const p of produtos) onGtin(p.id_produto, e.target.value);
+                                            for (const p of produtos) onGtin(p.id_produto, soDigitos(e.target.value, 14));
                                         } else {
-                                            onGtin(prod.id_produto, e.target.value);
+                                            onGtin(prod.id_produto, soDigitos(e.target.value, 14));
                                         }
                                     }}
                                     placeholder="Número abaixo do código de barras"
@@ -380,12 +381,13 @@ export default function CartaoDadosProduto({
                                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-medium pointer-events-none">R$</span>
                                     <input
                                         type="text"
+                                        inputMode="decimal"
                                         value={custos[prod.id_produto] ?? ""}
                                         onChange={(e) => {
                                             if (modoEdicao) {
-                                                for (const p of produtos) onCusto(p.id_produto, e.target.value);
+                                                for (const p of produtos) onCusto(p.id_produto, soDecimal(e.target.value));
                                             } else {
-                                                onCusto(prod.id_produto, e.target.value);
+                                                onCusto(prod.id_produto, soDecimal(e.target.value));
                                             }
                                         }}
                                         placeholder="0,00"
@@ -408,9 +410,9 @@ export default function CartaoDadosProduto({
                                             value={embalagens[prod.id_produto]?.[campo] ?? ""}
                                             onChange={(e) => {
                                                 if (modoEdicao) {
-                                                    for (const p of produtos) onMedida(p.id_produto, campo, e.target.value);
+                                                    for (const p of produtos) onMedida(p.id_produto, campo, soDecimal(e.target.value));
                                                 } else {
-                                                    onMedida(prod.id_produto, campo, e.target.value);
+                                                    onMedida(prod.id_produto, campo, soDecimal(e.target.value));
                                                 }
                                             }}
                                             placeholder="Do pacote pronto para envio"
@@ -453,8 +455,8 @@ export default function CartaoDadosProduto({
                                 </RotuloSecao>
                                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     {([
-                                        ["ncm", "NCM", "8 dígitos", 10],
-                                        ["cest", "CEST (opcional)", "7 dígitos", 9],
+                                        ["ncm", "NCM", "8 dígitos", 8],
+                                        ["cest", "CEST (opcional)", "7 dígitos", 7],
                                     ] as const).map(([campo, rotulo, dica, max]) => (
                                         <div key={campo}>
                                             <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground mb-1">
@@ -464,9 +466,8 @@ export default function CartaoDadosProduto({
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                maxLength={max}
                                                 value={fiscais[prod.id_produto]?.[campo] ?? ""}
-                                                onChange={(e) => onFiscal(prod.id_produto, campo, e.target.value)}
+                                                onChange={(e) => onFiscal(prod.id_produto, campo, soDigitos(e.target.value, max))}
                                                 placeholder={dica}
                                                 className={`w-full px-3 py-2.5 border rounded-lg text-sm font-mono bg-muted focus:outline-none focus:ring-1 focus:ring-ring transition-all ${
                                                     campo === "ncm" && pendenciasFiscais(fiscais[prod.id_produto]).includes("NCM") ? "border-destructive/60" : "border-border"

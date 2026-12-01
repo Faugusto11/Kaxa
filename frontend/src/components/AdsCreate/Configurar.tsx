@@ -14,9 +14,11 @@ import { chaveAtributo, chaveCategoria, chaveCusto, chaveEmbalagem, chaveFiscal,
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CartaoDadosProduto, { CAMPOS_EMBALAGEM, type AtributoCategoriaCard, type CampoEmbalagem, type DadosFiscais, fiscalDoProduto, pendenciasFiscais, semUnidade } from "@/components/Products/CartaoDadosProduto";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
-import { CLASSE_CAMPO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
 import type { AtributoProdutoMLModel, CriacaoAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { filtrarAtributo, soDecimal } from "@/lib/numeros";
 
 
 // Atributo do ML que a linha da tabela de medidas usa como tamanho da etiqueta — é por ele que a
@@ -748,8 +750,8 @@ const Configurar = () => {
   const precoMinPrevia = Math.min(...precosDeVenda);
   const precoMaxPrevia = Math.max(...precosDeVenda);
   const quantidadeTotalPrevia = selecaoCriacao.tipo === "produto"
-    ? quantidade
-    : selecaoCriacao.familia.produtos.reduce((acc, p) => acc + (itensFamilia[p.id_produto]?.quantidade ?? 0), 0);
+    ? quantidade || 0
+    : selecaoCriacao.familia.produtos.reduce((acc, p) => acc + (itensFamilia[p.id_produto]?.quantidade || 0), 0);
 
   // ── Etapa "Dados do Produto" → "Dados do Anúncio" ─────────────────────────────────────────
   // As checagens aqui são as do produto em si: atributos obrigatórios, dados fiscais e, em moda,
@@ -837,7 +839,7 @@ const Configurar = () => {
         toast.error("Informe um valor de venda válido.");
         return;
       }
-      if (quantidade <= 0 || quantidade > selecaoCriacao.produto.quantidade_produto) {
+      if (!(quantidade > 0) || quantidade > selecaoCriacao.produto.quantidade_produto) {
         toast.error(`Quantidade deve ser entre 1 e ${selecaoCriacao.produto.quantidade_produto} (estoque do produto).`);
         return;
       }
@@ -869,7 +871,7 @@ const Configurar = () => {
         toast.error("Informe um valor de venda válido para todos os produtos da família.");
         return;
       }
-      if (itens.some((i) => i.quantidade_anuncio_item <= 0)) {
+      if (itens.some((i) => !(i.quantidade_anuncio_item > 0))) {
         toast.error("Informe uma quantidade válida para todos os produtos da família.");
         return;
       }
@@ -973,7 +975,7 @@ const Configurar = () => {
                                   type="text"
                                   inputMode="decimal"
                                   value={valor}
-                                  onChange={(e) => definirMedida(p.id_produto, campo, e.target.value)}
+                                  onChange={(e) => definirMedida(p.id_produto, campo, soDecimal(e.target.value))}
                                   placeholder="(vazio)"
                                   className="w-full px-2.5 py-1.5 border border-border rounded-md text-xs bg-background focus:outline-none focus:ring-1 focus:ring-ring"
                                 />
@@ -1020,7 +1022,7 @@ const Configurar = () => {
                                   <input
                                     type="text"
                                     value={semUnidade(valor, attr.nome_unidade)}
-                                    onChange={(e) => definirValorAtributo(attr, p.id_produto, e.target.value)}
+                                    onChange={(e) => definirValorAtributo(attr, p.id_produto, filtrarAtributo(attr, e.target.value))}
                                     placeholder="(vazio)"
                                     className="w-full px-2.5 py-1.5 border border-border rounded-md text-xs bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
                                   />
@@ -1370,7 +1372,8 @@ const Configurar = () => {
                   <input
                     type="text"
                     value={preco}
-                    onChange={(e) => setPreco(e.target.value)}
+                    inputMode="decimal"
+                    onChange={(e) => setPreco(soDecimal(e.target.value))}
                     placeholder="0,00"
                     className={cn(CLASSE_CAMPO, "pl-9")}
                   />
@@ -1383,13 +1386,10 @@ const Configurar = () => {
                 <label className={`block mb-1.5 ${CLASSE_ROTULO}`}>
                   Quantidade a Anunciar <span className="text-destructive">*</span>
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={selecaoCriacao.produto.quantidade_produto}
-                  value={quantidade}
-                  onChange={(e) => setQuantidade(Number(e.target.value))}
-                  className={cn(CLASSE_CAMPO, SEM_SPINNER)}
+                <CampoNumero
+                  valor={quantidade}
+                  onValor={setQuantidade}
+                  className={CLASSE_CAMPO}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   Estoque disponível: <span className="font-semibold text-muted-foreground">{selecaoCriacao.produto.quantidade_produto}</span> un.
@@ -1413,20 +1413,18 @@ const Configurar = () => {
                       <label className="text-[10px] font-semibold text-muted-foreground uppercase">Preço (R$)</label>
                       <input
                         type="text"
+                        inputMode="decimal"
                         value={itensFamilia[p.id_produto]?.preco ?? ""}
-                        onChange={(e) => setItensFamilia((prev) => ({ ...prev, [p.id_produto]: { ...prev[p.id_produto], preco: e.target.value, quantidade: prev[p.id_produto]?.quantidade ?? p.quantidade_produto } }))}
+                        onChange={(e) => setItensFamilia((prev) => ({ ...prev, [p.id_produto]: { ...prev[p.id_produto], preco: soDecimal(e.target.value), quantidade: prev[p.id_produto]?.quantidade ?? p.quantidade_produto } }))}
                         placeholder="0,00"
                         className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
                       />
                     </div>
                     <div className="flex flex-col gap-1 w-24 flex-shrink-0">
                       <label className="text-[10px] font-semibold text-muted-foreground uppercase">Estoque ({p.quantidade_produto})</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={p.quantidade_produto}
-                        value={itensFamilia[p.id_produto]?.quantidade ?? p.quantidade_produto}
-                        onChange={(e) => setItensFamilia((prev) => ({ ...prev, [p.id_produto]: { ...prev[p.id_produto], preco: prev[p.id_produto]?.preco ?? "", quantidade: Number(e.target.value) } }))}
+                      <CampoNumero
+                        valor={itensFamilia[p.id_produto]?.quantidade ?? p.quantidade_produto}
+                        onValor={(v) => setItensFamilia((prev) => ({ ...prev, [p.id_produto]: { ...prev[p.id_produto], preco: prev[p.id_produto]?.preco ?? "", quantidade: v } }))}
                         className="w-full border border-border rounded-lg px-2 py-1.5 text-sm bg-muted focus:outline-none focus:ring-1 focus:ring-ring"
                       />
                     </div>

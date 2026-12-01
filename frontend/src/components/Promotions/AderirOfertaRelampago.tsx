@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import type { CampanhaModel, ItemCampanhaModel } from "@/model/promocaoModel";
 import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { soDecimal, soDigitos } from "@/lib/numeros";
 
 // Adesão a uma oferta relâmpago (LIGHTNING). Diferente das outras campanhas, o ML exige, além do
 // preço, quantas unidades ficam reservadas para a oferta, dentro da faixa do convite. A oferta
@@ -141,7 +142,7 @@ const AderirOfertaRelampago = ({
                 type="text"
                 inputMode="decimal"
                 value={preco}
-                onChange={(e) => setPreco(e.target.value)}
+                onChange={(e) => setPreco(soDecimal(e.target.value))}
                 placeholder="0,00"
                 className={`${CLASSE_CAMPO} ${precoForaDaFaixa ? "border-destructive" : ""}`}
               />
@@ -156,13 +157,10 @@ const AderirOfertaRelampago = ({
                 Unidades reservadas
               </Label>
               <input
-                type="number"
+                type="text"
                 inputMode="numeric"
-                min={item.estoque_minimo ?? 1}
-                max={teto ?? undefined}
-                step={1}
                 value={estoque}
-                onChange={(e) => setEstoque(e.target.value)}
+                onChange={(e) => setEstoque(soDigitos(e.target.value))}
                 className={`${CLASSE_CAMPO} ${estoqueForaDaFaixa ? "border-destructive" : ""}`}
               />
               {faixaEstoque && (

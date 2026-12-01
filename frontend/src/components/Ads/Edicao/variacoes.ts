@@ -88,7 +88,7 @@ const formatarPreco = (valor: number) => Number(valor).toLocaleString("pt-BR", {
 export const resumoGrupo = (grupoItens: AnuncioItemDetalhe[]): string => {
   const abertos = grupoItens.filter((i) => i.status_anuncio_item !== "encerrado");
   if (abertos.length === 0) return "Encerrado";
-  const menor = Math.min(...abertos.map((i) => Number(i.valor_venda_anuncio_item)));
+  const menor = Math.min(...abertos.map((i) => Number(i.valor_venda_anuncio_item) || 0));
   if (grupoItens.length === 1) return formatarPreco(menor);
   return `${grupoItens.length} tamanhos · a partir de ${formatarPreco(menor)}`;
 };

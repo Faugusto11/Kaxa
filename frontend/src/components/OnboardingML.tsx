@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { soDigitos } from "@/lib/numeros";
 
 const STORAGE_KEY = "onboarding_ml_dispensado";
 const EVER_CONNECTED_KEY = "onboarding_ml_ever_connected";
@@ -274,7 +275,7 @@ export function OnboardingML() {
                     <input
                       type={mostrarClientId ? "text" : "password"}
                       value={clientId}
-                      onChange={(e) => setClientId(e.target.value)}
+                      onChange={(e) => setClientId(soDigitos(e.target.value, 30))}
                       placeholder="Ex: 123456789"
                       className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
                     />

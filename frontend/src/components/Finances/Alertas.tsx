@@ -4,7 +4,7 @@ import { PencilSimple, Plus, Target, Trash, TrendDown, TrendUp } from "@phosphor
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
-import { CLASSE_CAMPO, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { useConfirmar } from "@/Context/ConfirmacaoContext";
 import { cn } from "@/lib/utils";
 import { INDICADORES, arredondarSugestao, formatarIndicador } from "@/lib/indicadores";
@@ -16,6 +16,7 @@ import type {
   JanelaAlerta,
   ValoresJanelasModel,
 } from "@/model/alertaModel";
+import { CampoNumero } from "@/components/ui/campo-numero";
 
 export type RascunhoAlerta = DadosAlertaModel & { id?: number };
 
@@ -133,6 +134,8 @@ export function ModalFormAlerta({
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!(r.valor > 0)) return toast.error("Informe um valor maior que zero.");
+    if (r.condicao === "acima" && !(r.aviso_percentual >= 1 && r.aviso_percentual <= 100))
+      return toast.error("O aviso antecipado vai de 1% a 100%.");
     setSalvando(true);
     try {
       const res = await fetch(r.id ? `/api/alertas/${r.id}` : "/api/alertas", {
@@ -208,14 +211,12 @@ export function ModalFormAlerta({
             <div className="grid grid-cols-2 gap-3">
               <label className="block space-y-1.5">
                 <span className={CLASSE_ROTULO}>Valor</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
+                <CampoNumero
                   required
-                  value={Number.isFinite(r.valor) ? r.valor : ""}
-                  onChange={(e) => atualizar({ valor: Number(e.target.value) })}
-                  className={cn(CLASSE_CAMPO, SEM_SPINNER, "tabular-nums")}
+                  casas={2}
+                  valor={r.valor}
+                  onValor={(valor) => atualizar({ valor })}
+                  className={cn(CLASSE_CAMPO, "tabular-nums")}
                 />
               </label>
               <div className="space-y-1.5">
@@ -250,13 +251,10 @@ export function ModalFormAlerta({
               <label className="block space-y-1.5">
                 <span className={CLASSE_ROTULO}>Avisar antes, ao chegar em</span>
                 <span className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={r.aviso_percentual}
-                    onChange={(e) => atualizar({ aviso_percentual: Number(e.target.value) })}
-                    className={cn(CLASSE_CAMPO, SEM_SPINNER, "w-24 tabular-nums")}
+                  <CampoNumero
+                    valor={r.aviso_percentual}
+                    onValor={(aviso_percentual) => atualizar({ aviso_percentual })}
+                    className={cn(CLASSE_CAMPO, "w-24 tabular-nums")}
                   />
                   <span className="text-sm text-muted-foreground">% do valor</span>
                 </span>

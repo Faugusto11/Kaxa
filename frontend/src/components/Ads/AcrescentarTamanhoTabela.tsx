@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { GradeAnuncioModel, ModeloGradeModel } from "@/model/anuncioModel";
 import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
+import { soDecimal } from "@/lib/numeros";
 
 interface Props {
   aberto: boolean;
@@ -82,11 +83,10 @@ const AcrescentarTamanhoTabela = ({ aberto, codigoGrade, nomeGrade, idsProdutos,
         {c.obrigatorio && <span className="text-destructive"> *</span>}
       </label>
       <input
-        type="number"
-        min={0}
-        step="0.1"
+        type="text"
+        inputMode="decimal"
         value={medidas[c.codigo_atributo_ml] ?? ""}
-        onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: e.target.value }))}
+        onChange={(e) => setMedidas((prev) => ({ ...prev, [c.codigo_atributo_ml]: soDecimal(e.target.value).replace(",", ".") }))}
         className={CLASSE_CAMPO_COMPACTO}
       />
     </div>

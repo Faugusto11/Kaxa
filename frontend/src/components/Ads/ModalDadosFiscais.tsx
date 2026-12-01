@@ -9,6 +9,7 @@ import SelectOrigem from "@/components/Products/SelectOrigem";
 import { rotuloOrigem } from "@/lib/origemMercadoria";
 import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
+import { soDigitos } from "@/lib/numeros";
 
 // Dados fiscais dos produtos de um anúncio (#61): o Faturador do ML só emite a nota da primeira
 // venda se o SKU tiver NCM e origem cadastrados lá. Aqui se preenche o que falta, vendo ao lado o
@@ -165,11 +166,11 @@ export default function ModalDadosFiscais({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>NCM</label>
-                        <input className={`${CLASSE_CAMPO} font-mono`} maxLength={10} placeholder="8 dígitos" value={e?.ncm ?? ""} onChange={(ev) => atualizar(item.id_produto, { ncm: ev.target.value })} />
+                        <input className={`${CLASSE_CAMPO} font-mono`} inputMode="numeric" placeholder="8 dígitos" value={e?.ncm ?? ""} onChange={(ev) => atualizar(item.id_produto, { ncm: soDigitos(ev.target.value, 8) })} />
                       </div>
                       <div>
                         <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>CEST (opcional)</label>
-                        <input className={`${CLASSE_CAMPO} font-mono`} maxLength={9} placeholder="7 dígitos" value={e?.cest ?? ""} onChange={(ev) => atualizar(item.id_produto, { cest: ev.target.value })} />
+                        <input className={`${CLASSE_CAMPO} font-mono`} inputMode="numeric" placeholder="7 dígitos" value={e?.cest ?? ""} onChange={(ev) => atualizar(item.id_produto, { cest: soDigitos(ev.target.value, 7) })} />
                       </div>
                       <div>
                         <label className={cn(CLASSE_ROTULO, "block mb-1.5")}>Origem da mercadoria</label>

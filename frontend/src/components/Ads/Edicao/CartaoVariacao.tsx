@@ -4,7 +4,7 @@ import { CamposDoProduto, type AtributoCategoriaCard, type CampoEmbalagem } from
 import type { StatusSalvamento } from "@/hooks/useAutoSalvarDadosProduto";
 import type { LinhaGradeModel } from "@/model/anuncioModel";
 import { Label } from "@/components/ui/label";
-import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO, SEM_SPINNER } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_FICHA, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import type { AnuncioItemDetalhe } from "@/model/anuncioModel";
 import GaleriaVariacao from "./GaleriaVariacao";
@@ -18,6 +18,7 @@ import {
   rotuloStatus,
   valorCor,
 } from "./variacoes";
+import { CampoNumero } from "@/components/ui/campo-numero";
 
 type CampoItem = "valor_venda_anuncio_item" | "quantidade_anuncio_item";
 
@@ -308,30 +309,25 @@ const CartaoVariacao = ({
               <Label htmlFor={`preco-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
                 Preço (R$)
               </Label>
-              <input
+              <CampoNumero
                 id={`preco-${item.id_anuncio_item}`}
-                type="number"
-                min={0}
-                step="0.01"
                 disabled={encerrado}
-                value={item.valor_venda_anuncio_item}
-                onChange={(e) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", Number(e.target.value))}
-                className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} text-right`}
+                casas={2}
+                valor={item.valor_venda_anuncio_item}
+                onValor={(v) => onAtualizarItem(item.id_anuncio_item, "valor_venda_anuncio_item", v)}
+                className={`${CLASSE_CAMPO_FICHA} text-right`}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`estoque-${item.id_anuncio_item}`} className={CLASSE_ROTULO}>
                 Estoque
               </Label>
-              <input
+              <CampoNumero
                 id={`estoque-${item.id_anuncio_item}`}
-                type="number"
-                min={0}
-                step="1"
                 disabled={encerrado}
-                value={item.quantidade_anuncio_item}
-                onChange={(e) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", Number(e.target.value))}
-                className={`${CLASSE_CAMPO_FICHA} ${SEM_SPINNER} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
+                valor={item.quantidade_anuncio_item}
+                onValor={(v) => onAtualizarItem(item.id_anuncio_item, "quantidade_anuncio_item", v)}
+                className={`${CLASSE_CAMPO_FICHA} text-right ${semEstoque && !encerrado ? "border-warning-foreground/40" : ""}`}
               />
             </div>
           </div>

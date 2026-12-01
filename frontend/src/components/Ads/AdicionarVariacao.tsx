@@ -8,6 +8,7 @@ import type { GradeAnuncioModel, SituacaoGradeModel } from "@/model/anuncioModel
 import AcrescentarTamanhoTabela from "@/components/Ads/AcrescentarTamanhoTabela";
 import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
+import { CampoNumero } from "@/components/ui/campo-numero";
 
 interface ProdutoDisponivel {
   id_produto: number;
@@ -236,12 +237,12 @@ const AdicionarVariacao = ({ idAnuncio, precoSugerido, fontesFotos, codigoGradeA
                     <div className="flex gap-3">
                       <div className="flex flex-col gap-1 flex-1">
                         <label className={CLASSE_ROTULO}>Preço (R$)</label>
-                        <input type="number" min={0} step="0.01" value={r.preco} onChange={(e) => atualizar(p.id_produto, { preco: Number(e.target.value) })}
+                        <CampoNumero casas={2} valor={r.preco} onValor={(v) => atualizar(p.id_produto, { preco: v })}
                           className={CLASSE_CAMPO_COMPACTO} />
                       </div>
                       <div className="flex flex-col gap-1 flex-1">
                         <label className={CLASSE_ROTULO}>Estoque (máx. {p.estoque_disponivel})</label>
-                        <input type="number" min={1} max={p.estoque_disponivel} step="1" value={r.quantidade} onChange={(e) => atualizar(p.id_produto, { quantidade: Number(e.target.value) })}
+                        <CampoNumero valor={r.quantidade} onValor={(v) => atualizar(p.id_produto, { quantidade: v })}
                           className={CLASSE_CAMPO_COMPACTO} />
                       </div>
                     </div>

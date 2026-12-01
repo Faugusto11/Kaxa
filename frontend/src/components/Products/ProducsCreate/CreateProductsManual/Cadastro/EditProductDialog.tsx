@@ -25,7 +25,10 @@ import { useCategorieContext } from "@/Context/CategoriesContext";
 import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 import SelectOrigem from "@/components/Products/SelectOrigem";
-import { CLASSE_CAMPO_COMPACTO, SEM_SPINNER, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { soDigitos } from "@/lib/numeros";
+import toast from "react-hot-toast";
 
 interface ProductDialogProps {
   open: boolean;
@@ -50,7 +53,7 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
     setProdutoEmEdicao((prev) => {
       if (!prev) return prev;
 
-      if (field === "id_categoria" || field === "id_familia" || field === "custo_produto" || field === "quantidade_produto") {
+      if (field === "id_categoria" || field === "id_familia") {
         if (field === "id_familia" && value === "") {
           return {
             ...prev,
@@ -76,16 +79,19 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
 
     if (
       produtoEmEdicao?.nome_produto === "" ||
-      produtoEmEdicao?.quantidade_produto.toString() === "" ||
-      produtoEmEdicao?.custo_produto.toString() === "" ||
       produtoEmEdicao?.sku_produto === "" ||
       produtoEmEdicao?.id_categoria === 0 ||
       produtoEmEdicao === undefined
     ) {
       return;
     }
-    else if (produtoEmEdicao.quantidade_produto.toString().includes('.')) {
-      return
+    if (!Number.isInteger(produtoEmEdicao.quantidade_produto)) {
+      toast.error("Informe a quantidade.");
+      return;
+    }
+    if (!Number.isFinite(produtoEmEdicao.custo_produto)) {
+      toast.error("Informe o custo unitário.");
+      return;
     }
 
     setProdutosEmCadastro((prev) => prev.map((p) => p.id_produto === produtoEmEdicao.id_produto ? produtoEmEdicao : p));
@@ -146,16 +152,11 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
               <Label className={CLASSE_ROTULO}>
                 Quantidade <span className="text-destructive">*</span>
               </Label>
-              <input
-                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
-                type="number"
+              <CampoNumero
+                className={`${CLASSE_CAMPO_COMPACTO} text-right`}
                 placeholder="0"
-                value={produtoEmEdicao?.quantidade_produto}
-                step={1}
-                min={0}
-                onChange={(e) =>
-                  handleProductInputChange(e.target.value, "quantidade_produto")
-                }
+                valor={produtoEmEdicao?.quantidade_produto}
+                onValor={(v) => setProdutoEmEdicao((prev) => (prev ? { ...prev, quantidade_produto: v } : prev))}
               />
             </div>
             <div className="space-y-1.5">
@@ -166,16 +167,12 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
                   R$
                 </span>
-                <input
-                  className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} pl-8 text-right`}
-                  type="number"
+                <CampoNumero
+                  className={`${CLASSE_CAMPO_COMPACTO} pl-8 text-right`}
                   placeholder="0,00"
-                  min={0.1}
-                  step={0.1}
-                  value={produtoEmEdicao?.custo_produto}
-                  onChange={(e) =>
-                    handleProductInputChange(e.target.value, "custo_produto")
-                  }
+                  casas={2}
+                  valor={produtoEmEdicao?.custo_produto}
+                  onValor={(v) => setProdutoEmEdicao((prev) => (prev ? { ...prev, custo_produto: v } : prev))}
                 />
               </div>
             </div>
@@ -196,10 +193,10 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000000000000"
-                maxLength={14}
+                inputMode="numeric"
                 value={produtoEmEdicao?.gtin_produto}
                 onChange={(e) =>
-                  handleProductInputChange(e.target.value, "gtin_produto")
+                  handleProductInputChange(soDigitos(e.target.value, 14), "gtin_produto")
                 }
               />
             </div>
@@ -216,10 +213,10 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000.00.00"
-                maxLength={10}
+                inputMode="numeric"
                 value={produtoEmEdicao?.ncm_produto}
                 onChange={(e) =>
-                  handleProductInputChange(e.target.value, "ncm_produto")
+                  handleProductInputChange(soDigitos(e.target.value, 8), "ncm_produto")
                 }
               />
             </div>
@@ -236,10 +233,10 @@ const EditProductDialog = ({ open, onClose }: ProductDialogProps) => {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="00.000.00"
-                maxLength={9}
+                inputMode="numeric"
                 value={produtoEmEdicao?.cest_produto}
                 onChange={(e) =>
-                  handleProductInputChange(e.target.value, "cest_produto")
+                  handleProductInputChange(soDigitos(e.target.value, 7), "cest_produto")
                 }
               />
             </div>

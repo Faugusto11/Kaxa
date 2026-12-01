@@ -21,7 +21,9 @@ import { useFamiliesContext } from "@/Context/FamiliesContext";
 import { OpcaoCombobox } from "@/components/OpcaoCombobox";
 import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 import type { AtributoModel } from "@/model/categoriaModel";
-import { CLASSE_CAMPO_COMPACTO, SEM_SPINNER, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
+import { CampoNumero } from "@/components/ui/campo-numero";
+import { filtrarAtributo, soDecimal, soDigitos } from "@/lib/numeros";
 
 interface ProductDialogProps {
   open: boolean;
@@ -110,10 +112,9 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
     const novos: Record<string, string> = {};
     if (!nome.trim()) novos.nome = "Informe o nome do produto.";
     if (!SKU.trim()) novos.sku = "Informe o SKU.";
-    if (quantidade === undefined) novos.quantidade = "Informe a quantidade.";
-    // Campo de custo apagado vira NaN (valueAsNumber), não undefined.
+    // Campo numérico apagado vira NaN, não undefined.
+    if (quantidade === undefined || Number.isNaN(quantidade)) novos.quantidade = "Informe a quantidade.";
     if (custoUnit === undefined || Number.isNaN(custoUnit)) novos.custo = "Informe o custo unitário.";
-    else if (custoUnit < 0) novos.custo = "O custo não pode ser negativo.";
     if (!categoria) novos.categoria = "Selecione a categoria.";
     for (const campo of ["altura", "largura", "comprimento", "peso"] as const) {
       if (embalagem[campo].trim() && numeroOuNulo(embalagem[campo]) === null) {
@@ -226,17 +227,11 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <Label className={CLASSE_ROTULO}>
                 Quantidade <span className="text-destructive">*</span>
               </Label>
-              <input
-                className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} text-right`}
-                type="number"
+              <CampoNumero
+                className={`${CLASSE_CAMPO_COMPACTO} text-right`}
                 placeholder="1"
-                min={0}
-                step={1}
-                onChange={(e) => {
-                  setQuantidade(Math.max(1, Math.floor(e.target.valueAsNumber || 1)));
-                  limparErro("quantidade");
-                }}
-                value={quantidade}
+                onValor={(v) => { setQuantidade(v); limparErro("quantidade"); }}
+                valor={quantidade}
                 aria-invalid={!!erros.quantidade}
               />
               {erroDe("quantidade")}
@@ -249,14 +244,12 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
                   R$
                 </span>
-                <input
-                  className={`${CLASSE_CAMPO_COMPACTO} ${SEM_SPINNER} pl-8 text-right`}
-                  type="number"
-                  placeholder="0.00"
-                  min={0.1}
-                  step={0.1}
-                  onChange={(e) => { setCustoUnit(e.target.valueAsNumber); limparErro("custo"); }}
-                  value={custoUnit}
+                <CampoNumero
+                  className={`${CLASSE_CAMPO_COMPACTO} pl-8 text-right`}
+                  placeholder="0,00"
+                  onValor={(v) => { setCustoUnit(v); limparErro("custo"); }}
+                  casas={2}
+                  valor={custoUnit}
                   aria-invalid={!!erros.custo}
                 />
               </div>
@@ -278,8 +271,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000000000000"
-                maxLength={14}
-                onChange={(e) => setGTIN(e.target.value)}
+                inputMode="numeric"
+                onChange={(e) => setGTIN(soDigitos(e.target.value, 14))}
                 value={GTIN}
               />
             </div>
@@ -296,8 +289,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="0000.00.00"
-                maxLength={8}
-                onChange={(e) => setNCM(e.target.value)}
+                inputMode="numeric"
+                onChange={(e) => setNCM(soDigitos(e.target.value, 8))}
                 value={NCM}
               />
             </div>
@@ -314,8 +307,8 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
               <input
                 className={`${CLASSE_CAMPO_COMPACTO} font-mono`}
                 placeholder="00.000.00"
-                maxLength={7}
-                onChange={(e) => setCEST(e.target.value)}
+                inputMode="numeric"
+                onChange={(e) => setCEST(soDigitos(e.target.value, 7))}
                 value={CEST}
               />
             </div>
@@ -359,7 +352,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                   aria-invalid={!!erros[campo]}
                   onChange={(e) => {
                     // Só número: letra digitada não entra (DEF-26).
-                    const valor = e.target.value.replace(/[^\d.,]/g, "");
+                    const valor = soDecimal(e.target.value);
                     setEmbalagem((prev) => ({ ...prev, [campo]: valor }));
                     limparErro(campo);
                   }}
@@ -446,7 +439,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                           value={valoresAtributos[a.id_atributo] ?? ""}
                           aria-invalid={!!erros[`atributo-${a.id_atributo}`]}
                           onChange={(e) => {
-                            setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: e.target.value }));
+                            setValoresAtributos((prev) => ({ ...prev, [a.id_atributo]: filtrarAtributo(a, e.target.value) }));
                             limparErro(`atributo-${a.id_atributo}`);
                           }}
                         />

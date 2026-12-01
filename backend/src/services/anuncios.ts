@@ -2179,9 +2179,22 @@ const atributosGradeML = (
           ]
         : [];
 
+// Campo apagado na tela chega null, e Number(null) publicaria preço ou estoque zero no ML.
+export const exigirPrecoEEstoque = (itens: { valor_venda_anuncio_item: unknown; quantidade_anuncio_item: unknown }[]) => {
+    for (const { valor_venda_anuncio_item: preco, quantidade_anuncio_item: quantidade } of itens) {
+        if (preco == null || !Number.isFinite(Number(preco)) || Number(preco) < 0) {
+            throw { status: 400, message: "Informe um preço válido." };
+        }
+        if (quantidade == null || !Number.isInteger(Number(quantidade)) || Number(quantidade) < 0) {
+            throw { status: 400, message: "A quantidade deve ser um número inteiro." };
+        }
+    }
+};
+
 // Cria um anúncio a partir de um produto individual: valida estoque/SKU/atributos, publica no ML
 // (item único) e persiste localmente.
 export const criarAnuncioProduto = async (dados: CriacaoAnuncioProduto, opcoes?: OpcoesCriacaoAnuncio): Promise<ResultadoCriacaoAnuncio> => {
+    exigirPrecoEEstoque([dados]);
     const produto = await buscarProdutoParaAnuncio(dados.id_produto);
     if (!produto) throw { status: 404, message: "Produto não encontrado" };
 
@@ -2351,6 +2364,7 @@ const encerrarAnunciosPublicados = async (accessToken: string, codigos: string[]
 // MLBs dos itens) funcionam igual para anúncio criado aqui e para anúncio importado.
 export const criarAnuncioFamilia = async (dados: CriacaoAnuncioFamilia, opcoes?: OpcoesCriacaoAnuncio): Promise<ResultadoCriacaoAnuncio> => {
     if (dados.itens.length === 0) throw { status: 400, message: "Informe ao menos um produto da família" };
+    exigirPrecoEEstoque(dados.itens);
 
     const membros = await Promise.all(
         dados.itens.map(async (item) => {
@@ -2703,6 +2717,7 @@ export const adicionarVariacoesAnuncio = async (
     dados: { itens: CriacaoAnuncioFamilia["itens"]; codigo_grade_ml?: string | null },
 ): Promise<AnuncioComItens & { avisos: string[] }> => {
     if (!dados.itens?.length) throw { status: 400, message: "Informe ao menos um produto para adicionar" };
+    exigirPrecoEEstoque(dados.itens);
 
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
     if (!isAnuncioFamilia(detalhe.codigo_anuncio)) {
@@ -3388,6 +3403,7 @@ const validarEstoqueDaEdicao = async (detalhe: AnuncioComItens, recebidos: Map<n
 };
 
 export const editarAnuncio = async (idAnuncio: number, dados: EdicaoAnuncio): Promise<ResultadoEdicaoAnuncio> => {
+    exigirPrecoEEstoque(dados.itens ?? []);
     const detalhe = await buscarAnuncioDetalhe(idAnuncio);
 
     // Avisos acumulados de todos os PUTs feitos nesta edição (família manda um por membro).

@@ -9,6 +9,7 @@ import BotaoVoltar from "@/components/BotaoVoltar";
 import { CLASSE_CAMPO, CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { cn } from "@/lib/utils";
 import { useConfirmar } from "@/Context/ConfirmacaoContext";
+import { soDecimal } from "@/lib/numeros";
 
 // Tabelas de medidas (guia de tamanhos) da conta do Mercado Livre. A tabela é do **domínio** do
 // catálogo ("MLB-PANTS"), não da categoria: uma tabela de calça vale para toda categoria de calça,
@@ -437,7 +438,7 @@ const SizeCharts = () => {
                                   value={linha.medidas[c.codigo_atributo_ml] ?? ""}
                                   onChange={(e) =>
                                     setLinhas((prev) =>
-                                      prev.map((l, j) => (j === i ? { ...l, medidas: { ...l.medidas, [c.codigo_atributo_ml]: e.target.value } } : l)),
+                                      prev.map((l, j) => (j === i ? { ...l, medidas: { ...l.medidas, [c.codigo_atributo_ml]: soDecimal(e.target.value) } } : l)),
                                     )
                                   }
                                   placeholder="0"

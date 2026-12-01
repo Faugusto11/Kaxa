@@ -11,6 +11,7 @@ import TokensIntegracao from "@/components/Config/TokensIntegracao";
 import PreferenciasNotificacoes from "@/components/Config/PreferenciasNotificacoes";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import SincronizacaoInicialML from "@/components/Config/SincronizacaoInicialML";
+import { soDigitos } from "@/lib/numeros";
 
 const IconeMercadoLivre = () => (
   <div className="flex-shrink-0 w-11 h-11 rounded-xl bg-muted flex items-center justify-center overflow-hidden border border-border">
@@ -696,7 +697,7 @@ const Config = () => {
                           <input
                             type={mostrarClientId && !demoMode ? "text" : "password"}
                             value={clientId}
-                            onChange={(e) => setClientId(e.target.value)}
+                            onChange={(e) => setClientId(soDigitos(e.target.value, 30))}
                             placeholder="Ex: 123456789"
                             className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
                           />
