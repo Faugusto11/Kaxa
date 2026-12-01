@@ -8,7 +8,6 @@ backend/dist/
 !documentação/**/*.md
 *.log
 *.chc
-package-lock.json
 tailwind-compiled.css
 .codex
 .playwright-cli/
