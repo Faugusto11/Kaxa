@@ -146,7 +146,8 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        // pr-8: espaço do botão de fechar, que fica por cima do cabeçalho.
+        "font-heading text-base leading-none font-medium pr-8",
         className
       )}
       {...props}

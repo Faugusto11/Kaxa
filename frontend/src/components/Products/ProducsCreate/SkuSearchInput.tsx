@@ -7,6 +7,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useProductContext } from "@/Context/ProductContext";
+import { acharPorSku } from "@/lib/herancaSku";
 import type { ProdutoBuscaModel } from "@/model/productModel";
 
 interface SkuSearchInputProps {
@@ -16,13 +18,17 @@ interface SkuSearchInputProps {
   placeholder?: string;
   maxLength?: number;
   invalido?: boolean;
+  // SKU completo: ao sair do campo ou escolher na busca, não a cada tecla.
+  onConfirmar?: (sku: string) => void;
 }
 
 // Campo de SKU compartilhado entre o cadastro manual e o de NF-e: o usuário pode digitar o SKU à
 // mão, ou clicar na lupa para pesquisar por nome ou EAN um produto já cadastrado e reaproveitar o
 // SKU dele — evita criar um SKU novo para um produto que já existe (o cadastro soma a quantidade
 // automaticamente ao SKU já existente, sem perguntar nada).
-export function SkuSearchInput({ value, onChange, inputClassName, placeholder, maxLength, invalido }: SkuSearchInputProps) {
+export function SkuSearchInput({ value, onChange, inputClassName, placeholder, maxLength, invalido, onConfirmar }: SkuSearchInputProps) {
+  const { allProducts } = useProductContext();
+  const existente = acharPorSku(allProducts, value);
   const [open, setOpen] = useState(false);
   const [termo, setTermo] = useState("");
   const [resultados, setResultados] = useState<ProdutoBuscaModel[]>([]);
@@ -54,11 +60,12 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
 
   function escolher(produto: ProdutoBuscaModel) {
     onChange(produto.sku_produto);
+    onConfirmar?.(produto.sku_produto);
     setOpen(false);
   }
 
   return (
-    <>
+    <div className="w-full">
       <div className="flex items-center gap-1.5">
         <input
           className={inputClassName}
@@ -67,6 +74,7 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
           maxLength={maxLength}
           aria-invalid={invalido}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={() => onConfirmar?.(value)}
         />
         <button
           type="button"
@@ -77,6 +85,9 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
           <MagnifyingGlass size={14} />
         </button>
       </div>
+      {existente && (
+        <p className="mt-1 text-xs text-muted-foreground">SKU já cadastrado: a quantidade soma ao estoque.</p>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="rounded-2xl p-0 overflow-hidden gap-0">
@@ -118,7 +129,7 @@ export function SkuSearchInput({ value, onChange, inputClassName, placeholder, m
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 

@@ -21,14 +21,15 @@ import { useProductContext } from "@/Context/ProductContext";
 import { useCategorieContext } from "@/Context/CategoriesContext";
 import type { ProductModel } from "@/model/productModel";
 import type { AtributoModel } from "@/model/categoriaModel";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { acharPorSku, buscarAtributosDoProduto } from "@/lib/herancaSku";
 import { useUnsavedChanges } from "@/Context/UnsavedChangesContext";
 import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInput";
 import { CampoNumero } from "@/components/ui/campo-numero";
 import { filtrarAtributo, soDigitos } from "@/lib/numeros";
 
 function EditarNF() {
-  const { notaNFe, produtosEmCadastro, setProdutosEmCadastro, setCurrentStep, restaurarItensNFe } =
+  const { notaNFe, produtosEmCadastro, setProdutosEmCadastro, setCurrentStep, restaurarItensNFe, allProducts, carregandoProdutos } =
     useProductContext();
   const { allCategories } = useCategorieContext();
   const { setDirty } = useUnsavedChanges();
@@ -54,7 +55,10 @@ function EditarNF() {
     setDirty(true);
     updateItem(idx, "id_categoria", categoriaId);
     updateItem(idx, "atributos", []);
+    await carregarAtributos(categoriaId);
+  }
 
+  async function carregarAtributos(categoriaId: number) {
     if (!atributosCache[categoriaId]) {
       try {
         const res = await fetch(`/api/categorias/${categoriaId}`, { credentials: "include" });
@@ -66,6 +70,47 @@ function EditarNF() {
       }
     }
   }
+
+  // Item cujo SKU já existe leva a categoria e os atributos do produto; o resto vem da nota.
+  async function herdarDoSku(sku: string) {
+    const existente = acharPorSku(allProducts, sku);
+    if (!existente) return;
+    try {
+      const [atributos] = await Promise.all([
+        buscarAtributosDoProduto(existente.id_produto),
+        carregarAtributos(existente.id_categoria),
+      ]);
+      setProdutosEmCadastro((prev) =>
+        prev.map((item) =>
+          item.sku_produto === sku &&
+          (!item.id_categoria || (item.id_categoria === existente.id_categoria && !item.atributos?.length))
+            ? { ...item, id_categoria: existente.id_categoria, atributos }
+            : item,
+        ),
+      );
+    } catch {
+      // Sem a ficha, a categoria continua para o usuário escolher.
+    }
+  }
+
+  // Sair de um SKU existente desfaz o que veio dele, para não ir parar em outro produto.
+  function alterarSku(idx: number, sku: string) {
+    setProdutosEmCadastro((prev) =>
+      prev.map((item, i) => {
+        if (i !== idx) return item;
+        const anterior = acharPorSku(allProducts, item.sku_produto);
+        const herdou = anterior && anterior.id_categoria === item.id_categoria;
+        return herdou ? { ...item, sku_produto: sku, id_categoria: 0, atributos: [] } : { ...item, sku_produto: sku };
+      }),
+    );
+  }
+
+  const herdarDaNota = () => notaNFe?.itens.forEach((item) => item.codigo_fornecedor && herdarDoSku(item.codigo_fornecedor));
+
+  useEffect(() => {
+    if (!carregandoProdutos) herdarDaNota();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregandoProdutos, notaNFe]);
 
   function abrirAtributosModal(idx: number) {
     const produto = produtosEmCadastro[idx];
@@ -161,7 +206,7 @@ function EditarNF() {
             </div>
           </div>
           <button
-            onClick={restaurarItensNFe}
+            onClick={() => { restaurarItensNFe(); herdarDaNota(); }}
             className="inline-flex items-center gap-1.5 px-3.5 py-[7px] border-[1.5px] border-border bg-card rounded-xl text-sm font-semibold text-muted-foreground hover:border-foreground hover:text-foreground"
           >
             <ArrowCounterClockwise size={14} /> Restaurar Original
@@ -207,7 +252,8 @@ function EditarNF() {
                           inputClassName={`${inputBase} font-mono text-sm`}
                           placeholder="SKU"
                           value={item.sku_produto}
-                          onChange={(v) => updateItem(idx, "sku_produto", v)}
+                          onChange={(v) => alterarSku(idx, v)}
+                          onConfirmar={herdarDoSku}
                         />
                       </div>
                     </td>
@@ -334,12 +380,10 @@ function EditarNF() {
             <DialogTitle className="text-base font-semibold text-foreground flex items-center gap-2">
               <Tag size={18} className="text-primary" />
               Atributos
-              {atributosModalIdx !== null && (
-                <span className="text-muted-foreground font-normal text-sm">
-                  — {produtosEmCadastro[atributosModalIdx]?.nome_produto}
-                </span>
-              )}
             </DialogTitle>
+            {atributosModalIdx !== null && (
+              <p className="text-sm text-muted-foreground break-words">{produtosEmCadastro[atributosModalIdx]?.nome_produto}</p>
+            )}
           </DialogHeader>
           <div className="px-6 py-5 space-y-4">
             {atributosModalLista.map((a) => (

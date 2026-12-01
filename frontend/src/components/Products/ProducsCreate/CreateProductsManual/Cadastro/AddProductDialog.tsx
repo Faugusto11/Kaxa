@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { SelectComBusca } from "@/components/ui/select-busca";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,7 @@ import { SkuSearchInput } from "@/components/Products/ProducsCreate/SkuSearchInp
 import type { AtributoModel } from "@/model/categoriaModel";
 import { CLASSE_CAMPO_COMPACTO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { CampoNumero } from "@/components/ui/campo-numero";
+import { acharPorSku, buscarAtributosDoProduto, herdar } from "@/lib/herancaSku";
 import { filtrarAtributo, soDecimal, soDigitos } from "@/lib/numeros";
 
 interface ProductDialogProps {
@@ -39,9 +40,28 @@ function numeroOuNulo(texto: string): number | null {
   return Number.isFinite(numero) && numero > 0 ? numero : null;
 }
 
+const medida = (valor: number | null | undefined) => (valor == null ? "" : String(valor).replace(".", ","));
+
+// O que o cadastro aproveita do produto que já tem o SKU. Quantidade e custo são da entrada nova.
+function camposHerdados(p: ProductModel, atributos: { id_atributo: number; valor: string }[]) {
+  return {
+    nome: p.nome_produto,
+    gtin: p.gtin_produto ?? "",
+    ncm: p.ncm_produto ?? "",
+    cest: p.cest_produto ?? "",
+    origem: p.origem_produto ?? null,
+    altura: medida(p.altura_embalagem_produto),
+    largura: medida(p.largura_embalagem_produto),
+    comprimento: medida(p.comprimento_embalagem_produto),
+    peso: medida(p.peso_embalagem_produto),
+    categoria: String(p.id_categoria),
+    familia: p.id_familia ? String(p.id_familia) : "",
+    atributos: Object.fromEntries(atributos.map((a) => [a.id_atributo, a.valor])) as Record<number, string>,
+  };
+}
 
 function AddProductDialog({ open, onClose }: ProductDialogProps) {
-  const { setProdutosEmCadastro, produtosEmCadastro } = useProductContext();
+  const { setProdutosEmCadastro, produtosEmCadastro, allProducts } = useProductContext();
   const { allCategories } = useCategorieContext();
   const { allFamilies } = useFamiliesContext();
 
@@ -73,8 +93,56 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
   const erroDe = (campo: string) =>
     erros[campo] ? <p className="text-xs text-destructive">{erros[campo]}</p> : null;
 
+  const herdado = useRef<ReturnType<typeof camposHerdados> | undefined>(undefined);
+  const skuConfirmado = useRef("");
+
+  async function herdarDoSku(sku: string) {
+    if (sku === skuConfirmado.current) return;
+    skuConfirmado.current = sku;
+
+    const existente = acharPorSku(allProducts, sku);
+    let novo: ReturnType<typeof camposHerdados> | undefined;
+    if (existente) {
+      try {
+        novo = camposHerdados(existente, await buscarAtributosDoProduto(existente.id_produto));
+      } catch (err) {
+        skuConfirmado.current = "";
+        toast.error(err instanceof Error ? err.message : "Não foi possível carregar os dados deste SKU.");
+        return;
+      }
+      // O SKU mudou ou o modal fechou durante a consulta.
+      if (skuConfirmado.current !== sku) return;
+    }
+
+    const antes = herdado.current;
+    herdado.current = novo;
+    if (!antes && !novo) return;
+
+    setNome((v) => herdar(v, "", antes?.nome, novo?.nome));
+    setGTIN((v) => herdar(v, "", antes?.gtin, novo?.gtin));
+    setNCM((v) => herdar(v, "", antes?.ncm, novo?.ncm));
+    setCEST((v) => herdar(v, "", antes?.cest, novo?.cest));
+    setOrigem((v) => herdar(v, null, antes?.origem, novo?.origem));
+    setEmbalagem((v) => ({
+      altura: herdar(v.altura, "", antes?.altura, novo?.altura),
+      largura: herdar(v.largura, "", antes?.largura, novo?.largura),
+      comprimento: herdar(v.comprimento, "", antes?.comprimento, novo?.comprimento),
+      peso: herdar(v.peso, "", antes?.peso, novo?.peso),
+    }));
+    setFamilia((v) => herdar(v, "", antes?.familia, novo?.familia));
+    setCategoria((v) => herdar(v, "", antes?.categoria, novo?.categoria));
+    // Categoria que muda é recarregada no efeito dela, que aplica os valores herdados.
+    setValoresAtributos((v) => {
+      const ids = [...Object.keys(v), ...Object.keys(novo?.atributos ?? {})].map(Number);
+      return Object.fromEntries(ids.map((id) => [id, herdar(v[id] ?? "", "", antes?.atributos[id], novo?.atributos[id])]));
+    });
+    setErros({});
+  }
+
   useEffect(() => {
     if (!open) {
+      herdado.current = undefined;
+      skuConfirmado.current = "";
       setErros({});
       setNome("");
       setSKU("");
@@ -95,14 +163,17 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
 
   useEffect(() => {
     if (!categoria) { setAtributos([]); setValoresAtributos({}); return; }
+    let cancelado = false;
     fetch(`/api/categorias/${categoria}`, { credentials: "include" })
       .then((r) => r.json())
       .then((d) => {
+        if (cancelado) return;
         const atrib: AtributoModel[] = d.atributos ?? []
         setAtributos(atrib);
-        setValoresAtributos({});
+        setValoresAtributos(herdado.current?.categoria === categoria ? herdado.current.atributos : {});
       })
-      .catch(() => setAtributos([]));
+      .catch(() => { if (!cancelado) setAtributos([]); });
+    return () => { cancelado = true; };
   }, [categoria]);
 
   function saveProduct(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
@@ -214,6 +285,7 @@ function AddProductDialog({ open, onClose }: ProductDialogProps) {
                 inputClassName={CLASSE_CAMPO_COMPACTO}
                 placeholder="Ex: CAM-BRN-M"
                 onChange={(v) => { setSKU(v); limparErro("sku"); }}
+                onConfirmar={herdarDoSku}
                 invalido={!!erros.sku}
                 value={SKU}
               />
