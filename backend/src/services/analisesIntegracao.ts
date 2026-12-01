@@ -2,6 +2,7 @@
 // vendas, tarifa simulada com custo e frete, estoque com ritmo de venda. Tudo só leitura.
 import { db } from "../utils/banco.js";
 import { buscarVisitasDiariasML, buscarVisitasItensML, obterTokenAcessoMercadoLivre } from "../utils/mercadoLivre.js";
+import { comCacheML, HORA } from "../utils/cacheML.js";
 import { consultarTarifasEmLote, isCodigoMLB } from "./anuncios.js";
 import { ErroController } from "../models/utils.js";
 
@@ -44,17 +45,15 @@ const mlbsPorAnuncio = async (idAnuncio?: number) => {
 };
 
 // Visitas mudam devagar e o ML limita chamadas: guarda por algumas horas o lote de cada período.
-const CACHE_VISITAS_MS = 3 * 60 * 60 * 1000;
-const cacheVisitas = new Map<string, { expiraEm: number; visitas: Map<string, number> }>();
+// O dia entra na chave porque a janela anda à meia-noite.
+const CACHE_VISITAS_MS = 3 * HORA;
 
-const visitasDoPeriodo = async (ids: string[], dias: number) => {
-    const chave = String(dias);
-    const emCache = cacheVisitas.get(chave);
-    if (emCache && emCache.expiraEm > Date.now() && ids.every((id) => emCache.visitas.has(id))) return emCache.visitas;
-    const visitas = await doML(async () => buscarVisitasItensML(await obterTokenAcessoMercadoLivre(), ids, dias));
-    cacheVisitas.set(chave, { expiraEm: Date.now() + CACHE_VISITAS_MS, visitas });
-    return visitas;
-};
+const visitasDoPeriodo = (ids: string[], dias: number) =>
+    doML(async () => {
+        const token = await obterTokenAcessoMercadoLivre();
+        const recurso = `visitas:${dataLocal()}|${dias}|${[...ids].sort().join()}`;
+        return comCacheML(token, recurso, CACHE_VISITAS_MS, () => buscarVisitasItensML(token, ids, dias));
+    });
 
 // Visitas, vendas e conversão (pedidos ÷ visitas) de cada anúncio ativo ou pausado nos últimos `dias`
 // dias fechados (até ontem), a mesma janela das visitas do ML.
@@ -109,7 +108,9 @@ export const visitasDiariasAnuncio = async (idAnuncio: number, dias: number) => 
     const porDia = new Map<string, { visitas: number; unidades: number }>();
     for (let i = dias; i >= 1; i--) porDia.set(dataLocal(i), { visitas: 0, unidades: 0 });
     for (const id of mlbs) {
-        for (const { data, visitas } of await doML(() => buscarVisitasDiariasML(token, id, dias))) {
+        for (const { data, visitas } of await doML(() =>
+            comCacheML(token, `visitas-dia:${dataLocal()}|${dias}|${id}`, CACHE_VISITAS_MS, () => buscarVisitasDiariasML(token, id, dias)),
+        )) {
             const dia = porDia.get(data);
             if (dia) dia.visitas += visitas;
         }

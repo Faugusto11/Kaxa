@@ -990,11 +990,8 @@ export const consultarFreteAnuncio = async (
 // A listagem de anúncios precisa da tarifa de uma página inteira de uma vez para mostrar a margem
 // ao lado do preço. Consultar uma a uma pelo /tarifa seria uma requisição ao ML por linha a cada
 // abertura da tela, então aqui as combinações repetidas colapsam (preço/tipo/categoria iguais = uma
-// consulta só) e o resultado fica em memória por um tempo: tarifa do ML muda de mês em mês, não de
-// minuto em minuto.
-const CACHE_TARIFA_MS = 60 * 60 * 1000;
+// consulta só); o resultado fica em memória por buscarTarifaMercadoLivre.
 const MAX_COMBOS_TARIFA = 60;
-const cacheTarifas = new Map<string, { tarifa: number; expiraEm: number }>();
 
 export type ComboTarifa = {
     preco: number;
@@ -1017,22 +1014,10 @@ export const consultarTarifasEmLote = async (
         throw { status: 400, message: `Consulte no máximo ${MAX_COMBOS_TARIFA} tarifas por vez` };
     }
 
-    const agora = Date.now();
-    const resultado: { chave: string; tarifa: number }[] = [];
-    const pendentes: [string, ComboTarifa][] = [];
-
-    for (const [chave, combo] of unicos) {
-        const emCache = cacheTarifas.get(chave);
-        if (emCache && emCache.expiraEm > agora) resultado.push({ chave, tarifa: emCache.tarifa });
-        else pendentes.push([chave, combo]);
-    }
-
-    if (pendentes.length === 0) return resultado;
-
     const accessToken = await obterTokenAcessoMercadoLivre();
 
     const categoriasML = new Map<number, string | null>();
-    const idsCategoria = [...new Set(pendentes.map(([, c]) => c.id_categoria).filter((id): id is number => id != null))];
+    const idsCategoria = [...new Set([...unicos.values()].map((c) => c.id_categoria).filter((id): id is number => id != null))];
     if (idsCategoria.length > 0) {
         const linhas = (await db.query(
             `select id_categoria, codigo_categoria_ml from categoria where id_categoria in (?)`,
@@ -1041,20 +1026,17 @@ export const consultarTarifasEmLote = async (
         for (const linha of linhas) categoriasML.set(linha.id_categoria, linha.codigo_categoria_ml);
     }
 
-    const consultadas = await Promise.all(
-        pendentes.map(async ([chave, combo]) => {
+    return Promise.all(
+        [...unicos].map(async ([chave, combo]) => {
             const { tarifa } = (await buscarTarifaMercadoLivre(
                 accessToken,
                 combo.preco,
                 TIPO_ANUNCIO_PARA_LISTING_TYPE[combo.tipo_anuncio],
                 combo.id_categoria != null ? categoriasML.get(combo.id_categoria) ?? null : null,
             )) as { tarifa: number };
-            cacheTarifas.set(chave, { tarifa, expiraEm: Date.now() + CACHE_TARIFA_MS });
             return { chave, tarifa };
         }),
     );
-
-    return [...resultado, ...consultadas];
 };
 
 // Garante que o produto tem valor preenchido para todo atributo obrigatório da categoria e que

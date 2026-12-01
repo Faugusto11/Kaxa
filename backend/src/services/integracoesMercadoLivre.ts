@@ -23,6 +23,7 @@ import { verificarAlertas } from "./alertas.js";
 import { buscarConfiguracaoSistema } from "./configuracao.js";
 import { NotificacaoMercadoLivre, NotificacaoMercadoLivreLog } from "../models/mercadoLivre.js";
 import { CAMPANHAS_ATIVAS } from "../models/promocoes.js";
+import { esquecerCacheML } from "../utils/cacheML.js";
 
 // Tópicos aceitos hoje (#43, #44). "shipments" só avisa que o envio ficou pronto para despacho: a
 // situação dele é lida na hora pela tela de vendas (services/envios.ts).
@@ -323,6 +324,12 @@ export const processarNotificacaoMercadoLivre = async (
 ): Promise<void> => {
     let status: "processada" | "ignorada" | "erro" = "ignorada";
     let detalhe = "";
+
+    // Pedido, envio ou pagamento mudou: a próxima consulta de tela lê do ML.
+    if (["orders_v2", "shipments", "payments"].includes(notificacao.topic)) {
+        esquecerCacheML(notificacao.topic === "shipments" ? `envios:${extrairIdDoRecurso(notificacao.resource)}` : "envios:pedidos");
+        esquecerCacheML("documentos:");
+    }
 
     try {
         const contaConfere = await validarNotificacaoDaContaConectada(notificacao);

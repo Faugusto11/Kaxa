@@ -15,6 +15,7 @@ import {
     EnvioMercadoLivre,
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
+import { comCacheML, esquecerCacheML, SEGUNDO } from "../utils/cacheML.js";
 import { PedidoMercadoLivre } from "../models/mercadoLivre.js";
 import { importarAnuncioVendidoML, limitarEstoqueAnunciadoAoProduto } from "./anuncios.js";
 import { DadosVendaManual, FiltroVendas, ResultadoSincronizacaoVendas, Venda, VendaDetalhe, VendaItemDetalhe } from "../models/vendas.js";
@@ -826,11 +827,13 @@ const buscarEnvioDoPedido = async (accessToken: string, pedido: PedidoMercadoLiv
 // Só consulta — não baixa nada (baixar a etiqueta a marcaria como impressa no ML).
 export const consultarDocumentosVenda = async (idVenda: number): Promise<DocumentosVenda> => {
     const { codVenda, accessToken, idUsuario } = await contextoVendaML(idVenda);
-    const [nota, pedido] = await Promise.all([
-        buscarNotaFiscalPedidoMercadoLivre(accessToken, idUsuario, codVenda),
-        buscarPedidoMercadoLivrePorId(accessToken, codVenda),
-    ]);
-    const envio = await buscarEnvioDoPedido(accessToken, pedido);
+    const { nota, pedido, envio } = await comCacheML(accessToken, `documentos:${codVenda}`, 30 * SEGUNDO, async () => {
+        const [notaLida, pedidoLido] = await Promise.all([
+            buscarNotaFiscalPedidoMercadoLivre(accessToken, idUsuario, codVenda),
+            buscarPedidoMercadoLivrePorId(accessToken, codVenda),
+        ]);
+        return { nota: notaLida, pedido: pedidoLido, envio: await buscarEnvioDoPedido(accessToken, pedidoLido) };
+    });
     return {
         nota_fiscal: {
             ...situacaoNotaFiscal(nota),
@@ -878,6 +881,8 @@ export const emitirNotaFiscalVenda = async (idVenda: number): Promise<void> => {
         const status = (error as ErroController).status ?? 500;
         if (status >= 400 && status < 500) emissoesPedidas.delete(chave);
         throw error;
+    } finally {
+        esquecerCacheML("documentos:");
     }
 };
 

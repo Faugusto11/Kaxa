@@ -7,6 +7,7 @@ import {
     salvarInformacaoFiscalSkuML,
     vincularSkuFiscalItemML,
 } from "../utils/mercadoLivre.js";
+import { comCacheML, MINUTO } from "../utils/cacheML.js";
 import { ErroController } from "../models/utils.js";
 import { origemProduto } from "./produtos.js";
 
@@ -185,8 +186,11 @@ export const consultarDadosFiscaisAnuncio = async (
         const alvo = itemDoCodigo(codigo_anuncio_item);
         if (accessToken && alvo) {
             try {
-                const vinculo = await buscarInformacaoFiscalItemML(accessToken, alvo.idItem);
-                const sku = vinculo?.sku ?? (await buscarInformacaoFiscalSkuML(accessToken, produto.sku_produto));
+                const token = accessToken;
+                const sku = await comCacheML(token, `fiscal:${alvo.idItem}|${produto.sku_produto}`, 5 * MINUTO, async () => {
+                    const vinculo = await buscarInformacaoFiscalItemML(token, alvo.idItem);
+                    return vinculo?.sku ?? (await buscarInformacaoFiscalSkuML(token, produto.sku_produto));
+                });
                 if (sku) {
                     ml = {
                         sku: sku.sku,

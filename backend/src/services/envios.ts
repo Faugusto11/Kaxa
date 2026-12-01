@@ -7,10 +7,12 @@ import {
     EnvioMercadoLivre,
     obterTokenAcessoMercadoLivre,
 } from "../utils/mercadoLivre.js";
+import { comCacheML, MINUTO } from "../utils/cacheML.js";
 import { ErroController } from "../models/utils.js";
 
-// Envios das vendas do ML agrupados como na tela de vendas do próprio ML. A situação é lida na hora
-// (nada é gravado): muda várias vezes por dia e só interessa enquanto o envio está aberto.
+// Envios das vendas do ML agrupados como na tela de vendas do próprio ML. Nada é gravado: a
+// situação muda várias vezes por dia e só interessa enquanto o envio está aberto. Fica em memória por
+// pouco tempo, e a notificação do ML a descarta antes (processarNotificacaoMercadoLivre).
 
 export type SituacaoEnvio = "hoje" | "proximos" | "transito" | "finalizada";
 export type EnvioDaVenda = {
@@ -65,7 +67,9 @@ export const listarEnvios = async (): Promise<{ desde: string; envios: EnvioDaVe
 
     const desde = new Date(Date.now() - DIAS_CONSULTADOS * 24 * 60 * 60_000);
     // Canceladas não entram: a tela já as conta como finalizadas pelo status da venda.
-    const pedidos = (await buscarPedidosMercadoLivre(accessToken, idUsuario, "paid", desde)).filter((p) => p.shipping?.id);
+    const pedidos = (
+        await comCacheML(accessToken, "envios:pedidos", MINUTO, () => buscarPedidosMercadoLivre(accessToken, idUsuario, "paid", desde))
+    ).filter((p) => p.shipping?.id);
     if (pedidos.length === 0) return { desde: desde.toISOString(), envios: [] };
 
     const vendas = (await db.query("select id_venda, cod_venda from venda where cod_venda in (?)", [
@@ -84,9 +88,11 @@ export const listarEnvios = async (): Promise<{ desde: string; envios: EnvioDaVe
 
     const consultar = async (idEnvio: number): Promise<Omit<EnvioDaVenda, "id_venda">> => {
         if (finalizados.has(idEnvio)) return { situacao: "finalizada", despachar_ate: null, liberado_em: null };
-        const envio = await buscarEnvioMercadoLivre(accessToken, idEnvio);
-        const aberto = envio.status !== "shipped" && !FINALIZADOS.has(envio.status);
-        const prazo = aberto ? await buscarPrazoEnvioML(accessToken, idEnvio) : null;
+        const { envio, prazo } = await comCacheML(accessToken, `envios:${idEnvio}`, 2 * MINUTO, async () => {
+            const lido = await buscarEnvioMercadoLivre(accessToken, idEnvio);
+            const aberto = lido.status !== "shipped" && !FINALIZADOS.has(lido.status);
+            return { envio: lido, prazo: aberto ? await buscarPrazoEnvioML(accessToken, idEnvio) : null };
+        });
         const situacao = situacaoDoEnvio(envio, prazo);
         if (situacao === "finalizada") finalizados.add(idEnvio);
         const porDespachar = situacao === "hoje" || situacao === "proximos";

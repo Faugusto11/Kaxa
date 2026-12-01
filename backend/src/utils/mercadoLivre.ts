@@ -2,6 +2,7 @@ import axios, { AxiosError } from "axios";
 import { gunzipSync } from "node:zlib";
 import { db } from "./banco.js";
 import { criptografarTexto, descriptografarTexto } from "./criptografia.js";
+import { comCacheML, esquecerCacheML, HORA, MINUTO } from "./cacheML.js";
 import { AtributoCategoriaMercadoLivre, CampanhaMercadoLivre, ItemCampanhaMercadoLivre, PromocaoItemMercadoLivre, DadosTokenMercadoLivre, ConfiguracaoMercadoLivre, ErroMercadoLivre, GradeMercadoLivre, NoArvoreCategoriaMercadoLivre, PagamentoMercadoPago, PedidoMercadoLivre, TokensMercadoLivre } from "../models/mercadoLivre.js";
 import { ConfiguracaoSistema } from "../models/configuracao.js";
 
@@ -334,11 +335,13 @@ export const obterTokenAcessoMercadoLivre = async (refreshToken?: string) => {
 
 export const buscarUsuarioMercadoLivre = async (accessToken: string) => {
   try {
-    const resposta = await axios.get(`${mercadoLivreApiUrl}/users/me`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    return await comCacheML(accessToken, "/users/me", 5 * MINUTO, async () => {
+      const resposta = await axios.get(`${mercadoLivreApiUrl}/users/me`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
 
-    return resposta.data;
+      return resposta.data;
+    });
   } catch (error) {
     tratarErroMercadoLivre(error);
   }
@@ -723,6 +726,8 @@ export const salvarInformacaoFiscalSkuML = async (
     }
   } catch (error) {
     erroDadosFiscaisML(error);
+  } finally {
+    esquecerCacheML("fiscal:");
   }
 };
 
@@ -740,6 +745,8 @@ export const vincularSkuFiscalItemML = async (
     );
   } catch (error) {
     erroDadosFiscaisML(error);
+  } finally {
+    esquecerCacheML("fiscal:");
   }
 };
 
@@ -931,26 +938,28 @@ export const buscarTarifaMercadoLivre = async (
   categoryId?: string | null,
 ) => {
   try {
-    const resposta = await axios.get(`${mercadoLivreApiUrl}/sites/MLB/listing_prices`, {
-      params: {
-        price: preco,
-        listing_type_id: listingTypeId,
-        ...(categoryId ? { category_id: categoryId } : {}),
-      },
-      headers: { Authorization: `Bearer ${accessToken}` },
+    return await comCacheML(accessToken, `tarifa:${preco}|${listingTypeId}|${categoryId ?? ""}`, HORA, async () => {
+      const resposta = await axios.get(`${mercadoLivreApiUrl}/sites/MLB/listing_prices`, {
+        params: {
+          price: preco,
+          listing_type_id: listingTypeId,
+          ...(categoryId ? { category_id: categoryId } : {}),
+        },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+
+      // Com listing_type_id o ML responde um objeto; sem ele, um array com todos os tipos.
+      const dados = Array.isArray(resposta.data) ? resposta.data[0] : resposta.data;
+
+      if (!dados || typeof dados.sale_fee_amount !== "number") {
+        throw { status: 502, message: "Mercado Livre não retornou a tarifa de venda" };
+      }
+
+      return {
+        tarifa: dados.sale_fee_amount as number,
+        detalhes: dados.sale_fee_details ?? null,
+      };
     });
-
-    // Com listing_type_id o ML responde um objeto; sem ele, um array com todos os tipos.
-    const dados = Array.isArray(resposta.data) ? resposta.data[0] : resposta.data;
-
-    if (!dados || typeof dados.sale_fee_amount !== "number") {
-      throw { status: 502, message: "Mercado Livre não retornou a tarifa de venda" };
-    }
-
-    return {
-      tarifa: dados.sale_fee_amount as number,
-      detalhes: dados.sale_fee_details ?? null,
-    };
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
@@ -973,29 +982,31 @@ export const buscarFreteVendedorMercadoLivre = async (
   },
 ): Promise<number | null> => {
   try {
-    const headers = { Authorization: `Bearer ${accessToken}` };
-    const { data: preferencias } = await axios.get<{
-      logistics?: { mode?: string; types?: { type?: string; default?: boolean }[] }[];
-    }>(`${mercadoLivreApiUrl}/users/${idUsuario}/shipping_preferences`, { headers });
-    const tipos = preferencias.logistics?.find((l) => l.mode === "me2")?.types ?? [];
-    const tipoLogistico = (tipos.find((t) => t.default) ?? tipos[0])?.type;
+    return await comCacheML(accessToken, `frete:${idUsuario}|${JSON.stringify(dados)}`, HORA, async () => {
+      const headers = { Authorization: `Bearer ${accessToken}` };
+      const { data: preferencias } = await axios.get<{
+        logistics?: { mode?: string; types?: { type?: string; default?: boolean }[] }[];
+      }>(`${mercadoLivreApiUrl}/users/${idUsuario}/shipping_preferences`, { headers });
+      const tipos = preferencias.logistics?.find((l) => l.mode === "me2")?.types ?? [];
+      const tipoLogistico = (tipos.find((t) => t.default) ?? tipos[0])?.type;
 
-    const { data } = await axios.get<{ coverage?: { all_country?: { list_cost?: number } } }>(
-      `${mercadoLivreApiUrl}/users/${idUsuario}/shipping_options/free`,
-      {
-        headers,
-        params: {
-          dimensions: `${Math.ceil(dados.altura)}x${Math.ceil(dados.largura)}x${Math.ceil(dados.comprimento)},${Math.ceil(dados.peso)}`,
-          item_price: dados.preco,
-          listing_type_id: dados.listingTypeId,
-          mode: "me2",
-          condition: "new",
-          ...(tipoLogistico ? { logistic_type: tipoLogistico } : {}),
-          verbose: true,
+      const { data } = await axios.get<{ coverage?: { all_country?: { list_cost?: number } } }>(
+        `${mercadoLivreApiUrl}/users/${idUsuario}/shipping_options/free`,
+        {
+          headers,
+          params: {
+            dimensions: `${Math.ceil(dados.altura)}x${Math.ceil(dados.largura)}x${Math.ceil(dados.comprimento)},${Math.ceil(dados.peso)}`,
+            item_price: dados.preco,
+            listing_type_id: dados.listingTypeId,
+            mode: "me2",
+            condition: "new",
+            ...(tipoLogistico ? { logistic_type: tipoLogistico } : {}),
+            verbose: true,
+          },
         },
-      },
-    );
-    return data.coverage?.all_country?.list_cost || null;
+      );
+      return data.coverage?.all_country?.list_cost || null;
+    });
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
@@ -1258,19 +1269,27 @@ export const buscarArvoreCompletaCategoriasMercadoLivre = async (
   }
 };
 
+type CategoriaMercadoLivre = {
+  id: string;
+  name: string;
+  path_from_root?: { id: string; name: string }[];
+  settings?: { catalog_domain?: string };
+};
+
 // Busca uma categoria do ML pelo id — usado pra exibir o nome e o caminho de uma categoria já
 // vinculada (codigo_categoria_ml) ao abrir a tela de edição. path_from_root só entra no caminho
 // da resposta quando a árvore em memória (caminhoCategoriaML) ainda não carregou.
 export const buscarCategoriaMercadoLivrePorId = async (
   accessToken: string,
   idCategoriaMl: string,
-): Promise<{ id: string; name: string; path_from_root?: { id: string; name: string }[] }> => {
+): Promise<CategoriaMercadoLivre> => {
   try {
-    const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${idCategoriaMl}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+    return await comCacheML(accessToken, `/categories/${idCategoriaMl}`, HORA, async () => {
+      const resposta = await axios.get<CategoriaMercadoLivre>(`${mercadoLivreApiUrl}/categories/${idCategoriaMl}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      return resposta.data;
     });
-
-    return resposta.data;
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
@@ -1284,14 +1303,16 @@ export const buscarAtributosCategoriaMercadoLivre = async (
   codigoCategoriaMl: string,
 ): Promise<AtributoCategoriaMercadoLivre[]> => {
   try {
-    const resposta = await axios.get<AtributoCategoriaMercadoLivre[]>(
-      `${mercadoLivreApiUrl}/categories/${codigoCategoriaMl}/attributes`,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
-    );
+    return await comCacheML(accessToken, `/categories/${codigoCategoriaMl}/attributes`, HORA, async () => {
+      const resposta = await axios.get<AtributoCategoriaMercadoLivre[]>(
+        `${mercadoLivreApiUrl}/categories/${codigoCategoriaMl}/attributes`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
 
-    return resposta.data;
+      return resposta.data;
+    });
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
@@ -1309,17 +1330,8 @@ export const buscarAtributosCategoriaMercadoLivre = async (
 export const buscarDominioCategoriaMercadoLivre = async (
   accessToken: string,
   codigoCategoriaMl: string,
-): Promise<string | null> => {
-  try {
-    const resposta = await axios.get(`${mercadoLivreApiUrl}/categories/${codigoCategoriaMl}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-
-    return (resposta.data?.settings?.catalog_domain as string | undefined) ?? null;
-  } catch (error) {
-    return tratarErroMercadoLivre(error);
-  }
-};
+): Promise<string | null> =>
+  (await buscarCategoriaMercadoLivrePorId(accessToken, codigoCategoriaMl)).settings?.catalog_domain ?? null;
 
 // Grades de tamanho que a conta já tem para um domínio. Três detalhes que a API cobra e não
 // perdoa, todos confirmados contra a conta real:
@@ -1376,13 +1388,15 @@ export const buscarFichaGradeMercadoLivre = async (
   atributosTemplate: { id: string; value_name: string }[],
 ): Promise<unknown> => {
   try {
-    const resposta = await axios.post(
-      `${mercadoLivreApiUrl}/domains/${dominio}/technical_specs?section=grids`,
-      { attributes: atributosTemplate },
-      { headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" } },
-    );
+    return await comCacheML(accessToken, `ficha-grade:${dominio}|${JSON.stringify(atributosTemplate)}`, HORA, async () => {
+      const resposta = await axios.post(
+        `${mercadoLivreApiUrl}/domains/${dominio}/technical_specs?section=grids`,
+        { attributes: atributosTemplate },
+        { headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" } },
+      );
 
-    return resposta.data;
+      return resposta.data;
+    });
   } catch (error) {
     return tratarErroMercadoLivre(error);
   }
