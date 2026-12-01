@@ -395,7 +395,7 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
   }
 };
 
-// Histórico que a exclusão apagaria. A venda do ML chega ao produto pelo anúncio; a manual, direto.
+// Venda impede a exclusão; entrada é apagada junto com o produto. A venda do ML chega ao produto pelo anúncio; a manual, direto.
 const historicoDoProduto = async (conn: { query: (sql: string, valores: unknown[]) => Promise<unknown> }, id: unknown) => {
   const [linha] = (await conn.query(
     `SELECT EXISTS(SELECT 1 FROM venda_item vi
@@ -472,17 +472,32 @@ export const deletarProduto = async (req: Request, res: Response) => {
       });
     }
 
-    const { vendas, entradas } = await historicoDoProduto(conn, id);
-    if (vendas || entradas) {
+    const { vendas } = await historicoDoProduto(conn, id);
+    if (vendas) {
       await conn.rollback();
       return res.status(409).json({
-        error: vendas
-          ? "Produto com vendas registradas não pode ser excluído."
-          : "Produto com entradas de estoque não pode ser excluído.",
+        error: "Produto com vendas registradas não pode ser excluído.",
       });
     }
 
     await conn.query(`DELETE FROM anuncio_item WHERE id_produto = ?`, [id]);
+
+    const entradasVinculadas = (await conn.query(
+      `SELECT DISTINCT id_entrada_estoque FROM entrada_estoque_item WHERE id_produto = ?`,
+      [id],
+    )) as { id_entrada_estoque: number }[];
+
+    await conn.query(`DELETE FROM entrada_estoque_item WHERE id_produto = ?`, [id]);
+
+    for (const { id_entrada_estoque } of entradasVinculadas) {
+      const restantes = (await conn.query(
+        `SELECT COUNT(*) as total FROM entrada_estoque_item WHERE id_entrada_estoque = ?`,
+        [id_entrada_estoque],
+      )) as { total: number | bigint }[];
+      if (Number(restantes[0].total) === 0) {
+        await conn.query(`DELETE FROM entrada_estoque WHERE id_entrada_estoque = ?`, [id_entrada_estoque]);
+      }
+    }
 
     const resultado = (await conn.query(
       `DELETE FROM produto WHERE id_produto = ?`,

@@ -102,8 +102,7 @@ const Products = () => {
     (a) => STATUS_BLOQUEIO.includes(a.status_anuncio),
   ) ?? [];
   const historico = dependentes?.historico;
-  const temHistorico = !!historico && (historico.vendas || historico.entradas);
-  const bloqueado = anunciosBloqueantes.length > 0 || temHistorico;
+  const bloqueado = anunciosBloqueantes.length > 0 || !!historico?.vendas;
 
 
   // Os dois filtros juntos: antes cada um refazia a lista a partir de todos os produtos e
@@ -421,11 +420,11 @@ const Products = () => {
                   </div>
                 )}
 
-                {temHistorico && (
+                {historico?.vendas && (
                   <div className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-4 py-3">
                     <Warning size={16} className="text-destructive flex-shrink-0 mt-0.5" />
                     <p className="text-sm text-destructive font-medium">
-                      Produto com {historico.vendas ? "vendas registradas" : "entradas de estoque"} não pode ser excluído.
+                      Produto com vendas registradas não pode ser excluído.
                     </p>
                   </div>
                 )}
@@ -465,7 +464,16 @@ const Products = () => {
                       </div>
                     )}
 
-                    {!dependentes?.familia && (dependentes?.variacoes_anuncio.length ?? 0) === 0 && (
+                    {historico?.entradas && (
+                      <div className="flex items-start gap-2 bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
+                        <Warning size={16} className="text-warning-foreground flex-shrink-0 mt-0.5" />
+                        <p className="text-sm text-warning-foreground">
+                          As entradas de estoque do produto também serão apagadas.
+                        </p>
+                      </div>
+                    )}
+
+                    {!dependentes?.familia && !historico?.entradas && (dependentes?.variacoes_anuncio.length ?? 0) === 0 && (
                       <p className="text-sm text-muted-foreground bg-muted rounded-xl px-4 py-3">
                         Nenhuma dependência encontrada. A exclusão é segura.
                       </p>

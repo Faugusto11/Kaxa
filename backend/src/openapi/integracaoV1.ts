@@ -227,7 +227,7 @@ export const openapiIntegracaoV1 = {
         "/produtos/{id}": {
             ...leitura("buscarProduto", "Catálogo", "Busca um produto pelo id", "Mesmos campos da listagem mais os atributos (cor, tamanho...) com o id_atributo. Exige a área produtos.", [ID], false),
             ...escrita("patch", "editarProduto", "Catálogo", "Altera um produto", "Altera só os campos enviados. Trocar a categoria tira do produto os atributos que a categoria nova não tem.", [ID], objeto(CAMPOS_PRODUTO)),
-            ...escrita("delete", "excluirProduto", "Catálogo", "Exclui um produto", "Exclui de vez o produto. Recusa se houver anúncio individual ativo, venda ou entrada de estoque registrada (409).", [ID]),
+            ...escrita("delete", "excluirProduto", "Catálogo", "Exclui um produto", "Exclui de vez o produto e as entradas de estoque dele. Recusa se houver anúncio individual ativo ou venda registrada (409).", [ID]),
         },
         "/categorias": {
             ...leitura(
