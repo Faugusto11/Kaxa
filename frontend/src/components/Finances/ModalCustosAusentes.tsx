@@ -279,14 +279,14 @@ const ModalCustosAusentes = ({ aberto, onOpenChange, itens, onAplicado }: Props)
             <div className="shrink-0 px-6 pt-5 pb-3 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="relative flex-1">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+                  <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
                 </div>
                 <input
                   type="text"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   placeholder="Buscar por produto, anúncio ou pedido..."
-                  className="block w-full pl-9 pr-8 py-2.5 border border-border rounded-lg bg-background text-sm
+                  className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm
                              placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
                 />
                 {busca && (

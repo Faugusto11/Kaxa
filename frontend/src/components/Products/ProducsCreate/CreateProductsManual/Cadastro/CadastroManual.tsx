@@ -97,7 +97,7 @@ function CadastroManual() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="bg-muted text-muted-foreground">
+              <tr className="bg-muted/50 text-muted-foreground">
                 {[
                   { label: "#", align: "left" },
                   { label: "Nome do Produto", align: "left" },
@@ -111,7 +111,7 @@ function CadastroManual() {
                 ].map(({ label, align }, i) => (
                   <th
                     key={i}
-                    className={`px-3.5 py-2.5 text-xs text-muted-foreground font-bold tracking-[0.4px] uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-2" : ""} ${i === 0 || i === 3 ? "hidden sm:table-cell" : i >= 4 && i <= 6 ? "hidden md:table-cell" : ""}`}
+                    className={`px-3.5 py-4 text-xs text-muted-foreground font-bold tracking-wider uppercase whitespace-nowrap border-b border-border text-${align} ${i === 7 ? "pr-2" : ""} ${i === 0 || i === 3 ? "hidden sm:table-cell" : i >= 4 && i <= 6 ? "hidden md:table-cell" : ""}`}
                   >
                     {label}
                   </th>

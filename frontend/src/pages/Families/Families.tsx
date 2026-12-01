@@ -259,7 +259,7 @@ const Families = () => {
                   id="select-fam-per-page"
                   value={familiasPorPagina}
                   onChange={(e) => { setFamiliasPorPagina(e.target.value); setPaginaAtual(0); }}
-                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                  className="h-9 px-2 text-sm border border-border rounded-lg bg-background"
                 >
                   <option value="20">20</option>
                   <option value="50">50</option>
@@ -300,14 +300,14 @@ const Families = () => {
           <div className="shrink-0 px-6 pt-4">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+                <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
               </div>
               <input
                 value={buscaProdutos}
                 onChange={(e) => filtrarProdutosModal(e.target.value)}
                 type="text"
                 placeholder="Buscar por nome ou SKU..."
-                className="block w-full pl-9 pr-9 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
               {buscaProdutos && (
                 <button

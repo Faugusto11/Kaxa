@@ -693,7 +693,7 @@ const Ads = () => {
               <select
                 value={filtroStatus}
                 onChange={(e) => setFiltroStatus(e.target.value as StatusAnuncio | "")}
-                className="appearance-none w-full md:w-40 pl-3 pr-8 py-2.5 border border-border rounded-lg bg-muted text-sm
+                className="appearance-none w-full md:w-40 pl-3 pr-8 py-2.5 border border-border rounded-lg bg-background text-sm
                            focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               >
                 <option value="">Todos os status</option>
@@ -1249,7 +1249,7 @@ const Ads = () => {
                   id="select-ad-per-page"
                   value={anunciosPorPagina}
                   onChange={(e) => { setAnunciosPorPagina(e.target.value); setPaginaAtual(0); }}
-                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                  className="h-9 px-2 text-sm border border-border rounded-lg bg-background"
                 >
                   <option value="20">20</option>
                   <option value="50">50</option>

@@ -224,11 +224,11 @@ const ViewProduct = () => {
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
-                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Origem</th>
-                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fornecedor</th>
-                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
-                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
-                      <th className="px-3 sm:px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Data</th>
+                      <th className="px-3 sm:px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Origem</th>
+                      <th className="px-3 sm:px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fornecedor</th>
+                      <th className="px-3 sm:px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center">Qtd.</th>
+                      <th className="px-3 sm:px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Custo unit.</th>
+                      <th className="px-3 sm:px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Data</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">

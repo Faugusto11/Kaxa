@@ -10,7 +10,7 @@ function ReadonlyTable() {
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="bg-muted">
+          <tr className="bg-muted/50">
             {[
               "#",
               "Nome do Produto",
@@ -24,7 +24,7 @@ function ReadonlyTable() {
             ].map((h, i) => (
               <th
                 key={h}
-                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-5" : ""}`}
+                className={`px-3.5 py-4 text-xs font-bold text-muted-foreground tracking-wider uppercase border-b border-border ${i === 3 || i === 4 || i === 8 ? "text-right" : "text-left"} ${i === 8 ? "pr-5" : ""}`}
               >
                 {h}
               </th>

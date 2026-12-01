@@ -339,7 +339,7 @@ const Categories = () => {
                   id="select-cat-per-page"
                   value={categoriasPorPagina}
                   onChange={(e) => { setCategoriasPorPagina(e.target.value); setPaginaAtual(0); }}
-                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                  className="h-9 px-2 text-sm border border-border rounded-lg bg-background"
                 >
                   <option value="20">20</option>
                   <option value="50">50</option>

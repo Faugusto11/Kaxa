@@ -109,21 +109,21 @@ const CampoBusca = ({
 }) => (
   <div className={cn("relative w-full sm:max-w-xs", className)}>
     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-      <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+      <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
     </div>
     <input
       type="text"
       value={valor}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="block w-full pl-9 pr-8 py-2 text-ellipsis border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+      className="block w-full pl-10 pr-9 py-2.5 text-ellipsis border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
     />
     {valor && (
       <button
         onClick={() => onChange("")}
-        className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground"
+        className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground"
       >
-        <X size={14} />
+        <X size={15} />
       </button>
     )}
   </div>
@@ -148,7 +148,7 @@ const FiltroLista = ({
       value={valor}
       onChange={(e) => onChange(e.target.value)}
       aria-label={rotulo}
-      className="appearance-none w-full pl-2.5 pr-7 sm:pl-3 sm:pr-8 py-2 border border-border rounded-lg bg-muted text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+      className="appearance-none w-full pl-2.5 pr-7 sm:pl-3 sm:pr-8 h-10.5 border border-border rounded-lg bg-background text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-ring"
     >
       {children}
     </select>
@@ -546,7 +546,7 @@ export default function FaturamentoLucro() {
                 <option value="pago">Pagas</option>
                 <option value="cancelado">Canceladas</option>
               </FiltroLista>
-              <Button onClick={() => setRegistrandoVenda(true)} className="h-9 w-full @xl:w-auto">
+              <Button onClick={() => setRegistrandoVenda(true)} className="h-10.5 w-full @xl:w-auto">
                 <Plus size={15} /> Registrar venda
               </Button>
             </div>

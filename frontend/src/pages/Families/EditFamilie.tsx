@@ -247,7 +247,7 @@ const EditFamilie = () => {
         <div className="flex flex-col lg:flex-row gap-4 justify-between lg:items-end">
           <div className="relative w-full lg:max-w-md">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
+              <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
             </div>
             <input
               value={buscaProduto}
@@ -366,7 +366,7 @@ const EditFamilie = () => {
                   id="select-fam-prod-per-page"
                   value={produtosPorPagina}
                   onChange={(e) => { setProdutosPorPagina(e.target.value); setPaginaAtual(0); }}
-                  className="h-8 px-2 text-sm border border-border rounded-lg bg-background"
+                  className="h-9 px-2 text-sm border border-border rounded-lg bg-background"
                 >
                   <option value="20">20</option>
                   <option value="50">50</option>

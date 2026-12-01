@@ -14,8 +14,8 @@ export type OpcaoSegmentada<T extends string> = {
 };
 
 const TAMANHOS = {
-  // Abas de página (Financeiro, Configurações).
-  grande: { caixa: "rounded-xl p-1", opcao: "px-4 py-2 rounded-lg text-sm" },
+  // Abas de página e filtros ao lado da busca: 42px, a altura dos campos vizinhos.
+  grande: { caixa: "rounded-xl p-1", opcao: "px-4 py-1.5 rounded-lg text-sm" },
   // Escolhas dentro de um card (tema, filtro).
   medio: { caixa: "rounded-xl p-1", opcao: "px-3 py-1.5 rounded-lg text-xs" },
   // Linhas densas (níveis de permissão, status da variação).

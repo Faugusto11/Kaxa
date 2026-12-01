@@ -216,11 +216,11 @@ function EditarNF() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="bg-muted">
+              <tr className="bg-muted/50">
                 {["#", "Nome do Produto", "SKU", "Categoria", "Qtd.", "Valor Unit.", "EAN", "NCM", "CEST", "Total", ""].map((h, i) => (
                   <th
                     key={i}
-                    className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase whitespace-nowrap border-b border-border ${i === 4 || i === 5 || i === 9 ? "text-right" : "text-left"} ${i === 9 ? "pr-2" : ""}`}
+                    className={`px-3.5 py-4 text-xs font-bold text-muted-foreground tracking-wider uppercase whitespace-nowrap border-b border-border ${i === 4 || i === 5 || i === 9 ? "text-right" : "text-left"} ${i === 9 ? "pr-2" : ""}`}
                   >
                     {h}
                   </th>

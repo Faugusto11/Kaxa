@@ -179,7 +179,7 @@ const Products = () => {
                 value={categoriaFiltro}
                 onValueChange={handleSearchProductByCategory}
               >
-                <SelectTrigger className="w-full bg-background border-border">
+                <SelectTrigger className="w-full h-10.5 border-border">
                   <SelectValue placeholder="Todas as categorias" />
                 </SelectTrigger>
                 <SelectContent align="start">
@@ -197,7 +197,7 @@ const Products = () => {
               {categoriaFiltro !== "todos" && (
                 <button
                   onClick={() => handleSearchProductByCategory("todos")}
-                  className="shrink-0 h-9 w-9 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  className="shrink-0 h-10.5 w-10.5 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   title="Remover filtro de categoria"
                 >
                   <X size={15} />

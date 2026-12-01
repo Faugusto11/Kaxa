@@ -286,11 +286,11 @@ export default function SaleDetail() {
               <table className="w-full text-left border-collapse">
                 <thead className="bg-muted/50 border-b border-border">
                   <tr>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Anúncio</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">Qtd.</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Valor unit.</th>
-                    <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Subtotal</th>
+                    <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">Produto</th>
+                    <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Anúncio</th>
+                    <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-center hidden sm:table-cell">Qtd.</th>
+                    <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right hidden sm:table-cell">Valor unit.</th>
+                    <th className="px-4 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">Subtotal</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

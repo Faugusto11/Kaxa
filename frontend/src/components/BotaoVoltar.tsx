@@ -16,7 +16,7 @@ const BotaoVoltar = ({ rotaReserva, className }: { rotaReserva: string; classNam
       onClick={() => voltar()}
       title="Voltar"
       aria-label="Voltar"
-      className={cn("rounded-xl h-10 w-10 flex-shrink-0", className)}
+      className={cn("flex-shrink-0", className)}
     >
       <ArrowLeft size={18} />
     </Button>

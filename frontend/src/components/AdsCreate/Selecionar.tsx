@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SeletorSegmentado, type OpcaoSegmentada } from "@/components/ui/seletor-segmentado";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useProductContext } from "@/Context/ProductContext";
 import { useCategorieContext } from "@/Context/CategoriesContext";
@@ -19,6 +19,12 @@ import type { FamilieModel } from "@/model/familiaModel";
 import type { FamiliaDetalheModel } from "@/model/anuncioModel";
 
 type Filtro = "todos" | "individuais" | "familias";
+
+const FILTROS: OpcaoSegmentada<Filtro>[] = [
+  { valor: "todos", rotulo: "Todos" },
+  { valor: "individuais", rotulo: "Individuais" },
+  { valor: "familias", rotulo: "Famílias" },
+];
 
 type UsoAnuncio = { id_anuncio: number; codigo_anuncio: string; titulo_anuncio: string };
 
@@ -120,31 +126,22 @@ const Selecionar = () => {
           {/* Search + filter row */}
           <div className="flex flex-col sm:flex-row gap-3 mb-4">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
               <input
                 type="text"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="Buscar produto ou família..."
-                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-muted text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
             </div>
-            <ToggleGroup
-              type="single"
-              value={filtro}
-              onValueChange={(v) => v && setFiltro(v as Filtro)}
-              className="bg-muted border border-border rounded-lg p-1 flex-shrink-0 h-auto"
-            >
-              <ToggleGroupItem value="todos" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-primary data-[state=on]:text-primary-foreground text-muted-foreground hover:text-foreground">
-                Todos
-              </ToggleGroupItem>
-              <ToggleGroupItem value="individuais" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-primary data-[state=on]:text-primary-foreground text-muted-foreground hover:text-foreground">
-                Individuais
-              </ToggleGroupItem>
-              <ToggleGroupItem value="familias" className="px-3 py-1.5 text-sm font-semibold rounded-md data-[state=on]:bg-primary data-[state=on]:text-primary-foreground text-muted-foreground hover:text-foreground">
-                Famílias
-              </ToggleGroupItem>
-            </ToggleGroup>
+            <SeletorSegmentado
+              tamanho="grande"
+              valor={filtro}
+              onChange={setFiltro}
+              className="max-sm:[&>button]:flex-auto max-sm:[&>button]:justify-center max-sm:[&>button]:px-2"
+              opcoes={FILTROS}
+            />
           </div>
 
           {/* Product list */}

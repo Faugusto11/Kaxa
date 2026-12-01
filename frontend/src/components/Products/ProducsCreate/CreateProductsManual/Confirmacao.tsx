@@ -12,7 +12,7 @@ function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="bg-muted">
+          <tr className="bg-muted/50">
             {[
               "#",
               "Nome do Produto",
@@ -25,7 +25,7 @@ function ReadonlyTableManual({ produtos }: { produtos: ProductModel[] }) {
             ].map((h, i) => (
               <th
                 key={h}
-                className={`px-3.5 py-2.5 text-xs font-bold text-muted-foreground tracking-[0.4px] uppercase border-b border-border ${
+                className={`px-3.5 py-4 text-xs font-bold text-muted-foreground tracking-wider uppercase border-b border-border ${
                   i === 3 || i === 4 || i === 7 ? "text-right" : "text-left"
                 } ${i === 7 ? "pr-5" : ""}`}
               >
