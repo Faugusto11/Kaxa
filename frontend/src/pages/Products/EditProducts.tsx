@@ -66,6 +66,7 @@ const EditProducts = () => {
   const [atributosObrigatorios, setAtributosObrigatorios] = useState<AtributoModel[]>([]);
   const [valoresAtributos, setValoresAtributos] = useState<Record<number, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const quantidadeLida = useRef<number | undefined>(undefined);
   const [categoriaInicial, setCategoriaInicial] = useState("");
 
   useEffect(() => {
@@ -80,6 +81,7 @@ const EditProducts = () => {
     setNome(actualProduct.nome_produto);
     setSku(actualProduct.sku_produto);
     setQuantidade(actualProduct.quantidade_produto);
+    quantidadeLida.current = actualProduct.quantidade_produto;
     setCusto(actualProduct.custo_produto);
     setGtin(actualProduct.gtin_produto ?? "");
     setNcm(actualProduct.ncm_produto ?? "");
@@ -166,6 +168,7 @@ const EditProducts = () => {
         id_categoria: Number(categoria),
         nome_produto: nome,
         quantidade_produto: quantidade,
+        quantidade_anterior: quantidadeLida.current,
         custo_produto: custo,
         sku_produto: sku,
         gtin_produto: gtin || undefined,

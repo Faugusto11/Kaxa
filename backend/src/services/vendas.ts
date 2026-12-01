@@ -95,6 +95,9 @@ const upsertVenda = async (
     return { idVenda: Number(resultado.insertId), inserida: true, status };
 };
 
+export type FaltaEstoque = { id_produto: number; nome_produto: string; vendida: number; havia: number };
+type AjusteEstoque = { aplicado: boolean; faltas: FaltaEstoque[] };
+
 type ItemDaBaixa = { quantidade_venda_item: number; id_produto: number | null; id_anuncio_item: number | null };
 
 type Conexao = Awaited<ReturnType<typeof db.getConnection>>;
@@ -106,7 +109,8 @@ type Conexao = Awaited<ReturnType<typeof db.getConnection>>;
 //
 // Com "conexaoExterna" roda dentro da transação de quem chamou (edição de venda manual, que
 // devolve, troca os itens e baixa de novo num passo só) e não abre, confirma nem desfaz nada.
-const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExterna?: Conexao): Promise<boolean> => {
+const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExterna?: Conexao): Promise<AjusteEstoque> => {
+    const faltas: FaltaEstoque[] = [];
     const conn = conexaoExterna ?? (await db.getConnection());
     try {
         if (!conexaoExterna) await conn.beginTransaction();
@@ -117,7 +121,7 @@ const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExte
         );
         if (Number(resultado.affectedRows) === 0) {
             if (!conexaoExterna) await conn.rollback();
-            return false;
+            return { aplicado: false, faltas };
         }
 
         // Item manual aponta direto para o produto; item do ML chega a ele pelo anúncio (#50).
@@ -132,6 +136,20 @@ const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExte
         for (const item of itens) {
             const delta = sinal * item.quantidade_venda_item;
             if (item.id_produto) {
+                if (sinal === -1) {
+                    const [produto] = (await conn.query(
+                        "select nome_produto, quantidade_produto from produto where id_produto = ? for update",
+                        [item.id_produto],
+                    )) as { nome_produto: string; quantidade_produto: number }[];
+                    if (produto && produto.quantidade_produto < item.quantidade_venda_item) {
+                        faltas.push({
+                            id_produto: item.id_produto,
+                            nome_produto: produto.nome_produto,
+                            vendida: item.quantidade_venda_item,
+                            havia: produto.quantidade_produto,
+                        });
+                    }
+                }
                 await conn.query(
                     "update produto set quantidade_produto = greatest(0, quantidade_produto + ?) where id_produto = ?",
                     [delta, item.id_produto],
@@ -149,7 +167,7 @@ const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExte
         }
 
         if (!conexaoExterna) await conn.commit();
-        return true;
+        return { aplicado: true, faltas };
     } catch (erro) {
         if (!conexaoExterna) await conn.rollback();
         throw erro;
@@ -161,13 +179,14 @@ const ajustarEstoqueDaVenda = async (idVenda: number, sinal: 1 | -1, conexaoExte
 // Aplica a baixa de estoque de uma venda "pago" ainda não processada (#38). Idempotente: o guard
 // "baixa_estoque_aplicada_venda = false" no UPDATE garante que rodar o sync de novo sobre o mesmo
 // pedido não decrementa o estoque uma segunda vez, mesmo que duas sincronizações rodem em paralelo.
-const aplicarBaixaEstoque = (idVenda: number): Promise<boolean> => ajustarEstoqueDaVenda(idVenda, -1);
+const aplicarBaixaEstoque = (idVenda: number): Promise<AjusteEstoque> => ajustarEstoqueDaVenda(idVenda, -1);
 
 // Devolve ao estoque o que uma venda já baixou (#44, #55). Espelho exato de aplicarBaixaEstoque: o
 // guard "baixa_estoque_aplicada_venda = true" torna a reversão idempotente — o mesmo cancelamento
 // chegando por orders_v2 e por payments, ou notificado duas vezes (o ML reenvia notificações e não
 // garante entrega única), reabastece uma vez só.
-export const reverterBaixaEstoque = (idVenda: number): Promise<boolean> => ajustarEstoqueDaVenda(idVenda, 1);
+export const reverterBaixaEstoque = async (idVenda: number): Promise<boolean> =>
+    (await ajustarEstoqueDaVenda(idVenda, 1)).aplicado;
 
 // Busca uma venda local pelo código do pedido no Mercado Livre. Devolve null quando o pedido nunca
 // foi sincronizado — caso legítimo, tratado como notificação ignorada pelo webhook.
@@ -223,6 +242,8 @@ export type ResultadoPedidoVenda = {
     idVenda: number;
     inserida: boolean;
     baixaEstoqueAplicada: boolean;
+    // Vendido acima do saldo: a baixa para em zero.
+    faltas: FaltaEstoque[];
     estoqueDevolvido: boolean;
     avisos: string[];
 };
@@ -322,10 +343,10 @@ export const processarPedidoVenda = async (pedido: PedidoMercadoLivre): Promise<
 
     // Cancelamento devolve o que a venda tinha baixado: o tópico payments só cobre estorno de
     // pagamento, e um pedido cancelado sem estorno (ex.: cancelado pelo vendedor) só chega por aqui.
-    const baixaEstoqueAplicada = status === "pago" ? await aplicarBaixaEstoque(idVenda) : false;
+    const baixa = status === "pago" ? await aplicarBaixaEstoque(idVenda) : { aplicado: false, faltas: [] };
     const estoqueDevolvido = status === "cancelado" ? await reverterBaixaEstoque(idVenda) : false;
 
-    return { idVenda, inserida, baixaEstoqueAplicada, estoqueDevolvido, avisos };
+    return { idVenda, inserida, baixaEstoqueAplicada: baixa.aplicado, faltas: baixa.faltas, estoqueDevolvido, avisos };
 };
 
 // Busca pedidos pago/cancelado no ML, grava em venda/venda_item e baixa o estoque das vendas pagas

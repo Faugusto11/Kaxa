@@ -24,6 +24,19 @@ test("edição recusa quantidade ou custo apagados em vez de gravar zero", async
     assert.equal((await serviceEditarProduto(com({ custo_produto: null }))).status, 400);
 });
 
+test("edição grava a diferença, e não a quantidade da tela", async (t) => {
+    let valores: unknown[] = [];
+    t.mock.method(db, "query", async (sql: string, v: unknown[]) => {
+        if (/^\s*UPDATE produto SET/.test(sql)) { valores = v; return { affectedRows: 1 }; }
+        return [{ id_categoria: 1, quantidade_produto: 8 }];
+    });
+    // A tela mostrava 10, uma venda baixou para 8 e o usuário corrigiu para 12: soma 2.
+    await serviceEditarProduto(com({ id_produto: 1, id_categoria: 1, quantidade_produto: 12, quantidade_anterior: 10 }));
+    assert.equal(valores[3], 2);
+    await serviceEditarProduto(com({ id_produto: 1, id_categoria: 1, quantidade_produto: 12 }));
+    assert.equal(valores[3], 4);
+});
+
 test("código guarda só dígitos", () => {
     assert.equal(soDigitos("3304.99.90", 8), "33049990");
     assert.equal(soDigitos("abc", 8), null);

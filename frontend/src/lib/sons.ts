@@ -123,6 +123,16 @@ export const SONS: Record<string, Som> = {
       pancada(m, 180, em, 0.2, 0.5);
     },
   },
+  // Duas batidas numa caixa vazia.
+  estoque_conferir: {
+    rotulo: "Confira o estoque",
+    duracao: 0.8,
+    ganho: 0.9,
+    tocar: (m) => {
+      pancada(m, 180, 0, 0.22, 0.9);
+      pancada(m, 150, 0.28, 0.32, 0.9);
+    },
+  },
   // Toca-discos parando.
   anuncio_pausado: {
     rotulo: "Anúncio pausado",

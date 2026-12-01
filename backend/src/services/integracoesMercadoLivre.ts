@@ -13,6 +13,7 @@ import { buscarIdAnuncioPorCodigoItemML, removerAnuncioExcluidoNoML, sincronizar
 import {
     buscarVendaDetalhe,
     buscarVendaPorCodigo,
+    FaltaEstoque,
     marcarVendaCancelada,
     processarPedidoVenda,
     reverterBaixaEstoque,
@@ -71,6 +72,43 @@ const resumoDaVenda = async (idVenda: number) => {
     return `${nome}${outros}${unidades > 1 ? ` · ${unidades} un.` : ""} · ${brl(total)}`;
 };
 
+// Só pela notificação do ML: a sincronização inicial traz vendas antigas e avisaria de todas.
+export const avisarFaltaEstoque = async (idVenda: number, faltas: FaltaEstoque[]) => {
+    for (const { id_produto, nome_produto, vendida, havia } of faltas) {
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "vendas",
+            tipo: "estoque_conferir",
+            titulo: "Vendido sem estoque",
+            texto: `${nome_produto} · vendeu ${vendida}, havia ${havia}`,
+            link: `/produtos/view/${id_produto}`,
+            chave: `estoque-faltou:${idVenda}:${id_produto}`,
+        });
+    }
+};
+
+// O cancelamento devolve a quantidade vendida inteira, e parte dela não tinha saído do estoque.
+export const avisarDevolucaoSemSaldo = async (idVenda: number) => {
+    const faltas = (await db.query(
+        "select chave_notificacao from notificacao where chave_notificacao like ?",
+        [`estoque-faltou:${idVenda}:%`],
+    )) as { chave_notificacao: string }[];
+    for (const { chave_notificacao } of faltas) {
+        const idProduto = Number(chave_notificacao.split(":")[2]);
+        const [produto] = (await db.query("select nome_produto from produto where id_produto = ?", [idProduto])) as { nome_produto: string }[];
+        if (!produto) continue;
+        await criarNotificacao({
+            origem: "mercado_livre",
+            grupo: "vendas",
+            tipo: "estoque_conferir",
+            titulo: "Confira o estoque",
+            texto: `${produto.nome_produto} · a venda cancelada tinha saído sem estoque`,
+            link: `/produtos/view/${idProduto}`,
+            chave: `estoque-conferir:${idVenda}:${idProduto}`,
+        });
+    }
+};
+
 const processarPedido = async (notificacao: NotificacaoMercadoLivre): Promise<string> => {
     const accessToken = await obterTokenAcessoMercadoLivre();
     const idPedido = extrairIdDoRecurso(notificacao.resource);
@@ -84,7 +122,7 @@ const processarPedido = async (notificacao: NotificacaoMercadoLivre): Promise<st
         };
     }
 
-    const { idVenda, inserida, baixaEstoqueAplicada, estoqueDevolvido, avisos } = processado;
+    const { idVenda, inserida, baixaEstoqueAplicada, faltas, estoqueDevolvido, avisos } = processado;
 
     // A chave é a venda, não a notificação do ML: o mesmo pedido chega em vários eventos.
     if (inserida && !estoqueDevolvido) {
@@ -108,11 +146,14 @@ const processarPedido = async (notificacao: NotificacaoMercadoLivre): Promise<st
             link: `/financeiro/vendas/${idVenda}`,
             chave: `venda-cancelada:${idVenda}`,
         });
+        await avisarDevolucaoSemSaldo(idVenda);
     }
+    await avisarFaltaEstoque(idVenda, faltas);
     void verificarAlertas();
 
     const partes = [inserida ? "venda inserida" : "venda atualizada"];
     if (baixaEstoqueAplicada) partes.push("baixa de estoque aplicada");
+    if (faltas.length > 0) partes.push("vendido sem estoque");
     if (estoqueDevolvido) partes.push("pedido cancelado, estoque devolvido");
     if (avisos.length > 0) partes.push(...avisos);
     return partes.join("; ");
@@ -276,6 +317,7 @@ const processarPagamento = async (notificacao: NotificacaoMercadoLivre): Promise
         link: `/financeiro/vendas/${venda.id_venda}`,
         chave: `estorno:${idPagamento}`,
     });
+    if (estoqueRevertido) await avisarDevolucaoSemSaldo(venda.id_venda);
     void verificarAlertas();
 
     const detalhe = `Pagamento ${idPagamento} (${pagamento.status}${

@@ -395,6 +395,18 @@ export const editarDadosAnuncioProduto = async (req: Request, res: Response) => 
   }
 };
 
+// Histórico que a exclusão apagaria. A venda do ML chega ao produto pelo anúncio; a manual, direto.
+const historicoDoProduto = async (conn: { query: (sql: string, valores: unknown[]) => Promise<unknown> }, id: unknown) => {
+  const [linha] = (await conn.query(
+    `SELECT EXISTS(SELECT 1 FROM venda_item vi
+                   LEFT JOIN anuncio_item ai ON ai.id_anuncio_item = vi.id_anuncio_item
+                   WHERE vi.id_produto = ? OR ai.id_produto = ?) AS vendas,
+            EXISTS(SELECT 1 FROM entrada_estoque_item WHERE id_produto = ?) AS entradas`,
+    [id, id, id],
+  )) as { vendas: number; entradas: number }[];
+  return { vendas: !!linha.vendas, entradas: !!linha.entradas };
+};
+
 export const buscarDependentesProduto = async (req: Request, res: Response) => {
   let conn;
   try {
@@ -429,6 +441,7 @@ export const buscarDependentesProduto = async (req: Request, res: Response) => {
       familia: familias[0] ?? null,
       anuncios_individuais: anunciosIndividuais,
       variacoes_anuncio: variacoes,
+      historico: await historicoDoProduto(conn, id),
     });
   } catch (error) {
     console.error(error);
@@ -459,37 +472,17 @@ export const deletarProduto = async (req: Request, res: Response) => {
       });
     }
 
-    // Venda manual aponta direto para o produto (#50); apagá-lo apagaria o histórico da venda.
-    const vendasManuais = (await conn.query(
-      `SELECT 1 FROM venda_item WHERE id_produto = ? LIMIT 1`,
-      [id],
-    )) as any[];
-
-    if (vendasManuais.length > 0) {
+    const { vendas, entradas } = await historicoDoProduto(conn, id);
+    if (vendas || entradas) {
       await conn.rollback();
       return res.status(409).json({
-        error: "Produto possui vendas registradas no sistema. Exclua ou edite essas vendas antes de excluir o produto.",
+        error: vendas
+          ? "Produto com vendas registradas não pode ser excluído."
+          : "Produto com entradas de estoque não pode ser excluído.",
       });
     }
 
     await conn.query(`DELETE FROM anuncio_item WHERE id_produto = ?`, [id]);
-
-    const entradasVinculadas = (await conn.query(
-      `SELECT DISTINCT id_entrada_estoque FROM entrada_estoque_item WHERE id_produto = ?`,
-      [id],
-    )) as { id_entrada_estoque: number }[];
-
-    await conn.query(`DELETE FROM entrada_estoque_item WHERE id_produto = ?`, [id]);
-
-    for (const { id_entrada_estoque } of entradasVinculadas) {
-      const restantes = (await conn.query(
-        `SELECT COUNT(*) as total FROM entrada_estoque_item WHERE id_entrada_estoque = ?`,
-        [id_entrada_estoque],
-      )) as { total: number | bigint }[];
-      if (Number(restantes[0].total) === 0) {
-        await conn.query(`DELETE FROM entrada_estoque WHERE id_entrada_estoque = ?`, [id_entrada_estoque]);
-      }
-    }
 
     const resultado = (await conn.query(
       `DELETE FROM produto WHERE id_produto = ?`,

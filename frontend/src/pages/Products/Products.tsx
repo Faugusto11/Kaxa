@@ -44,6 +44,7 @@ type DependentesExclusao = {
   familia: { id_familia: number; nome_familia: string } | null;
   anuncios_individuais: { id_anuncio: number; titulo_anuncio: string; status_anuncio: string }[];
   variacoes_anuncio: { id_anuncio: number; titulo_anuncio: string; status_anuncio: string }[];
+  historico: { vendas: boolean; entradas: boolean };
 };
 
 const STATUS_BLOQUEIO = ["rascunho", "ativo", "pausado", "em_analise"];
@@ -100,6 +101,9 @@ const Products = () => {
   const anunciosBloqueantes = dependentes?.anuncios_individuais.filter(
     (a) => STATUS_BLOQUEIO.includes(a.status_anuncio),
   ) ?? [];
+  const historico = dependentes?.historico;
+  const temHistorico = !!historico && (historico.vendas || historico.entradas);
+  const bloqueado = anunciosBloqueantes.length > 0 || temHistorico;
 
 
   // Os dois filtros juntos: antes cada um refazia a lista a partir de todos os produtos e
@@ -417,7 +421,16 @@ const Products = () => {
                   </div>
                 )}
 
-                {anunciosBloqueantes.length === 0 && (
+                {temHistorico && (
+                  <div className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-xl px-4 py-3">
+                    <Warning size={16} className="text-destructive flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-destructive font-medium">
+                      Produto com {historico.vendas ? "vendas registradas" : "entradas de estoque"} não pode ser excluído.
+                    </p>
+                  </div>
+                )}
+
+                {!bloqueado && (
                   <>
                     {dependentes?.familia && (
                       <div className="flex items-start gap-2 bg-warning border border-warning-foreground/25 rounded-xl px-4 py-3">
@@ -464,7 +477,7 @@ const Products = () => {
           </div>
 
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted flex justify-end gap-2">
-            {anunciosBloqueantes.length === 0 && !carregandoDeps && (
+            {!bloqueado && !carregandoDeps && (
               <Button
                 variant="destructive"
                 disabled={excluindo}
@@ -474,7 +487,7 @@ const Products = () => {
               </Button>
             )}
             <Button variant="outline" onClick={() => setDeleteOpen(false)} disabled={excluindo}>
-              {anunciosBloqueantes.length > 0 ? "Fechar" : "Cancelar"}
+              {bloqueado ? "Fechar" : "Cancelar"}
             </Button>
           </DialogFooter>
         </DialogContent>

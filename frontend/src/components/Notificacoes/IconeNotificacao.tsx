@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   Target,
   TrendDown,
+  Warning,
   XCircle,
   type Icon,
 } from "@phosphor-icons/react";
@@ -21,6 +22,7 @@ const ICONES: Record<string, Icon> = {
   envio_pronto: Package,
   venda_cancelada: XCircle,
   estorno: XCircle,
+  estoque_conferir: Warning,
   anuncio_pausado: PauseCircle,
   anuncio_encerrado: XCircle,
   anuncio_em_analise: MagnifyingGlass,
@@ -35,6 +37,7 @@ const ICONES: Record<string, Icon> = {
 const COR = (n: NotificacaoModel) => {
   if (n.grupo === "alertas") return n.tipo === "alerta_meta" ? "bg-primary-soft text-primary-soft-foreground" : "bg-warning text-warning-foreground";
   if (["venda_cancelada", "estorno", "anuncio_encerrado"].includes(n.tipo)) return "bg-destructive/10 text-destructive";
+  if (n.tipo === "estoque_conferir") return "bg-warning text-warning-foreground";
   if (["nova_venda", "envio_pronto"].includes(n.tipo)) return "bg-primary-soft text-primary-soft-foreground";
   return "bg-muted text-muted-foreground";
 };

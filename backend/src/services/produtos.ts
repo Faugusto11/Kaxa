@@ -516,6 +516,9 @@ export async function serviceEditarProduto(p: ProductModel) {
   }
   const erroNumeros = erroNumerosProduto(p);
   if (erroNumeros) return { status, message: erroNumeros };
+  if (p.quantidade_anterior !== undefined && !Number.isInteger(p.quantidade_anterior)) {
+    return { status, message: "Quantidade anterior inválida." };
+  }
 
   try {
     await validarValoresDeLista(db, p.atributos ?? []);
@@ -529,7 +532,7 @@ export async function serviceEditarProduto(p: ProductModel) {
     id_familia = ?,
     id_categoria = ?,
     nome_produto = ?,
-    quantidade_produto = ?,
+    quantidade_produto = quantidade_produto + ?,
     custo_produto = ?,
     sku_produto = ?,
     gtin_produto = ?,
@@ -540,13 +543,20 @@ export async function serviceEditarProduto(p: ProductModel) {
     largura_embalagem_produto = ?,
     comprimento_embalagem_produto = ?,
     peso_embalagem_produto = ?
-    WHERE id_produto = ?`;
+    WHERE id_produto = ? AND quantidade_produto + ? >= 0`;
+
+    const anterior = (await db.query(`SELECT id_categoria, quantidade_produto FROM produto WHERE id_produto = ?`, [
+      p.id_produto,
+    ])) as { id_categoria: number; quantidade_produto: number }[];
+
+    // Grava a diferença: com o valor da tela, uma venda que entrasse durante a edição voltaria ao estoque.
+    const diferenca = p.quantidade_produto - (p.quantidade_anterior ?? anterior[0]?.quantidade_produto ?? 0);
 
     const values = [
       p.id_familia,
       p.id_categoria,
       p.nome_produto,
-      p.quantidade_produto,
+      diferenca,
       p.custo_produto,
       p.sku_produto,
       soDigitos(p.gtin_produto, 14),
@@ -558,17 +568,17 @@ export async function serviceEditarProduto(p: ProductModel) {
       medidaEmbalagem(p.comprimento_embalagem_produto),
       medidaEmbalagem(p.peso_embalagem_produto),
       p.id_produto,
+      diferenca,
     ];
-
-    const anterior = (await db.query(`SELECT id_categoria FROM produto WHERE id_produto = ?`, [
-      p.id_produto,
-    ])) as { id_categoria: number }[];
 
     const resultado = (await db.query(query, values)) as {
       affectedRows: number | bigint;
     };
 
-    if (Number(resultado.affectedRows) === 0) {
+    if (Number(resultado.affectedRows) === 0 && anterior[0]) {
+      message = "O estoque mudou durante a edição. Recarregue a página e ajuste de novo.";
+      status = 409;
+    } else if (Number(resultado.affectedRows) === 0) {
       message = "Erro ao encontrar produto";
       status = 404;
     } else {

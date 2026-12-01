@@ -76,6 +76,8 @@ export interface ProductModel {
   comprimento_embalagem_produto?: number | null,
   peso_embalagem_produto?: number | null,
   atributos?: { id_atributo: number; valor: string }[],
+  // Só na edição: quantidade que a tela mostrava; o backend grava a diferença.
+  quantidade_anterior?: number,
 }
 
 // Resultado da busca de produtos por nome ou GTIN (GET /api/produtos/busca), usado pelo campo de SKU
