@@ -134,16 +134,33 @@ const lerRecolhidas = (): string[] => {
   }
 };
 
-// Vendas canceladas já vistas, por navegador como as seções recolhidas.
-// shortcut: em outro aparelho o aviso volta até ser visto lá; para valer em todos, gravar na venda.
+// Vendas canceladas já vistas e anúncios sem vínculo ignorados, por navegador como as seções recolhidas.
+// shortcut: em outro aparelho o aviso volta até ser visto lá; para valer em todos, gravar no banco.
 const CHAVE_CANCELADAS_VISTAS = "financeiro-canceladas-vistas";
-const lerCanceladasVistas = (): number[] => {
+const CHAVE_SEM_VINCULO_IGNORADOS = "financeiro-sem-vinculo-ignorados";
+const lerIds = (chave: string): number[] => {
   try {
-    const lidas: unknown = JSON.parse(localStorage.getItem(CHAVE_CANCELADAS_VISTAS) || "[]");
-    return Array.isArray(lidas) ? lidas : [];
+    const lidos: unknown = JSON.parse(localStorage.getItem(chave) || "[]");
+    return Array.isArray(lidos) ? lidos : [];
   } catch {
     return [];
   }
+};
+const useIdsIgnorados = (chave: string) => {
+  const [ids, setIds] = useState(() => lerIds(chave));
+  const ignorar = useCallback(
+    (novos: number[]) => {
+      const todos = [...new Set([...lerIds(chave), ...novos])];
+      setIds(todos);
+      try {
+        localStorage.setItem(chave, JSON.stringify(todos));
+      } catch {
+        // Sem armazenamento, vale só até recarregar a página.
+      }
+    },
+    [chave],
+  );
+  return [ids, ignorar] as const;
 };
 
 const BotaoRecolher = ({ recolhida, onClick }: { recolhida: boolean; onClick: () => void }) => (
@@ -225,16 +242,8 @@ export default function VisaoGeral({
   const [recolhidas, setRecolhidas] = useState<string[]>(lerRecolhidas);
 
   const [atencaoAberta, setAtencaoAberta] = useState(false);
-  const [canceladasVistas, setCanceladasVistas] = useState(lerCanceladasVistas);
-  const marcarCanceladasVistas = useCallback((ids: number[]) => {
-    const novas = [...new Set([...lerCanceladasVistas(), ...ids])];
-    setCanceladasVistas(novas);
-    try {
-      localStorage.setItem(CHAVE_CANCELADAS_VISTAS, JSON.stringify(novas));
-    } catch {
-      // Sem armazenamento, vale só até recarregar a página.
-    }
-  }, []);
+  const [canceladasVistas, marcarCanceladasVistas] = useIdsIgnorados(CHAVE_CANCELADAS_VISTAS);
+  const [semVinculoIgnorados, ignorarSemVinculo] = useIdsIgnorados(CHAVE_SEM_VINCULO_IGNORADOS);
   const [custosAbertos, setCustosAbertos] = useState(false);
   const [tabelaAberta, setTabelaAberta] = useState(false);
   const [agrupTabela, setAgrupTabela] = useState<AgrupamentoLucroModel>("anuncio");
@@ -469,7 +478,7 @@ export default function VisaoGeral({
         executar: () => onRecorteAlertas(disparados.length === 1 ? a.id : "disparados"),
       });
     }
-    const { itens_com_custo_ausente: semCusto, anuncios_sem_vinculo: semVinculo, vendas_canceladas } = visao.atencao;
+    const { itens_com_custo_ausente: semCusto, anuncios_sem_vinculo, vendas_canceladas } = visao.atencao;
     if (semCusto)
       itens.push({
         chave: "custo",
@@ -479,6 +488,8 @@ export default function VisaoGeral({
         acao: "Ver itens",
         executar: () => setCustosAbertos(true),
       });
+    const idsSemVinculo = anuncios_sem_vinculo.filter((id) => !semVinculoIgnorados.includes(id));
+    const semVinculo = idsSemVinculo.length;
     if (semVinculo)
       itens.push({
         chave: "vinculo",
@@ -487,6 +498,7 @@ export default function VisaoGeral({
         texto: `${semVinculo} ${semVinculo === 1 ? "anúncio vendeu" : "anúncios venderam"} sem produto vinculado`,
         acao: "Vincular",
         executar: () => {},
+        ignorar: () => ignorarSemVinculo(idsSemVinculo),
         link: "/anuncios",
       });
     const idsCanceladas = vendas_canceladas.filter((id) => !canceladasVistas.includes(id));
@@ -503,7 +515,7 @@ export default function VisaoGeral({
         link: `/financeiro?aba=vendas&status=cancelado&periodo=${periodo.preset}${periodo.de ? `&de=${periodo.de}` : ""}${periodo.ate ? `&ate=${periodo.ate}` : ""}`,
       });
     return itens;
-  }, [visao, alertas, periodo, canceladasVistas, marcarCanceladasVistas, onRecorteAlertas]);
+  }, [visao, alertas, periodo, canceladasVistas, marcarCanceladasVistas, semVinculoIgnorados, ignorarSemVinculo, onRecorteAlertas]);
 
   // ---------- Ações ----------
 

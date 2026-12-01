@@ -63,7 +63,7 @@ export type VisaoGeralFinanceiro = {
     // UF de entrega ("EX" = exterior; nula = sem endereço), do maior faturamento para o menor.
     regioes: { uf: string | null; faturamento: number; vendas: number; itens: ItemRegiao[] }[];
     // O que distorce os números do período, para a faixa de atenção.
-    atencao: { itens_com_custo_ausente: number; anuncios_sem_vinculo: number; vendas_canceladas: number[] };
+    atencao: { itens_com_custo_ausente: number; anuncios_sem_vinculo: number[]; vendas_canceladas: number[] };
 };
 
 export type LinhaRankingLucro = {

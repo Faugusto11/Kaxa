@@ -541,9 +541,9 @@ export const visaoGeralFinanceiro = async (filtros: FiltroFinanceiro, grao: Grao
         regioes: somarPorRegiao(linhas),
         atencao: {
             itens_com_custo_ausente: linhas.filter(custoAusenteVisivel).length,
-            anuncios_sem_vinculo: new Set(
-                linhas.filter((l) => l.id_anuncio !== null && !l.id_produto).map((l) => l.id_anuncio),
-            ).size,
+            anuncios_sem_vinculo: [
+                ...new Set(linhas.flatMap((l) => (l.id_anuncio !== null && !l.id_produto ? [l.id_anuncio] : []))),
+            ],
             vendas_canceladas: vendasCanceladas,
         },
     };
