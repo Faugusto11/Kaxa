@@ -1,10 +1,10 @@
 import { Redacted } from "@/Context/DemoModeContext";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CabecalhoOrdenavel } from "@/components/ui/cabecalho-ordenavel";
 import { ordenarLista, type Ordenacao } from "@/lib/ordenacao";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
-import { ArrowRight, ArrowSquareOut, BellSimple, MagnifyingGlass, Package, Plus, Receipt, X } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, BellSimple, CaretDown, MagnifyingGlass, Package, Plus, Receipt, X } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +18,7 @@ import { useMercadoLivre } from "@/Context/MercadoLivreContext";
 import type { CompraDetalheModel } from "@/model/financeiroModel";
 import type { EnviosModel, OrigemVenda, SituacaoEnvio, StatusVenda, VendaDetalheModel } from "@/model/vendaModel";
 import { CLASSE_PAGINA } from "@/lib/layout";
+import { cn } from "@/lib/utils";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import { useParametroUrl, useParametroUrlNumero } from "@/lib/useParametroUrl";
 
@@ -99,12 +100,14 @@ const CampoBusca = ({
   valor,
   onChange,
   placeholder,
+  className,
 }: {
   valor: string;
   onChange: (v: string) => void;
   placeholder: string;
+  className?: string;
 }) => (
-  <div className="relative w-full sm:max-w-xs">
+  <div className={cn("relative w-full sm:max-w-xs", className)}>
     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
       <MagnifyingGlass className="h-4 w-4 text-muted-foreground" />
     </div>
@@ -113,7 +116,7 @@ const CampoBusca = ({
       value={valor}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="block w-full pl-9 pr-8 py-2 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+      className="block w-full pl-9 pr-8 py-2 text-ellipsis border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
     />
     {valor && (
       <button
@@ -122,6 +125,43 @@ const CampoBusca = ({
       >
         <X size={14} />
       </button>
+    )}
+  </div>
+);
+
+// Filtro de lista: ocupa a sobra da linha no celular e quebra para a de baixo quando não cabe.
+const FiltroLista = ({
+  valor,
+  onChange,
+  rotulo,
+  className,
+  children,
+}: {
+  valor: string;
+  onChange: (v: string) => void;
+  rotulo: string;
+  className: string;
+  children: ReactNode;
+}) => (
+  <div className={cn("relative flex-auto", className)}>
+    <select
+      value={valor}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={rotulo}
+      className="appearance-none w-full pl-2.5 pr-7 sm:pl-3 sm:pr-8 py-2 border border-border rounded-lg bg-muted text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+    >
+      {children}
+    </select>
+    {valor ? (
+      <button
+        onClick={() => onChange("")}
+        aria-label="Limpar filtro"
+        className="absolute inset-y-0 right-0 px-2.5 flex items-center text-muted-foreground hover:text-foreground"
+      >
+        <X size={15} />
+      </button>
+    ) : (
+      <CaretDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
     )}
   </div>
 );
@@ -317,9 +357,10 @@ export default function FaturamentoLucro() {
           tamanho="grande"
           valor={aba}
           onChange={setAba}
+          className="max-sm:w-full max-sm:[&>button]:flex-auto max-sm:[&>button]:justify-center max-sm:[&>button]:px-2"
           opcoes={ABAS.map((tab) => ({ valor: tab.chave, rotulo: tab.label }))}
         />
-        <div className="flex items-center gap-2">
+        <div className="flex w-full sm:w-auto min-w-0 items-center gap-2">
           {aba === "geral" && (
             <Button onClick={() => setAlertasUrl("1")} className="h-auto py-2.5">
               <BellSimple size={17} />
@@ -442,9 +483,10 @@ export default function FaturamentoLucro() {
       )}
 
       {aba === "vendas" && (
-        <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+        // Os pontos de quebra seguem o cartão (@container), não a janela: o menu lateral fixado tira ~180 px.
+        <div className="@container bg-card rounded-xl shadow-sm border border-border overflow-hidden">
           {exibirEnvios && (
-            <div className="overflow-x-auto px-4 md:px-6 pt-4">
+            <div className="overflow-x-auto px-4 @xl:px-6 pt-4">
               <SeletorSegmentado
                 opcoes={ENVIOS.map(({ valor, rotulo }) => {
                   const contar = envios && (valor === "hoje" || valor === "proximos" || valor === "transito");
@@ -463,10 +505,11 @@ export default function FaturamentoLucro() {
                   setEnvioUrl(v);
                   setPaginaVendas(0);
                 }}
+                className="@max-xl:grid @max-xl:grid-cols-2 @max-xl:[&>button]:justify-center @max-xl:[&>button]:px-1 @max-xl:[&>button]:py-2 @max-xl:[&>button:first-child]:col-span-2"
               />
             </div>
           )}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 md:px-6 py-4 border-b border-border">
+          <div className="flex flex-col @4xl:flex-row @4xl:items-center justify-between gap-3 px-4 @xl:px-6 py-4 border-b border-border">
             <CampoBusca
               valor={buscaVendas}
               onChange={(v) => {
@@ -474,61 +517,38 @@ export default function FaturamentoLucro() {
                 setPaginaVendas(0);
               }}
               placeholder="Buscar por pedido, produto, comprador ou canal..."
+              className="sm:max-w-none @4xl:max-w-xs"
             />
             <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <select
-                value={filtroOrigemVenda}
-                onChange={(e) => {
-                  setFiltroOrigemVenda(e.target.value as OrigemVenda | "");
+              <FiltroLista
+                rotulo="Filtrar por origem"
+                valor={filtroOrigemVenda}
+                onChange={(v) => {
+                  setFiltroOrigemVenda(v);
                   setPaginaVendas(0);
                 }}
-                className="appearance-none w-44 pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="@4xl:w-44"
               >
                 <option value="">Todas as origens</option>
                 <option value="mercado_livre">Mercado Livre</option>
                 <option value="manual">Manuais</option>
-              </select>
-              {filtroOrigemVenda && (
-                <button
-                  onClick={() => {
-                    setFiltroOrigemVenda("");
-                    setPaginaVendas(0);
-                  }}
-                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-            <div className="relative">
-              <select
-                value={filtroStatusVenda}
-                onChange={(e) => {
-                  setFiltroStatusVenda(e.target.value as StatusVenda | "");
+              </FiltroLista>
+              <FiltroLista
+                rotulo="Filtrar por status"
+                valor={filtroStatusVenda}
+                onChange={(v) => {
+                  setFiltroStatusVenda(v);
                   setPaginaVendas(0);
                 }}
-                className="appearance-none w-40 pl-3 pr-8 py-2 border border-border rounded-lg bg-muted text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="@4xl:w-40"
               >
                 <option value="">Todos os status</option>
                 <option value="pago">Pagas</option>
                 <option value="cancelado">Canceladas</option>
-              </select>
-              {filtroStatusVenda && (
-                <button
-                  onClick={() => {
-                    setFiltroStatusVenda("");
-                    setPaginaVendas(0);
-                  }}
-                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-foreground hover:text-foreground"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-            <Button onClick={() => setRegistrandoVenda(true)}>
-              <Plus size={15} /> Registrar venda
-            </Button>
+              </FiltroLista>
+              <Button onClick={() => setRegistrandoVenda(true)} className="h-9 w-full @xl:w-auto">
+                <Plus size={15} /> Registrar venda
+              </Button>
             </div>
           </div>
 
@@ -536,13 +556,13 @@ export default function FaturamentoLucro() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-muted/50 border-b border-border">
                 <tr>
-                  <CabecalhoOrdenavel rotulo="Pedido" coluna="pedido" ordem={ordemVendas} onOrdenar={ordenarVendas} />
-                  <CabecalhoOrdenavel rotulo="Data" coluna="data" tipo="data" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden lg:table-cell" />
-                  <CabecalhoOrdenavel rotulo="Cidade/UF" coluna="local" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden xl:table-cell" />
-                  <CabecalhoOrdenavel rotulo="Itens" coluna="itens" tipo="numero" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden lg:table-cell" />
-                  <CabecalhoOrdenavel rotulo="Valor" coluna="valor" tipo="numero" ordem={ordemVendas} onOrdenar={ordenarVendas} />
-                  <CabecalhoOrdenavel rotulo="Status" coluna="status" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden lg:table-cell" />
-                  <th className="px-4 md:px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider"></th>
+                  <CabecalhoOrdenavel rotulo="Pedido" coluna="pedido" ordem={ordemVendas} onOrdenar={ordenarVendas} className="pr-2 md:pl-4 @xl:px-6" />
+                  <CabecalhoOrdenavel rotulo="Data" coluna="data" tipo="data" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden @[850px]:table-cell" />
+                  <CabecalhoOrdenavel rotulo="Cidade/UF" coluna="local" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden @[1060px]:table-cell" />
+                  <CabecalhoOrdenavel rotulo="Itens" coluna="itens" tipo="numero" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden @[850px]:table-cell" />
+                  <CabecalhoOrdenavel rotulo="Valor" coluna="valor" tipo="numero" ordem={ordemVendas} onOrdenar={ordenarVendas} className="px-2 md:px-2 @xl:px-6" />
+                  <CabecalhoOrdenavel rotulo="Status" coluna="status" ordem={ordemVendas} onOrdenar={ordenarVendas} className="hidden @[850px]:table-cell" />
+                  <th className="pl-0 pr-2 @xl:px-6 py-4"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -557,7 +577,7 @@ export default function FaturamentoLucro() {
                 ) : (
                   vendasDaPagina.map((venda) => (
                     <tr key={venda.id_venda} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
+                      <td className="pl-4 pr-2 @xl:px-6 py-4 text-xs @xs:text-[13px] @xl:text-sm font-medium text-foreground @xl:whitespace-nowrap">
                         <Redacted>{venda.cod_venda}</Redacted>
                         {venda.origem_venda === "manual" && (
                           <span className="block text-[11px] font-normal text-muted-foreground">
@@ -567,15 +587,27 @@ export default function FaturamentoLucro() {
                         {prazoDaVenda(venda) && (
                           <span className="block text-[11px] font-semibold text-primary">Enviar até {prazoDaVenda(venda)}</span>
                         )}
-                        <span className="lg:hidden block text-[11px] font-normal text-muted-foreground">{formatarData(venda.data_venda)}</span>
+                        <span className="@[850px]:hidden block text-[11px] font-normal text-muted-foreground">{formatarData(venda.data_venda)}</span>
+                        {venda.cidade_venda && venda.estado_venda && (
+                          <span className="@[1060px]:hidden block text-[11px] font-normal text-muted-foreground">
+                            <Redacted>{`${venda.cidade_venda}/${venda.estado_venda}`}</Redacted>
+                          </span>
+                        )}
+                        <button
+                          onClick={() => setVendaNoModal(venda)}
+                          className="@[850px]:hidden block py-0.5 text-left text-[11px] font-normal text-muted-foreground underline underline-offset-2 cursor-pointer"
+                          title="Ver itens desta venda"
+                        >
+                          {resumoItens(venda.itens.length, quantidadeTotalVenda(venda))}
+                        </button>
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden lg:table-cell">{formatarData(venda.data_venda)}</td>
-                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden xl:table-cell">
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden @[850px]:table-cell">{formatarData(venda.data_venda)}</td>
+                      <td className="px-4 md:px-6 py-4 text-sm text-muted-foreground whitespace-nowrap hidden @[1060px]:table-cell">
                         {venda.cidade_venda && venda.estado_venda
                           ? <Redacted>{`${venda.cidade_venda}/${venda.estado_venda}`}</Redacted>
                           : "—"}
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap hidden lg:table-cell">
+                      <td className="px-4 md:px-6 py-4 text-sm whitespace-nowrap hidden @[850px]:table-cell">
                         <button
                           onClick={() => setVendaNoModal(venda)}
                           className="text-muted-foreground hover:text-primary hover:underline cursor-pointer"
@@ -584,24 +616,25 @@ export default function FaturamentoLucro() {
                           {resumoItens(venda.itens.length, quantidadeTotalVenda(venda))}
                         </button>
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
+                      <td className="px-2 @xl:px-6 py-4 text-sm font-medium text-foreground whitespace-nowrap">
                         {formatarPreco(valorVenda(venda))}
-                        <Badge className={`lg:hidden flex mt-1 ${STATUS_VENDA_CLASS[venda.status_venda]}`}>
+                        <Badge className={`@[850px]:hidden flex mt-1 ${STATUS_VENDA_CLASS[venda.status_venda]}`}>
                           {STATUS_VENDA_LABEL[venda.status_venda]}
                         </Badge>
                       </td>
-                      <td className="px-4 md:px-6 py-4 hidden lg:table-cell">
+                      <td className="px-4 md:px-6 py-4 hidden @[850px]:table-cell">
                         <Badge className={STATUS_VENDA_CLASS[venda.status_venda]}>
                           {STATUS_VENDA_LABEL[venda.status_venda]}
                         </Badge>
                       </td>
-                      <td className="px-4 md:px-6 py-4 text-right">
+                      <td className="pl-0 pr-2 @xl:px-6 py-4 text-right">
                         <Link
                           to={`/financeiro/vendas/${venda.id_venda}`}
                           title="Ver detalhes da venda"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          aria-label="Ver detalhes da venda"
+                          className="inline-flex items-center gap-1 @max-xl:p-2 text-xs font-medium text-primary hover:underline"
                         >
-                          Ver <ArrowRight size={13} />
+                          <span className="hidden @xl:inline">Ver</span> <ArrowRight className="size-4 @xl:size-[13px]" />
                         </Link>
                       </td>
                     </tr>
