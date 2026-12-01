@@ -26,7 +26,7 @@ export const useFamiliesContext = () => {
 };
 
 export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
-  const { allProducts } = useProductContext();
+  const { allProducts, buscaTodosProdutos } = useProductContext();
   const [allFamilies, setAllFamilies] = useState<FamilieModel[]>([]);
   // Começa true para a listagem mostrar o spinner já na primeira renderização, antes do efeito
   // de carga rodar — senão o estado vazio pisca por um frame.
@@ -62,6 +62,7 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     }
 
     await buscaTodasFamilias();
+    buscaTodosProdutos();
   }
 
   async function editarFamilia(id: number, nomeFamilia: string) {
@@ -96,6 +97,7 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     }
 
     await buscaTodasFamilias();
+    buscaTodosProdutos();
   }
 
   async function desvincularProduto(idProduto: number) {
@@ -111,6 +113,7 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     }
 
     await buscaTodasFamilias();
+    buscaTodosProdutos();
   }
 
   async function deletarFamilia(id: number) {
@@ -126,6 +129,7 @@ export const FamiliesProvider = ({ children }: FamiliesProviderProps) => {
     }
 
     await buscaTodasFamilias();
+    buscaTodosProdutos();
   }
 
   // A contagem e o estoque da família vêm dos produtos: excluir, editar ou vender muda os dois.
