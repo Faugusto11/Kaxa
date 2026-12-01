@@ -1,4 +1,5 @@
 import { Redacted } from "@/Context/DemoModeContext";
+import { normalizar } from "@/lib/texto";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowSquareOut, CaretDown, CaretUp, ChartLineUp, Check, Columns, MagnifyingGlass, Receipt, X } from "@phosphor-icons/react";
@@ -62,11 +63,6 @@ const AGRUPAMENTO_LABEL: Record<AgrupamentoLucroModel, string> = {
 // API (/financeiro/lucro?agrupar_por=), mas não cabem nesta tabela: preço por unidade e quantidade
 // vendida respondem por anúncio ou produto, não por fatia de calendário.
 const AGRUPAMENTOS: AgrupamentoLucroModel[] = ["anuncio", "produto", "familia", "categoria"];
-
-// Sem acentos e em minúsculas dos dois lados: quem procura "colonia" espera achar "Colônia", e
-// digitar o acento certo não pode ser condição para encontrar o próprio anúncio.
-const normalizar = (texto: string) =>
-  texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 const formatarPreco = (valor: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);

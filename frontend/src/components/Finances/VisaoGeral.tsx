@@ -38,7 +38,8 @@ import { useCoresGrafico } from "@/lib/coresGrafico";
 import TabelaDesempenho from "./TabelaDesempenho";
 import MapaRegioes from "./MapaRegioes";
 import ModalCustosAusentes from "./ModalCustosAusentes";
-import { ModalFormAlerta, ModalListaAlertas, type RascunhoAlerta } from "./Alertas";
+import { ModalFormAlerta, ModalListaAlertas, type RascunhoAlerta, type RecorteAlertas } from "./Alertas";
+import { precisaDeAtencao } from "@/lib/alertas";
 import { descreverAlerta } from "@/lib/alertas";
 import { useNotificacoes } from "@/Context/NotificacoesContext";
 import type { PeriodoModel } from "@/model/periodoModel";
@@ -195,18 +196,14 @@ type ItemAtencao = { chave: string; icone: typeof Warning; classe: string; texto
 export default function VisaoGeral({
   periodo,
   mlConectado,
-  listaAlertasAberta,
-  onListaAlertas,
-  alertaParaAbrir,
-  onAlertaAberto,
+  recorteAlertas,
+  onRecorteAlertas,
 }: {
   periodo: PeriodoModel;
   mlConectado: boolean | null;
-  listaAlertasAberta: boolean;
-  onListaAlertas: (aberta: boolean) => void;
-  // Vindo do link de uma notificação de alerta (?alerta=ID): abre o formulário dele.
-  alertaParaAbrir: number | null;
-  onAlertaAberto: () => void;
+  // O que a lista de alertas mostra; null com ela fechada.
+  recorteAlertas: RecorteAlertas | null;
+  onRecorteAlertas: (recorte: RecorteAlertas | null) => void;
 }) {
   const cores = useCoresGrafico();
   const { versao } = useNotificacoes();
@@ -304,13 +301,6 @@ export default function VisaoGeral({
       cancelado = true;
     };
   }, [tabelaAberta, agrupTabela, params, versao]);
-
-  useEffect(() => {
-    if (alertaParaAbrir === null || carregando) return;
-    const alerta = alertas.find((a) => a.id === alertaParaAbrir);
-    if (alerta) setRascunho(alerta);  
-    onAlertaAberto();
-  }, [alertaParaAbrir, alertas, carregando, onAlertaAberto]);
 
   // Troca de período ou de agrupamento traz outros itens: as linhas escondidas não valem mais.
   useEffect(() => setOcultos(new Set()), [params, agrupTop]);  
@@ -461,19 +451,24 @@ export default function VisaoGeral({
   // Faixa de atenção
   const itensAtencao = useMemo<ItemAtencao[]>(() => {
     if (!visao) return [];
-    const itens: ItemAtencao[] = alertas
-      .filter((a) => a.disparado && a.condicao !== "meta")
-      .map((a) => ({
-        chave: `alerta-${a.id}`,
+    const itens: ItemAtencao[] = [];
+    const disparados = alertas.filter(precisaDeAtencao);
+    if (disparados.length) {
+      const [a] = disparados;
+      const nome = a.nome ?? dadosIndicador(a.indicador).rotulo;
+      const unico =
+        a.condicao === "abaixo"
+          ? `${nome}: ${formatarIndicador(a.indicador, a.valor_atual)}, abaixo de ${formatarIndicador(a.indicador, a.valor)}`
+          : `${nome}: ${formatarPercentual((a.valor_atual / a.valor) * 100)} de ${formatarIndicador(a.indicador, a.valor)}`;
+      itens.push({
+        chave: "alertas",
         icone: BellRinging,
         classe: "bg-warning text-warning-foreground",
-        texto:
-          a.condicao === "abaixo"
-            ? `${a.nome ?? dadosIndicador(a.indicador).rotulo}: ${formatarIndicador(a.indicador, a.valor_atual)}, abaixo de ${formatarIndicador(a.indicador, a.valor)}`
-            : `${a.nome ?? dadosIndicador(a.indicador).rotulo}: ${formatarPercentual((a.valor_atual / a.valor) * 100)} de ${formatarIndicador(a.indicador, a.valor)}`,
-        acao: "Ajustar",
-        executar: () => setRascunho(a),
-      }));
+        texto: disparados.length === 1 ? unico : `${disparados.length} alertas disparados`,
+        acao: disparados.length === 1 ? "Ver alerta" : "Ver alertas",
+        executar: () => onRecorteAlertas(disparados.length === 1 ? a.id : "disparados"),
+      });
+    }
     const { itens_com_custo_ausente: semCusto, anuncios_sem_vinculo: semVinculo, vendas_canceladas } = visao.atencao;
     if (semCusto)
       itens.push({
@@ -508,12 +503,12 @@ export default function VisaoGeral({
         link: `/financeiro?aba=vendas&status=cancelado&periodo=${periodo.preset}${periodo.de ? `&de=${periodo.de}` : ""}${periodo.ate ? `&ate=${periodo.ate}` : ""}`,
       });
     return itens;
-  }, [visao, alertas, periodo, canceladasVistas, marcarCanceladasVistas]);
+  }, [visao, alertas, periodo, canceladasVistas, marcarCanceladasVistas, onRecorteAlertas]);
 
   // ---------- Ações ----------
 
   const abrirNovoAlerta = (parcial?: Partial<RascunhoAlerta>) => {
-    onListaAlertas(false);
+    onRecorteAlertas(null);
     // Sem valor sugerido: quem define a meta ou o limite é o usuário. Só o botão direito no gráfico
     // traz o valor do ponto que ele mesmo clicou.
     setRascunho({ nome: null, indicador: kpi, condicao: "meta", valor: Number.NaN, janela: "mes", aviso_percentual: 100, ...parcial });
@@ -570,7 +565,11 @@ export default function VisaoGeral({
       {itensAtencao.length > 0 && (
         <button
           type="button"
-          onClick={() => setAtencaoAberta(true)}
+          onClick={() => {
+            // Só alertas: vai direto à lista deles.
+            if (itensAtencao.length === 1 && itensAtencao[0].chave === "alertas") itensAtencao[0].executar();
+            else setAtencaoAberta(true);
+          }}
           className="flex items-center gap-3 rounded-xl border border-warning bg-warning/10 px-4 py-3 mb-4 w-full text-left cursor-pointer hover:bg-warning/20 transition-colors"
         >
           <Warning size={18} weight="fill" className="text-warning-foreground shrink-0" />
@@ -925,7 +924,7 @@ export default function VisaoGeral({
             role="menuitem"
             onClick={() => {
               setMenu(null);
-              onListaAlertas(true);
+              onRecorteAlertas("todos");
             }}
             className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-muted cursor-pointer text-left"
           >
@@ -1006,17 +1005,20 @@ export default function VisaoGeral({
 
       <ModalCustosAusentes aberto={custosAbertos} onOpenChange={setCustosAbertos} itens={itensCustoAusente} onAplicado={carregar} />
 
-      <ModalListaAlertas
-        aberto={listaAlertasAberta}
-        onOpenChange={onListaAlertas}
-        alertas={alertas}
-        onEditar={(a) => {
-          onListaAlertas(false);
-          setRascunho(a);
-        }}
-        onNovo={() => abrirNovoAlerta()}
-        onExcluido={carregar}
-      />
+      {recorteAlertas !== null && (
+        <ModalListaAlertas
+          onFechar={() => onRecorteAlertas(null)}
+          alertas={alertas}
+          recorte={recorteAlertas}
+          onVerTodos={() => onRecorteAlertas("todos")}
+          onEditar={(a) => {
+            onRecorteAlertas(null);
+            setRascunho(a);
+          }}
+          onNovo={() => abrirNovoAlerta()}
+          onExcluido={carregar}
+        />
+      )}
 
       {rascunho && (
         <ModalFormAlerta

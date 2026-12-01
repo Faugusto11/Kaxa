@@ -1,14 +1,15 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { PencilSimple, Plus, Target, Trash, TrendDown, TrendUp } from "@phosphor-icons/react";
+import { MagnifyingGlass, PencilSimple, Plus, Target, Trash, TrendDown, TrendUp, X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SeletorSegmentado } from "@/components/ui/seletor-segmentado";
 import { CLASSE_CAMPO, CLASSE_ROTULO } from "@/components/ui/form-styles";
 import { useConfirmar } from "@/Context/ConfirmacaoContext";
 import { cn } from "@/lib/utils";
+import { normalizar } from "@/lib/texto";
 import { INDICADORES, arredondarSugestao, formatarIndicador } from "@/lib/indicadores";
-import { ROTULO_JANELA, descreverAlerta, janelaAvaliada } from "@/lib/alertas";
+import { ROTULO_JANELA, descreverAlerta, janelaAvaliada, precisaDeAtencao, situacaoAlerta } from "@/lib/alertas";
 import type {
   AlertaModel,
   CondicaoAlerta,
@@ -19,6 +20,9 @@ import type {
 import { CampoNumero } from "@/components/ui/campo-numero";
 
 export type RascunhoAlerta = DadosAlertaModel & { id?: number };
+
+// O que a lista mostra: tudo, só os disparados (faixa de atenção) ou um só (id, vindo da notificação).
+export type RecorteAlertas = "todos" | "disparados" | number;
 
 const CONDICOES: { valor: CondicaoAlerta; icone: typeof Target; rotulo: string; dica: string }[] = [
   { valor: "meta", icone: Target, rotulo: "Atingir", dica: "Meta: mostra o progresso no card e uma linha no gráfico." },
@@ -31,17 +35,136 @@ const IconeCondicao = ({ alerta }: { alerta: DadosAlertaModel }) => {
   return <Icone size={16} />;
 };
 
-export function ModalListaAlertas({
-  aberto,
-  onOpenChange,
+const LinhaAlerta = ({ alerta, onEditar, onExcluir }: { alerta: AlertaModel; onEditar: () => void; onExcluir: () => void }) => {
+  const situacao = situacaoAlerta(alerta);
+  const bom = alerta.condicao === "meta";
+  return (
+    <li className="flex items-center gap-3 py-3 text-sm">
+      <span
+        className={cn(
+          "size-8 rounded-lg flex items-center justify-center shrink-0",
+          !situacao.ativo
+            ? "bg-muted text-muted-foreground"
+            : bom
+              ? "bg-primary-soft text-primary-soft-foreground"
+              : "bg-warning text-warning-foreground",
+        )}
+      >
+        <IconeCondicao alerta={alerta} />
+      </span>
+      <div className="flex-1 min-w-0 space-y-1">
+        <p className="leading-snug break-words">{descreverAlerta(alerta)}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          <span className={cn("font-semibold", !situacao.ativo ? "text-foreground" : bom ? "text-primary" : "text-warning-foreground")}>
+            {situacao.rotulo}
+          </span>
+          {" · "}
+          {situacao.detalhe}
+        </p>
+        {situacao.porcento !== null && (
+          <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+            <div
+              className={cn("h-full rounded-full", situacao.ativo && !bom ? "bg-warning-foreground" : "bg-primary")}
+              style={{ width: `${Math.min(100, situacao.porcento)}%` }}
+            />
+          </div>
+        )}
+      </div>
+      <Button variant="ghost" size="icon-sm" title="Editar" onClick={onEditar}>
+        <PencilSimple size={15} />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        title="Excluir"
+        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+        onClick={onExcluir}
+      >
+        <Trash size={15} />
+      </Button>
+    </li>
+  );
+};
+
+// À parte do modal: some junto com ele, e a busca nasce vazia a cada abertura.
+const ListaAlertas = ({
   alertas,
+  recorte,
+  onEditar,
+  onExcluir,
+}: {
+  alertas: AlertaModel[];
+  recorte: RecorteAlertas;
+  onEditar: (alerta: AlertaModel) => void;
+  onExcluir: (alerta: AlertaModel) => void;
+}) => {
+  const [busca, setBusca] = useState("");
+  const termo = normalizar(busca.trim());
+  const visiveis = alertas.filter((a) => {
+    if (typeof recorte === "number") return a.id === recorte;
+    if (recorte === "disparados" && !precisaDeAtencao(a)) return false;
+    return normalizar(`${descreverAlerta(a)} ${situacaoAlerta(a).rotulo}`).includes(termo);
+  });
+  const vazio =
+    typeof recorte === "number"
+      ? "Este alerta foi excluído."
+      : termo
+        ? "Nenhum alerta encontrado."
+        : recorte === "disparados"
+          ? "Nenhum alerta disparado."
+          : "Nenhum alerta ainda.";
+
+  return (
+    <>
+      {typeof recorte !== "number" && alertas.length > 0 && (
+        <div className="shrink-0 px-6 pt-4 pb-2">
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <MagnifyingGlass className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar alerta..."
+              className="block w-full pl-10 pr-9 py-2.5 border border-border rounded-lg bg-background text-sm placeholder-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-all"
+            />
+            {busca && (
+              <button
+                type="button"
+                aria-label="Limpar busca"
+                onClick={() => setBusca("")}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <ul className="divide-y divide-border px-6 py-1">
+        {visiveis.length === 0 && <li className="py-10 text-center text-sm text-muted-foreground">{vazio}</li>}
+        {visiveis.map((alerta) => (
+          <LinhaAlerta key={alerta.id} alerta={alerta} onEditar={() => onEditar(alerta)} onExcluir={() => onExcluir(alerta)} />
+        ))}
+      </ul>
+    </>
+  );
+};
+
+export function ModalListaAlertas({
+  onFechar,
+  alertas,
+  recorte,
+  onVerTodos,
   onEditar,
   onNovo,
   onExcluido,
 }: {
-  aberto: boolean;
-  onOpenChange: (aberto: boolean) => void;
+  onFechar: () => void;
   alertas: AlertaModel[];
+  recorte: RecorteAlertas;
+  onVerTodos: () => void;
   onEditar: (alerta: AlertaModel) => void;
   onNovo: () => void;
   onExcluido: () => void;
@@ -62,45 +185,26 @@ export function ModalListaAlertas({
   };
 
   return (
-    <Dialog open={aberto} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={(v) => !v && onFechar()}>
       <DialogContent tamanho="medio" className="rounded-2xl p-0 overflow-hidden gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
-          <DialogTitle className="text-base font-semibold text-foreground">Alertas</DialogTitle>
-          <p className="text-xs text-muted-foreground">Botão direito no gráfico cria um alerta no ponto clicado.</p>
+          <DialogTitle className="text-base font-semibold text-foreground">
+            {recorte === "todos" ? "Alertas" : recorte === "disparados" ? "Alertas disparados" : "Alerta"}
+          </DialogTitle>
+          {recorte === "todos" && (
+            <p className="text-xs text-muted-foreground">Botão direito no gráfico cria um alerta no ponto clicado.</p>
+          )}
         </DialogHeader>
-        <ul className="divide-y divide-border px-6">
-          {alertas.length === 0 && <li className="py-10 text-center text-sm text-muted-foreground">Nenhum alerta ainda.</li>}
-          {alertas.map((alerta) => (
-            <li key={alerta.id} className="flex items-center gap-3 py-3 text-sm">
-              <span
-                className={cn(
-                  "size-8 rounded-lg flex items-center justify-center shrink-0",
-                  alerta.disparado ? "bg-warning text-warning-foreground" : "bg-muted text-muted-foreground",
-                )}
-                title={alerta.disparado ? "Disparado" : undefined}
-              >
-                <IconeCondicao alerta={alerta} />
-              </span>
-              <span className="flex-1 leading-snug">{descreverAlerta(alerta)}</span>
-              <Button variant="ghost" size="icon-sm" title="Editar" onClick={() => onEditar(alerta)}>
-                <PencilSimple size={15} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title="Excluir"
-                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                onClick={() => excluir(alerta)}
-              >
-                <Trash size={15} />
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <ListaAlertas key={recorte} alertas={alertas} recorte={recorte} onEditar={onEditar} onExcluir={excluir} />
         <DialogFooter className="px-6 py-4 border-t border-border bg-muted sm:justify-start">
           <Button onClick={onNovo}>
             <Plus size={15} /> Novo alerta
           </Button>
+          {recorte !== "todos" && (
+            <Button variant="outline" onClick={onVerTodos}>
+              Ver todos
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { TableEmptyRow, TableLoadingRow } from "@/components/ui/table-states";
 import PaginacaoTabela from "@/components/ui/table-pagination";
 import FiltroPeriodo from "@/components/Finances/FiltroPeriodo";
+import type { RecorteAlertas } from "@/components/Finances/Alertas";
 import VisaoGeral from "@/components/Finances/VisaoGeral";
 import ModalVendaManual from "@/components/Finances/ModalVendaManual";
 import { PERIODO_PADRAO, type PeriodoModel } from "@/model/periodoModel";
@@ -182,8 +183,8 @@ export default function FaturamentoLucro() {
   const [compras, setCompras] = useState<CompraDetalheModel[]>([]);
 
   const [carregando, setCarregando] = useState(true);
-  // Lista de alertas aberta (?alertas=1, vindo do sino) e alerta a abrir (?alerta=ID, vindo de uma
-  // notificação de alerta).
+  // Lista de alertas aberta: ?alertas=1 (todos, vindo do sino), ?alertas=disparados (faixa de atenção)
+  // ou ?alerta=ID (um só, vindo da notificação dele).
   const [alertasUrl, setAlertasUrl] = useParametroUrl("alertas");
   const [alertaUrl, setAlertaUrl] = useParametroUrl("alerta");
   const [presetPeriodo, setPresetPeriodo] = useParametroUrl("periodo", PERIODO_PADRAO.preset);
@@ -302,7 +303,20 @@ export default function FaturamentoLucro() {
     return prazo && v.status_venda === "pago" ? formatarData(prazo).slice(0, 5) : null;
   };
 
-  const limparAlertaUrl = useCallback(() => setAlertaUrl(""), [setAlertaUrl]);
+  const recorteAlertas: RecorteAlertas | null = alertaUrl
+    ? Number(alertaUrl)
+    : alertasUrl === "disparados"
+      ? "disparados"
+      : alertasUrl
+        ? "todos"
+        : null;
+  const abrirAlertas = useCallback(
+    (recorte: RecorteAlertas | null) => {
+      setAlertaUrl(typeof recorte === "number" ? String(recorte) : "");
+      setAlertasUrl(recorte === "todos" ? "1" : recorte === "disparados" ? "disparados" : "");
+    },
+    [setAlertaUrl, setAlertasUrl],
+  );
 
   const totalGastoCompras = compras.reduce((soma, c) => soma + c.valor_total_entrada, 0);
 
@@ -362,7 +376,7 @@ export default function FaturamentoLucro() {
         />
         <div className="flex w-full sm:w-auto min-w-0 items-center gap-2">
           {aba === "geral" && (
-            <Button onClick={() => setAlertasUrl("1")} className="h-auto py-2.5">
+            <Button onClick={() => abrirAlertas("todos")} className="h-auto py-2.5">
               <BellSimple size={17} />
               Alertas
             </Button>
@@ -375,10 +389,8 @@ export default function FaturamentoLucro() {
         <VisaoGeral
           periodo={periodo}
           mlConectado={mlConectado}
-          listaAlertasAberta={alertasUrl === "1"}
-          onListaAlertas={(aberta) => setAlertasUrl(aberta ? "1" : "")}
-          alertaParaAbrir={alertaUrl ? Number(alertaUrl) : null}
-          onAlertaAberto={limparAlertaUrl}
+          recorteAlertas={recorteAlertas}
+          onRecorteAlertas={abrirAlertas}
         />
       )}
 
