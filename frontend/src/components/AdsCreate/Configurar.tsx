@@ -1099,7 +1099,7 @@ const Configurar = () => {
           antes empilhavam banners no topo (atributos pendentes, dados fiscais, tabela de medidas)
           hoje moram no painel "Status da publicação", que acompanha a rolagem. */}
       {currentStep === 2 && (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-5 gap-y-0 items-start">
         <div className="lg:col-span-8 flex flex-col">
 
       {/* Dados do produto - editaveis aqui para ajustar ao ML sem sair do fluxo do anuncio. */}
@@ -1317,7 +1317,7 @@ const Configurar = () => {
 
       {/* Etapa "Dados do Anúncio": as informações da publicação e, ao lado, a prévia ao vivo. */}
       {currentStep === 3 && (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-5 gap-y-0 items-start">
         <div className="lg:col-span-8">
       {/* Form card */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden mb-5">
@@ -1517,7 +1517,7 @@ const Configurar = () => {
       )}
 
       {/* Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between mt-5">
         <Button
           variant="outline"
           onClick={() => (emVariacoes && indiceVariacao > 0 ? irParaVariacao(indiceVariacao - 1) : setCurrentStep(currentStep === 2 ? 1 : 2))}

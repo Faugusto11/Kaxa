@@ -277,7 +277,7 @@ const Selecionar = () => {
       </Card>
 
       {/* Navigation */}
-      <div className="flex justify-end">
+      <div className="flex justify-end mt-5">
         <Button onClick={() => setCurrentStep(2)} disabled={!selecaoCriacao} className="px-6">
           Continuar
           <ArrowRight data-icon="inline-end" />

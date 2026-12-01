@@ -115,7 +115,7 @@ const Step3 = () => {
       </div>
 
       {/* Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between mt-5">
         <Button variant="outline" disabled={publicando} onClick={() => setCurrentStep(3)} className="px-5">
           <ArrowLeft data-icon="inline-start" />
           Voltar e Editar
