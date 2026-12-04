@@ -7,13 +7,13 @@ services:
       # Mesmo fuso do nginx do servidor: datas no banco e nos logs batem sem conversão.
       TZ: America/Sao_Paulo
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-dev_root_password}
-      MARIADB_DATABASE: ${DB_NAME:-kanzas_bd}
-      MARIADB_USER: ${DB_USER:-kanzas_user}
-      MARIADB_PASSWORD: ${DB_PASSWORD:-dev_kanzas_password}
+      MARIADB_DATABASE: ${DB_NAME:-kaxa_bd}
+      MARIADB_USER: ${DB_USER:-kaxa_user}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-dev_kaxa_password}
     volumes:
       - db_data:/var/lib/mysql
-      - ./banco de dados/kanzas-bd.sql:/docker-entrypoint-initdb.d/01-kanzas-bd.sql:ro
-      - ./banco de dados/kanzas-seed.sql:/docker-entrypoint-initdb.d/02-kanzas-seed.sql:ro
+      - ./banco de dados/kaxa-bd.sql:/docker-entrypoint-initdb.d/01-kaxa-bd.sql:ro
+      - ./banco de dados/kaxa-seed.sql:/docker-entrypoint-initdb.d/02-kaxa-seed.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -35,9 +35,9 @@ services:
       PORT: ${BACKEND_PORT:-3000}
       DB_HOST: db
       DB_PORT: 3306
-      DB_USER: ${DB_USER:-kanzas_user}
-      DB_PASSWORD: ${DB_PASSWORD:-dev_kanzas_password}
-      DB_NAME: ${DB_NAME:-kanzas_bd}
+      DB_USER: ${DB_USER:-kaxa_user}
+      DB_PASSWORD: ${DB_PASSWORD:-dev_kaxa_password}
+      DB_NAME: ${DB_NAME:-kaxa_bd}
       JWT_SECRET: "${JWT_SECRET:-dev_jwt_secret_nao_usar_em_producao}"
       JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-8h}"
       # Sem fallback: sem chave o backend nao sobe, em vez de criptografar com chave nula.

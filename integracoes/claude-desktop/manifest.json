@@ -6,7 +6,7 @@
   "description": "Consulte e, se o token permitir, altere produtos, anúncios, vendas e o resto do Kaxa direto no Claude.",
   "long_description": "Liga o Claude à API de integração do Kaxa. Ao abrir, a extensão apresenta o token ao Kaxa e recebe de volta só as ferramentas que ele permite: um token de leitura não vê nenhum comando que altera dados. Com escrita liberada, o Claude também cadastra e edita produtos, publica e altera anúncios e registra vendas manuais.\n\nTraz ainda análises prontas (análise da semana, o que repor, anúncios com problema, simular preço, onde eu vendo).\n\nPara gerar o token, abra o Kaxa em **Configurações → Tokens de integração → Novo token** e escolha o acesso de cada área. Para cortar o acesso, revogue o token na mesma tela.",
   "author": {
-    "name": "Kanzas"
+    "name": "Felipe Silva"
   },
   "icon": "icon.png",
   "server": {

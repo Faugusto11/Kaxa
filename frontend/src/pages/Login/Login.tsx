@@ -114,7 +114,7 @@ function Login() {
           <MaskHappy size={14} />
           {demoMode ? "Modo apresentação ativo" : "Modo apresentação"}
         </button>
-        <span>Kanzas Group &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio</span>
+        <span>Kaxa &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio</span>
       </footer>
     </div>
   );

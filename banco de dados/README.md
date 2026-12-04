@@ -5,7 +5,7 @@ Este diretório contém a modelagem e o script SQL do banco de dados do sistema 
 ## Arquivos
 
 - `Modelagem.brM3`: DER editável no brModelo.
-- `kanzas-bd.sql`: script SQL de criação do banco.
+- `kaxa-bd.sql`: script SQL de criação do banco.
 
 ## Ideia central do DER
 

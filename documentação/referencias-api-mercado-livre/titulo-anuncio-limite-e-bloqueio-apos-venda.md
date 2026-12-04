@@ -15,7 +15,7 @@
   (Tray, VTEX, Ideris, Anymarket etc.) e é consistente com o padrão observado em atributos
   correlatos da API (ex.: `value_max_length: 60` no atributo `BRAND`).
 - Esse é um limite da API/regra de negócio do ML, **não** um limite do nosso banco — a coluna
-  `titulo_anuncio` em `anuncio` é `varchar(255)` (ver `banco de dados/kanzas-bd.sql:227`), então
+  `titulo_anuncio` em `anuncio` é `varchar(255)` (ver `banco de dados/kaxa-bd.sql:227`), então
   não há truncamento no nosso lado antes de chegar no ML.
 - Implementado no projeto: `maxLength={60}` em `frontend/src/pages/Ads/AdsEdit.tsx` (contador
   `{titulo.length}/60 caracteres` ao lado do campo).

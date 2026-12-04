@@ -110,7 +110,7 @@ function EditPassword() {
       </Card>
 
       <footer className="py-8 text-center text-xs text-muted-foreground">
-        Kanzas Group &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio
+        Kaxa &copy; {new Date().getFullYear()} &middot; Sistema de Gestão de Comércio
       </footer>
     </div>
   );

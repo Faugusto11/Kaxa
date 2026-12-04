@@ -151,10 +151,10 @@ Valores locais principais:
 
 ```env
 DB_PORT=3306
-DB_USER=kanzas_user
-DB_PASSWORD=kanzas_password
+DB_USER=kaxa_user
+DB_PASSWORD=kaxa_password
 DB_ROOT_PASSWORD=root_password
-DB_NAME=kanzas_bd
+DB_NAME=kaxa_bd
 PORT=3000
 BACKEND_PORT=3000
 FRONTEND_PORT=5173

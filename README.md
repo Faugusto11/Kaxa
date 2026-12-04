@@ -56,10 +56,10 @@ Pré-requisito:
 Opcional, mas recomendado: crie um arquivo `.env` na raiz do repositório para trocar senhas e chaves padrão de desenvolvimento:
 
 ```env
-DB_USER=kanzas_user
-DB_PASSWORD=kanzas_password
+DB_USER=kaxa_user
+DB_PASSWORD=kaxa_password
 DB_ROOT_PASSWORD=root_password
-DB_NAME=kanzas_bd
+DB_NAME=kaxa_bd
 JWT_SECRET=troque_este_valor_em_producao
 JWT_EXPIRES_IN=8h
 APP_ENCRYPTION_KEY=cole_aqui_uma_chave_base64_de_32_bytes
@@ -98,13 +98,13 @@ Credenciais locais do banco criado pelo Docker:
 ```env
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_USER=kanzas_user
-DB_PASSWORD=kanzas_password
+DB_USER=kaxa_user
+DB_PASSWORD=kaxa_password
 DB_ROOT_PASSWORD=root_password
-DB_NAME=kanzas_bd
+DB_NAME=kaxa_bd
 ```
 
-O banco local é criado automaticamente a partir de `banco de dados/kanzas-bd.sql` e recebe dados básicos de `banco de dados/kanzas-seed.sql`.
+O banco local é criado automaticamente a partir de `banco de dados/kaxa-bd.sql` e recebe dados básicos de `banco de dados/kaxa-seed.sql`.
 
 Para alterar credenciais do Docker, edite o `.env` da raiz do repositório.
 

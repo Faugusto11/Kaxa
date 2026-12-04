@@ -1,4 +1,4 @@
--- Revamp do Financeiro (#69) em banco que já existe. O kanzas-bd.sql só roda em volume vazio.
+-- Revamp do Financeiro (#69) em banco que já existe. O kaxa-bd.sql só roda em volume vazio.
 -- Idempotente: pode rodar de novo sem erro.
 alter table configuracao_sistema
     add column if not exists mostrar_notificacoes_configuracao_sistema boolean not null default true,

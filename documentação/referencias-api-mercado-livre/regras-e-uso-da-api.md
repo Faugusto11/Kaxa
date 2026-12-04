@@ -133,7 +133,7 @@ PUT /items/{ITEM_ID}   { "deleted": "true" }
   da API, apaga no ML **antes** do banco (um erro lá deixa o registro local de pé para repetir) e só
   então remove localmente. Rascunho nunca publicado não tem MLB e sai só do banco.
 - **Anúncio com venda registrada sai do ML e é arquivado (21/10/2026).** `venda_item.id_anuncio_item`
-  aponta para `anuncio_item` com `on delete restrict` (kanzas-bd.sql): apagar o anúncio cascadaria
+  aponta para `anuncio_item` com `on delete restrict` (kaxa-bd.sql): apagar o anúncio cascadaria
   os itens e soltaria a venda — que o relatório financeiro e a deduplicação do sync
   (`uk_venda_item_venda_anuncio_item`) precisam amarrada. E o delete local "à força" não adianta:
   `sincronizarVendasML()` reprocessa pedido já gravado (upsert por `cod_venda`), não acharia o
@@ -724,7 +724,7 @@ com status `under_review` no ML e "Encerrado" no sistema).
   status local — `statusCriadoNoML`, em `backend/src/services/anuncios.ts`. Se o ML não responder,
   o que a resposta do POST disse fica valendo.
 - Mudança de schema: `anuncio.status_anuncio` e `anuncio_item.status_anuncio_item` ganharam o
-  valor `em_analise` (ver `banco de dados/kanzas-bd.sql`).
+  valor `em_analise` (ver `banco de dados/kaxa-bd.sql`).
 
 
 ## 8. `value_type` dos atributos da categoria

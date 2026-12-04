@@ -1,6 +1,6 @@
 -- Sem nome de banco fixo (DEF-18): o contêiner do MariaDB roda este script dentro do banco do
 -- DB_NAME do .env (MARIADB_DATABASE). Fora do Docker, informe o banco no comando:
--- mariadb -u usuario -p nome_do_banco < kanzas-bd.sql
+-- mariadb -u usuario -p nome_do_banco < kaxa-bd.sql
 alter database
     default character set utf8mb4
     default collate utf8mb4_unicode_ci;
