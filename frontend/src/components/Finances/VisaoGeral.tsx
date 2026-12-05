@@ -364,8 +364,18 @@ export default function VisaoGeral({
     return visao.grao === "dia" ? a.valor / 30 : a.valor * 30;
   };
 
+  // No gráfico, o lucro é por unidade vendida: o total só repetiria o desenho do faturamento.
+  // Metas e alertas de lucro são sobre o total, então não viram linha nele.
+  const porUnidade = kpi === "lucro";
+  const serieDoGrafico = useCallback(
+    (pontos: VisaoGeralModel["atual"]) =>
+      kpi === "lucro" ? pontos.map((p) => (p.unidades ? p.lucro / p.unidades : null)) : serieDe(kpi, pontos),
+    [kpi, serieDe],
+  );
+
   const media = useMemo(() => {
     if (!visao) return 0;
+    if (kpi === "lucro") return visao.totais.lucro / Math.max(1, visao.totais.unidades);
     if (kpi === "ticket") return visao.totais.ticket;
     return visao.totais[kpi] / Math.max(1, visao.baldes.length);
   }, [visao, kpi]);
@@ -374,17 +384,17 @@ export default function VisaoGeral({
     if (!visao) return [];
     const rotuloAtual = "Período";
     return [
-      { rotulo: rotuloAtual, dados: serieDe(kpi, visao.atual), cor: cores.primaria, preenchida: true },
+      { rotulo: rotuloAtual, dados: serieDoGrafico(visao.atual), cor: cores.primaria, preenchida: true },
       ...(visao.anterior
-        ? [{ rotulo: ROTULO_ANTERIOR[periodo.preset] || "Anterior", dados: serieDe(kpi, visao.anterior), cor: cores.anterior, tracejada: true }]
+        ? [{ rotulo: ROTULO_ANTERIOR[periodo.preset] || "Anterior", dados: serieDoGrafico(visao.anterior), cor: cores.anterior, tracejada: true }]
         : []),
     ];
-  }, [visao, kpi, cores, periodo.preset, serieDe]);
+  }, [visao, cores, periodo.preset, serieDoGrafico]);
 
   const linhasPrincipais = useMemo<LinhaReferencia[]>(() => {
     if (!visao) return [];
     const linhas: LinhaReferencia[] = [];
-    for (const a of alertas.filter((x) => x.indicador === kpi)) {
+    for (const a of alertas.filter((x) => x.indicador === kpi && !porUnidade)) {
       if (a.condicao === "meta") {
         const v = metaPorPonto(a);
         if (v !== null) linhas.push({ valor: v, cor: cores.frente, corTexto: cores.card, tracejado: [6, 4], rotulo: `Meta ${formatarIndicadorCurto(kpi, v)}` });
@@ -567,6 +577,7 @@ export default function VisaoGeral({
   }
 
   const rotuloAnterior = ROTULO_ANTERIOR[periodo.preset];
+  const tituloGrafico = porUnidade ? "Lucro médio por unidade" : dadosIndicador(kpi).rotulo;
   const recolhidaPrincipal = recolhidas.includes("principal");
   const porRegiao = vistaPrincipal === "regioes";
   const recolhidaTop = recolhidas.includes("top");
@@ -666,10 +677,14 @@ export default function VisaoGeral({
           <div className={cn("flex flex-wrap items-start justify-between gap-3", !recolhidaPrincipal && "mb-4")}>
             <div>
               <h2 className="text-lg font-semibold leading-tight">
-                {porRegiao ? "Faturamento por região" : `${dadosIndicador(kpi).rotulo} ${DESCRICAO_GRAO[visao.grao]}`}
+                {porRegiao ? "Faturamento por região" : `${tituloGrafico} ${DESCRICAO_GRAO[visao.grao]}`}
               </h2>
               <p className="text-xs text-muted-foreground mt-1">
-                {porRegiao ? "Estado de entrega das vendas pagas" : "Botão direito no gráfico cria uma meta ou um alerta"}
+                {porRegiao
+                  ? "Estado de entrega das vendas pagas"
+                  : porUnidade
+                    ? "Lucro dividido pelas unidades vendidas"
+                    : "Botão direito no gráfico cria uma meta ou um alerta"}
               </p>
             </div>
             <div className="flex items-center gap-4">
@@ -710,7 +725,7 @@ export default function VisaoGeral({
                 linhas={linhasPrincipais}
                 formatarEixo={formatarEixoKpi}
                 formatarValor={formatarValorKpi}
-                rotuloAcessivel={`Evolução de ${dadosIndicador(kpi).rotulo.toLowerCase()} no período`}
+                rotuloAcessivel={`Evolução de ${tituloGrafico.toLowerCase()} no período`}
                 onMenu={abrirMenu}
               />
               </div>
@@ -908,7 +923,20 @@ export default function VisaoGeral({
           style={{ left: menu.x, top: menu.y }}
           onClick={(e) => e.stopPropagation()}
         >
-          {visao.grao === "hora2" ? (
+          {porUnidade ? (
+            // O valor clicado é por unidade e o alerta é sobre o lucro total: abre sem valor.
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                abrirNovoAlerta();
+              }}
+              className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-muted cursor-pointer text-left"
+            >
+              <BellSimple size={16} className="text-muted-foreground" />
+              Criar alerta de lucro total…
+            </button>
+          ) : visao.grao === "hora2" ? (
             <p className="px-2.5 py-2 text-xs text-muted-foreground">Mude para semana ou mês para marcar um valor no gráfico.</p>
           ) : (
             <button
