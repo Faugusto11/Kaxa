@@ -4,26 +4,15 @@
 > **Curso:** Desenvolvimento de Sistemas Integrado ao Ensino Médio  
 > **Instituição:** Escola Técnica Fernando Prestes (Sorocaba-SP)  
 
-Um ecossistema web completo desenvolvido para a **Modamym - Moda e Cosméticos**. O projeto unifica a gestão de estoque, emissão de notas fiscais (Sefaz) integração com o Mercado Livre para gestão de vendas e dados financeiros em uma única plataforma centralizada.
+**Kaxa** é o sistema web de gestão desenvolvido para a **Modamym - Moda e Cosméticos**. Reúne em uma só plataforma o cadastro de produtos e estoque, a entrada de mercadorias por XML de NF-e, os anúncios e vendas do Mercado Livre e o acompanhamento financeiro da loja.
 
 ---
 
 ## Índice
-- [Sobre o Projeto](#-sobre-o-projeto)
-- [Arquitetura e Tecnologias](#-arquitetura-e-tecnologias)
-- [Funcionalidades Principais](#-funcionalidades-principais)
-- [Topologia de Integrações](#-topologia-de-integrações)
-- [Equipe de Desenvolvimento](#-equipe-de-desenvolvimento)
-
----
-
-## Sobre o Projeto
-
-A Modamym enfrentava o desafio de gerenciar o inventário de forma fragmentada entre compras de fornecedores, vendas no Mercado Livre e a necessidade de expansão para uma loja virtual própria. 
-
-Este sistema resolve esse problema atuando em duas frentes:
-1. **ERP (Backoffice):** Controle de entrada de mercadorias via XML/NF-e de fornecedores e saída via vendas.
-2. **Integração com Anúncios e Vendas:** Sincronização de anúncios e vendas entre o sistema e o Mercado Livre para controle de faturamento e lucro.
+- [Arquitetura e Tecnologias](#arquitetura-e-tecnologias)
+- [Rodando com Docker](#rodando-com-docker)
+- [Funcionalidades](#funcionalidades)
+- [Equipe de Desenvolvimento](#equipe-de-desenvolvimento)
 
 ---
 
@@ -35,7 +24,7 @@ A arquitetura utiliza o modelo de **separação total entre cliente e servidor**
 - **Node.js**: Runtime principal.
 - **Express**: Framework para criação da API e roteamento.
 - **TypeScript**: Tipagem estática para maior segurança.
-- **Integrações**: Mercado Livre API e Sefaz (SOAP).
+- **Integrações**: API do Mercado Livre (OAuth, notificações por webhook) e API de integração própria documentada em OpenAPI.
 
 ### Frontend (SPA)
 - **React**: Biblioteca para construção de interfaces dinâmicas.
@@ -67,7 +56,7 @@ FRONTEND_URL=http://127.0.0.1:5173
 ```
 
 As credenciais do Mercado Livre (Client ID, Client Secret e Redirect URI)
-**nao ficam no `.env`** — sao cadastradas na tela de Configuracoes do sistema e
+**não ficam no `.env`** — são cadastradas na tela de Configurações do sistema e
 guardadas no banco, com o Client Secret criptografado por `APP_ENCRYPTION_KEY`.
 
 Gere `APP_ENCRYPTION_KEY` com:
@@ -123,16 +112,35 @@ docker compose up --build
 
 ---
 
-## Funcionalidades Principais
+## Funcionalidades
 
-### Gestão de Estoque e Fiscal (ERP)
-- [x] Entrada de produtos automatizada via leitura de NF-e (Sefaz) dos fornecedores.
-- [x] Emissão de NF-e (vendas) diretamente com o CNPJ da Modamym.
-- [x] Controle de inventário com baixa automática.
+### Produtos e estoque
+- Cadastro de produtos, categorias (com atributos importados do Mercado Livre) e famílias de variações.
+- Entrada de mercadorias por upload do XML da NF-e do fornecedor, com cadastro dos produtos e registro da compra.
+- Baixa e reposição automática do estoque conforme as vendas e cancelamentos.
+- Dados fiscais do produto (NCM, origem) enviados ao Mercado Livre.
 
-### Integrações (Ecossistema Mercado Livre)
-- [x] **Mercado Livre API**: Sincronização de anúncios, estoque, preços e vendas.
-- [x] **Automação de Logística**: Envio do PDF fiscal (NF-e Sefaz) para o Mercado Livre e retorno automatizado da **etiqueta do ponto de coleta**.
+### Anúncios no Mercado Livre
+- Conexão da conta por OAuth e sincronização inicial de anúncios e vendas.
+- Criação, edição, pausa e exclusão de anúncios, com variações, atributos e tabelas de medidas.
+- Simulação de tarifa e frete na criação do anúncio.
+- Vínculo de anúncios existentes a produtos do sistema.
+- Descontos e participação em campanhas de promoção.
+
+### Vendas e envios
+- Vendas do Mercado Livre recebidas por notificação e sincronização, além de vendas manuais.
+- Emissão da NF-e pelo Faturador do Mercado Livre e download da nota e da etiqueta de envio.
+- Acompanhamento da situação dos envios.
+
+### Financeiro
+- Visão geral de faturamento, custos, lucro e vendas por região.
+- Detalhe de vendas e compras, com aplicação de custos aos produtos.
+- Alertas de metas e limites por dia, mês ou ano.
+
+### Notificações e configurações
+- Central de notificações em tempo real, com preferências por tipo.
+- Configuração das credenciais do Mercado Livre, troca de senha e recuperação de acesso.
+- Tokens de integração com permissão por área, usados pela API externa (`/api/integracao/v1`) e pela extensão do Claude Desktop em `integracoes/claude-desktop`.
 
 ---
 
