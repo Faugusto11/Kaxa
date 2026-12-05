@@ -5,7 +5,7 @@
 Entre na raiz do projeto:
 
 ```powershell
-cd Projeto-MM-TCC
+cd Kaxa
 ```
 
 Subir tudo:
@@ -129,13 +129,13 @@ wsl --version
 
 ```powershell
 git clone <URL_DO_REPOSITORIO>
-cd Projeto-MM-TCC
+cd Kaxa
 ```
 
 Se ja baixou:
 
 ```powershell
-cd caminho\para\Projeto-MM-TCC
+cd caminho\para\Kaxa
 git pull
 ```
 
